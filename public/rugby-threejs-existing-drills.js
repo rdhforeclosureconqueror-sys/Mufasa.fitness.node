@@ -5,9 +5,8 @@ let THREE;
 try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js');}
 catch(e){console.warn('Three.js unavailable; original drills remain playable',e);return;}
 const drills=[
- {svg:'.quins-simulator svg.quins-sim-pitch',ids:['quins-sim-carrier','quins-sim-support','quins-sim-defender','quins-sim-cover'],ball:'quins-sim-ball',title:'2v1 decision drill',controlRoot:'.quins-simulator',excludeRoot:'.quins-3v2, .quins-ravens-live'},
+ {svg:'.quins-simulator svg.quins-sim-pitch',ids:['quins-sim-carrier','quins-sim-support','quins-sim-defender','quins-sim-cover'],ball:'quins-sim-ball',title:'2v1 decision drill',controlRoot:'.quins-simulator',excludeRoot:'.quins-3v2'},
  {svg:'#q32-pitch',ids:['q32-a1','q32-a2','q32-a3','q32-d1','q32-d2'],ball:'q32-ball',title:'3v2 overlap drill',controlRoot:'.quins-3v2'},
- {svg:'.quins-ravens-live svg',selectors:Array.from({length:15},(_,i)=>'[data-players] [data-p="'+(i+1)+'"]'),defenseSelector:'[data-defense] circle',drillSelector:'[data-drill] circle',ballSelector:'[data-ball]',title:'Protected RAVENS MF playbook',controlRoot:'.quins-ravens-live'}
 ];
 function init(cfg){
  const svg=document.querySelector(cfg.svg);if(!svg||svg.dataset.threeMirror)return;

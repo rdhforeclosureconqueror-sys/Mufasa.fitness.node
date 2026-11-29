@@ -219,8 +219,8 @@ func _position_camera() -> void:
 		camera.fov = 70.0
 
 	else:
-		camera.position = Vector3(0, 90, 0.1)
-		camera.look_at(Vector3(0, 0, 0))
+		camera.position = Vector3(3, 28, 10)
+		camera.look_at(Vector3(3, 0, 4))
 		camera.fov = 65.0
 
 	print("[PLAYBOOK CAMERA] Mode: ", camera_mode)
@@ -247,7 +247,7 @@ func _build_hud() -> void:
 	panel.position = Vector2(20, 15)
 
 	var title := Label.new()
-	title.text = "QUIN NATION | PLAYBOOK ARENA"
+	title.text = "MILELE FIT | ORIGINAL PLAYBOOK"
 	title.add_theme_font_size_override("font_size", 24)
 	panel.add_child(title)
 
@@ -259,9 +259,9 @@ func _build_hud() -> void:
 	panel.add_child(controls)
 
 	var selector := OptionButton.new()
-	selector.add_item("Formation")
-	selector.add_item("Crash / Backdoor")
-	selector.add_item("Wide Release")
+	selector.add_item("Seam Runner | Setup")
+	selector.add_item("Seam Runner | Unders")
+	selector.add_item("Outside Arc | Overs")
 	selector.add_item("2v2 | Read the defense")
 	selector.add_item("2v1 | Draw the defender")
 	selector.add_item("3v2 | Find the spare runner")
@@ -329,50 +329,39 @@ func _load_phase(index: int) -> void:
 	reaction_ball.visible = reaction
 	reaction_try_line.visible = reaction
 	for i in range(attackers.size()):
-		attackers[i].visible = not reaction or i in [REACTION_CARRIER, REACTION_SUPPORT] or (phase == THREE_V_TWO_PHASE and i == EXTRA_SUPPORT)
-		defenders[i].visible = not reaction or i == REACTION_INSIDE_DEFENDER or (phase != TWO_V_ONE_PHASE and i == REACTION_OUTSIDE_DEFENDER)
+		attackers[i].visible = (not reaction and i in [9, 11, 12]) or (reaction and (i in [REACTION_CARRIER, REACTION_SUPPORT] or (phase == THREE_V_TWO_PHASE and i == EXTRA_SUPPORT)))
+		defenders[i].visible = (not reaction and i in [9, 11, 12]) or (reaction and (i == REACTION_INSIDE_DEFENDER or (phase != TWO_V_ONE_PHASE and i == REACTION_OUTSIDE_DEFENDER)))
 	if reaction:
 		_load_reaction()
 		return
 
-	var attack_slots: Array[Vector2] = [
-		Vector2(-15.2, 0.8), Vector2(-14, 0.8), Vector2(-12.8, 0.8),
-		Vector2(-14.6, 2.0), Vector2(-13.4, 2.0), Vector2(-16, 2.2),
-		Vector2(-12, 2.2), Vector2(-14, 3.3), Vector2(-11, 4.8),
-		Vector2(-4, 7), Vector2(-31, 11), Vector2(4, 9), Vector2(13, 11),
-		Vector2(31, 15), Vector2(0, 19)
-	]
-	var defense_slots: Array[Vector2] = _recognize_scrum_formation(attack_slots)
+	# Original three-player teaching geometry, independent of team playbooks.
+	var attack_slots: Array[Vector2] = []
+	var defense_slots: Array[Vector2] = []
+	for i in range(15):
+		attack_slots.append(Vector2(0, 20))
+		defense_slots.append(Vector2(0, -20))
+	attack_slots[9] = Vector2(-5, 7)
+	attack_slots[11] = Vector2(1, 10)
+	attack_slots[12] = Vector2(8, 12)
+	defense_slots[9] = Vector2(-5, -1)
+	defense_slots[11] = Vector2(2, -1)
+	defense_slots[12] = Vector2(10, -1)
 	for i in range(15):
 		var origin := Vector3(attack_slots[i].x, 0.03, attack_slots[i].y)
 		attackers[i].position = origin
 		defenders[i].position = Vector3(defense_slots[i].x, 0.03, defense_slots[i].y)
-		var attacking_player := attackers[i] as RugbyPlayer
-		var defending_player := defenders[i] as RugbyPlayer
-		attacking_player._face_visual_direction(Vector3.FORWARD, 1.0)
-		defending_player._face_visual_direction(Vector3.BACK, 1.0)
-		attacking_player._play_animation(attacking_player._idle_name)
-		defending_player._play_animation(defending_player._idle_name)
 		start_positions.append(origin)
 		end_positions.append(origin)
-	print("[RAVENS V8A] FORMATION READY | 8+7 vs 8+7")
-
 	if phase == 1:
-		_assign_route(10, Vector3(-7, 0.03, 1), Color("#f5cc62"))
-		_assign_route(13, Vector3(1, 0.03, -3), Color("#ff947e"))
-		_assign_route(6, Vector3(8, 0.03, 3), Color("#72c9ff"))
-
+		_assign_route(10, Vector3(-5, 0.03, 1), Color("#f5cc62"))
+		_assign_route(12, Vector3(-2, 0.03, 3), Color("#8df1a5"))
+		_assign_route(13, Vector3(8, 0.03, 5), Color("#72c9ff"))
 	elif phase == 2:
-		_assign_route(6, Vector3(-3, 0.03, 0), Color("#f5cc62"))
-		_assign_route(15, Vector3(7, 0.03, -4), Color("#ff947e"))
-		_assign_route(11, Vector3(17, 0.03, 2), Color("#72c9ff"))
-		_assign_route(14, Vector3(29, 0.03, -12), Color("#8df1a5"))
-
-	status.text = [
-		"FORMATION | 15 v 15",
-		"DEMO | Crash and Backdoor",
-		"DEMO | Wide Release"
-	][phase]
+		_assign_route(10, Vector3(-5, 0.03, 1), Color("#f5cc62"))
+		_assign_route(12, Vector3(5, 0.03, 4), Color("#8df1a5"))
+		_assign_route(13, Vector3(12, 0.03, 6), Color("#72c9ff"))
+	status.text = ["MILELE | Seam Runner setup | 3v3", "MILELE | Unders angle | Teaching route", "MILELE | Overs angle | Teaching route"][phase]
 
 	_position_camera()
 	print("[PLAYBOOK] Phase loaded: ", phase)
@@ -1174,7 +1163,7 @@ func _open_mobile_playbook_menu() -> void:
 	if not _mobile_playbook_idle():
 		return
 	var entries: Array[Dictionary] = [
-		{"label": "Formation — 15v15", "action": _mobile_select_phase.bind(0)},
+		{"label": "Seam Runner — 3v3", "action": _mobile_select_phase.bind(0)},
 		{"label": "Set plays", "action": _open_mobile_phase_group.bind("SET PLAYS", 1, 2)},
 		{"label": "Decision training", "action": _open_mobile_phase_group.bind("DECISION TRAINING", 3, 5)}
 	]

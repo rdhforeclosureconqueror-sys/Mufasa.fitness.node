@@ -116,7 +116,7 @@ jobs:
   publish-v8c-candidate:
     # Only this same-repository development branch can receive the candidate.
     # Never push main or execute PR source with a write token.
-    if: needs.classify.outputs.build == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/rugby-v8c-mobile-cards' && github.event.pull_request.base.ref == 'main'
+    if: needs.classify.outputs.build == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/rugby-v8c-mobile-cards' || github.event.pull_request.head.ref == 'feat/milele-original-playbook') && github.event.pull_request.base.ref == 'main'
     needs: [classify, compile-export]
     runs-on: ubuntu-24.04
     permissions:
@@ -134,9 +134,11 @@ jobs:
         shell: bash
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
-          branch=feat/rugby-v8c-mobile-cards
+          branch="$CANDIDATE_BRANCH"
+          case "$branch" in feat/rugby-v8c-mobile-cards|feat/milele-original-playbook) ;; *) exit 1 ;; esac
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$EXPECTED_HEAD"
           python3 - "$RUNNER_TEMP/validated-rugby" <<'PY'
