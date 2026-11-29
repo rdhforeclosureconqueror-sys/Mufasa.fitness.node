@@ -49,6 +49,9 @@ async function run(){
   const initial=await drill.locator('#q32-a1').getAttribute('transform');await expanded.getByRole('button',{name:/EXECUTE SCENARIO/}).click();
   await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);assert.notEqual(await drill.locator('#q32-a1').getAttribute('transform'),initial);assert.match(await drill.locator('#q32-status').textContent(),/SECOND PASS COMPLETE/);
   await expanded.getByRole('button',{name:/Watch \/ Replay/}).click();await page.waitForFunction(()=>document.querySelector('#q32-play').disabled&&document.querySelector('#q32-replay').disabled);await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);
+  // Choosing the other first receiver must select a different second receiver automatically.
+  await expanded.getByRole('button',{name:'Change scenario',exact:true}).click();await expanded.getByRole('button',{name:/Pass to A3/}).click();assert.match(await drill.locator('#q32-plan-summary').textContent(),/Phase 2: pass to A2/);
+  await expanded.getByRole('button',{name:/EXECUTE SCENARIO/}).click();await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);assert.match(await drill.locator('#q32-status').textContent(),/SECOND PASS COMPLETE/);
   // Change scenario must restore setup, so the source accepts new choices after a replay.
   await expanded.getByRole('button',{name:'Change scenario',exact:true}).click();await expanded.getByRole('button',{name:/Draw defenders outside/}).click();await expanded.getByRole('button',{name:/Keep & run/i}).first().click();
   await expanded.getByRole('button',{name:/EXECUTE SCENARIO/}).click();await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);assert.match(await drill.locator('#q32-status').textContent(),/SPACE|CONTACT/);
