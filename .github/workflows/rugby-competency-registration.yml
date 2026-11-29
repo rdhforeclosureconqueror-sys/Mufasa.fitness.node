@@ -1,0 +1,36 @@
+name: Rugby competency registration
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/rugby-competency-registration.yml'
+permissions:
+  contents: read
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Register canonical readiness card
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
+        run: |
+          set -euo pipefail
+          CARD=launch-development-rugby-assessment-competency
+          if ! jq -e --arg id "$CARD" '.. | objects | select(.id? == $id)' data/readiness/development-cards.json >/dev/null; then
+            npm run readiness:update -- --board launch --card "$CARD" --action create --title 'Assessment-to-competency intelligence' --category 'RUGBY HQ' --description 'Connect independently reviewed evidence to descriptive competency priorities; no automatic scoring or progression' --started true --current true --humanRequired true
+          fi
+          npm run readiness:validate
+      - name: Verify utilization coverage
+        run: node --test test/rugby-intelligence-utilization.test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-registration
+          path: |
+            data/readiness/development-cards.json
+            data/readiness/development-evidence.json
+          if-no-files-found: error
