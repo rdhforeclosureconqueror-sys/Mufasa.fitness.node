@@ -7767,6 +7767,110 @@
       "prNumber": 1498,
       "commitSha": "4fe41920eebe38f29ee9788eca0cd14994554228",
       "timestamp": "2026-11-29T02:12:51.539Z"
+    },
+    {
+      "operationId": "0009f5f3-dbdf-4c8b-8002-49526bf29d5f",
+      "board": "launch",
+      "cardId": "launch-development-assessment-exercise-intelligence",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Connect domain-matched current assessment evidence, existing eligibility evaluator, canonical exercise references and comparable retest trace. Dependent merge awaits PR 1506 owner acceptance.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T09:36:53.232Z"
+    },
+    {
+      "operationId": "66735ff8-49f9-4aae-be4b-710fdfd7956f",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-competency",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Persist missing PR 1506 readiness registration; descriptive evidence triage implemented, production owner acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T09:36:53.558Z"
+    },
+    {
+      "operationId": "2eeade0a-8333-4085-a724-d2d7e2be1e42",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-competency",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-competency-registration.yml",
+        "src/rugby/competencySummary.js",
+        "test/rugby-competency-summary.test.cjs"
+      ],
+      "automated": "PASS",
+      "evidence": "Persisted missing repository readiness registration using canonical CLI; competency triage 7 tests pass. Fixed CI to verify committed definition. Production, owner iPhone and human acceptance remain unverified.",
+      "prNumber": 1506,
+      "commitSha": "d9d65a8d1c4eec505cf6157d5f8ee91da554cc08",
+      "timestamp": "2026-11-29T09:39:45.574Z"
+    },
+    {
+      "operationId": "00fd9e1f-aa2f-4dba-93cc-c99247d2ee67",
+      "board": "launch",
+      "cardId": "launch-development-assessment-exercise-intelligence",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "src/rugby/assessmentExerciseIntelligence.js",
+        "src/rugby/developmentPriorityService.js",
+        "public/rugby-development-review.js",
+        "public/anatomy-engine/exercise-preview.html",
+        "test/rugby-assessment-exercise-intelligence.test.js",
+        "test/rugby-development-priorities.test.js",
+        "test/rugby-development-ui.test.js",
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby/master-intelligence-v1/ASSESSMENT_EXERCISE_INTELLIGENCE.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Implemented domain-bound evidence trace, existing fail-closed eligibility adapter, versioned canonical references, baseline/retest review and UI links. 50 focused and 52 program integration regression tests PASS; 884 canonical anatomy records build. AI-assisted implementation and criteria review: no clearance, dose, assignment, progression or migration; unknown clinical/adult/approval/competency remains HOLD. Draft merge blocked pending PR 1506 owner acceptance. Browser, live production and physical-device acceptance NOT RUN.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T09:39:45.891Z"
+    },
+    {
+      "operationId": "ee26a0fe-e1c7-48d5-91b7-fea8fa25ece0",
+      "board": "launch",
+      "cardId": "launch-development-assessment-exercise-intelligence",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "src/rugby/assessmentExerciseIntelligence.js",
+        "src/rugby/developmentPriorityService.js",
+        "public/rugby-development-review.js",
+        "public/anatomy-engine/exercise-preview.html"
+      ],
+      "automated": "PASS",
+      "evidence": "Draft PR 1510 published; uploaded source tree matched tested local tree. AI-assisted criteria technical review recorded on PR; 102 local tests pass, CI running. Latest main background-only changes merged locally without conflict. Await PR 1506 owner functional acceptance before dependent merge; no production/device acceptance claimed.",
+      "prNumber": 1510,
+      "commitSha": "a2454066c00fc704c9e33f4cb5a1568d8dc90886",
+      "timestamp": "2026-11-29T09:41:47.922Z"
+    },
+    {
+      "operationId": "1218bba5-0848-4149-baf2-2a73dbe7b855",
+      "board": "launch",
+      "cardId": "launch-development-assessment-exercise-intelligence",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/anatomy-engine/exercise-selector.mjs",
+        "public/anatomy-engine/exercise-preview.html",
+        "src/rugby/assessmentExerciseIntelligence.js",
+        "public/rugby-development-review.js",
+        "test/rugby-assessment-exercise-intelligence.test.js",
+        "docs/rugby/master-intelligence-v1/ASSESSMENT_EXERCISE_INTELLIGENCE.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Owner clarified code review and checks then merge/deploy then visual/device acceptance; supersedes earlier pre-merge acceptance notes. Fixed both automated review findings: exact-ID exercise selection across substring collisions, REFER precedence even for outdated catalog references with separate catalog-review flag. Added regression cases; 52 focused tests pass. Human acceptance remains unverified.",
+      "prNumber": 1510,
+      "commitSha": null,
+      "timestamp": "2026-11-29T09:54:30.985Z"
     }
   ]
 }
