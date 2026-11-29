@@ -31,9 +31,28 @@
    priorityLink.href='/rugby-development-review.html?athleteId='+encodeURIComponent(data.athlete.athleteId);
    if(!assessments.length)assessments.push('No linked assessment evidence recorded yet.');list('assessments',assessments);
    $('legacy').textContent=data.legacyAssessmentCount?data.legacyAssessmentCount+' older or unlinked assessment records remain outside this review.':'';
+   const competency=data.competency, competencySpeech=[];
+   $('competency-section').hidden=!competency;
+   $('position-reviews').replaceChildren();
+   if(competency){
+    const status=competency.safetyReviewRequired?'Safety review required before progression.':'Evidence review only; no competency or clearance confirmed.';
+    $('competency-status').textContent=status;
+    const lines=competency.priorities.map(p=>[words(p.kind),p.category?words(p.category):'',p.reason||'',(p.observed||[]).map(words).join(', '),p.evidenceIds.length?'Evidence: '+p.evidenceIds.join(', '):''].filter(Boolean).join(' · '));
+    list('competency-priorities',lines);
+    competencySpeech.push(status,...lines);
+    for(const position of competency.positionReviews){
+     const details=document.createElement('details'),heading=document.createElement('summary'),demands=document.createElement('p'),items=document.createElement('ul');
+     const captured=position.requirements.filter(r=>r.status==='captured_review_required').length;
+     heading.textContent=position.name+' — '+captured+'/'+position.requirements.length+' requirements with position-linked evidence';
+     demands.textContent=position.demands.join('; ')+'. '+position.roleAssignmentNote;
+     for(const requirement of position.requirements){const li=document.createElement('li');li.textContent=words(requirement.candidateId)+': '+words(requirement.status)+(requirement.evidenceIds.length?' · Evidence: '+requirement.evidenceIds.join(', '):'');items.append(li);}
+     details.append(heading,demands,items);$('position-reviews').append(details);competencySpeech.push(heading.textContent,demands.textContent);
+    }
+    $('competency-next').href=priorityLink.href;
+   }
    const c=data.criteria;const criteria='Inspecting '+data.reviewTargetStage+'. Minimum score '+c.minimumScore+'. Observe on '+c.candidateMinimumDistinctDays+' different days across at least '+c.candidateMinimumSpanDays+' days. Dimensions: '+c.proposedDimensions.map(words).join(', ')+'. Contexts: '+c.candidateContexts.map(words).join(', ')+'.';
    $('criteria').textContent=criteria;list('gaps',data.gaps);
-   spoken=[data.athlete.name,data.summary,positionLine,readiness,...assessments,criteria,'These are candidate requirements.',...data.gaps].join(' ');
+   spoken=[data.athlete.name,data.summary,positionLine,readiness,...assessments,...competencySpeech,criteria,'These are candidate requirements.',...data.gaps].join(' ');
    $('listen').hidden=!window.speechSynthesis;$('result').hidden=false;$('status').textContent='Review loaded from saved records. Athlete stage unchanged.';
   }catch(error){if(selected===revision)$('status').textContent=error.message;}finally{$('review').disabled=false;}
  });
