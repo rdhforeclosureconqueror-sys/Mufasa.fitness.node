@@ -1,38 +1,74 @@
-(function(){'use strict';
-const host=document.getElementById('quins-tactical-board'),book=window.MilelePlaybook;if(!host||!book)return;
-const ns='http://www.w3.org/2000/svg';let step=0,timer=null,raf=null,run=0;
-host.innerHTML=`<section class="milele-board"><h3>Milele Fit · Original Playbook</h3><p>Perceive → Position → Provoke → Progress. Choose your combination and intended receiver, then study how the defensive picture changes.</p><div class="milele-selectors"><label>Combination<select data-play></select></label><label>Players<select data-format></select></label><label>Defense<select data-defense></select></label><label>Intended option<select data-receiver></select></label></div><label class="milele-mirror"><input type="checkbox" data-mirror> Mirror the attacking side</label><p data-evidence></p><svg class="milele-pitch" viewBox="0 0 400 300" role="img" aria-label="Original small-unit rugby diagram"><title>Original Milele Fit rugby combination</title><g stroke="#8eaf99" stroke-opacity=".45"><path d="M24 32H376M24 88H376M24 144H376M24 200H376M24 256H376M24 32V256M112 32V256M200 32V256M288 32V256M376 32V256"/></g><g data-routes></g><g data-defense-pieces></g><g data-attack></g><ellipse data-ball rx="6" ry="4" fill="#fff6d3" stroke="#574221" stroke-width="2"/><text x="24" y="283" fill="#fff" font-size="13">ATTACK → · Gold: attack · Red: defense</text></svg><div class="milele-controls" aria-label="Playbook playback"><button type="button" data-watch>Watch from start</button><button type="button" data-pause>Pause</button><button type="button" data-next>Next stage</button><button type="button" data-reset>Reset</button></div><p data-stage role="status" aria-live="polite"></p><div class="milele-coach"><p data-cue></p><p data-why></p><p data-adjust></p><p data-counter></p></div><details><summary>Player jobs and coaching review</summary><ul data-roles></ul><p data-result></p><p>These diagrams illustrate choices and coverage. They do not predict match outcomes or simulate a completed ruck. Unders angles inward; overs angles outward; a switch exchanges behind the carrier.</p></details><details><summary>Evidence and team study</summary><p>Coaching principles inform these original designs. New Zealand and Australia match-film comparisons and field testing remain pending. No international success rate is claimed.</p><ul data-sources></ul></details></section>`;
-const $=s=>host.querySelector(s),play=$('[data-play]'),format=$('[data-format]'),defense=$('[data-defense]'),receiver=$('[data-receiver]'),mirror=$('[data-mirror]');
+(function(){
+'use strict';
+const host=document.getElementById('quins-tactical-board'),book=window.MilelePlaybook;
+if(!host||!book)return;
+const ns='http://www.w3.org/2000/svg';
+let progress=0,raf=null,run=0,current,mode='idle',lastTime=null;
+host.innerHTML=`<section class="milele-board" data-playback="idle">
+<p class="milele-kicker">MILELE FIT RUGBY ACADEMY · WATCH & LEARN</p>
+<h3>Our Original Playbook</h3>
+<p>Read the picture. Watch the whole combination. Explain the next decision.</p>
+<div class="milele-selectors"><label>Combination<select data-play></select></label><label>Attacking / defending numbers<select data-format></select></label><label>Defensive picture<select data-defense></select></label><label>Planned receiving option<select data-receiver></select></label></div>
+<label class="milele-mirror"><input type="checkbox" data-mirror> Mirror the attacking side</label>
+<p data-evidence></p>
+<svg class="milele-pitch" viewBox="0 0 400 300" role="img" aria-label="Original small-unit rugby diagram">
+<title>Original Milele Fit rugby combination</title><defs><marker id="milele-route-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="#b8f1db"/></marker></defs>
+<g stroke="#8eaf99" stroke-opacity=".4"><path d="M24 32H376M24 88H376M24 144H376M24 200H376M24 256H376M24 32V256M112 32V256M200 32V256M288 32V256M376 32V256"/></g>
+<g data-routes></g><g data-defense-pieces></g><g data-attack></g><ellipse data-ball rx="7" ry="5" fill="#fff6d3" stroke="#574221" stroke-width="2"/>
+<text x="24" y="283" fill="#fff" font-size="14">ATTACK → · Gold: attack · Red: defense</text></svg>
+<div class="milele-controls" aria-label="Playbook playback"><button type="button" data-watch>▶ Watch / Replay</button><button type="button" data-pause>Pause</button><button type="button" data-next>Next stage</button><button type="button" data-reset>Reset</button></div>
+<p data-stage role="status" aria-live="polite"></p><p data-finish class="milele-finish" role="status" aria-live="polite" hidden></p>
+<div class="milele-coach"><h4>Read the defense</h4><p data-cue></p><h4>Why this combination?</h4><p data-why></p><h4>If the opening closes</h4><p data-adjust></p><p data-counter></p></div>
+<details><summary>Player jobs and coaching review</summary><ul data-roles></ul><p data-result></p><p>These are teaching models. Review the decision and support rather than assuming a try. Unders angles inward; overs angles outward; a switch exchanges behind the carrier.</p></details>
+<details><summary>Evidence and team study</summary><p>Coaching principles inform these original designs. New Zealand and Australia match-film comparisons and field testing remain pending.</p><ul data-sources></ul></details></section>`;
+const root=host.querySelector('.milele-board'),$=s=>root.querySelector(s),play=$('[data-play]'),format=$('[data-format]'),defense=$('[data-defense]'),receiver=$('[data-receiver]'),mirror=$('[data-mirror]');
 function option(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.appendChild(o);}
 book.plays.forEach(p=>option(play,p.id,p.name+' · '+p.players.length+' players'));
 book.defenses.forEach(d=>option(defense,d.id,d.name));
 book.sources.forEach(s=>{const li=document.createElement('li'),a=document.createElement('a');a.href=s.url;a.textContent=s.title;a.target='_blank';a.rel='noopener noreferrer';li.appendChild(a);$('[data-sources]').appendChild(li);});
-function stop(){run++;if(timer!==null)clearTimeout(timer);if(raf!==null)cancelAnimationFrame(raf);timer=raf=null;}
-function state(){return book.scenario(play.value,format.value,defense.value,receiver.value,mirror.checked);}
+function stop(){run++;if(raf!==null)cancelAnimationFrame(raf);raf=null;lastTime=null;}
 function point(a){return {x:24+a.x*11,y:32+a.y*8};}
 function element(name,attrs,parent){const el=document.createElementNS(ns,name);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));parent.appendChild(el);return el;}
-function draw(){
- const s=state(),f=s.frames[step];
- for(const [key,pieces,color]of [['attack',f.attack,'#e5c880'],['defense-pieces',f.defense,'#df817c']]){
-  const group=$('[data-'+key+']');group.replaceChildren();for(const a of pieces){const q=point(a);element('circle',{cx:q.x,cy:q.y,r:11,fill:color,stroke:'#10291c','stroke-width':2},group);const text=element('text',{x:q.x,y:q.y+4,'text-anchor':'middle',fill:'#10291c','font-size':11,'font-weight':800},group);text.textContent=a.number;}
- }
- const routes=$('[data-routes]');routes.replaceChildren();s.frames[0].attack.forEach((a,i)=>{const start=point(a),end=point(s.frames[2].attack[i]);element('path',{d:`M${start.x} ${start.y}L${end.x} ${end.y}`,stroke:'#ecd99b','stroke-width':2,'stroke-dasharray':'4 4',fill:'none'},routes);});
- const b=point(f.ball);$('[data-ball]').setAttribute('cx',b.x);$('[data-ball]').setAttribute('cy',b.y);
- $('[data-stage]').textContent=`${step+1} / ${s.frames.length} · ${f.name} · ${s.format}`;
- $('[data-evidence]').textContent=s.play.evidence;
- $('[data-cue]').textContent='Read: '+s.look.cue+' Opportunity: '+s.play.cue;
- $('[data-why]').textContent='Why: '+s.play.why;
- $('[data-adjust]').textContent='Adjust: '+s.play.adjust;
- $('[data-counter]').textContent='Defensive answer: '+s.look.counter;
- $('[data-roles]').replaceChildren();s.play.roles.forEach(role=>{const li=document.createElement('li');li.textContent=role;$('[data-roles]').appendChild(li);});
- $('[data-result]').textContent=step>=3?s.result.assessment+'. '+s.result.feedback:'Watch the read, release and reception before assessing the illustrated coverage.';
- $('[data-next]').disabled=step===s.frames.length-1;
+function pieces(group,list,defending,owner){
+ if(group.children.length!==list.length){group.replaceChildren();list.forEach((a,i)=>{const g=element('g',{'data-player-index':i},group);element('circle',{r:14,fill:defending?'#f39a91':'#f3d58a',stroke:'#10291c','stroke-width':2},g);element('text',{y:5,'text-anchor':'middle',fill:'#092219','font-size':16,'font-weight':900},g);});}
+ list.forEach((a,i)=>{const g=group.children[i],q=point(a);g.setAttribute('transform',`translate(${q.x} ${q.y})`);g.querySelector('text').textContent=a.number;g.dataset.ballOwner=String(!defending&&owner===i);g.querySelector('circle').setAttribute('stroke-width',g.dataset.ballOwner==='true'?4:2);});
 }
-function configure(){stop();step=0;const p=book.getPlay(play.value);format.replaceChildren();p.formats.forEach(f=>option(format,f,f));receiver.replaceChildren();option(receiver,'carry',p.id==='m06'?'12 keeps after first pass':'Keep / supported carry');p.players.slice(1).forEach((n,i)=>option(receiver,String(i+1),p.id==='m06'&&i===0?'Return to 10':'Pass to '+n));receiver.value='1';draw();}
-function ballTravel(from,to,done){const token=run,duration=window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:650,start=performance.now(),a=point(from),b=point(to);function tick(now){if(token!==run)return;const t=duration?Math.min(1,(now-start)/duration):1;const el=$('[data-ball]');el.setAttribute('cx',a.x+(b.x-a.x)*t);el.setAttribute('cy',a.y+(b.y-a.y)*t);if(t<1)raf=requestAnimationFrame(tick);else{raf=null;done();}}raf=requestAnimationFrame(tick);}
-function advance(done=()=>{}){const s=state();if(step>=s.frames.length-1){done();return;}const next=step+1;if(s.frames[step].owner!==s.frames[next].owner){$('[data-stage]').textContent='Ball in flight · wait for reception';$('[data-next]').disabled=true;ballTravel(s.frames[step].ball,s.frames[next].ball,()=>{step=next;draw();done();});}else{step=next;draw();done();}}
-function watch(){stop();step=0;draw();const token=run;function tick(){if(token!==run)return;advance(()=>{if(token===run&&step<state().frames.length-1)timer=setTimeout(tick,1000);});}timer=setTimeout(tick,1000);}
-play.addEventListener('change',configure);for(const el of [format,defense,receiver,mirror])el.addEventListener('change',()=>{stop();step=0;draw();});
-$('[data-watch]').addEventListener('click',watch);$('[data-pause]').addEventListener('click',()=>{stop();draw();});$('[data-next]').addEventListener('click',()=>{stop();advance();});$('[data-reset]').addEventListener('click',()=>{stop();step=0;draw();});
-window.addEventListener('pagehide',stop);configure();
+function paint(){
+ const f=book.sample(current.frames,progress);
+ pieces($('[data-attack]'),f.attack,false,f.owner);pieces($('[data-defense-pieces]'),f.defense,true,f.owner);
+ const b=point(f.ball);$('[data-ball]').setAttribute('cx',b.x);$('[data-ball]').setAttribute('cy',b.y);
+ const text=`${Math.floor(progress)+1} / ${current.frames.length} · ${f.name} · ${current.format}`;
+ if($('[data-stage]').textContent!==text)$('[data-stage]').textContent=text;
+ root.dataset.playback=mode;root.dataset.progress=progress.toFixed(3);
+ const complete=mode==='complete';$('[data-finish]').hidden=!complete;$('[data-finish]').textContent=complete?current.result.outcome:'';
+ $('[data-result]').textContent=progress>=3?current.result.assessment+'. '+current.result.feedback:'Watch through release, reception and continuation before reviewing the coverage.';
+ $('[data-next]').disabled=progress>=current.frames.length-1;$('[data-pause]').disabled=mode==='idle'||complete;
+ $('[data-pause]').textContent=mode==='paused'?'Resume':'Pause';
+}
+function load(){
+ stop();progress=0;mode='idle';current=book.scenario(play.value,format.value,defense.value,receiver.value,mirror.checked);
+ const routes=$('[data-routes]');routes.replaceChildren();
+ current.frames[0].attack.forEach((a,i)=>{const path=current.frames.slice(0,5).map((f,j)=>{const q=point(f.attack[i]);return `${j?'L':'M'}${q.x} ${q.y}`;}).join('');element('path',{d:path,stroke:'#b8f1db','stroke-width':2.5,'stroke-dasharray':'5 4','marker-end':'url(#milele-route-arrow)',fill:'none'},routes);});
+ $('[data-evidence]').textContent=current.play.evidence;
+ $('[data-cue]').textContent=current.look.cue+' Look for: '+current.play.cue;
+ $('[data-why]').textContent=current.play.why;$('[data-adjust]').textContent=current.play.adjust;$('[data-counter]').textContent='Defensive counter: '+current.look.counter;
+ $('[data-roles]').replaceChildren();current.play.roles.forEach(role=>{const li=document.createElement('li');li.textContent=role;$('[data-roles]').appendChild(li);});paint();
+}
+function configure(){
+ const p=book.getPlay(play.value);format.replaceChildren();p.formats.forEach(f=>{const [a,d]=f.split('v');option(format,f,`${a} attackers · ${d} defenders`);});
+ receiver.replaceChildren();option(receiver,'carry',p.id==='m06'?'12 keeps after first pass':'Keep / supported carry');p.players.slice(1).forEach((n,i)=>option(receiver,String(i+1),p.id==='m06'&&i===0?'Return to 10':'Pass to '+n));receiver.value='1';load();
+}
+function start(restart=true){
+ stop();if(restart||progress>=current.frames.length-1)progress=0;mode='playing';paint();const token=run;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches,duration=reduced?180:650;
+ function tick(now){if(token!==run||mode!=='playing')return;if(lastTime===null)lastTime=now;progress=Math.min(current.frames.length-1,progress+(now-lastTime)/duration);lastTime=now;if(progress>=current.frames.length-1)mode='complete';
+  if(reduced){const exact=progress;progress=Math.floor(progress);paint();progress=exact;}else paint();
+  if(mode==='playing')raf=requestAnimationFrame(tick);else{raf=null;paint();}
+ }raf=requestAnimationFrame(tick);
+}
+play.addEventListener('change',configure);for(const el of [format,defense,receiver,mirror])el.addEventListener('change',load);
+$('[data-watch]').addEventListener('click',()=>start(true));
+$('[data-pause]').addEventListener('click',()=>{if(mode==='playing'){stop();mode='paused';paint();}else if(mode==='paused')start(false);});
+$('[data-next]').addEventListener('click',()=>{stop();progress=Math.min(current.frames.length-1,Math.floor(progress)+1);mode=progress===current.frames.length-1?'complete':'paused';paint();});
+$('[data-reset]').addEventListener('click',load);window.addEventListener('pagehide',stop);configure();
 })();

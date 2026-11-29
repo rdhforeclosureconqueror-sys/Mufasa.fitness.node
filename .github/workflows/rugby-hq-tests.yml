@@ -11,6 +11,9 @@ on:
       - 'public/rugby-attack-intelligence.js'
       - 'public/rugby-playbook*'
       - 'public/rugby-tactical-board.js'
+      - 'public/rugby-threejs-existing-drills.js'
+      - 'public/rugby-three-v-two.js'
+      - 'scripts/check-rugby-playbook-browser.js'
       - 'src/routes/rugbyPlaybookRoutes.js'
       - 'src/rugby/**'
       - 'src/program-engine/**'
@@ -29,6 +32,9 @@ on:
       - 'public/rugby-attack-intelligence.js'
       - 'public/rugby-playbook*'
       - 'public/rugby-tactical-board.js'
+      - 'public/rugby-threejs-existing-drills.js'
+      - 'public/rugby-three-v-two.js'
+      - 'scripts/check-rugby-playbook-browser.js'
       - 'src/routes/rugbyPlaybookRoutes.js'
       - 'src/rugby/**'
       - 'src/program-engine/**'
@@ -53,7 +59,7 @@ jobs:
         run: npm ci --ignore-scripts && node --test test/rugby-original-playbook.test.js test/rugby-tactical-board.test.js test/rugby-reference-preview.test.js test/quins-threejs-existing-drills.test.js
       - name: Test original playbook in desktop and mobile browser sizes
         run: |
-          npm install --no-save --package-lock=false playwright@1.62.1
+          npm install --no-save --package-lock=false playwright@1.62.1 three@0.160.1
           npx playwright install --with-deps chromium
           node scripts/check-rugby-playbook-browser.js
       - name: Run assessment-to-program integration tests

@@ -5,7 +5,7 @@ test('all original combinations support their advertised unit sizes and defensiv
  assert.equal(book.plays.length,8);assert.equal(new Set(book.plays.map(p=>p.id)).size,8);
  for(const p of book.plays)for(const format of p.formats)for(const d of book.defenses)for(const target of ['carry',...p.players.slice(1).map((_,i)=>String(i+1))]){
   const s=book.scenario(p.id,format,d.id,target);
-  assert.equal(s.frames.length,5);assert.equal(s.result.counts.attack,Number(format[0]));assert.equal(s.result.counts.defense,Number(format[2]));
+  assert.ok(s.frames.length>5);assert.equal(s.frames.at(-1).terminal,true);assert.ok(s.frames.at(-1).attack[s.frames.at(-1).owner].x>s.frames[4].attack[s.frames[4].owner].x);assert.equal(s.result.counts.attack,Number(format[0]));assert.equal(s.result.counts.defense,Number(format[2]));
   for(const f of s.frames){assert.equal(f.attack.length,p.players.length);assert.equal(f.defense.length,Number(format[2]));assert.ok(f.owner>=0&&f.owner<f.attack.length);for(const a of [...f.attack,...f.defense,f.ball])assert.ok(Number.isFinite(a.x)&&Number.isFinite(a.y)&&a.y>=0&&a.y<=26);}
   assert.match(p.evidence,/validation pending/);assert.ok(p.cue&&p.why&&p.adjust&&p.roles.length===p.players.length);
  }
@@ -45,5 +45,8 @@ test('every illustrated exchange is backward at release, including both wrap pas
  for(const p of book.plays)for(const receiver of ['carry',...p.players.slice(1).map((_,i)=>String(i+1))]){
   const s=book.scenario(p.id,p.formats[0],'hold',receiver);for(let i=1;i<s.frames.length;i++)if(s.frames[i-1].owner!==s.frames[i].owner)assert.ok(s.frames[i].ball.x<=s.frames[i-1].ball.x,p.id+' forward exchange at '+i);
  }
- const s=book.scenario('m06','3v3','hold','1');assert.deepEqual(s.frames.map(f=>f.owner),[0,0,1,1,0]);
+ const s=book.scenario('m06','3v3','hold','1');assert.deepEqual(s.frames.slice(0,5).map(f=>f.owner),[0,0,1,1,0]);
 });
+
+test('continuous sampling moves actors between stages and exposes flight ownership',()=>{const s=book.scenario('m03','3v2','drift');const a=book.sample(s.frames,.25),b=book.sample(s.frames,.75);assert.ok(b.attack[0].x>a.attack[0].x);assert.equal(book.sample(s.frames,2.5).owner,null);assert.equal(book.sample(s.frames,3).owner,1);assert.deepEqual(book.sample(s.frames,999),s.frames.at(-1));});
+test('each Four Ps lesson has an objective, worked example, practice and explanation',()=>{for(const p of book.philosophy)for(const k of ['objective','example','practice','question','answer'])assert.ok(p[k],p.name+' '+k);});
