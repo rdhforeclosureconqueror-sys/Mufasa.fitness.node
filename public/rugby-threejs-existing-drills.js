@@ -109,8 +109,8 @@ function init(cfg){
   panel.appendChild(launch);
  }
  mk('▶ Watch / Replay',()=>{const target=playbackButton();if(target&&!target.disabled)countdownPlay(target);else{panel.style.display='block';refreshPanel();}});
- if(cfg.stepSelector)mk('Next stage',()=>svg.closest(cfg.controlRoot)?.querySelector(cfg.stepSelector)?.click());
- if(cfg.pauseSelector)mk('Pause / Resume',()=>svg.closest(cfg.controlRoot)?.querySelector(cfg.pauseSelector)?.click());
+ if(cfg.stepSelector)mk('Next stage',()=>{if(pending){clearTimeout(pending);pending=null;count.style.display='none';}svg.closest(cfg.controlRoot)?.querySelector(cfg.stepSelector)?.click();});
+ if(cfg.pauseSelector)mk('Pause / Resume',()=>{if(pending){clearTimeout(pending);pending=null;count.style.display='none';}svg.closest(cfg.controlRoot)?.querySelector(cfg.pauseSelector)?.click();});
  mk('☑ Review score',()=>startReveal());
  mk('Change scenario',()=>{prepareScenario();panel.style.display='block';refreshPanel();});
  document.addEventListener('keydown',e=>{if(expanded&&e.key==='Escape')close();});

@@ -47,11 +47,11 @@ document.getElementById('week').addEventListener('change',render);render();
 (function(){'use strict';
 const host=document.getElementById('quins-structure-lesson');if(!host)return;
 function wrap(node,title,key){
- if(!node||node.closest('details[data-rugby-card]'))return;
+ if(!node||node.closest('details[data-rugby-card]')?.dataset.rugbyCard===key)return;
  const card=document.createElement('details');card.className='quins-lesson-card';card.dataset.rugbyCard=key;
  const summary=document.createElement('summary');summary.textContent=title;
  const body=document.createElement('div');body.className='quins-lesson-body';
- node.before(card);card.append(summary,body);body.appendChild(node);
+ const enclosing=node.closest('details[data-rugby-card]');const anchor=key==='3v2'?(host.querySelector('[data-rugby-card="2v2"]')||enclosing):null;if(anchor)anchor.after(card);else node.before(card);card.append(summary,body);body.appendChild(node);
 }
 function organize(){
  const two=host.querySelector('.quins-simulator');if(two){wrap(two,'2v1 · Beat one defender','2v1');const card=two.closest('details[data-rugby-card]');if(card&&!card.dataset.modeBound){card.dataset.modeBound='true';card.addEventListener('toggle',()=>{if(card.open){const b=two.querySelector('[data-format="2v1"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();}});}}

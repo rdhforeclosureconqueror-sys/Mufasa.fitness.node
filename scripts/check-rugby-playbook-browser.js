@@ -26,6 +26,11 @@ async function run(){
    assert.ok((await board.locator('[data-finish]').textContent()).length>10);
    await board.locator('[data-reset]').click();assert.equal(await board.getAttribute('data-progress'),'0.000');
   }
+  if(viewport.width===1280){
+   await page.emulateMedia({reducedMotion:'no-preference'});await board.locator('[data-play]').selectOption('m03');await board.locator('[data-watch]').click();
+   await page.waitForFunction(()=>{const p=Number(document.querySelector('.milele-board').dataset.progress);return p>.2&&p<.9;});const moving=await board.locator('[data-attack] g').first().getAttribute('transform');await page.waitForTimeout(160);assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),moving);
+   await board.locator('[data-pause]').click();await board.locator('[data-pause]').click();await page.waitForFunction(()=>document.querySelector('.milele-board').dataset.playback==='complete');await page.emulateMedia({reducedMotion:'reduce'});
+  }
   await board.locator('[data-play]').selectOption('m03');await board.locator('[data-format]').selectOption('3v4');assert.equal(await board.locator('[data-defense-pieces] g').count(),4);
   const before=await board.locator('[data-attack] g').first().getAttribute('transform');await board.locator('[data-mirror]').check();assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),before);
   await board.locator('[data-watch]').click();await page.waitForFunction(()=>Number(document.querySelector('.milele-board').dataset.progress)>1);await board.locator('[data-pause]').click();const paused=await board.getAttribute('data-progress');await page.waitForTimeout(400);assert.equal(await board.getAttribute('data-progress'),paused);
