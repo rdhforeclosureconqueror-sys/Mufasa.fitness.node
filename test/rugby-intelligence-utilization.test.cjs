@@ -23,3 +23,17 @@ test('baseline audit cannot activate runtime rules', () => {
   assert.equal(new Set(ledger.packages.map(p=>p.key)).size,4);
   for(const p of ledger.packages) assert.equal(p.runtime,'unverified');
 });
+
+test('ACR policy mentions match the actual policy documents', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const manifest = require('../data/rugby/master-intelligence-v1/recovery-manifest.json');
+  const policies = Object.values(manifest).filter(v => v?.source_rule_count).map(v => v.path || v.paths[0]);
+  assert.equal(policies.length, 11);
+  const mentions = policies.map(p => [p, new Set(fs.readFileSync(path.resolve(__dirname, '..', p), 'utf8').match(/\bACR-\d{3}\b/g) || [])]);
+  for (const row of ledger.rows) {
+    const expected = mentions.filter(([,ids]) => ids.has(row.id)).map(([p]) => p);
+    assert.deepEqual(row.policyMentions, expected, row.id);
+    if (row.id.startsWith('ACR-')) assert.ok(expected.length, row.id);
+  }
+});
