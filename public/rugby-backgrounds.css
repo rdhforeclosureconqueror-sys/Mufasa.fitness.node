@@ -9,3 +9,5 @@ body.rugby-background-enabled[data-rugby-glass="assessment"] main>section,body.r
 body.rugby-background-enabled .quins-academy-head{background:linear-gradient(140deg,rgba(29,67,50,.65),rgba(20,39,31,.62))}
 body.rugby-background-enabled .quins-module-content .card{background:transparent;border:0;box-shadow:none}
 @media print{.rugby-background-layer{display:none!important}}
+
+@media(prefers-reduced-motion:no-preference){body.rugby-cinematic .rugby-background-layer{inset:0 -6%;transition:opacity 1.5s ease}body.rugby-cinematic .rugby-background-visible{animation:rugby-pan 8.5s linear both}body.rugby-cinematic .rugby-background-visible.rugby-pan-reverse{animation-direction:reverse}@keyframes rugby-pan{from{transform:translateX(-5%)}to{transform:translateX(5%)}}}
