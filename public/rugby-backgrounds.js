@@ -1,6 +1,8 @@
 (()=>{"use strict";
 const key="milele.rugby.background.last", reduced=matchMedia("(prefers-reduced-motion: reduce)");
 async function start(){
+ const route=location.pathname; if(route==="/rugby-policy-dashboard.html")return;
+ document.body.dataset.rugbyGlass=/rugby-assessments\.html|rugby-assessment-guides\//.test(route)?"assessment":/rugby-development-review\.html/.test(route)?"development":"standard";
  const response=await fetch("/assets/rugby/backgrounds/manifest.json",{cache:"no-cache"});if(!response.ok)return;
  const images=[...new Set((await response.json()).images)].filter(x=>typeof x==="string"&&x.startsWith("/assets/rugby/backgrounds/"));
  if(!images.length)return;
