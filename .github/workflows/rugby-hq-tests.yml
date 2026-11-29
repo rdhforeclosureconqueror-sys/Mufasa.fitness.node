@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'public/rugby-backgrounds.*'
+      - 'scripts/rugby-background-build.js'
       - 'public/rugby-player.html'
       - 'public/rugby.html'
       - 'public/game/rugby-hq/**'
@@ -25,6 +27,8 @@ on:
       - '.github/workflows/rugby-hq-tests.yml'
   pull_request:
     paths:
+      - 'public/rugby-backgrounds.*'
+      - 'scripts/rugby-background-build.js'
       - 'public/rugby-player.html'
       - 'public/rugby.html'
       - 'public/game/rugby-hq/**'
@@ -55,6 +59,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Run rugby background contract tests
+        run: node --test test/rugby-background-build.test.js
       - name: Run rugby contract tests
         run: node --test test/rugby-godot-web.test.js test/rugby-attack-intelligence.test.js test/rugby-acceptance-contract.test.js test/rugby-assessment-validation.test.js test/rugby-checkin-validation.test.js test/rugby-inseason-plan.test.js test/rugby-profile-validation.test.js
       - name: Run original playbook and route tests
