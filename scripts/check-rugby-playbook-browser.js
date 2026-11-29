@@ -56,9 +56,34 @@ async function run(){
   await expanded.getByRole('button',{name:'Change scenario',exact:true}).click();await expanded.getByRole('button',{name:/Draw defenders outside/}).click();await expanded.getByRole('button',{name:/Keep & run/i}).first().click();
   await expanded.getByRole('button',{name:/EXECUTE SCENARIO/}).click();await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);assert.match(await drill.locator('#q32-status').textContent(),/SPACE|CONTACT/);
   const b=await expanded.locator('canvas').boundingBox();assert.ok(b&&b.width>100&&b.height>100);await expanded.getByRole('button',{name:'✕ Close',exact:true}).click();
+  // Quiz uses real authenticated-page initialization and real playbook replay handlers.
+  await page.locator('[data-rugby-iq-entry]').click();const iq=page.locator('.milele-iq');
+  assert.equal(await iq.locator('[data-iq-submit]').isDisabled(),true);
+  assert.equal(await iq.locator('[data-iq-feedback]').textContent(),'');
+  for(let i=0;i<6;i++){
+   const id=await iq.getAttribute('data-question');const choice=await page.evaluate(id=>window.MileleRugbyIQ.getQuestion(id).options.find(o=>!o.accepted).id,id);
+   await iq.locator(`input[value="${choice}"]`).check();await iq.locator('[data-iq-submit]').click();assert.match(await iq.locator('[data-iq-feedback]').textContent(),/Reconsider this call/);
+   assert.equal(await iq.locator('input:enabled').count(),0);
+   if(i===0){
+    const expected=await page.evaluate(({id,choice})=>{const q=window.MileleRugbyIQ.getQuestion(id),o=q.options.find(o=>o.id===choice);return {play:o.play,format:q.format,defense:q.defense,receiver:o.receiver};},{id,choice});
+    await iq.locator('[data-iq-replay]').click();await page.waitForFunction(()=>document.querySelector('.milele-board').dataset.playback==='complete');
+    for(const [key,value]of Object.entries(expected))assert.equal(await board.locator(`[data-${key}]`).inputValue(),value);
+    await iq.locator('[data-iq-recommended]').click();await page.waitForFunction(()=>document.querySelector('.milele-board').dataset.playback==='complete');
+   }
+   await iq.locator('[data-iq-next]').click();
+  }
+  assert.match(await iq.locator('[data-iq-score]').textContent(),/0 \/ 6/);assert.equal(await iq.locator('[data-iq-results] li').count(),6);
+  await iq.locator('[data-iq-restart]').click();
+  for(let i=0;i<6;i++){
+   const id=await iq.getAttribute('data-question'),choice=await page.evaluate(id=>window.MileleRugbyIQ.getQuestion(id).options.filter(o=>o.accepted).at(-1).id,id);
+   await iq.locator(`input[value="${choice}"]`).check();await iq.locator('[data-iq-submit]').click();assert.match(await iq.locator('[data-iq-feedback]').textContent(),/Supported call/);await iq.locator('[data-iq-next]').click();
+  }
+  assert.match(await iq.locator('[data-iq-score]').textContent(),/6 \/ 6/);
+  // Invalid quiz events must not alter the current simulation or start a new run.
+  const previous=await board.locator('[data-play]').inputValue();await page.evaluate(()=>document.getElementById('quins-tactical-board').dispatchEvent(new CustomEvent('milele:scenario',{detail:{play:'missing',format:'5v5',watch:true}})));assert.equal(await board.locator('[data-play]').inputValue(),previous);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   for(const button of await board.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
-  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons'});await page.close();
+  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons, six-question quiz scoring/lock/restart, chosen and supported replay handoffs'});await page.close();
  }}finally{await browser?.close();await new Promise(r=>server.close(r));}
  console.log(JSON.stringify({technicalUiOnly:true,realThreeJs:true,results},null,2));return results;
 }

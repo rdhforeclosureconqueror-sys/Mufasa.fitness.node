@@ -1132,6 +1132,20 @@
       "createdAt": "2026-11-29T01:22:06.041Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "milele-rugby-iq-test",
+      "board": "launch",
+      "canonical": false,
+      "title": "Simulation-based Rugby IQ Test",
+      "category": "RUGBY",
+      "description": "Read a defensive picture, call an original play and review the simulation with coaching feedback.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-29T02:07:51.665Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
