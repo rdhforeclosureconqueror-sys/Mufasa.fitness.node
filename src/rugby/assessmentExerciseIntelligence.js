@@ -29,7 +29,7 @@ function buildAssessmentExerciseIntelligence(priority,evidence,readiness,menu){
   const e=getExercise(option.exerciseId);
   const canonical=!!e&&e.exerciseId===option.exerciseId&&!e.deprecation.deprecated&&menu?.canonicalExerciseExamples.includes(e.exerciseId)&&e.contentVersion===option.contentVersion&&e.schemaVersion===option.schemaVersion;
   return {exerciseId:option.exerciseId,displayName:e?.displayName||option.displayName,
-   decision:canonical?decision:'HOLD',reason:canonical?reason:'catalog_or_menu_review_required',
+   decision:decision==='REFER'?'REFER':canonical?decision:'HOLD',reason:decision==='REFER'?reason:canonical?reason:'catalog_or_menu_review_required',catalogReviewRequired:!canonical,
    canonical:canonical?{exerciseId:e.exerciseId,schemaVersion:e.schemaVersion,contentVersion:e.contentVersion,classification:e.classification,requirements:e.requirements,contraindications:e.contraindications,coaching:e.coaching,relationships:e.relationships}:null,
    referenceUrl:canonical?'/anatomy-engine/exercise-preview.html?exercise='+encodeURIComponent(e.exerciseId):null,
    trainingAuthorized:false,automaticDose:false};

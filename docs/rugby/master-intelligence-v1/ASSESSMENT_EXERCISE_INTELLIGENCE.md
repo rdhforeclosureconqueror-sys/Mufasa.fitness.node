@@ -12,11 +12,11 @@ Retests preserve original protocol snapshots, units, setup, context, trial and c
 
 ## Validation and acceptance
 
-50 focused tests cover domain mapping, invalid provenance, mixed/unrelated/superseded evidence, catalog version drift, pain/referral precedence, HOLD, authorization, immutable save/readback, canonical links and UI rendering. CI runs this suite in Rugby HQ acceptance. No browser, production or physical-device acceptance is claimed.
+52 focused tests cover domain mapping, invalid provenance, mixed/unrelated/superseded evidence, catalog version drift, pain/referral precedence, HOLD, authorization, immutable save/readback, canonical links and UI rendering. CI runs this suite in Rugby HQ acceptance. No browser, production or physical-device acceptance is claimed.
 
-Dependency: PR #1506 is merged at d9d65a8d1c4eec505cf6157d5f8ee91da554cc08; its owner functional acceptance is still unverified. Keep this PR draft until that acceptance is recorded. Its missing repository readiness registration is repaired through the canonical CLI and committed stores; CI now verifies persistence rather than manufacturing a transient card.
+Dependency: PR #1506 is merged at d9d65a8d1c4eec505cf6157d5f8ee91da554cc08; its owner functional acceptance is still unverified. Owner clarified that code review and automated checks precede merge; visual/device acceptance follows production deployment. Its missing repository readiness registration is repaired through the canonical CLI and committed stores; CI now verifies persistence rather than manufacturing a transient card.
 
-Owner checks for #1506 before dependent merge:
+Owner checks for #1506 after production deployment:
 
 - Sign in as owner, open Rugby HQ > Admin > Athlete Review and select an athlete.
 - Confirm assessment evidence and position competency questions load for that athlete.

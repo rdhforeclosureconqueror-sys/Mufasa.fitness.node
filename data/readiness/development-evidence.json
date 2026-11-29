@@ -7851,6 +7851,26 @@
       "prNumber": 1510,
       "commitSha": "a2454066c00fc704c9e33f4cb5a1568d8dc90886",
       "timestamp": "2026-11-29T09:41:47.922Z"
+    },
+    {
+      "operationId": "1218bba5-0848-4149-baf2-2a73dbe7b855",
+      "board": "launch",
+      "cardId": "launch-development-assessment-exercise-intelligence",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/anatomy-engine/exercise-selector.mjs",
+        "public/anatomy-engine/exercise-preview.html",
+        "src/rugby/assessmentExerciseIntelligence.js",
+        "public/rugby-development-review.js",
+        "test/rugby-assessment-exercise-intelligence.test.js",
+        "docs/rugby/master-intelligence-v1/ASSESSMENT_EXERCISE_INTELLIGENCE.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Owner clarified code review and checks then merge/deploy then visual/device acceptance; supersedes earlier pre-merge acceptance notes. Fixed both automated review findings: exact-ID exercise selection across substring collisions, REFER precedence even for outdated catalog references with separate catalog-review flag. Added regression cases; 52 focused tests pass. Human acceptance remains unverified.",
+      "prNumber": 1510,
+      "commitSha": null,
+      "timestamp": "2026-11-29T09:54:30.985Z"
     }
   ]
 }
