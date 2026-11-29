@@ -14,4 +14,4 @@ function createRestorationEvidenceBinding({reviewGate,pool}){
  }
  return Object.freeze({prepare});
 }
-module.exports={createRestorationEvidenceBinding};
+module.exports={createRestorationEvidenceBinding,digest};
