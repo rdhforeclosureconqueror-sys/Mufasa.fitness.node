@@ -22,7 +22,11 @@ test('isolated PostgreSQL serializes competing assignment writes',{skip:!process
   const historyId=String(history.rows[0].history_id);
   await assert.rejects(a.restorePrevious('athlete-b',{assignmentId:'x',version:2},historyId,'test'),/Historical assignment not found/);
   await assert.rejects(a.restorePrevious('athlete-a',{assignmentId:'x',version:1},historyId,'test'),/Assignment changed/);
-  const restored=await a.restorePrevious('athlete-a',{assignmentId:'x',version:2},historyId,'test restore');
+  const {digest}=require('../src/rugby/restorationEvidenceBinding');
+  const evidence={historyId,currentFingerprint:digest(await a.read('athlete-a')),historicalFingerprint:digest(first)};
+  await assert.rejects(a.restorePrevious('athlete-a',{assignmentId:'x',version:2},historyId,'test restore',{...evidence,currentFingerprint:'0'.repeat(64)}),/Restoration evidence changed/);
+  assert.deepEqual(await a.read('athlete-a'),outcomes.find(x=>x.status==='fulfilled').value);
+  const restored=await a.restorePrevious('athlete-a',{assignmentId:'x',version:2},historyId,'test restore',evidence);
   assert.notEqual(restored.assignmentId,'x');assert.equal(restored.version,1);assert.deepEqual(await b.read('athlete-a'),restored);
   const archived=await pool.query('SELECT assignment FROM rugby_intelligence.program_assignment_history WHERE user_id=$1 ORDER BY history_id',['athlete-a']);assert.deepEqual(archived.rows.map(r=>r.assignment),[first,outcomes.find(x=>x.status==='fulfilled').value]);
   await assert.rejects(pool.query('DELETE FROM rugby_intelligence.program_assignment_history'),e=>e.code==='42501');
