@@ -1146,6 +1146,34 @@
       "createdAt": "2026-11-29T02:07:51.665Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-assessment-exercise-intelligence",
+      "board": "launch",
+      "canonical": false,
+      "title": "Assessment-to-exercise intelligence",
+      "category": "RUGBY HQ",
+      "description": "Connect domain-matched current assessment evidence, existing eligibility evaluator, canonical exercise references and comparable retest trace. Dependent merge awaits PR 1506 owner acceptance.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-29T09:36:53.232Z",
+      "source": "readiness:update",
+      "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-assessment-competency",
+      "board": "launch",
+      "canonical": false,
+      "title": "Assessment-to-competency intelligence",
+      "category": "RUGBY HQ",
+      "description": "Persist missing PR 1506 readiness registration; descriptive evidence triage implemented, production owner acceptance pending.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-29T09:36:53.558Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

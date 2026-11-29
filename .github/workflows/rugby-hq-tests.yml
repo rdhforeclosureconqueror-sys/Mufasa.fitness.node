@@ -70,3 +70,5 @@ jobs:
         run: node --test test/program-engine.test.js test/program-generation.test.js test/program-ai-coach-context.test.js test/exercise-intelligence.test.js
       - name: Smoke test live Rugby HQ assets
         run: node --test test/rugby-live-public-smoke.test.js
+      - name: Verify assessment-to-exercise trace and eligibility restrictions
+        run: node --test test/rugby-assessment-exercise-intelligence.test.js test/rugby-development-priorities.test.js test/rugby-development-ui.test.js test/rugby-position-evidence-context.test.js test/rugby-competency-summary.test.cjs docs/rugby/master-intelligence-v1/prototypes/exercise-eligibility.test.cjs
