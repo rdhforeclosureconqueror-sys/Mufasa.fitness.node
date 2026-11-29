@@ -1,1 +1,2 @@
 body.rugby-background-enabled{isolation:isolate;background-color:#101a16!important;background-image:none!important}.rugby-background-layer{position:fixed;inset:0;z-index:-1;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity 2s ease}.rugby-background-visible{opacity:1}@media(prefers-reduced-motion:reduce){.rugby-background-layer{transition:none}}
+body.rugby-background-enabled .hero{background:linear-gradient(125deg,rgba(30,66,52,.75),rgba(16,27,23,.78))}body.rugby-background-enabled .card{background-color:rgba(27,43,35,.88)}
