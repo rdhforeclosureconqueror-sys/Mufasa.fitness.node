@@ -25,8 +25,8 @@ jobs:
             npm run readiness:update -- --board launch --card "$CARD" --action create --title 'Assessment-to-competency intelligence' --category 'RUGBY HQ' --description 'Connect independently reviewed evidence to descriptive competency priorities; no automatic scoring or progression' --started true --current true --humanRequired true
           fi
           npm run readiness:validate
-      - name: Verify utilization coverage
-        run: node --test test/rugby-intelligence-utilization.test.cjs
+      - name: Verify competency evidence triage
+        run: node --test test/rugby-competency-summary.test.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard-registration
