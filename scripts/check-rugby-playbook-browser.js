@@ -9,17 +9,17 @@ async function run(){
   await page.route('**/auth-navigation.js',route=>route.fulfill({contentType:'application/javascript',body:'window.AuthNavigation={requireUser:async()=>({ok:true,user:{name:"Local UI test"}})};'}));
   await page.route('**/rugby-records.js',route=>route.fulfill({body:''}));await page.route('**/rugby-checkin.js',route=>route.fulfill({body:''}));await page.route('**/rugby-diagnostics.js',route=>route.fulfill({body:''}));
   await page.route('**/rugby-threejs-existing-drills.js',route=>route.fulfill({body:''}));
-  await page.goto('http://127.0.0.1:'+server.address().port+'/rugby-player.html');await page.locator('#quins-module-mf>summary').click();await page.locator('[data-play]').waitFor({state:'visible'});
-  assert.equal(await page.locator('[data-play] option').count(),8);
+  await page.goto('http://127.0.0.1:'+server.address().port+'/rugby-player.html');await page.locator('#quins-module-mf>summary').click();await page.locator('.milele-board [data-play]').waitFor({state:'visible'});
+  assert.equal(await page.locator('.milele-board [data-play] option').count(),8);
   for(const id of ['m01','m02','m03','m04','m05','m06','m07','m08']){
-   await page.selectOption('[data-play]',id);await page.selectOption('[data-defense]','rush');await page.locator('[data-next]').click();await page.locator('[data-next]').click();await page.locator('[data-next]').click();
-   await page.waitForFunction(()=>document.querySelector('[data-stage]').textContent.startsWith('4 /'));
-   await page.locator('[data-reset]').click();assert.match(await page.locator('[data-stage]').textContent(),/^1 \/ 5/);
+   await page.selectOption('.milele-board [data-play]',id);await page.selectOption('.milele-board [data-defense]','rush');await page.locator('.milele-board [data-next]').click();await page.locator('.milele-board [data-next]').click();await page.locator('.milele-board [data-next]').click();
+   await page.waitForFunction(()=>document.querySelector('.milele-board [data-stage]').textContent.startsWith('4 /'));
+   await page.locator('.milele-board [data-reset]').click();assert.match(await page.locator('.milele-board [data-stage]').textContent(),/^1 \/ 5/);
   }
-  await page.selectOption('[data-play]','m03');await page.selectOption('[data-format]','3v4');assert.equal(await page.locator('[data-defense-pieces] circle').count(),4);
-  const before=await page.locator('[data-attack] circle').first().getAttribute('cy');await page.locator('[data-mirror]').check();assert.notEqual(await page.locator('[data-attack] circle').first().getAttribute('cy'),before);
-  await page.locator('[data-watch]').click();await page.waitForFunction(()=>document.querySelector('[data-stage]').textContent.startsWith('2 /'));await page.locator('[data-pause]').click();const paused=await page.locator('[data-stage]').textContent();await page.waitForTimeout(1150);assert.equal(await page.locator('[data-stage]').textContent(),paused);
-  await page.locator('[data-reset]').click();await page.locator('[data-watch]').click();await page.selectOption('[data-play]','m08');await page.waitForTimeout(1150);assert.match(await page.locator('[data-stage]').textContent(),/^1 \/ 5/);
+  await page.selectOption('.milele-board [data-play]','m03');await page.selectOption('.milele-board [data-format]','3v4');assert.equal(await page.locator('.milele-board [data-defense-pieces] circle').count(),4);
+  const before=await page.locator('.milele-board [data-attack] circle').first().getAttribute('cy');await page.locator('.milele-board [data-mirror]').check();assert.notEqual(await page.locator('.milele-board [data-attack] circle').first().getAttribute('cy'),before);
+  await page.locator('.milele-board [data-watch]').click();await page.waitForFunction(()=>document.querySelector('.milele-board [data-stage]').textContent.startsWith('2 /'));await page.locator('.milele-board [data-pause]').click();const paused=await page.locator('.milele-board [data-stage]').textContent();await page.waitForTimeout(1150);assert.equal(await page.locator('.milele-board [data-stage]').textContent(),paused);
+  await page.locator('.milele-board [data-reset]').click();await page.locator('.milele-board [data-watch]').click();await page.selectOption('.milele-board [data-play]','m08');await page.waitForTimeout(1150);assert.match(await page.locator('.milele-board [data-stage]').textContent(),/^1 \/ 5/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   for(const button of await page.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
   assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight plays, 3v4 counts, mirror, ball reception, reset, pause, cancellation, width and touch targets'});await page.close();
