@@ -7607,6 +7607,36 @@
       "prNumber": 1495,
       "commitSha": "ae6af62f031fc98e6a7f6b14700842f74110523a",
       "timestamp": "2026-11-29T00:50:07.952Z"
+    },
+    {
+      "operationId": "d0675782-97cf-4831-840e-8a0ea6986ffa",
+      "board": "launch",
+      "cardId": "milele-original-playbook",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Production follow-up: static host retained deleted legacy module; overwrite its URL with an inert generated retirement stub.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T00:57:21.823Z"
+    },
+    {
+      "operationId": "b27c2162-86f8-4b44-ac60-c7ed4ab4094c",
+      "board": "launch",
+      "cardId": "milele-original-playbook",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/build-frontend.js",
+        "test/frontend-production-build.test.js",
+        "docs/rugby/attack-intelligence/ORIGINAL-PLAYBOOK-RELEASE.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Production cleanup fix: the static host retained deleted legacy JS bytes even after a cache-cleared redeploy. Static build now overwrites the legacy URL with a 70-byte inert retirement script containing no UI, tactical data, requests or redirects. Production-build and readiness tests PASS (20 checks). Generated stub bytes are exact; original public tactical client remains absent. Backend endpoints already return 410. Corrective PR/deployment and final byte verification pending; owner acceptance remains open.",
+      "prNumber": 1495,
+      "commitSha": null,
+      "timestamp": "2026-11-29T00:58:07.198Z"
     }
   ]
 }
