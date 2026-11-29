@@ -42,6 +42,7 @@ for(const asset of PAC_PROTECTED_ASSETS){
  fs.rmSync(destination,{force:true});
  if(fs.existsSync(destination))throw new Error("Protected Pan-African asset leaked into static build: "+asset);
 }
+require("./rugby-background-build")(output);
 const commit=repositoryCommit();
 const build=process.env.FRONTEND_BUILD_VERSION||commit||"local-unversioned";
 const generatedAt=new Date().toISOString();
