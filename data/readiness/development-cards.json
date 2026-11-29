@@ -1118,6 +1118,20 @@
       "createdAt": "2026-11-29T00:34:10.392Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "milele-academy-playback",
+      "board": "launch",
+      "canonical": false,
+      "title": "Crisp academy diagrams and complete Three.js playback",
+      "category": "RUGBY",
+      "description": "Fix expanded 3v2 launch/replay, animate original playbook through completion, add expandable Three.js diagrams, remove unused 2v3 card, and develop Four Ps lessons.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-29T01:22:06.041Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

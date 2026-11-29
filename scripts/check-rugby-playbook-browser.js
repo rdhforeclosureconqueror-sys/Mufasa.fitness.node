@@ -1,29 +1,57 @@
 'use strict';
-// Local technical UI harness only. No production session or acceptance is fabricated.
-const {chromium}=require('playwright'),express=require('express'),assert=require('node:assert/strict'),path=require('node:path');
+// Technical UI only: local auth fixture, real Three.js/WebGL and actual drill handlers.
+const {chromium}=require('playwright'),express=require('express'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 async function run(){
  const app=express();app.use(express.static(path.resolve(__dirname,'../public')));const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ const three=fs.readFileSync(path.join(path.dirname(require.resolve('three')),'three.module.js'),'utf8');
  let browser;const results=[];
- try{browser=await chromium.launch({headless:true,executablePath:process.env.RUGBY_BROWSER||undefined,args:['--no-sandbox']});for(const viewport of [{width:1280,height:900},{width:390,height:844},{width:844,height:390}]){
-  const page=await browser.newPage({viewport,reducedMotion:'reduce'}),errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ try{browser=await chromium.launch({headless:true,executablePath:process.env.RUGBY_BROWSER||undefined,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage']});
+ for(const viewport of [{width:1280,height:900},{width:390,height:844},{width:844,height:390}]){
+  const page=await browser.newPage({viewport,reducedMotion:'reduce'}),errors=[];page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(String(e)));
   await page.route('**/auth-navigation.js',route=>route.fulfill({contentType:'application/javascript',body:'window.AuthNavigation={requireUser:async()=>({ok:true,user:{name:"Local UI test"}})};'}));
-  await page.route('**/rugby-records.js',route=>route.fulfill({body:''}));await page.route('**/rugby-checkin.js',route=>route.fulfill({body:''}));await page.route('**/rugby-diagnostics.js',route=>route.fulfill({body:''}));
-  await page.route('**/rugby-threejs-existing-drills.js',route=>route.fulfill({body:''}));
-  await page.goto('http://127.0.0.1:'+server.address().port+'/rugby-player.html');await page.locator('#quins-module-mf>summary').click();await page.locator('.milele-board [data-play]').waitFor({state:'visible'});
-  assert.equal(await page.locator('.milele-board [data-play] option').count(),8);
+  for(const script of ['rugby-records','rugby-checkin','rugby-diagnostics'])await page.route('**/'+script+'.js',route=>route.fulfill({body:''}));
+  // Supply the installed Three.js module instead of depending on external CDN availability.
+  await page.route('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js',route=>route.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:three}));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/rugby-player.html');
+  await page.locator('#quins-module-mf>summary').click();const board=page.locator('.milele-board');await board.locator('[data-play]').waitFor({state:'visible'});
+  assert.equal(await board.locator('[data-play] option').count(),8);
+  assert.equal(await page.locator('[data-rugby-card="2v3"]').count(),0);
+  assert.equal(await page.locator('.milele-lesson').count(),4);
+  await page.waitForFunction(()=>document.querySelector('.milele-board canvas')&&Number(document.querySelector('.milele-board [data-render-frames]')?.dataset.renderFrames)>0);
   for(const id of ['m01','m02','m03','m04','m05','m06','m07','m08']){
-   await page.selectOption('.milele-board [data-play]',id);await page.selectOption('.milele-board [data-defense]','rush');await page.locator('.milele-board [data-next]').click();await page.locator('.milele-board [data-next]').click();await page.locator('.milele-board [data-next]').click();
-   await page.waitForFunction(()=>document.querySelector('.milele-board [data-stage]').textContent.startsWith('4 /'));
-   await page.locator('.milele-board [data-reset]').click();assert.match(await page.locator('.milele-board [data-stage]').textContent(),/^1 \/ 5/);
+   await board.locator('[data-play]').selectOption(id);await board.locator('[data-defense]').selectOption('rush');
+   const before=await board.locator('[data-attack] g').first().getAttribute('transform');await board.locator('[data-watch]').click();
+   await page.waitForFunction(()=>document.querySelector('.milele-board').dataset.playback==='complete');
+   assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),before);
+   assert.ok((await board.locator('[data-finish]').textContent()).length>10);
+   await board.locator('[data-reset]').click();assert.equal(await board.getAttribute('data-progress'),'0.000');
   }
-  await page.selectOption('.milele-board [data-play]','m03');await page.selectOption('.milele-board [data-format]','3v4');assert.equal(await page.locator('.milele-board [data-defense-pieces] circle').count(),4);
-  const before=await page.locator('.milele-board [data-attack] circle').first().getAttribute('cy');await page.locator('.milele-board [data-mirror]').check();assert.notEqual(await page.locator('.milele-board [data-attack] circle').first().getAttribute('cy'),before);
-  await page.locator('.milele-board [data-watch]').click();await page.waitForFunction(()=>document.querySelector('.milele-board [data-stage]').textContent.startsWith('2 /'));await page.locator('.milele-board [data-pause]').click();const paused=await page.locator('.milele-board [data-stage]').textContent();await page.waitForTimeout(1150);assert.equal(await page.locator('.milele-board [data-stage]').textContent(),paused);
-  await page.locator('.milele-board [data-reset]').click();await page.locator('.milele-board [data-watch]').click();await page.selectOption('.milele-board [data-play]','m08');await page.waitForTimeout(1150);assert.match(await page.locator('.milele-board [data-stage]').textContent(),/^1 \/ 5/);
+  await board.locator('[data-play]').selectOption('m03');await board.locator('[data-format]').selectOption('3v4');assert.equal(await board.locator('[data-defense-pieces] g').count(),4);
+  const before=await board.locator('[data-attack] g').first().getAttribute('transform');await board.locator('[data-mirror]').check();assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),before);
+  await board.locator('[data-watch]').click();await page.waitForFunction(()=>Number(document.querySelector('.milele-board').dataset.progress)>1);await board.locator('[data-pause]').click();const paused=await board.getAttribute('data-progress');await page.waitForTimeout(400);assert.equal(await board.getAttribute('data-progress'),paused);
+  await board.locator('[data-pause]').click();await page.waitForFunction(()=>document.querySelector('.milele-board').dataset.playback==='complete');
+  await board.locator('[data-watch]').click();await board.locator('[data-play]').selectOption('m08');await page.waitForTimeout(400);assert.equal(await board.getAttribute('data-progress'),'0.000');
+  // Original playbook expanded: change the actual unit/format, then launch from the viewer.
+  await board.getByRole('button',{name:'Expand pitch'}).click();const original=page.getByRole('dialog',{name:'Milele original playbook expanded pitch'});
+  await original.getByRole('button',{name:'Change scenario',exact:true}).click();await original.locator('select[data-play]').selectOption('m03');await original.locator('select[data-format]').selectOption('3v4');
+  await original.getByRole('button',{name:/EXECUTE SCENARIO/}).click();await page.waitForFunction(()=>document.querySelector('.milele-board').dataset.playback==='complete');
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Milele original playbook expanded pitch"] [data-visible-players]')?.dataset.visiblePlayers==='7');
+  assert.ok(await original.locator('canvas').isVisible());await original.getByRole('button',{name:'✕ Close',exact:true}).click();
+  // Exercise the reported failing 3v2 flow with the real expanded viewer and source engine.
+  await page.locator('#quins-module-structure>summary').click();await page.locator('[data-rugby-card="3v2"]>summary').click();const drill=page.locator('.quins-3v2');
+  await drill.getByRole('button',{name:'Expand pitch'}).click();const expanded=page.getByRole('dialog',{name:'3v2 overlap drill expanded pitch'});
+  await expanded.getByRole('button',{name:'Change scenario',exact:true}).click();await expanded.getByRole('button',{name:/Pass to A2/}).click();
+  const initial=await drill.locator('#q32-a1').getAttribute('transform');await expanded.getByRole('button',{name:/EXECUTE SCENARIO/}).click();
+  await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);assert.notEqual(await drill.locator('#q32-a1').getAttribute('transform'),initial);assert.match(await drill.locator('#q32-status').textContent(),/SECOND PASS COMPLETE/);
+  await expanded.getByRole('button',{name:/Watch \/ Replay/}).click();await page.waitForFunction(()=>document.querySelector('#q32-play').disabled&&document.querySelector('#q32-replay').disabled);await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);
+  // Change scenario must restore setup, so the source accepts new choices after a replay.
+  await expanded.getByRole('button',{name:'Change scenario',exact:true}).click();await expanded.getByRole('button',{name:/Draw defenders outside/}).click();await expanded.getByRole('button',{name:/Keep & run/i}).first().click();
+  await expanded.getByRole('button',{name:/EXECUTE SCENARIO/}).click();await page.waitForFunction(()=>document.querySelector('#q32-replay').disabled===false);assert.match(await drill.locator('#q32-status').textContent(),/SPACE|CONTACT/);
+  const b=await expanded.locator('canvas').boundingBox();assert.ok(b&&b.width>100&&b.height>100);await expanded.getByRole('button',{name:'✕ Close',exact:true}).click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-  for(const button of await page.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
-  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight plays, 3v4 counts, mirror, ball reception, reset, pause, cancellation, width and touch targets'});await page.close();
+  for(const button of await board.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
+  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons'});await page.close();
  }}finally{await browser?.close();await new Promise(r=>server.close(r));}
- console.log(JSON.stringify({technicalUiOnly:true,results},null,2));return results;
+ console.log(JSON.stringify({technicalUiOnly:true,realThreeJs:true,results},null,2));return results;
 }
 if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1;});module.exports={run};

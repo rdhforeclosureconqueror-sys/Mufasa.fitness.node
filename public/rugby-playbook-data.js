@@ -8,10 +8,10 @@ const sources=[
  {title:'Decision making in competitive rugby · research (2021)',url:'https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2021.609127/full'}
 ];
 const philosophy=[
- {name:'Perceive',text:'Count defenders. Read their spacing, movement and cover before choosing a channel.'},
- {name:'Position',text:'Offer width and useful depth. Every runner must be an available threat or connected support.'},
- {name:'Provoke',text:'Threaten real space to ask a defender a question. Watch the response; a decoy cannot force commitment.'},
- {name:'Progress',text:'Use the opening when it exists. Otherwise carry with support, retain and build the next opportunity.'}
+ {name:'Perceive',text:'Count defenders. Read their spacing, movement and cover before choosing a channel.',objective:'Identify the opportunity before calling a move.',example:'In 3v2, count the two defenders and check whether either can cover both receivers.',practice:'Pause before release. Name the nearest defender, the outside defender and the available space.',question:'Does an extra attacker always mean a usable overlap?',answer:'No. Width, depth, cover and passing time decide whether the extra attacker is available.'},
+ {name:'Position',text:'Offer width and useful depth. Every runner must be an available threat or connected support.',objective:'Arrive where the carrier can legally and accurately deliver the ball.',example:'An unders runner begins behind the ball and changes angle toward an inside seam; the outer runner holds width.',practice:'Run the same combination with narrow then wider spacing. Compare the receiver’s time and support.',question:'What makes support useful?',answer:'It is visible, reachable, on a legal receiving line and connected to the next action.'},
+ {name:'Provoke',text:'Threaten real space to ask a defender a question. Watch the response; a decoy cannot force commitment.',objective:'Create a defensive decision while keeping more than one attacking option.',example:'A square carrier threatens a carry. If the defender narrows, an overs runner can threaten the outside shoulder.',practice:'Repeat against hold and drift. Describe the actual defender movement before choosing carry or pass.',question:'Must we complete the called move if the defender holds?',answer:'No. A call sets an intention; retain or adjust when the expected opening does not appear.'},
+ {name:'Progress',text:'Use the opening when it exists. Otherwise carry with support, retain and build the next opportunity.',objective:'Finish the decision and reconnect after the pass or carry.',example:'After release, the passer works into support while the receiver advances. If cover closes the lane, protect continuity.',practice:'Watch through reception and continuation. Check who carries, who supports and where the defense finishes.',question:'Is a completed pass proof of a successful attack?',answer:'No. Review usable space, support, pressure and possession. A supported next phase can be the useful outcome.'}
 ];
 const defenses=[
  {id:'drift',name:'Connected drift',cue:'Defenders advance and slide outward together.',counter:'Inside defenders stay connected and track runners coming back inside.'},
@@ -78,8 +78,27 @@ function scenario(id,format,defense,receiver='1',mirror=false){
  const assessment=pressure?'Pressure at release':clearance<3?'Receiver covered':'Space to investigate';
  const feedback=pressure?'The passing player is under pressure in this illustration. Reconsider a late exchange and keep support connected.':clearance<3?'The receiver remains within the illustrated defensive reach. A completed pass alone does not beat this defense.':'The receiver has separation in this illustration. Check closing speed and support before committing; this is not a predicted line break.';
  const result={assessment,feedback:feedback+(outnumbered?' You are outnumbered: a supported carry or next-phase opportunity can be useful.':''),clearance,pressure,counts:{attack:p.players.length,defense:n}};
+ // Continue beyond reception: advance with support until modeled contact or space.
+ let contact=false;
+ for(let tick=0;tick<12;tick++){
+  const previous=frames.at(-1),owner=previous.owner;
+  const attack=previous.attack.map((a,i)=>({...a,x:Math.min(29,a.x+(i===owner?1.25:.35))}));
+  const carrier=attack[owner];
+  const defending=previous.defense.map(d=>({...d,x:d.x-(d.x>carrier.x?.22:0),y:d.y+Math.max(-.45,Math.min(.45,carrier.y-d.y))}));
+  contact=defending.some(d=>Math.hypot(d.x-carrier.x,d.y-carrier.y)<2.1);
+  const terminal=contact||carrier.x>=27||tick===11;
+  frames.push({name:terminal?(contact?'Contact · reconnect for the next phase':'Sequence complete · review the space'):'Advance with support',attack,defense:defending,ball:{x:carrier.x,y:carrier.y},owner,terminal});
+  if(terminal)break;
+ }
+ result.outcome=contact?'Contact in this teaching model. Reconnect support and consider the next phase.':'Teaching sequence complete. The carrier advances with support; no automatic try is awarded.';
  if(mirror)for(const f of frames){for(const a of [...f.attack,...f.defense])a.y=26-a.y;f.ball.y=26-f.ball.y;}
  return {play:p,look,format,frames,result};
 }
-return {version:'milele-original-v1',sources,philosophy,defenses,plays,getPlay,scenario};
+function sample(frames,progress){
+ const value=Math.max(0,Math.min(frames.length-1,progress)),index=Math.floor(value),from=frames[index],to=frames[Math.min(index+1,frames.length-1)],t=value-index;
+ const lerp=(a,b)=>({...a,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+ const inFlight=from.owner!==to.owner&&t>0&&t<1;
+ return {...from,attack:from.attack.map((a,i)=>lerp(a,to.attack[i])),defense:from.defense.map((d,i)=>lerp(d,to.defense[i])),ball:lerp(from.ball,to.ball),owner:inFlight?null:from.owner,name:inFlight?'Pass in flight · watch the receiver':from.name};
+}
+return {version:'milele-original-v2',sources,philosophy,defenses,plays,getPlay,scenario,sample};
 });

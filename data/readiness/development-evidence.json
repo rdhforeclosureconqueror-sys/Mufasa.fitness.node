@@ -7637,6 +7637,48 @@
       "prNumber": 1495,
       "commitSha": null,
       "timestamp": "2026-11-29T00:58:07.198Z"
+    },
+    {
+      "operationId": "a8ba2521-77c6-40ef-a9bc-575b03ab1dc3",
+      "board": "launch",
+      "cardId": "milele-academy-playback",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Fix expanded 3v2 launch/replay, animate original playbook through completion, add expandable Three.js diagrams, remove unused 2v3 card, and develop Four Ps lessons.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T01:22:06.041Z"
+    },
+    {
+      "operationId": "b511a1a0-8541-46fd-bf0b-7816197f542a",
+      "board": "launch",
+      "cardId": "milele-academy-playback",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "data/readiness/development-cards.json",
+        "data/readiness/development-evidence.json",
+        "docs/rugby/attack-intelligence/ACADEMY-PLAYBACK-RELEASE.md",
+        "public/rugby-playbook-data.js",
+        "public/rugby-playbook.css",
+        "public/rugby-player.html",
+        "public/rugby-tactical-board.js",
+        "public/rugby-three-v-two.js",
+        "public/rugby-threejs-existing-drills.js",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/quins-threejs-existing-drills.test.js",
+        "test/rugby-original-playbook.test.js",
+        "test/rugby-tactical-board.test.js",
+        "test/rugby-three-v-two.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "38 focused rugby/model/route/navigation checks and 20 frontend-build/readiness checks PASS. Fixes explicit expanded drill play/replay/edit adapters, continuous original playbook through terminal continuation, readable SVG and Three.js labels/routes, 2v3 placeholder removal and Four Ps academy lessons. Real WebGL browser tests added for original completion and expanded 3v2 execute/replay/change-scenario at desktop/portrait/landscape. Local browser launch remains restricted; CI WebGL and owner live acceptance pending. No Godot, database or athlete-data changes; preserve existing tactical retirement.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T01:29:33.705Z"
     }
   ]
 }
