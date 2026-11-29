@@ -1,2 +1,11 @@
 body.rugby-background-enabled{isolation:isolate;background-color:#101a16!important;background-image:none!important}.rugby-background-layer{position:fixed;inset:0;z-index:-1;pointer-events:none;background-size:cover;background-position:center;opacity:0;transition:opacity 2s ease}.rugby-background-visible{opacity:1}@media(prefers-reduced-motion:reduce){.rugby-background-layer{transition:none}}
 body.rugby-background-enabled .hero{background:linear-gradient(125deg,rgba(30,66,52,.75),rgba(16,27,23,.78))}body.rugby-background-enabled .card{background-color:rgba(27,43,35,.88)}
+
+/* Keep the image layer above the root canvas, behind all content. */
+body.rugby-background-enabled{position:relative;min-height:100vh;background:transparent!important;--rugby-glass-alpha:.62}
+body.rugby-background-enabled[data-rugby-glass="assessment"]{--rugby-glass-alpha:.60}
+body.rugby-background-enabled :is(.card,.panel,.benchmark,.position-card,.quins-lesson-card,.quins-role-grid article,.quins-academy .quins-module,#attack-intelligence.quins-academy){background:rgba(16,32,25,var(--rugby-glass-alpha));border:1px solid rgba(210,190,130,.35);border-radius:24px;box-shadow:0 6px 22px rgba(0,0,0,.18)}
+body.rugby-background-enabled[data-rugby-glass="assessment"] main>section,body.rugby-background-enabled[data-rugby-glass="assessment"] main details,body.rugby-background-enabled[data-rugby-glass="development"] main section{background:rgba(16,32,25,.60);border:1px solid rgba(210,190,130,.35);border-radius:24px}
+body.rugby-background-enabled .quins-academy-head{background:linear-gradient(140deg,rgba(29,67,50,.65),rgba(20,39,31,.62))}
+body.rugby-background-enabled .quins-module-content .card{background:transparent;border:0;box-shadow:none}
+@media print{.rugby-background-layer{display:none!important}}
