@@ -6,7 +6,7 @@ const ns='http://www.w3.org/2000/svg';
 let progress=0,raf=null,run=0,current,mode='idle',lastTime=null;
 host.innerHTML=`<section class="milele-board" data-playback="idle">
 <p class="milele-kicker">MILELE FIT RUGBY ACADEMY · WATCH & LEARN</p>
-<h3>Our Original Playbook</h3>
+<h3>Our Original Playbook</h3><p data-quiz-return hidden><a href="#milele-rugby-iq">Return to my Rugby IQ Test</a></p>
 <p>Read the picture. Watch the whole combination. Explain the next decision.</p>
 <div class="milele-selectors"><label>Combination<select data-play></select></label><label>Attacking / defending numbers<select data-format></select></label><label>Defensive picture<select data-defense></select></label><label>Planned receiving option<select data-receiver></select></label></div>
 <label class="milele-mirror"><input type="checkbox" data-mirror> Mirror the attacking side</label>
@@ -66,6 +66,11 @@ function start(restart=true){
   if(mode==='playing')raf=requestAnimationFrame(tick);else{raf=null;paint();}
  }raf=requestAnimationFrame(tick);
 }
+// Quiz replay is validated against the shared catalog before changing any controls.
+host.addEventListener('milele:scenario',event=>{const d=event.detail;if(!d||typeof d!=='object')return;
+ try{book.scenario(d.play,d.format,d.defense,d.receiver,false);}catch(_){return;}
+ play.value=d.play;$('[data-quiz-return]').hidden=false;configure();format.value=d.format;defense.value=d.defense;receiver.value=String(d.receiver);mirror.checked=false;load();if(d.watch===true)start(true);
+});
 play.addEventListener('change',configure);for(const el of [format,defense,receiver,mirror])el.addEventListener('change',load);
 $('[data-watch]').addEventListener('click',()=>start(true));
 $('[data-pause]').addEventListener('click',()=>{if(mode==='playing'){stop();mode='paused';paint();}else if(mode==='paused')start(false);});

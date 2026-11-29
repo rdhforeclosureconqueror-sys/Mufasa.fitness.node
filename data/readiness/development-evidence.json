@@ -7708,6 +7708,42 @@
       "prNumber": 1497,
       "commitSha": "a71d8b109e83c8cab08b0c034cfa232f3ab82a08",
       "timestamp": "2026-11-29T01:37:48.911Z"
+    },
+    {
+      "operationId": "d012d7c4-d425-4bb2-be2a-68cc0d635b48",
+      "board": "launch",
+      "cardId": "milele-rugby-iq-test",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Read a defensive picture, call an original play and review the simulation with coaching feedback.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T02:07:51.665Z"
+    },
+    {
+      "operationId": "7d76b22e-548d-49a7-8f2d-2687021f860c",
+      "board": "launch",
+      "cardId": "milele-rugby-iq-test",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-iq-data.js",
+        "public/rugby-iq-quiz.js",
+        "public/rugby-iq-quiz.css",
+        "public/rugby-player.html",
+        "public/rugby-tactical-board.js",
+        "test/rugby-iq.test.js",
+        "scripts/check-rugby-playbook-browser.js",
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby-iq-test.md"
+      ],
+      "automated": "PASS",
+      "evidence": "49 local tests passed: 29 rugby/catalog/scoring tests and 20 frontend-build/readiness tests. Browser syntax checked; actual WebGL browser coverage runs in CI. Session-only formative scores, supported alternatives and retained possession accepted. Physical iPhone visual, movement, coaching usefulness and owner UX acceptance pending. Rollback documented in docs/rugby-iq-test.md.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T02:11:09.556Z"
     }
   ]
 }
