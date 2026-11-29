@@ -7744,6 +7744,29 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-11-29T02:11:09.556Z"
+    },
+    {
+      "operationId": "7bfea322-c050-467b-ad6b-487587719c3d",
+      "board": "launch",
+      "cardId": "milele-rugby-iq-test",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-iq-data.js",
+        "public/rugby-iq-quiz.js",
+        "public/rugby-iq-quiz.css",
+        "public/rugby-player.html",
+        "public/rugby-tactical-board.js",
+        "test/rugby-iq.test.js",
+        "scripts/check-rugby-playbook-browser.js",
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby-iq-test.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR1498 implementation and separate AI-assisted actual-diff technical review recorded. Corrected mixed-frame quiz actor positions. All 29 focused tests pass after correction; 20 build/readiness tests pass. Final-head browser CI and deployment technical QA pending. Physical iPhone, visual/movement, coaching usefulness and UX acceptance pending owner. Rollback: reviewed revert of PR merge, redeploy both Render services; no production data changes.",
+      "prNumber": 1498,
+      "commitSha": "4fe41920eebe38f29ee9788eca0cd14994554228",
+      "timestamp": "2026-11-29T02:12:51.539Z"
     }
   ]
 }
