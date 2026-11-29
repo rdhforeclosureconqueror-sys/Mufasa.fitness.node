@@ -83,7 +83,7 @@ async function run(){
   const previous=await board.locator('[data-play]').inputValue();await page.evaluate(()=>document.getElementById('quins-tactical-board').dispatchEvent(new CustomEvent('milele:scenario',{detail:{play:'missing',format:'5v5',watch:true}})));assert.equal(await board.locator('[data-play]').inputValue(),previous);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   for(const button of await board.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
-  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons'});await page.close();
+  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons, six-question quiz scoring/lock/restart, chosen and supported replay handoffs'});await page.close();
  }}finally{await browser?.close();await new Promise(r=>server.close(r));}
  console.log(JSON.stringify({technicalUiOnly:true,realThreeJs:true,results},null,2));return results;
 }
