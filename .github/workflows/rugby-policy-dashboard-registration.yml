@@ -20,11 +20,13 @@ jobs:
           READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
         run: |
           set -euo pipefail
-          CARD=launch-development-rugby-beast-mode-evidence-integration
+          CARD=launch-development-rugby-intelligence-utilization-audit
           if ! jq -e --arg id "$CARD" '.. | objects | select(.id? == $id)' data/readiness/development-cards.json >/dev/null; then
-            npm run readiness:update -- --board launch --card "$CARD" --action create --title 'Beast Mode trusted evidence integration' --category 'RUGBY HQ' --description 'Reconcile trusted assessment evidence and programme records with Beast Mode candidate progression; no automatic progression or migration' --started true --current true --humanRequired true
+            npm run readiness:update -- --board launch --card "$CARD" --action create --title 'Master intelligence utilization audit' --category 'RUGBY HQ' --description 'Trace recovered resources and all 780 ACR identifiers to implementation and runtime evidence; preserve source gaps and safety restrictions' --started true --current true --humanRequired true
           fi
           npm run readiness:validate
+      - name: Verify utilization coverage
+        run: node --test test/rugby-intelligence-utilization.test.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard-registration
