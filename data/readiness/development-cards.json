@@ -1104,6 +1104,20 @@
       "createdAt": "2026-11-28T06:02:55.786Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "milele-original-playbook",
+      "board": "launch",
+      "canonical": false,
+      "title": "Milele original playbook and HQ philosophy",
+      "category": "RUGBY",
+      "description": "Replace team placeholder tactics and 2D teaching diagrams with original small-unit combinations, defensive cues and evidence-labeled coaching.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-29T00:34:10.392Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

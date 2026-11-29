@@ -7543,6 +7543,70 @@
       "prNumber": 1442,
       "commitSha": "8a03ce8",
       "timestamp": "2026-11-28T06:46:49.120Z"
+    },
+    {
+      "operationId": "54eb1a6b-fbea-4edd-8d06-a8386269d028",
+      "board": "launch",
+      "cardId": "milele-original-playbook",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Replace team placeholder tactics and 2D teaching diagrams with original small-unit combinations, defensive cues and evidence-labeled coaching.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T00:34:10.392Z"
+    },
+    {
+      "operationId": "ed6b91da-bf94-4d3b-a081-e4aba0642a13",
+      "board": "launch",
+      "cardId": "milele-original-playbook",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-playbook-data.js",
+        "public/rugby-tactical-board.js",
+        "public/rugby-playbook.css",
+        "public/rugby-player.html",
+        "src/routes/rugbyPlaybookRoutes.js",
+        "server.js",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "test/rugby-original-playbook.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "37 focused technical checks PASS; 31 API/navigation/assessment integration checks PASS; Godot 4.5.1 import/scene/export and manifest verification PASS; frontend build PASS using local placeholder browser key. Local Chromium cannot launch due runtime socket restrictions; desktop/mobile UI harness queued in CI. Broad rugby suite has pre-existing failures reproduced at base 9494cce. Source and package replacement implemented; Git history/external uploads not erased. Visual, physical-device and owner acceptance remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-29T00:43:39.247Z"
+    },
+    {
+      "operationId": "9244a49a-50b5-4666-960b-3bdb80f05086",
+      "board": "launch",
+      "cardId": "milele-original-playbook",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-team-access.yml",
+        ".github/workflows/rugby-godot-web-build.yml",
+        ".github/workflows/rugby-hq-tests.yml",
+        "public/rugby-playbook-data.js",
+        "public/rugby-tactical-board.js",
+        "public/rugby-playbook.css",
+        "public/rugby-player.html",
+        "public/game/rugby-hq/build-manifest.json",
+        "public/game/rugby-hq/index.html",
+        "public/game/rugby-hq/index.pck",
+        "src/routes/rugbyPlaybookRoutes.js",
+        "server.js",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/rugby-original-playbook.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "PR 1495: CI run 46208055206 PASS, including original UI at 1280x900, 390x844 and 844x390; all eight plays, 3v4 counts, mirror, reception, reset, pause/cancellation and width/touch targets pass. CI run 46208055265 compiled and published validated Godot 4.5.1 candidate b3345ca69d62e1d9b7e99b576d1c54bea997c11a. Implementation review and separate AI-assisted criteria review recorded in PR; forward wrap passes and obsolete CI references fixed. 37 focused checks, 31 integration checks and 19 readiness checks PASS. Broad rugby suite: 307 pass, 13 known base failures, 2 skipped, no new failures versus base. Deployment and owner visual/physical-device/UX acceptance pending; no field-validation claim; no history rewrite or external-upload deletion.",
+      "prNumber": 1495,
+      "commitSha": "ae6af62f031fc98e6a7f6b14700842f74110523a",
+      "timestamp": "2026-11-29T00:50:07.952Z"
     }
   ]
 }

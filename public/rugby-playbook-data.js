@@ -1,0 +1,85 @@
+/* Original Milele Fit teaching designs. Shared by browser and technical tests. */
+(function(root,factory){'use strict';if(typeof module==='object'&&module.exports)module.exports=factory();else root.MilelePlaybook=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
+'use strict';
+const sources=[
+ {title:'World Rugby · Recognising and attacking space',url:'https://passport.world.rugby/coaching/key-factor-analysis/running/running-in-attack-recognising-and-attacking-space/'},
+ {title:'World Rugby · Back line attack',url:'https://passport.world.rugby/coaching/key-factor-analysis/unit-skills/back-line-attack/'},
+ {title:'Rugby Toolbox · Attacking back play',url:'https://www.rugbytoolbox.co.nz/resources-education/learn-more/articles/snook-on-coaching/attacking-back-play'},
+ {title:'Decision making in competitive rugby · research (2021)',url:'https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2021.609127/full'}
+];
+const philosophy=[
+ {name:'Perceive',text:'Count defenders. Read their spacing, movement and cover before choosing a channel.'},
+ {name:'Position',text:'Offer width and useful depth. Every runner must be an available threat or connected support.'},
+ {name:'Provoke',text:'Threaten real space to ask a defender a question. Watch the response; a decoy cannot force commitment.'},
+ {name:'Progress',text:'Use the opening when it exists. Otherwise carry with support, retain and build the next opportunity.'}
+];
+const defenses=[
+ {id:'drift',name:'Connected drift',cue:'Defenders advance and slide outward together.',counter:'Inside defenders stay connected and track runners coming back inside.'},
+ {id:'hold',name:'Connected hold',cue:'Defenders stay square and share space without an early commitment.',counter:'Patience can close both passing lanes. Retain rather than invent an overlap.'},
+ {id:'rush',name:'Rush / blitz',cue:'Fast forward pressure reduces time; watch for a defender closing inward.',counter:'Pressure can reach the passer before a deeper or wider option becomes usable.'},
+ {id:'compressed',name:'Compressed line',cue:'Defenders gather around the ball, leaving width to investigate.',counter:'An early outward adjustment or covering defender can close the edge.'},
+ {id:'wide',name:'Wide line',cue:'Defenders protect width; look for an internal seam.',counter:'Adjacent defenders can squeeze inward and shut an unders lane.'},
+ {id:'dogleg',name:'Disconnected line',cue:'Adjacent defenders are at different depths.',counter:'The line can reconnect before the runner reaches the seam.'}
+];
+// Each route defines lateral movement from its own starting lane; no team diagrams are used.
+const plays=[
+ {id:'m01',name:'Hold and Give',players:['10','12'],routes:[0,0],formats:['2v1','2v2'],why:'Threaten forward to hold a defender, then pass only if support has usable space.',cue:'The primary defender commits to the carrier while support remains available.',adjust:'If the defender tracks support, carry into space. In 2v2 account for the second defender.',roles:['Carrier: stay square and read the defender.','Support: preserve depth and communicate.']},
+ {id:'m02',name:'Inside Return',players:['10','12'],routes:[2,-10],formats:['2v1','2v2'],why:'A short switch reverses the attack against a defender moving outward.',cue:'An inside seam opens as the defender travels toward the outside threat.',adjust:'If inside cover stays connected, keep the ball; do not force the switch.',roles:['Carrier: threaten the outer shoulder.','Switch runner: cross behind the carrier into the inside seam.']},
+ {id:'m03',name:'Seam Runner',players:['10','12','13'],routes:[0,-6,0],formats:['3v2','3v3','3v4'],why:'The unders runner attacks inside an outward-moving defender while the outer option preserves width.',cue:'The middle defender moves away from the inside seam.',adjust:'If the defender squeezes inward, assess the wider option or retain.',roles:['10: carry square with two passing options.','12: angle inward on an unders line.','13: hold the outside option and reconnect after release.']},
+ {id:'m04',name:'Outside Arc',players:['12','13','14'],routes:[0,4,2],formats:['3v2','3v3','3v4'],why:'An overs runner threatens the outside shoulder of a defender narrowing toward the carrier.',cue:'The defender narrows, leaving space outside without the touchline closing it.',adjust:'If the defender follows the arc, straighten or retain. Avoid drifting the whole attack sideways.',roles:['12: fix attention with a genuine carry threat.','13: angle outward on an overs line.','Wing: keep width without running ahead of the pass.']},
+ {id:'m05',name:'Short or Deep',players:['10','12','15'],routes:[0,-3,1],formats:['3v2','3v3','3v4'],why:'A real short option and a deeper receiver ask the defender to choose which space to protect.',cue:'The defender steps toward the short runner while the deeper passing lane remains available.',adjust:'If the defense holds deep, consider the short runner. Abandon a late pass under pressure.',roles:['10: read the short and deep lanes.','12: offer a genuine short carry; never obstruct.','15: arrive from depth as a second distributor.']},
+ {id:'m06',name:'Return and Release',players:['10','12','13'],routes:[0,0,0],formats:['3v2','3v3','3v4'],why:'10 passes to 12 and wraps outside to offer a return pass; 13 retains the wide channel.',cue:'12 holds a defender long enough for 10 to reappear outside.',adjust:'If pressure reaches 12 early, carry or release directly to 13 instead of forcing the return.',roles:['10: pass then wrap behind 12.','12: receive, stay square and read return versus carry.','13: preserve the wider option.']},
+ {id:'m07',name:'Four-Way Read',players:['10','12','13','14'],routes:[0,-5,3,0],formats:['4v4'],why:'Short and wide threats can create a temporary local 2v1 within an equal-number contest.',cue:'One defender commits while the other threats occupy adjacent defenders.',adjust:'If all four defenders stay connected, carry with support. Four attackers do not guarantee a spare player.',roles:['10: direct the first read.','12: offer the unders seam.','13: offer the outside shoulder.','Wing: hold usable width and support the receiver.']},
+ {id:'m08',name:'Trail Connector',players:['10','12','13','15'],routes:[0,-4,1,0],formats:['4v4'],why:'A trailing fullback offers a deeper connection when the short threat attracts pressure.',cue:'The short defender steps up and the trailing receiver has time to connect.',adjust:'If the edge jams or the lane closes, retain or use a supported short carry.',roles:['10: assess the first pressure.','12: threaten short space.','13: hold the outside channel.','15: connect from depth; no fifth attacker is added.']}
+].map(p=>({...p,evidence:'Original teaching design · Field validation pending'}));
+function getPlay(id){const p=plays.find(p=>p.id===id);if(!p)throw new Error('Unknown play');return p;}
+function scenario(id,format,defense,receiver='1',mirror=false){
+ const p=getPlay(id),look=defenses.find(d=>d.id===defense);
+ if(!p.formats.includes(format)||!look)throw new Error('Unsupported scenario');
+ const n=Number(format.split('v')[1]);
+ if(receiver!=='carry'&&(!/^\d$/.test(String(receiver))||Number(receiver)<1||Number(receiver)>=p.players.length))throw new Error('Invalid receiver');
+ const target=p.id==='m06'?(receiver==='carry'?1:receiver==='1'?0:2):(receiver==='carry'?0:Number(receiver)),names=p.id==='m06'?['Scan','First release','12 receives; 10 wraps','Read the return','Return or wide reception']:['Scan','Threaten','Release','Receive','Reconnect'];
+ const base=p.players.map((number,i)=>({number,x:i===0?7:4-i*.6,y:7+i*4}));
+ if(p.id==='m05')base[2].x=1;
+ if(p.id==='m08'){base[3].x=1;base[3].y=11;}
+ const frames=names.map((name,step)=>{
+  const t=Math.min(step,2)/2;
+  const attack=base.map((a,i)=>({...a,x:a.x+7*t+(step>2?1.5*(step-2):0),y:a.y+p.routes[i]*t}));
+  // At release, support is behind the ball. After reception it can accelerate.
+  if(step>=2)for(let i=1;i<attack.length;i++)attack[i].x=Math.min(attack[i].x,attack[0].x-1.5);
+  if(p.id==='m06'){
+   // First pass 10 -> 12, then 10 wraps behind and outside 12 for the optional return.
+   attack[0].x=[7,10,10.5,13,13][step];attack[0].y=[7,7,13,15,15][step];
+   attack[1].x=[4,8,9,14,16][step];
+  }
+  const defending=Array.from({length:n},(_,i)=>{
+   let y=7+i*(n===1?0:12/Math.max(1,n-1)),x=21-2.5*t;
+   if(defense==='drift')y+=3*t;
+   if(defense==='compressed')y=7+(y-7)*.5;
+   if(defense==='wide')y=3+i*(18/Math.max(1,n-1));
+   if(defense==='rush'){x-=3*t;if(i===n-1)y-=2*t;}
+   if(defense==='dogleg'&&i===1)x-=3;
+   // A credible nearby threat can draw the nearest defender; hold policy stays square.
+   const threat=attack.reduce((a,b)=>Math.abs(b.y-y)<Math.abs(a.y-y)?b:a);
+   if(defense!=='hold')y+=(threat.y-y)*.15*t;
+   // Recovery follows the visible ball only after reception, never the future choice.
+   if(step>3){y+=(attack[target].y-y)*.3;x-=1;}
+   return {number:'D'+(i+1),x,y};
+  });
+  let owner=step<3?0:target;
+  if(p.id==='m06')owner=step<2?0:step<4?1:target;
+  const ball={x:attack[owner].x,y:attack[owner].y};
+  return {name,attack,defense:defending,ball,owner};
+ });
+ const release=frames[p.id==='m06'?3:2],receive=frames[p.id==='m06'?4:3],a=receive.attack[receive.owner];
+ const clearance=Math.min(...receive.defense.map(d=>Math.hypot(d.x-a.x,d.y-a.y)));
+ const pressure=release.defense.some(d=>Math.hypot(d.x-release.ball.x,d.y-release.ball.y)<3);
+ const outnumbered=n>p.players.length;
+ const assessment=pressure?'Pressure at release':clearance<3?'Receiver covered':'Space to investigate';
+ const feedback=pressure?'The passing player is under pressure in this illustration. Reconsider a late exchange and keep support connected.':clearance<3?'The receiver remains within the illustrated defensive reach. A completed pass alone does not beat this defense.':'The receiver has separation in this illustration. Check closing speed and support before committing; this is not a predicted line break.';
+ const result={assessment,feedback:feedback+(outnumbered?' You are outnumbered: a supported carry or next-phase opportunity can be useful.':''),clearance,pressure,counts:{attack:p.players.length,defense:n}};
+ if(mirror)for(const f of frames){for(const a of [...f.attack,...f.defense])a.y=26-a.y;f.ball.y=26-f.ball.y;}
+ return {play:p,look,format,frames,result};
+}
+return {version:'milele-original-v1',sources,philosophy,defenses,plays,getPlay,scenario};
+});

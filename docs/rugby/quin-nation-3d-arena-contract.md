@@ -10,7 +10,6 @@ Only **2v1**, **2v2**, and **3v2**. Solo play fills all unclaimed attacker and d
 - `public/rugby-threejs-existing-drills.js`: Three.js **view of SVG drills**, not a game simulation or network engine.
 - `public/community-avatar.js`: token-gated GLB avatar loader; reuse its path validation and asset authorization, with low-poly fallback. Remote avatar sharing requires authorization.
 - Preserve the existing five-point opportunity checklist criteria and inside/outside/middle terminology. Extract tactical scoring into a pure shared module; do not use DOM text as authoritative multiplayer state.
-- The attached RAVENS MF cheat sheet describes full-team scrum, crash, decoy JETS, wedge and edge ruck sequences; useful later, but outside these three small-sided modes.
 
 ## Build stages
 1. **Solo vertical slice: 2v1**. Real grass pitch, lines, animated player/avatar fallback, ball, chase and tactical cameras, touch joystick and pass/dummy/kick buttons, desktop keyboard/gamepad controls. Fixed-step player movement, cuts, ball flight and recovery, AI defender reaction, deterministic replay.

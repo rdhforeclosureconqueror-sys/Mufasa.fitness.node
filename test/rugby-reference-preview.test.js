@@ -1,1 +1,6 @@
-'use strict';const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const src=fs.readFileSync(path.join(__dirname,'../public/rugby-tactical-board.js'),'utf8');test('reference preview, compare and restore controls exist',()=>{for(const s of ['quins-board-reference','quins-board-compare','Your formation has been restored','Math.hypot','phase=4','phase=0'])assert.ok(src.includes(s),s)});test('reference explicitly not represented as official play',()=>assert.match(src,/not an official team formation/));
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),book=require('../public/rugby-playbook-data');
+test('replaying an original combination restores every position and the initial ball owner',()=>{
+ const first=book.scenario('m03','3v3','drift');const replay=book.scenario('m03','3v3','drift');assert.deepEqual(first.frames[0],replay.frames[0]);assert.equal(replay.frames[0].owner,0);assert.notDeepEqual(first.frames[0].attack,first.frames[2].attack);
+});
+test('all original designs identify validation status rather than claiming official approval',()=>{for(const p of book.plays){assert.match(p.evidence,/Original teaching design/);assert.match(p.evidence,/pending/);assert.equal(p.coachApproved,undefined);}});

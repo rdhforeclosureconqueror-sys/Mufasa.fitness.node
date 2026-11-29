@@ -1,5 +1,5 @@
 extends Node3D
-# First visual milestone: generic coaching drill, not the protected RAVENS playbook.
+# First visual milestone: generic coaching drill.
 # Rugby logic and coach formations will be delivered through an authenticated adapter.
 var attackers: Array[Node3D] = []
 var defenders: Array[Node3D] = []
