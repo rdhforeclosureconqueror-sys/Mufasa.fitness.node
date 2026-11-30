@@ -32,6 +32,17 @@ const plays=[
  {id:'m07',name:'Four-Way Read',players:['10','12','13','14'],routes:[0,-5,3,0],formats:['4v4'],why:'Short and wide threats can create a temporary local 2v1 within an equal-number contest.',cue:'One defender commits while the other threats occupy adjacent defenders.',adjust:'If all four defenders stay connected, carry with support. Four attackers do not guarantee a spare player.',roles:['10: direct the first read.','12: offer the unders seam.','13: offer the outside shoulder.','Wing: hold usable width and support the receiver.']},
  {id:'m08',name:'Trail Connector',players:['10','12','13','15'],routes:[0,-4,1,0],formats:['4v4'],why:'A trailing fullback offers a deeper connection when the short threat attracts pressure.',cue:'The short defender steps up and the trailing receiver has time to connect.',adjust:'If the edge jams or the lane closes, retain or use a supported short carry.',roles:['10: assess the first pressure.','12: threaten short space.','13: hold the outside channel.','15: connect from depth; no fifth attacker is added.']}
 ].map(p=>({...p,evidence:'Original teaching design · Field validation pending'}));
+// One labelled teaching example per play; changing live controls does not change a GIF.
+const gifExamples={
+ m01:{format:'2v1',defense:'compressed',receiver:'1',read:'One defender, two attackers. Look for commitment to the carrier.',move:'Stay square. Threaten a real carry before using the spare attacker.',release:'Pass to 12 only while the outside support is available.',adjust:'If the defender tracks 12, keep the ball and carry into space.'},
+ m02:{format:'2v2',defense:'drift',receiver:'1',read:'The defense slides outward. Check the inside seam and inside cover.',move:'10 threatens outside; 12 changes direction behind the carrier.',release:'The short switch sends 12 back toward the inside seam.',adjust:'If inside cover stays connected, retain. Never force the switch.'},
+ m03:{format:'3v3',defense:'wide',receiver:'1',read:'Defenders protect width. Read the middle defender and the inside seam.',move:'12 angles inward on an unders line. 13 keeps the outside option.',release:'10 passes to 12 on the unders line; the pass must stay backward.',adjust:'If defenders squeeze inward, consider width or keep possession.'},
+ m04:{format:'3v2',defense:'compressed',receiver:'1',read:'The line is compressed. Check the outside shoulder and touchline.',move:'12 threatens forward; 13 arcs outward while the wing holds width.',release:'Use 13 on the overs line before the outside lane closes.',adjust:'If the defender follows the arc, straighten or retain with support.'},
+ m05:{format:'3v3',defense:'compressed',receiver:'2',read:'Read short and deep lanes. Does the near defender step toward 12?',move:'12 offers a real short carry. 15 arrives from depth as a distributor.',release:'This example uses the deeper 15. The short option remains a read.',adjust:'If pressure removes the deep lane, use an available short option or retain.'},
+ m06:{format:'3v2',defense:'hold',receiver:'1',read:'A return needs time. Check whether 12 can hold a defender.',move:'10 passes to 12, then wraps behind and reappears outside.',release:'12 returns to 10 in this example. 13 preserves the wide option.',adjust:'If 12 meets early pressure, carry or pass to 13; abandon the late return.'},
+ m07:{format:'4v4',defense:'dogleg',receiver:'2',read:'Equal numbers: inspect the disconnected line. No spare player is guaranteed.',move:'12 offers unders, 13 offers overs and the wing holds usable width.',release:'This example releases to 13. Read the actual commitment before choosing.',adjust:'If the line reconnects, keep possession and build the next phase.'},
+ m08:{format:'4v4',defense:'compressed',receiver:'3',read:'Read short pressure and the time available to the trailing receiver.',move:'12 threatens short; 13 keeps width; 15 connects from depth.',release:'This example uses 15. A deep connection still needs a usable lane.',adjust:'If the rush reaches the passer or jams the edge, retain with support.'}
+};
 function getPlay(id){const p=plays.find(p=>p.id===id);if(!p)throw new Error('Unknown play');return p;}
 function scenario(id,format,defense,receiver='1',mirror=false){
  const p=getPlay(id),look=defenses.find(d=>d.id===defense);
@@ -100,5 +111,5 @@ function sample(frames,progress){
  const inFlight=from.owner!==to.owner&&t>0&&t<1;
  return {...from,attack:from.attack.map((a,i)=>lerp(a,to.attack[i])),defense:from.defense.map((d,i)=>lerp(d,to.defense[i])),ball:lerp(from.ball,to.ball),owner:inFlight?null:from.owner,name:inFlight?'Pass in flight · watch the receiver':from.name};
 }
-return {version:'milele-original-v2',sources,philosophy,defenses,plays,getPlay,scenario,sample};
+return {version:'milele-original-v2',sources,philosophy,defenses,plays,gifExamples,getPlay,scenario,sample};
 });

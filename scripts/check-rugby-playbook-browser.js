@@ -25,7 +25,24 @@ async function run(){
    assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),before);
    assert.ok((await board.locator('[data-finish]').textContent()).length>10);
    await board.locator('[data-reset]').click();assert.equal(await board.getAttribute('data-progress'),'0.000');
+   const gif=board.locator('[data-gif-example]');
+   if(!await gif.evaluate(el=>el.open))await gif.locator('summary').click();
+   assert.match(await gif.locator('[data-gif-image]').getAttribute('src'),new RegExp(id+'\\.png$'));
+   assert.match(await gif.locator('[data-gif-label]').textContent(),/attackers \/ [1-4] defenders?/);
+   assert.match(await gif.locator('[data-gif-download]').getAttribute('href'),new RegExp(id+'\\.gif$'));
+   const beforeFormat=await board.locator('[data-format]').inputValue(),beforeDefense=await board.locator('[data-defense]').inputValue();
+   for(const button of await gif.locator('button').all())assert.ok((await button.boundingBox()).height>=44);
+   await gif.locator('[data-gif-play]').click();await page.waitForFunction(()=>{const im=document.querySelector('[data-gif-image]');return im.complete&&im.naturalWidth===720&&im.src.endsWith('.gif');});
+   assert.equal(await board.locator('[data-format]').inputValue(),beforeFormat);assert.equal(await board.locator('[data-defense]').inputValue(),beforeDefense);
+   await gif.locator('[data-gif-stop]').click();assert.match(await gif.locator('[data-gif-image]').getAttribute('src'),/\.png$/);
+   await gif.locator('[data-gif-play]').click();await gif.locator('summary').click();await page.waitForFunction(()=>document.querySelector('[data-gif-image]').src.endsWith('.png'));
+
   }
+  // A cached older catalog must not break live playback during an asset rollout.
+  await page.evaluate(()=>{window.savedGifExamples=window.MilelePlaybook.gifExamples;delete window.MilelePlaybook.gifExamples;});
+  await board.locator('[data-play]').selectOption('m01');assert.equal(await board.locator('[data-gif-example]').isVisible(),false);assert.equal(await board.getAttribute('data-progress'),'0.000');
+  await page.evaluate(()=>{window.MilelePlaybook.gifExamples=window.savedGifExamples;delete window.savedGifExamples;});
+  await board.locator('[data-play]').selectOption('m03');
   if(viewport.width===1280){
    await page.emulateMedia({reducedMotion:'no-preference'});await board.locator('[data-play]').selectOption('m03');await board.locator('[data-watch]').click();
    await page.waitForFunction(()=>{const p=Number(document.querySelector('.milele-board').dataset.progress);return p>.2&&p<.9;});const moving=await board.locator('[data-attack] g').first().getAttribute('transform');await page.waitForTimeout(160);assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),moving);
@@ -82,8 +99,8 @@ async function run(){
   // Invalid quiz events must not alter the current simulation or start a new run.
   const previous=await board.locator('[data-play]').inputValue();await page.evaluate(()=>document.getElementById('quins-tactical-board').dispatchEvent(new CustomEvent('milele:scenario',{detail:{play:'missing',format:'5v5',watch:true}})));assert.equal(await board.locator('[data-play]').inputValue(),previous);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-  for(const button of await board.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
-  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons, six-question quiz scoring/lock/restart, chosen and supported replay handoffs'});await page.close();
+  for(const button of await board.locator('.milele-controls[aria-label="Playbook playback"] button').all())assert.ok((await button.boundingBox()).height>=44);
+  assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons, eight decoded GIFs and poster/play/stop/close controls, six-question quiz scoring/lock/restart, chosen and supported replay handoffs'});await page.close();
  }}finally{await browser?.close();await new Promise(r=>server.close(r));}
  console.log(JSON.stringify({technicalUiOnly:true,realThreeJs:true,results},null,2));return results;
 }

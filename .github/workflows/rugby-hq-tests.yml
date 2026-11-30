@@ -12,6 +12,8 @@ on:
       - 'scripts/*rugby-web*.js'
       - 'public/rugby-attack-intelligence.js'
       - 'public/rugby-playbook*'
+      - 'public/media/rugby-playbook/**'
+      - 'scripts/generate-rugby-playbook-gifs.py'
       - 'public/rugby-iq-*'
       - 'public/rugby-tactical-board.js'
       - 'public/rugby-threejs-existing-drills.js'
@@ -36,6 +38,8 @@ on:
       - 'scripts/*rugby-web*.js'
       - 'public/rugby-attack-intelligence.js'
       - 'public/rugby-playbook*'
+      - 'public/media/rugby-playbook/**'
+      - 'scripts/generate-rugby-playbook-gifs.py'
       - 'public/rugby-iq-*'
       - 'public/rugby-tactical-board.js'
       - 'public/rugby-threejs-existing-drills.js'
@@ -64,7 +68,7 @@ jobs:
       - name: Run rugby contract tests
         run: node --test test/rugby-godot-web.test.js test/rugby-attack-intelligence.test.js test/rugby-acceptance-contract.test.js test/rugby-assessment-validation.test.js test/rugby-checkin-validation.test.js test/rugby-inseason-plan.test.js test/rugby-profile-validation.test.js
       - name: Run original playbook and route tests
-        run: npm ci --ignore-scripts && node --test test/rugby-original-playbook.test.js test/rugby-tactical-board.test.js test/rugby-iq.test.js test/rugby-reference-preview.test.js test/quins-threejs-existing-drills.test.js
+        run: npm ci --ignore-scripts && node --test test/rugby-original-playbook.test.js test/rugby-tactical-board.test.js test/rugby-iq.test.js test/rugby-playbook-gifs.test.js test/rugby-reference-preview.test.js test/quins-threejs-existing-drills.test.js
       - name: Test original playbook in desktop and mobile browser sizes
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1 three@0.160.1
