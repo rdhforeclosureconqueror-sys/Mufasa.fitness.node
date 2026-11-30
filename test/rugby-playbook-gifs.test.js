@@ -19,7 +19,7 @@ test('every original play has one complete, correctly labelled animation from th
  for(const entry of manifest.plays){
   const p=book.getPlay(entry.id),example=book.gifExamples[p.id];assert.equal(entry.name,p.name);
   for(const key of ['format','defense','receiver'])assert.equal(entry[key],example[key]);
-  const scene=book.scenario(p.id,example.format,example.defense,example.receiver);assert.ok(scene.frames.at(-1).terminal);
+  const scene=book.scenario(p.id,example.format,example.defense,example.receiver);assert.ok(scene.frames.at(-1).terminal);assert.equal(scene.result.pressure,false,'The demonstration must not force a pass under modeled release pressure');
   for(const caption of ['read','move','release','adjust'])assert.ok(example[caption].length>35);
   const bytes=fs.readFileSync(path.join(root,entry.gif));assert.equal(bytes.length,entry.bytes);assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),entry.sha256);
   assert.deepEqual(inspectGif(bytes),{width:720,height:1040,frames:entry.frames,durationMs:entry.durationMs});assert.ok(entry.frames>40&&entry.durationMs>=12000);assert.ok(entry.bytes<1000000);

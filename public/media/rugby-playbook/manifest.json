@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "engine": "rugby-playbook-data.js scenario + sample",
-  "engineSha256": "6ebc98d1ff931c6aea51aa1016098e3ac4fd2891899baa4cc3600620bc7b5300",
+  "engineSha256": "223d012e5139c16b6625245b727267430e10ce24bb1f3c678ba9c3f92454c891",
   "generatorSha256": "07461708dc824a900275fa763d885873ceed55560a49e9640b75b8e3fed965f1",
   "width": 720,
   "height": 1040,
@@ -108,15 +108,15 @@
       "id": "m08",
       "name": "Trail Connector",
       "format": "4v4",
-      "defense": "rush",
+      "defense": "compressed",
       "receiver": "3",
       "gif": "/media/rugby-playbook/m08.gif",
       "poster": "/media/rugby-playbook/m08.png",
       "frames": 94,
       "durationMs": 13160,
-      "bytes": 446358,
-      "sha256": "5eaebe5cd99417831ee9b1dd75cf504ac318fe6e5c10cedd2c78340f29c0ee76",
-      "posterSha256": "cb1aecf8d2fd5e2321f38b453f69da95ff3c19c7709c4a9c8c801f4f03246199"
+      "bytes": 450327,
+      "sha256": "1f64624807ca3be74bf565f4889993ff7efd0e7a2124907f2f2639536d17a3ec",
+      "posterSha256": "1097121f77fc9d755baa2f59622a9b9526223cf64c601e42aa3395d93ab3e980"
     }
   ]
 }

@@ -7932,6 +7932,29 @@
       "prNumber": 1511,
       "commitSha": "d8b293e8e9dbe1c4dc5c620afa23b9f3afd55760",
       "timestamp": "2026-11-30T14:53:09.495Z"
+    },
+    {
+      "operationId": "ae05aca0-d2bc-4122-8e09-63d9312a239f",
+      "board": "launch",
+      "cardId": "milele-playbook-gifs",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-playbook-data.js",
+        "public/rugby-tactical-board.js",
+        "public/rugby-playbook.css",
+        "public/rugby-threejs-existing-drills.js",
+        "public/media/rugby-playbook/manifest.json",
+        "scripts/generate-rugby-playbook-gifs.py",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/rugby-playbook-gifs.test.js",
+        "docs/rugby-playbook-gifs.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Actual-diff AI-assisted review fixed mixed cached catalog fallback and separated hidden GIF controls from live button sizing checks. Coaching review changed Trail Connector demonstration from rush (model pressure at release) to compressed line; all eight examples now assert no modeled release pressure. Regenerated/Pillow-decoded files; 29 focused tests pass after correction, 20 prior build/readiness pass. Final-head CI and production technical verification pending. Owner device, readability, movement and coaching acceptance remain pending. Rollback documented.",
+      "prNumber": 1511,
+      "commitSha": "a24b3afb60416c60ccac0ca31b41c5f8f32056ae",
+      "timestamp": "2026-11-30T14:58:01.279Z"
     }
   ]
 }
