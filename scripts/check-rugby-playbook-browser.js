@@ -38,6 +38,11 @@ async function run(){
    await gif.locator('[data-gif-play]').click();await gif.locator('summary').click();await page.waitForFunction(()=>document.querySelector('[data-gif-image]').src.endsWith('.png'));
 
   }
+  // A cached older catalog must not break live playback during an asset rollout.
+  await page.evaluate(()=>{window.savedGifExamples=window.MilelePlaybook.gifExamples;delete window.MilelePlaybook.gifExamples;});
+  await board.locator('[data-play]').selectOption('m01');assert.equal(await board.locator('[data-gif-example]').isVisible(),false);assert.equal(await board.getAttribute('data-progress'),'0.000');
+  await page.evaluate(()=>{window.MilelePlaybook.gifExamples=window.savedGifExamples;delete window.savedGifExamples;});
+  await board.locator('[data-play]').selectOption('m03');
   if(viewport.width===1280){
    await page.emulateMedia({reducedMotion:'no-preference'});await board.locator('[data-play]').selectOption('m03');await board.locator('[data-watch]').click();
    await page.waitForFunction(()=>{const p=Number(document.querySelector('.milele-board').dataset.progress);return p>.2&&p<.9;});const moving=await board.locator('[data-attack] g').first().getAttribute('transform');await page.waitForTimeout(160);assert.notEqual(await board.locator('[data-attack] g').first().getAttribute('transform'),moving);
