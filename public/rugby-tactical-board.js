@@ -18,6 +18,7 @@ host.innerHTML=`<section class="milele-board" data-playback="idle">
 <text x="24" y="283" fill="#fff" font-size="14">ATTACK → · Gold: attack · Red: defense</text></svg>
 <div class="milele-controls" aria-label="Playbook playback"><button type="button" data-watch>▶ Watch / Replay</button><button type="button" data-pause>Pause</button><button type="button" data-next>Next stage</button><button type="button" data-reset>Reset</button></div>
 <p data-stage role="status" aria-live="polite"></p><p data-finish class="milele-finish" role="status" aria-live="polite" hidden></p>
+<details class="milele-gif" data-gif-example><summary>Learn this play with an explained GIF</summary><p data-gif-label></p><p>This fixed example has its own numbers, defense and receiving option. Use the live simulator above to explore other choices.</p><img data-gif-image width="720" height="1040" loading="lazy" alt=""><div class="milele-controls"><button type="button" data-gif-play>Play GIF</button><button type="button" data-gif-stop disabled>Stop GIF</button></div><p data-gif-status role="status" aria-live="polite">Still preview. Choose Play GIF to animate.</p><a data-gif-download download>Download this play as a GIF</a><p data-gif-transcript></p></details>
 <div class="milele-coach"><h4>Read the defense</h4><p data-cue></p><h4>Why this combination?</h4><p data-why></p><h4>If the opening closes</h4><p data-adjust></p><p data-counter></p></div>
 <details><summary>Player jobs and coaching review</summary><ul data-roles></ul><p data-result></p><p>These are teaching models. Review the decision and support rather than assuming a try. Unders angles inward; overs angles outward; a switch exchanges behind the carrier.</p></details>
 <details><summary>Evidence and team study</summary><p>Coaching principles inform these original designs. New Zealand and Australia match-film comparisons and field testing remain pending.</p><ul data-sources></ul></details></section>`;
@@ -45,8 +46,16 @@ function paint(){
  $('[data-next]').disabled=progress>=current.frames.length-1;$('[data-pause]').disabled=mode==='idle'||complete;
  $('[data-pause]').textContent=mode==='paused'?'Resume':'Pause';
 }
+let gifPlaying=false;
+function gifPreview(){const id=play.value,img=$('[data-gif-image]');gifPlaying=false;img.src='/media/rugby-playbook/'+id+'.png';$('[data-gif-play]').disabled=false;$('[data-gif-stop]').disabled=true;$('[data-gif-status]').textContent='Still preview. Choose Play GIF to animate.';}
+function gifExample(){const p=book.getPlay(play.value),example=book.gifExamples[p.id],look=book.defenses.find(d=>d.id===example.defense);const [a,d]=example.format.split('v');
+ $('[data-gif-label]').textContent=p.name+' · '+a+' attackers / '+d+' defenders · '+look.name+' · '+(p.id==='m06'&&example.receiver==='1'?'Return to 10':'Pass to '+p.players[Number(example.receiver)]);
+ $('[data-gif-image]').alt=p.name+': numbered attackers, defenders, ball movement and coaching captions. '+example.read;
+ $('[data-gif-download]').href='/media/rugby-playbook/'+p.id+'.gif';$('[data-gif-download]').download=p.id+'-'+p.name.toLowerCase().replaceAll(' ','-')+'.gif';
+ $('[data-gif-transcript]').textContent='GIF explanation: '+example.read+' '+example.move+' '+example.release+' After reception, advance with connected support. '+example.adjust;gifPreview();
+}
 function load(){
- stop();progress=0;mode='idle';current=book.scenario(play.value,format.value,defense.value,receiver.value,mirror.checked);
+ gifExample();stop();progress=0;mode='idle';current=book.scenario(play.value,format.value,defense.value,receiver.value,mirror.checked);
  const routes=$('[data-routes]');routes.replaceChildren();
  current.frames[0].attack.forEach((a,i)=>{const path=current.frames.slice(0,5).map((f,j)=>{const q=point(f.attack[i]);return `${j?'L':'M'}${q.x} ${q.y}`;}).join('');element('path',{d:path,stroke:'#b8f1db','stroke-width':2.5,'stroke-dasharray':'5 4','marker-end':'url(#milele-route-arrow)',fill:'none'},routes);});
  $('[data-evidence]').textContent=current.play.evidence;
@@ -75,5 +84,9 @@ play.addEventListener('change',configure);for(const el of [format,defense,receiv
 $('[data-watch]').addEventListener('click',()=>start(true));
 $('[data-pause]').addEventListener('click',()=>{if(mode==='playing'){stop();mode='paused';paint();}else if(mode==='paused')start(false);});
 $('[data-next]').addEventListener('click',()=>{stop();progress=Math.min(current.frames.length-1,Math.floor(progress)+1);mode=progress===current.frames.length-1?'complete':'paused';paint();});
+$('[data-gif-play]').addEventListener('click',()=>{gifPlaying=true;$('[data-gif-image]').src='/media/rugby-playbook/'+play.value+'.gif';$('[data-gif-play]').disabled=true;$('[data-gif-stop]').disabled=false;$('[data-gif-status]').textContent='GIF playing in a loop. Choose Stop GIF to return to the still preview.';});
+$('[data-gif-stop]').addEventListener('click',gifPreview);
+$('[data-gif-example]').addEventListener('toggle',()=>{if(!$('[data-gif-example]').open&&gifPlaying)gifPreview();});
+$('[data-gif-image]').addEventListener('error',()=>{$('[data-gif-status]').textContent='Image unavailable. Use the GIF explanation below or reload to retry.';$('[data-gif-play]').disabled=false;$('[data-gif-stop]').disabled=true;gifPlaying=false;});
 $('[data-reset]').addEventListener('click',load);window.addEventListener('pagehide',stop);configure();
 })();

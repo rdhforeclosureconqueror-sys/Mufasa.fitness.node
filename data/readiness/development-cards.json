@@ -1174,6 +1174,20 @@
       "createdAt": "2026-11-29T09:36:53.558Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "milele-playbook-gifs",
+      "board": "launch",
+      "canonical": false,
+      "title": "Explained GIFs for all eight original plays",
+      "category": "RUGBY",
+      "description": "Generate downloadable annotated animation examples from the shared playbook engine and expose them beside every play.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-30T14:46:32.422Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
