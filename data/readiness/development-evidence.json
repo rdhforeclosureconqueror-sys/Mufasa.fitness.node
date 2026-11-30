@@ -7955,6 +7955,124 @@
       "prNumber": 1511,
       "commitSha": "a24b3afb60416c60ccac0ca31b41c5f8f32056ae",
       "timestamp": "2026-11-30T14:58:01.279Z"
+    },
+    {
+      "operationId": "a5ca0485-a5da-4764-bde8-f3f8f2aa8e03",
+      "board": "launch",
+      "cardId": "launch-development-rugby-marketing-handoff-coverage",
+      "sourceType": "card_creation",
+      "taskId": "rugby-sdlc-01",
+      "files": [],
+      "automated": null,
+      "evidence": "Preserve unresolved Scout evidence gates and run handoff checks when Scout or Analyst dependencies change. No dispatch activation.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-30T19:26:22.907Z"
+    },
+    {
+      "operationId": "01f3b38c-a657-469f-9d26-68e735fa1eee",
+      "board": "launch",
+      "cardId": "launch-development-rugby-athlete-journey-plan",
+      "sourceType": "card_creation",
+      "taskId": "rugby-sdlc-02",
+      "files": [],
+      "automated": null,
+      "evidence": "Map existing athlete and coach capabilities to versioned journeys, acceptance evidence, marketing boundaries and scoped milestones. Owner review remains required.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-30T19:26:23.236Z"
+    },
+    {
+      "operationId": "e8c32edc-89f4-4787-9e56-a97b082a6edb",
+      "board": "launch",
+      "cardId": "launch-development-rugby-marketing-handoff-coverage",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-01",
+      "files": [
+        "scripts/marketing-bot-scout-analyst-handoff.js",
+        "test/marketing-bot-scout-analyst-handoff.test.js",
+        ".github/workflows/marketing-bot-scout-analyst-handoff.yml"
+      ],
+      "automated": "PASS",
+      "evidence": "31 targeted Scout, Analyst and handoff tests passed; two new regressions reproduced the failure before the fix. Workflow includes both dependency directories and manual dispatch. No browser, production, physical-device or human acceptance performed. Rollback: revert this change via reviewed PR; no schema or data migration.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-30T19:27:37.562Z"
+    },
+    {
+      "operationId": "eb709438-189d-4ec2-9a64-b97a72ed0ebe",
+      "board": "launch",
+      "cardId": "launch-development-rugby-athlete-journey-plan",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-02",
+      "files": [],
+      "automated": null,
+      "evidence": "Mapping athlete capabilities and end-to-end requirements from current source.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-30T19:27:37.925Z"
+    },
+    {
+      "operationId": "d8a8c7fd-5b16-4cc6-b135-67318d1d1946",
+      "board": "launch",
+      "cardId": "launch-development-rugby-athlete-journey-plan",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-02",
+      "files": [
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": null,
+      "evidence": "Requirements baseline v1 maps 12 journeys, current capability/source distinctions, six scoped milestones M0-M5, acceptance evidence, marketing measurement boundaries and versioned change control. Related baseline: 53 local tests passed. Documentation review only; production, browser, iPhone and owner acceptance remain unverified. This is not an implementation-complete claim for the planned journeys.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-30T19:29:23.112Z"
+    },
+    {
+      "operationId": "b90fef9f-4f67-4cf8-9635-b402c3963b5a",
+      "board": "launch",
+      "cardId": "launch-development-rugby-athlete-journey-plan",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-02",
+      "files": [
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": null,
+      "evidence": "Owner review requested for audience, primary baseline path and milestone priorities. No human acceptance asserted. No athlete UI changed in this slice.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-11-30T19:29:23.480Z"
+    },
+    {
+      "operationId": "88d48c6f-90b7-4354-a1b3-8dffe56e0635",
+      "board": "launch",
+      "cardId": "launch-development-rugby-marketing-handoff-coverage",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-01",
+      "files": [
+        "scripts/marketing-bot-scout-analyst-handoff.js",
+        "test/marketing-bot-scout-analyst-handoff.test.js",
+        ".github/workflows/marketing-bot-scout-analyst-handoff.yml"
+      ],
+      "automated": "PASS",
+      "evidence": "PR 1512 implementation reference. 31 targeted tests PASS; workflow dependency and YAML checks PASS. Actual PR diff technical review and CI tracked in PR. No production/device/human acceptance recorded.",
+      "prNumber": 1512,
+      "commitSha": "2d0edba4696606a06bcd1c0c3c64caf2b6885e93",
+      "timestamp": "2026-11-30T19:30:38.497Z"
+    },
+    {
+      "operationId": "1f719745-cbdd-4567-81e6-dee799a2de9e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-athlete-journey-plan",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-02",
+      "files": [
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": null,
+      "evidence": "PR 1512 requirements baseline reference; twelve journeys and M0-M5 scope. Related 53-test baseline PASS; document and technical coverage review completed, not production journey verification. Owner priorities and device/UX acceptance remain open.",
+      "prNumber": 1512,
+      "commitSha": "2d0edba4696606a06bcd1c0c3c64caf2b6885e93",
+      "timestamp": "2026-11-30T19:30:38.843Z"
     }
   ]
 }
