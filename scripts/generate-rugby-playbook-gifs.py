@@ -124,7 +124,7 @@ def source():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    manifest = {'schemaVersion':1,'engine':'rugby-playbook-data.js scenario + sample','width':W,'height':H,'plays':[]}
+    manifest = {'schemaVersion':1,'engine':'rugby-playbook-data.js scenario + sample','engineSha256':hashlib.sha256((ROOT/'public/rugby-playbook-data.js').read_bytes()).hexdigest(),'generatorSha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),'width':W,'height':H,'plays':[]}
     items=source()
     # Sampling occurs in Node too, so wrap passes and ball flight use exact browser interpolation.
     js="""const b=require('./public/rugby-playbook-data');let s='';process.stdin.on('data',c=>s+=c);process.stdin.on('end',()=>console.log(JSON.stringify(JSON.parse(s).map(x=>b.sample(x.frames,x.progress)))));"""

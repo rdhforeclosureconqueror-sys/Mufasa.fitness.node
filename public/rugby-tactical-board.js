@@ -49,7 +49,7 @@ function paint(){
 let gifPlaying=false;
 function gifPreview(){const id=play.value,img=$('[data-gif-image]');gifPlaying=false;img.src='/media/rugby-playbook/'+id+'.png';$('[data-gif-play]').disabled=false;$('[data-gif-stop]').disabled=true;$('[data-gif-status]').textContent='Still preview. Choose Play GIF to animate.';}
 function gifExample(){const p=book.getPlay(play.value),example=book.gifExamples[p.id],look=book.defenses.find(d=>d.id===example.defense);const [a,d]=example.format.split('v');
- $('[data-gif-label]').textContent=p.name+' · '+a+' attackers / '+d+' defenders · '+look.name+' · '+(p.id==='m06'&&example.receiver==='1'?'Return to 10':'Pass to '+p.players[Number(example.receiver)]);
+ $('[data-gif-label]').textContent=p.name+' · '+a+' attackers / '+d+(d==='1'?' defender · ':' defenders · ')+look.name+' · '+(p.id==='m06'&&example.receiver==='1'?'Return to 10':'Pass to '+p.players[Number(example.receiver)]);
  $('[data-gif-image]').alt=p.name+': numbered attackers, defenders, ball movement and coaching captions. '+example.read;
  $('[data-gif-download]').href='/media/rugby-playbook/'+p.id+'.gif';$('[data-gif-download]').download=p.id+'-'+p.name.toLowerCase().replaceAll(' ','-')+'.gif';
  $('[data-gif-transcript]').textContent='GIF explanation: '+example.read+' '+example.move+' '+example.release+' After reception, advance with connected support. '+example.adjust;gifPreview();

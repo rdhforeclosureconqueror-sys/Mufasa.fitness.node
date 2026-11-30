@@ -14,6 +14,7 @@ function inspectGif(bytes){
  assert.fail('Missing GIF trailer');
 }
 test('every original play has one complete, correctly labelled animation from the shared engine',()=>{
+ for(const [key,file]of [['engineSha256','public/rugby-playbook-data.js'],['generatorSha256','scripts/generate-rugby-playbook-gifs.py']])assert.equal(manifest[key],crypto.createHash('sha256').update(fs.readFileSync(path.resolve(__dirname,'..',file))).digest('hex'));
  assert.equal(manifest.plays.length,book.plays.length);assert.deepEqual(manifest.plays.map(x=>x.id),book.plays.map(x=>x.id));
  for(const entry of manifest.plays){
   const p=book.getPlay(entry.id),example=book.gifExamples[p.id];assert.equal(entry.name,p.name);

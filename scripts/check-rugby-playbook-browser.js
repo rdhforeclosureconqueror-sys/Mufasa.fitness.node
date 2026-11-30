@@ -28,9 +28,10 @@ async function run(){
    const gif=board.locator('[data-gif-example]');
    if(!await gif.evaluate(el=>el.open))await gif.locator('summary').click();
    assert.match(await gif.locator('[data-gif-image]').getAttribute('src'),new RegExp(id+'\\.png$'));
-   assert.match(await gif.locator('[data-gif-label]').textContent(),/attackers \/ [1-4] defenders/);
+   assert.match(await gif.locator('[data-gif-label]').textContent(),/attackers \/ [1-4] defenders?/);
    assert.match(await gif.locator('[data-gif-download]').getAttribute('href'),new RegExp(id+'\\.gif$'));
    const beforeFormat=await board.locator('[data-format]').inputValue(),beforeDefense=await board.locator('[data-defense]').inputValue();
+   for(const button of await gif.locator('button').all())assert.ok((await button.boundingBox()).height>=44);
    await gif.locator('[data-gif-play]').click();await page.waitForFunction(()=>{const im=document.querySelector('[data-gif-image]');return im.complete&&im.naturalWidth===720&&im.src.endsWith('.gif');});
    assert.equal(await board.locator('[data-format]').inputValue(),beforeFormat);assert.equal(await board.locator('[data-defense]').inputValue(),beforeDefense);
    await gif.locator('[data-gif-stop]').click();assert.match(await gif.locator('[data-gif-image]').getAttribute('src'),/\.png$/);
@@ -93,7 +94,7 @@ async function run(){
   // Invalid quiz events must not alter the current simulation or start a new run.
   const previous=await board.locator('[data-play]').inputValue();await page.evaluate(()=>document.getElementById('quins-tactical-board').dispatchEvent(new CustomEvent('milele:scenario',{detail:{play:'missing',format:'5v5',watch:true}})));assert.equal(await board.locator('[data-play]').inputValue(),previous);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
-  for(const button of await board.locator('.milele-controls button').all())assert.ok((await button.boundingBox()).height>=44);
+  for(const button of await board.locator('.milele-controls[aria-label="Playbook playback"] button').all())assert.ok((await button.boundingBox()).height>=44);
   assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons, eight decoded GIFs and poster/play/stop/close controls, six-question quiz scoring/lock/restart, chosen and supported replay handoffs'});await page.close();
  }}finally{await browser?.close();await new Promise(r=>server.close(r));}
  console.log(JSON.stringify({technicalUiOnly:true,realThreeJs:true,results},null,2));return results;
