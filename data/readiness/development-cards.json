@@ -1188,6 +1188,34 @@
       "createdAt": "2026-11-30T14:46:32.422Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-marketing-handoff-coverage",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby marketing handoff and dependency coverage",
+      "category": "RUGBY HQ",
+      "description": "Preserve unresolved Scout evidence gates and run handoff checks when Scout or Analyst dependencies change. No dispatch activation.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": false,
+      "createdAt": "2026-11-30T19:26:22.907Z",
+      "source": "readiness:update",
+      "taskId": "rugby-sdlc-01"
+    },
+    {
+      "id": "launch-development-rugby-athlete-journey-plan",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby HQ athlete journeys and scoped requirements plan",
+      "category": "RUGBY HQ",
+      "description": "Map existing athlete and coach capabilities to versioned journeys, acceptance evidence, marketing boundaries and scoped milestones. Owner review remains required.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-11-30T19:26:23.236Z",
+      "source": "readiness:update",
+      "taskId": "rugby-sdlc-02"
     }
   ]
 }

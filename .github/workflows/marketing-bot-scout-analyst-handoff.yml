@@ -3,8 +3,11 @@ on:
   pull_request:
     paths:
       - 'scripts/marketing-bot-scout-analyst-handoff.js'
+      - 'src/business-os/scout/**'
+      - 'src/business-os/analyst/**'
       - 'test/marketing-bot-scout-analyst-handoff.test.js'
       - '.github/workflows/marketing-bot-scout-analyst-handoff.yml'
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
