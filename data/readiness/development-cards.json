@@ -1258,6 +1258,20 @@
       "createdAt": "2026-12-01T04:16:12.798Z",
       "source": "readiness:update",
       "taskId": "independent-workout-ledger"
+    },
+    {
+      "id": "launch-development-independent-workout-import-ui",
+      "board": "launch",
+      "canonical": false,
+      "title": "Independent workout import review and save screen",
+      "category": "fitness",
+      "description": "Mobile athlete-facing paste/text import and manual editing, server-backed canonical/custom review, safe retry save and private ledger history. Connect dashboard/Rugby HQ/Pocket PT entry points. Human device and visual acceptance remain pending after deployment.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T04:52:57.346Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-import-ui"
     }
   ]
 }

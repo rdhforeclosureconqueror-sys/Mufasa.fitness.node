@@ -8274,6 +8274,48 @@
       "prNumber": 1515,
       "commitSha": "789d1c04f32d256516a3878a5d8853a4e3006e34",
       "timestamp": "2026-12-01T04:22:15.063Z"
+    },
+    {
+      "operationId": "34f08637-9d3e-40e0-8ae8-5cf208faa8f3",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-import-ui",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-import-ui",
+      "files": [],
+      "automated": null,
+      "evidence": "Mobile athlete-facing paste/text import and manual editing, server-backed canonical/custom review, safe retry save and private ledger history. Connect dashboard/Rugby HQ/Pocket PT entry points. Human device and visual acceptance remain pending after deployment.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T04:52:57.346Z"
+    },
+    {
+      "operationId": "07a32416-2d07-4bf5-9c15-ab339664a281",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-import-ui",
+      "sourceType": "implementation",
+      "taskId": "independent-workout-import-ui",
+      "files": [
+        "public/independent-workouts.html",
+        "public/independent-workouts.css",
+        "public/independent-workouts.js",
+        "public/independent-workout-parser.js",
+        "public/dashboard.html",
+        "public/rugby-player.html",
+        "public/workout.html",
+        "src/services/independentWorkoutJournalService.js",
+        "server.js",
+        "config/route-authorization-contract.js",
+        "test/independent-workout-api.test.js",
+        "test/independent-workout-parser.test.js",
+        "scripts/acceptance-browser-independent-workout.js",
+        ".github/workflows/independent-workout-contract.yml",
+        "docs/independent-workout-journal-api.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Implementation: athlete paste/.txt or manual workout entry, editable per-set dose, authenticated entitled backend no-write preview, canonical/custom confirmation, frozen owner-scoped retry request persisted in session storage before dispatch and restored on reload, saved history readback and matching dashboard/Rugby/PocketPT returns. Relevant local automated tests 53/53 PASS. Local browser unavailable: bundled Chromium binary missing and Playwright download blocked; isolated real-browser acceptance is configured in CI and not yet claimed PASS. Production/browser/device/visual/UX acceptance pending. Existing route-inventory drift outside scope. Rollback reviewed revert of UI slice and redeploy both services, retaining earlier save/history API and ledger data; no migration or deletion.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T05:00:13.213Z"
     }
   ]
 }
