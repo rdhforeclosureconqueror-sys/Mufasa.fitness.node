@@ -8,6 +8,7 @@
   $("return-link").href = destination[0]; $("return-link").textContent = destination[1];
   $("access-link").href = "/login.html?returnTo=" + encodeURIComponent(location.pathname + location.search);
   let owner, epoch = 0, historyVersion = 0, draft = [], reviewed = null, pending = null, busy = false, saved = false, aiDraft = null, aiConfirmed = false;
+  let selectedFile = null, selectionVersion = 0, previewUrl = null, draftUrl = null;
   const ownerId = () => {
     const state = window.AuthStateRuntime?.getCanonicalAuthState?.();
     return state?.isAuthenticated ? String(state.user?.userId || state.user?.id || "") : "";
@@ -129,15 +130,64 @@
     finally { if (generation === epoch) { busy = false; refreshControls(); } }
   }
   function reset() {
-    draft = []; reviewed = null; pending = null; saved = false; busy = false; clearAiDraft();
+    draft = []; reviewed = null; pending = null; saved = false; busy = false; clearAiDraft(); clearSelectedFile();
     $("workout-title").value = "My workout"; $("workout-text").value = ""; $("workout-file").value = ""; $("save").textContent = "Save completed workout";
     $("review-panel").hidden = true; $("matches").replaceChildren(); $("totals").textContent = ""; announce(""); renderEditor();
   }
   function importText() { try { const next = window.IndependentWorkoutParser.parse($("workout-text").value); clearAiDraft(); draft = next; invalidate(); renderEditor(); announce(`Imported ${draft.length} exercises. Check each set, then review.`); } catch (error) { announce(error.message); } }
   function clearAiDraft() {
+    if (draftUrl) URL.revokeObjectURL(draftUrl); draftUrl = null; $("ai-original").replaceChildren();
     aiDraft = null; aiConfirmed = false; $("ai-confirm").checked = false;
     $("ai-draft-panel").hidden = true; $("ai-questions").replaceChildren(); $("ai-sources").replaceChildren();
   }
+  function clearSelectedFile() {
+    selectionVersion++; selectedFile = null;
+    if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = null;
+    $("workout-document").value = ""; $("file-preview").replaceChildren();
+  }
+  function showOriginal(root, file, url) {
+    root.append(el("p", `Original file: ${file.name}`));
+    if (file.type.startsWith("image/")) root.append(el("img", undefined, { src: url, alt: "Original workout image for comparison", class: "workout-image" }));
+    else root.append(el("p", "Compare the transcription below with your original PDF in your document viewer. Check every page; missing content must be entered manually."));
+  }
+  function showAiDraft(result, text, file) {
+    clearAiDraft(); aiDraft = result; draft = result.exercises; reviewed = null;
+    $("review-panel").hidden = true; renderEditor();
+    if (file) { draftUrl = URL.createObjectURL(file); showOriginal($("ai-original"), file, draftUrl); }
+    const questions = $("ai-questions");
+    if (result.questions.length) {
+      questions.append(el("h3", "Details to check")); const list = el("ul");
+      result.questions.forEach(question => list.append(el("li", question))); questions.append(list);
+    } else questions.append(el("p", "Check every exercise and set against your original text, even if no questions were flagged."));
+    $("ai-sources").append(el("p", file ? "AI-read transcription (may contain reading errors):" : "Original submitted text:"), el("p", text));
+    result.sources.forEach(source => $("ai-sources").append(el("p", `Exercise ${source.exerciseIndex + 1}: ${source.text}`)));
+    $("ai-draft-panel").hidden = false;
+    announce(draft.length ? "AI draft ready. Correct the sets below, check the original source, then acknowledge your review." : "No completed exercises were identified. Review the questions or enter your completed exercises manually.");
+    $("ai-draft-panel").scrollIntoView({ block: "start", behavior: "auto" });
+  }
+  $("workout-document").addEventListener("change", event => {
+    const file = event.target.files[0];
+    clearSelectedFile();
+    if (!file) return;
+    const extensions = { "image/png": /\.png$/i, "image/jpeg": /\.jpe?g$/i, "image/webp": /\.webp$/i, "application/pdf": /\.pdf$/i };
+    if (!Object.hasOwn(extensions, file.type) || !extensions[file.type].test(file.name) || file.size === 0 || file.size > 5 * 1024 * 1024) return announce("Choose one PNG, JPEG, WebP or PDF up to 5 MB. Export HEIC as JPEG first.");
+    selectedFile = file; previewUrl = URL.createObjectURL(file); showOriginal($("file-preview"), file, previewUrl);
+    announce("File selected. Read it with AI, then compare the draft with your original.");
+  });
+  async function interpretFile() {
+    if (!selectedFile) return announce("Choose a photo or PDF first.");
+    const file = selectedFile, generation = epoch, selection = selectionVersion;
+    busy = true; refreshControls(); announce("Reading your file. Nothing is being logged…");
+    try {
+      const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = () => reject(new Error("Unable to read this file. Choose it again.")); reader.readAsDataURL(file); });
+      if (generation !== epoch || selection !== selectionVersion) return;
+      const result = await request(endpoint + "/interpret-file", "POST", { filename: file.name, mimeType: file.type, data }, 60000);
+      if (generation !== epoch || selection !== selectionVersion) return;
+      showAiDraft(result, result.transcription, file);
+    } catch (error) { if (generation === epoch) { announce(error.message); showAccess(error); } }
+    finally { if (generation === epoch) { busy = false; refreshControls(); } }
+  }
+  $("interpret-file").addEventListener("click", interpretFile);
   async function interpretText() {
     const text = $("workout-text").value.trim();
     if (!text || text.length > 8000) return announce("Describe your completed workout in 8,000 characters or fewer, or use formatted text/manual entry.");
@@ -145,18 +195,7 @@
     try {
       const result = await request(endpoint + "/interpret", "POST", { text }, 45000);
       if (generation !== epoch) return;
-      clearAiDraft(); aiDraft = result; draft = result.exercises; reviewed = null;
-      $("review-panel").hidden = true; renderEditor();
-      const questions = $("ai-questions");
-      if (result.questions.length) {
-        questions.append(el("h3", "Details to check")); const list = el("ul");
-        result.questions.forEach(question => list.append(el("li", question))); questions.append(list);
-      } else questions.append(el("p", "Check every exercise and set against your original text, even if no questions were flagged."));
-      $("ai-sources").append(el("p", text));
-      result.sources.forEach(source => $("ai-sources").append(el("p", `Exercise ${source.exerciseIndex + 1}: ${source.text}`)));
-      $("ai-draft-panel").hidden = false;
-      announce(draft.length ? "AI draft ready. Correct the sets below, check the source text, then acknowledge your review." : "No completed exercises were identified. Review the questions or enter your completed exercises manually.");
-      $("ai-draft-panel").scrollIntoView({ block: "start", behavior: "auto" });
+      showAiDraft(result, text);
     } catch (error) { if (generation === epoch) { announce(error.message); showAccess(error); } }
     finally { if (generation === epoch) { busy = false; refreshControls(); } }
   }

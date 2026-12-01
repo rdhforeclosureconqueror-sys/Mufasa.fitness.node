@@ -150,6 +150,7 @@ const { createGarveyLaunchHandler } = require("./src/youth-fitness/integration/g
 const { createGuidedExperienceService } = require("./src/services/guidedExperienceService");
 const { createLaunchReadinessService } = require("./src/services/launchReadinessService");
 const { createIndependentWorkoutJournalService } = require("./src/services/independentWorkoutJournalService");
+const { validateFileInput: validateWorkoutFileInput } = require("./src/services/workoutFileInput");
 const { createWorkoutTextInterpreter, validateInput: validateWorkoutTextInput } = require("./src/services/workoutTextInterpreter");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
 const { createCommandCenterService } = require("./src/business-os/command/service");
@@ -398,14 +399,16 @@ function createApp(options = {}) {
 
   app.use(cors(corsOptions));
   app.options("*", cors(corsOptions));
-  app.use(express.json({
+  const standardJsonParser = express.json({
     limit: "2mb",
     verify: (req, _res, buf) => {
       if (req.originalUrl === "/api/billing/webhook") {
         req.rawBody = Buffer.from(buf);
       }
     }
-  }));
+  });
+  // File bodies are bounded separately, after authentication, entitlement and throttling.
+  app.use((req, res, next) => /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
   const speakLimit = createRateLimiter({ name: "tts", max: Number(process.env.TTS_RATE_LIMIT || 20), windowMs: 60_000 });
   const legacyLimit = createRateLimiter({ name: "legacy-command", max: 60, windowMs: 60_000 });
   const challengeLimit = createRateLimiter({ name: "pushup-results", max: 20, windowMs: 60_000 });
@@ -3452,6 +3455,18 @@ function createApp(options = {}) {
     enforceMemberAiQuota("independent_workout_interpretation")(req, res, () => { quotaPassed = true; });
     if (!quotaPassed) return;
     return ok(res, req.requestId, await workoutTextInterpreter.interpret(text), 200);
+  }));
+  app.post("/api/me/independent-workouts/interpret-file", requireAuth, requireMembershipEntitlement, workoutInterpretLimiter, (req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    express.json({ limit: "8mb" })(req, res, error => next(error ? new ApiError("VALIDATION_ERROR", "Choose a valid file up to 5 MB and try again.", error.type === "entity.too.large" ? 413 : 400) : undefined));
+  }, asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const file = validateWorkoutFileInput(req.body);
+    workoutTextInterpreter.assertAvailable();
+    let quotaPassed = false;
+    enforceMemberAiQuota("independent_workout_file_interpretation")(req, res, () => { quotaPassed = true; });
+    if (!quotaPassed) return;
+    return ok(res, req.requestId, await workoutTextInterpreter.interpretFile(file), 200);
   }));
   app.post("/api/me/independent-workouts/preview", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.preview(req.body), 200);
