@@ -9110,6 +9110,81 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-01T20:29:13.657Z"
+    },
+    {
+      "operationId": "5cb1d952-d760-4631-9c46-d2dde3a66c82",
+      "board": "launch",
+      "cardId": "launch-development-fitness-scope-reconciliation",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Reconcile PR1517 and PR1449 with current services; define dedicated fitness dashboard first slice and preserve later capabilities.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:47:12.315Z"
+    },
+    {
+      "operationId": "57333751-c200-466f-b7aa-f101285e1650",
+      "board": "launch",
+      "cardId": "launch-development-fitness-scope-reconciliation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:47:12.613Z"
+    },
+    {
+      "operationId": "cee09191-d809-426a-b1ca-d8c2a06aa75f",
+      "board": "launch",
+      "cardId": "launch-development-fitness-scope-reconciliation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:47:12.886Z"
+    },
+    {
+      "operationId": "b1f422d3-eb13-4fe9-b546-a31d538e7cb4",
+      "board": "launch",
+      "cardId": "launch-development-fitness-scope-reconciliation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/community-fitness-capability-migration.md",
+        "docs/community-fitness-capability-inventory.md",
+        "docs/community-fitness-migration-contracts.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Reconciled actual PR1517 and WI01-WI08 PR1449 diffs against current code; dedicated fitness scope and F1-01-12 requirements replace combined shell. Source tracing and disposable same-account 12-set fixture demonstrate journal/insights/progress versus separate legacy session projection, retry and empty-account isolation. 16 existing journal/API/insights/Rugby tests passed. Documentation only; no dashboard implementation or production/owner acceptance claimed. CLI selection is local checkout only.",
+      "prNumber": 1517,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:50:26.366Z"
+    },
+    {
+      "operationId": "ca1d1bbf-5436-4dd6-b777-e01028010c83",
+      "board": "launch",
+      "cardId": "launch-development-fitness-scope-reconciliation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/community-fitness-capability-migration.md",
+        "docs/community-fitness-capability-inventory.md",
+        "docs/community-fitness-migration-contracts.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Publication correction: existing PR1517 branch update failed twice and readback confirmed unchanged head. Replacement PR1527 preserves its history and contains the reviewed docs; original closes only after replacement merge/readback. PR1449 remains open with surviving WI requirements. Existing 16 tests and disposable measurement passed; final documentation/links/whitespace/readiness checks passed. No runtime or human acceptance claims.",
+      "prNumber": 1527,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:53:06.086Z"
     }
   ]
 }

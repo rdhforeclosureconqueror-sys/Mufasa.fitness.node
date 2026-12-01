@@ -1,6 +1,6 @@
 # Delivery register
 
-Planning snapshot: December 1, 2026, main `011fe18cf6ac6ed7e8f734cbef049841919bedd0`. Revalidate against current code, PRs and operational evidence before implementation. This register organizes work; it does not replace the readiness board or record authenticated human acceptance. Maintainer of this register: the contributor working the active increment. Product scope and owner testing: Rashad.
+Planning snapshot: December 1, 2026; fitness reconciliation against main `729b5dc1700cf25cb9557782ca9ce68effc1cfcf`. Revalidate against current code, PRs and operational evidence before implementation. This register organizes work; it does not replace the readiness board or record authenticated human acceptance. Maintainer of this register: the contributor working the active increment. Product scope and owner testing: Rashad.
 
 ## Outcome and scope
 
@@ -14,9 +14,9 @@ The rows below are work packages, not newly created canonical cards. Map each im
 
 | Order | Work package and status | Responsibility | Dependency and completion evidence |
 | --- | --- | --- | --- |
-| 0 | Delivery contract and this register: in preparation | Implementing contributor | Link agent/human entry points, validate readiness and documentation, review actual diff and publish reviewed PR |
-| 1 | Fitness scope reconciliation: next | Implementing contributor; Rashad for unresolved product choices | Amend the three documents in #1517 to dedicated fitness rather than combined mindfulness; compare #1449 requirements with current journal before retaining or superseding; source/API/access mapping and explicit acceptance for first slice |
-| 2 | First fitness journey: queued | Implementing contributor; Rashad phone test | After 1: Community Hub → fitness home → journal → saved workout → fitness results; same-account reload, empty second account, honest no-program state, loading/error/empty states and preserved Rugby return; reviewed merge/deploy and owner checklist |
+| 0 | Delivery contract and register: merged #1526 | Implementing contributor | Agent/human entry points and dated inventory published; repository readback verified |
+| 1 | Fitness scope reconciliation F0: delivered by #1527, verify merge status | Implementing contributor | Dedicated-fitness scope, WI01–WI08 crosswalk, API/source mapping and F1-01–12 acceptance; local service/API measurement and 16 existing tests passed; no runtime screen claimed |
+| 2 | First fitness journey F1: next after F0 merge | Implementing contributor; Rashad phone test | After 1: Community Hub → fitness home → journal → saved workout → fitness results; same-account reload, empty second account, honest no-program state, loading/error/empty states and preserved Rugby return; reviewed merge/deploy and owner checklist |
 | 3 | Accurate activity/progress projection: queued | Implementing contributor; Rashad phone test | Extend or include in 2 only as needed for correct readback: bounded date windows/units, no duplicate sessions/rewards; separate explicit target and assigned adherence from completed activity; no fake consistency |
 | 4 | Rugby same-athlete coach navigation: retained next Rugby increment | Implementing contributor; Rashad phone test | M1 remaining acceptance resolved for dependent release; selected authorized athlete survives capture → review → priority → capture; invalid selection cannot silently select another athlete; preserve source, correction history and readiness restrictions |
 | 5 | Remaining fitness capability parity: backlog | Implementing contributor | After first journey acceptance: inventory and connect existing program/calendar/goals/measurements/anatomy/coaching as separate verified slices; retire no legacy route before parity and rollback checks |
@@ -29,7 +29,7 @@ Rugby baseline owner checks can finish alongside planning; they do not prevent i
 - #1513 implemented entry/sign-in/baseline save/readback. Rashad reported on December 1: sign-in returned correctly, dated assessment saved, refresh preserved it, HQ round trip preserved sign-in and reopening assessments preserved the result.
 - Remaining explicit checklist: confirm procedure notes/values and success message; press Reload saved results with no duplicate; confirm full phone readability/control usability; record human acceptance using the authorized administrator mechanism. Do not self-approve these through the machine CLI.
 - #1525 added integration tests proving assessment review and journal records coexist under tested conditions. It changed tests/CI/docs, not runtime navigation.
-- #1517 remains open and documents a migration; it does not implement a unified dashboard. Its combined Mindfulness/Fitness proposal conflicts with the latest dedicated-fitness scope.
+- Replacement #1527 carries the reconciled #1517 documents as the governing [dedicated fitness plan](../community-fitness-capability-migration.md), [capability/WI crosswalk](../community-fitness-capability-inventory.md) and [source/measurement mapping](../community-fitness-migration-contracts.md). Its earlier combined shell was replaced by dedicated fitness. It does not implement the new dashboard. Check GitHub for merge state.
 - Earlier zero-results screenshots may concern another account. Same-account and empty-account checks are required before calling this lost data. Legacy dashboard planned/consistency calculations independently need correction before reuse.
 - [Editable owner checklist and SDLC review](https://chatgpt.com/space/page_c0f1756f3bc88191b6c327403cf71726).
 - [Rugby journey requirements](../rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md) and [M2 technical handoff](../rugby/RUGBY_HQ_M2_IMPACT_AND_HANDOFF.md).
@@ -40,8 +40,8 @@ The December 1 GitHub open-PR inventory returned 80 PRs. This is a metadata inve
 
 | Candidate | Triage action before implementation |
 | --- | --- |
-| #1517 fitness migration plan | Amend scope and sequence; retain useful source mappings; no merge-as-dashboard claim |
-| #1449 workout/muscle roadmap | Compare its actual requirements/diff with journal releases #1514–1524; fold surviving requirements into the chosen plan, then recommend disposition |
+| #1517 original fitness plan / replacement #1527 | Reviewed replacement retains requirements and dedicated-fitness scope; close original only after replacement merge/readback, then implement F1 |
+| #1449 workout/muscle roadmap | Actual WI01–WI08 diff compared; surviving requirements retained in the capability crosswalk. Keep open until merged crosswalk and verified task ownership support explicit supersession |
 | #1504 program restoration evidence | Separate authorization/persistence review; inspect diff and tests; not permission to enable automatic training |
 | #1401 positional intelligence | Compare with current positional services and learning routes; verify remaining gaps rather than reinstalling older catalogs |
 | #1379 and #1359 older Rugby work | Compare current simulator/original playbook; preserve current approved original-content direction; inspect before proposing supersession |
@@ -50,4 +50,4 @@ The December 1 GitHub open-PR inventory returned 80 PRs. This is a metadata inve
 
 ## Next contributor start point
 
-Finish the contract PR's review and validation, then reconcile #1517 and #1449 into one current fitness scope. Register the first runtime slice through the readiness CLI and implement only the minimal complete fitness-to-journal-to-results journey. Carry remaining Rugby acceptance forward; do not repeat tests Rashad already reported as though no owner feedback exists.
+After verifying replacement #1527 merge, register the F1 runtime slice through the readiness CLI and implement the acceptance-defined fitness-to-journal-to-results journey. Use period-scoped independent insights, not legacy session history; preserve existing caller returns with an explicit new home origin. Carry remaining Rugby acceptance forward; do not repeat tests Rashad already reported as though no owner feedback exists.

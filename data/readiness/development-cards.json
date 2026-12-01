@@ -1398,6 +1398,20 @@
       "createdAt": "2026-12-01T20:26:50.737Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-fitness-scope-reconciliation",
+      "board": "launch",
+      "canonical": false,
+      "title": "Dedicated fitness scope and first-journey acceptance",
+      "category": "FITNESS DELIVERY",
+      "description": "Reconcile PR1517 and PR1449 with current services; define dedicated fitness dashboard first slice and preserve later capabilities.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": false,
+      "createdAt": "2026-12-01T20:47:12.315Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
