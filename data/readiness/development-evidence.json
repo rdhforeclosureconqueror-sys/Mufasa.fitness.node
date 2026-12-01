@@ -8566,6 +8566,85 @@
       "prNumber": 1521,
       "commitSha": "8d82ce7eb66c44e9d94b7abccd8406e512546a15",
       "timestamp": "2026-12-01T17:22:37.601Z"
+    },
+    {
+      "operationId": "95c2d597-e095-4e49-aca1-f2af2a62953c",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-compound-movements",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-compound-movements",
+      "files": [],
+      "automated": null,
+      "evidence": "Map compound exercises to reviewed components and catalog references with explicit unknowns and dose allocation. Preserve original wording, require athlete confirmation and avoid double-counting sets/volume. AI text extraction alone does not close this criterion.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T17:29:11.966Z"
+    },
+    {
+      "operationId": "b7cc48fb-0de4-40f1-b8e3-733ae811fb7c",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-muscle-coverage",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-muscle-coverage",
+      "files": [],
+      "automated": null,
+      "evidence": "Audit unmapped canonical entries including common aliases and supplemental exercises. Reuse documented equivalent catalog references only where justified; retain source/version, explain assumptions and test exposure totals. Anatomical exposure remains an estimate, not measured activation.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T17:29:12.327Z"
+    },
+    {
+      "operationId": "f5b50e55-1e13-4b73-a9db-8e03c91d72bd",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-nutrition-intelligence",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-nutrition-intelligence",
+      "files": [],
+      "automated": null,
+      "evidence": "Advance current selected-day log co-viewing into traceable goal/readiness-aware insights, with explicit missing/estimated log coverage and no unsupported calorie-expenditure or recovery claims. Validate accepted scope and owner usefulness before claiming completion.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T17:29:12.615Z"
+    },
+    {
+      "operationId": "25e9e710-5052-458f-a3c8-324bee661a7f",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-camera-recognition",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-camera-recognition",
+      "files": [],
+      "automated": null,
+      "evidence": "Define supported movements, reuse existing pose/sequence infrastructure where evidence supports it, reject unknown/low-confidence observations, and feed reviewable drafts through explicit save. Require camera/media lifecycle privacy, technical fixtures and real movement/iPhone acceptance. Pose runtime existence is not recognition evidence.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T17:29:12.901Z"
+    },
+    {
+      "operationId": "5d76d27a-4043-4b96-8b8e-3c01ec74d219",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-insights",
+      "sourceType": "production_verification",
+      "taskId": "independent-workout-insights",
+      "files": [
+        "server.js",
+        "src/workouts/independentWorkoutInsights.js",
+        "src/services/independentWorkoutJournalService.js",
+        "config/route-authorization-contract.js",
+        "public/community-hub.html",
+        "public/independent-workouts.html",
+        "public/independent-workouts.js",
+        "public/anatomy-engine/exercise-preview.html",
+        "test/independent-workout-api.test.js",
+        "test/independent-workout-insights.test.js",
+        "scripts/acceptance-browser-independent-workout.js",
+        ".github/workflows/independent-workout-contract.yml",
+        "docs/independent-workout-insights.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR #1521 implementation/AI-assisted criteria review complete; merged 80be9aa3f9de81245bd20cddb6cdea41404105b4. 70 local contracts, readiness validation, 16 final CI workflows and 16 isolated Chromium scenarios PASS on b64a5f32ca1f9788b602ff21def9dcc7166637d2. Browser community fixture corrected to normal authenticated/consented trial member; no access bypass. Frontend dep-dc7g6obrjlhs73dmf9ag and backend dep-dc7g6obrjlhs73dmf87g LIVE on merge commit. Hub/journal/script/anatomy page HTTP 200 byte-match source; backend health 200 and both new anonymous GET APIs 401; deployment app error query empty. No production user writes or real speech/model provider calls made. Original goal: 11 implemented, 3 partial, camera not implemented; four remaining development cards created unstarted. Current milestone technical gates 5/5 complete. Human visual/device/accuracy acceptance stays unverified. Rollback reviewed revert -m 1 merge SHA and redeploy both services, preserving all workouts/retry keys/food data.",
+      "prNumber": 1521,
+      "commitSha": "80be9aa3f9de81245bd20cddb6cdea41404105b4",
+      "timestamp": "2026-12-01T17:29:13.203Z"
     }
   ]
 }
