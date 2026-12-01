@@ -59,8 +59,10 @@
   if(protocol.candidateSnapshot.contact){field('supervisor','Supervisor name (or not recorded)');field('supervision','Supervision evidence',['not_established','qualified_reported']);field('contactLevel','Contact level',['unknown','no_contact','walkthrough','controlled','live']);field('space','Space / equipment / environment');field('prerequisites','Prerequisites observed',['not_assessed','not_demonstrated','demonstrated']);}
  }
  function renderCorrections(){
+  const previous=$('capture-correction').value;
   const superseded=new Set(savedRecords.map(record=>record.supersedes).filter(Boolean));
   $('capture-correction').replaceChildren(option('','New result'),...savedRecords.filter(record=>record.protocol.id===$('capture-protocol').value&&!superseded.has(record.id)).map(record=>option(record.id,'Correct '+record.date+' · trial '+record.trial+' · '+record.id)));
+  if(savedRecords.some(record=>record.id===previous&&record.protocol.id===$('capture-protocol').value&&!superseded.has(record.id)))$('capture-correction').value=previous;
  }
  function renderProtocol(){
   const protocol=catalog.protocols.find(item=>item.id===$('capture-protocol').value);if(!protocol)return;
@@ -91,12 +93,19 @@
   return [record.date,record.protocol.name,result,'trial '+record.trial,words(record.source),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.combine?record.combine.name+' / '+record.combine.sessionName:'Standalone assessment',record.setupNotes,...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value))].join(' · ');
  }
  async function history(){
-  const selected=++revision,path=endpoint();$('capture-history').replaceChildren();
+  const selected=++revision,path=endpoint();$('capture-history').replaceChildren();$('baseline-status').textContent='Checking saved results…';
   const records=await api(path);if(selected!==revision)return records;savedRecords=records;renderCorrections();
   const superseded=new Set(records.map(record=>record.supersedes).filter(Boolean));
   const items=records.length?records.slice().reverse().map(record=>(superseded.has(record.id)?'Superseded historical result · ':'')+(record.supersedes?'Correction · ':'')+describe(record)):['No movement or physical assessment records saved through this workflow yet.'];
-  $('capture-history').replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));return records;
+  $('capture-history').replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
+  const count=records.filter(record=>!superseded.has(record.id)).length;
+  $('baseline-status').textContent=count?count+' current assessment record(s) loaded from '+($('capture-athlete').value?'the selected athlete record.':'your account.'):'No structured assessments saved for this athlete yet. Choose an appropriate procedure and record a result when ready.';
+  return records;
  }
+ $('reload-capture').addEventListener('click',async()=>{
+  const button=$('reload-capture');button.disabled=true;
+  try{await history();$('status').textContent='Saved results reloaded from the athlete record. Your form entries are unchanged.';}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
+ });
  $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',renderProtocol);
  $('capture-athlete').addEventListener('change',()=>{savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
  $('capture-correction').addEventListener('change',()=>{
@@ -130,7 +139,7 @@
    const saved=await api(endpoint(),body);const records=await history();if(!records.some(record=>record.id===saved.id))throw Error('Save returned but assessment readback could not be verified.');
    pendingSubmission=null;
    $('status').textContent='Assessment saved and read back from the athlete record. It is available in the admin athlete review.';
-  }catch(error){$('status').textContent=error.message;}finally{$('save-capture').disabled=false;$('capture-athlete').disabled=false;}
+  }catch(error){$('status').textContent=error.message;$('baseline-status').textContent='The save could not be confirmed. Reload saved results or retry the unchanged submission.';}finally{$('save-capture').disabled=false;$('capture-athlete').disabled=false;}
  });
  async function saveConfig(form,body){
   const button=form.querySelector('button');button.disabled=true;

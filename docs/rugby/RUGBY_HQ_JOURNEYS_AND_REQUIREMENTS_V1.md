@@ -1,6 +1,6 @@
 # Rugby HQ: athlete journeys and requirements, version 1
 
-Version: 1.0, 2026-11-30. Product owner: Rashad. Status: implementation-backed planning baseline; owner priorities and post-deployment experience acceptance remain open.
+Version: 1.1, 2026-11-30. Product owner: Rashad. Status: implementation-backed planning baseline; owner priorities and post-deployment experience acceptance remain open.
 
 Source baseline: `2d88fb773c53edcc0d87c9e4b14954e08ec813a8` on main. Repository evidence is not production acceptance. This plan refines, rather than replaces, `rugby-hq-coaching-os-handoff.md` and the existing readiness cards.
 
@@ -28,8 +28,8 @@ Working first audience: adult club rugby athletes. Dallas/Harlequins is initial 
 
 | Capability | Source of implementation | State / limitation |
 | --- | --- | --- |
-| Public introduction and entry links | `public/rugby.html` | PRESENT; copy says some features are still being developed although dashboard forms exist; reconcile after capability checks |
-| Authenticated player dashboard | `public/rugby-player.html`, `public/auth-navigation.js` | PRESENT; player guard hard-codes returnTo without query/hash; workspace guard preserves full destination |
+| Public introduction and entry links | `public/rugby.html` | PRESENT; public copy now distinguishes available capture/check-in tools from future individualized assignment; production acceptance pending |
+| Authenticated player dashboard | `public/rugby-player.html`, `public/auth-navigation.js` | PRESENT; player and workspace guards now preserve the full destination; production acceptance pending |
 | Club and free-text position | `public/rugby-records.js`, `src/routes/rugbyProfileRoutes.js` | PRESENT; profile save has server readback |
 | Quick self-reported tests | Same files; `src/rugby/assessmentValidation.js` | PRESENT; stored in rugbyAssessments; not interchangeable with structured capture |
 | Primary/secondary position and structured assessments | `public/rugby-assessments.js`, `src/rugby/assessmentCapture.js`, `src/routes/rugbyAssessmentCaptureRoutes.js` | PRESENT; protocol snapshots, context, corrections and retry IDs; stored in rugbyAssessmentPositions/rugbyAssessmentRecords |
@@ -55,10 +55,10 @@ Every row needs technical evidence AND the applicable owner/mobile experience ch
 
 | ID | Journey / entry | User outcome and acceptance criteria | Remaining gap or next action |
 | --- | --- | --- | --- |
-| RQ-01 | Discover: campaign or direct visit -> `/rugby.html` | Understand current offer, audience and next action; all advertised claims map to verified capabilities | Reconcile landing copy and select one primary assessment action; optional learning/game routes remain available |
-| RQ-02 | Sign in/join -> exact Rugby destination | Existing session reused; signed-out visitor returns to the same allowed path/query/hash; temporary auth errors show retry; malicious external destinations rejected | Trace registration as well as sign-in; remove player page's hard-coded loss of context in a later scoped change |
+| RQ-01 | Discover: campaign or direct visit -> `/rugby.html` | Understand current offer, audience and next action; all advertised claims map to verified capabilities | Baseline is now the primary action; updated copy and optional learning/game routes await production/owner acceptance |
+| RQ-02 | Sign in/join -> exact Rugby destination | Existing session reused; signed-out visitor returns to the same allowed path/query/hash; temporary auth errors show retry; malicious external destinations rejected | Narrow Rugby registration return and full player return context implemented; local HTTP/behavior checks passed, browser/production acceptance tracked below |
 | RQ-03 | Dashboard -> profile/position | Athlete can save and reload own club/position; structured primary/secondary preferences retain separate meaning | Explain distinction between general profile position and assessment position preferences; no forced duplicate onboarding |
-| RQ-04 | Dashboard -> `/rugby-assessments.html` -> one baseline | Athlete selects an appropriate procedure, reads setup/stop guidance, records actual result/context, saves, reloads same record | First complete journey to implement/verify; malformed inputs rejected, retry creates no duplicate, corrections retain history |
+| RQ-04 | Dashboard -> `/rugby-assessments.html` -> one baseline | Athlete selects an appropriate procedure, reads setup/stop guidance, records actual result/context, saves, reloads same record | Save/readback and explicit reload are implemented; malformed input, retry, account isolation and restart persistence verified locally; production/phone acceptance pending |
 | RQ-05 | Baseline -> authorized coach/admin review | Own athlete identity and evidence retained; authorized reviewer sees source, procedure, uncertainty and gaps; other athletes cannot access records | Check both self and admin capture and distinguish recorded from independently reviewed |
 | RQ-06 | Evidence review -> working priority -> exercise review | Priority references current same-athlete evidence and a reason; pain/HOLD/missing context remain visible; corrected evidence requires re-review | Establish a reachable role-appropriate next action; do not promise athlete self-service access to admin-only pages |
 | RQ-07 | Player -> daily recovery check-in -> guidance | Save and reload account-scoped check-in; pain/injury concerns receive conservative guidance; unknown schedule remains unknown | Verify empty/returning states and readback after reload; do not enable detailed recovery collection as part of this work |
@@ -137,12 +137,30 @@ These defaults let technical work proceed without inventing missing product deci
 
 ## 10. Rollout, rollback and learning
 
-This PR changes an advisory script, its tests, CI triggers, readiness definitions/evidence, and planning documentation. It does not change athlete pages, schemas or production data. Technical verification is local/CI; deployment and human acceptance must be recorded separately. For a squash merge, revert the squash SHA in a rollback branch and open a reviewed PR. For a merge commit use `git revert -m 1 <merge-SHA>`. Re-run the relevant checks; redeploy if the deployed revision changed. No database rollback is required for this slice.
+The M0 foundation PR (#1512) changed an advisory script, its tests, CI triggers, readiness definitions/evidence, and planning documentation. That foundation did not change athlete pages, schemas or production data. The M1 changes and rollback are described in section 11. Technical verification is local/CI; deployment and human acceptance must be recorded separately. For a squash merge, revert the squash SHA in a rollback branch and open a reviewed PR. For a merge commit use `git revert -m 1 <merge-SHA>`. Re-run the relevant checks; redeploy if the deployed revision changed. No database rollback is required for this slice.
 
 For each future milestone record the exact released revision and service, migrations/data consequences if any, rollback procedure, and post-deployment checks before merging. Do not merge dependent UI/runtime changes ahead of required owner acceptance of the preceding slice.
 
 Study connection: Planning = requirements above. Design = routes, identities, stores and boundaries. Development = smallest missing connection. Testing = requirement-specific evidence. Deployment = recorded release. Maintenance = actual feedback updates the next version of the plan.
 
+## 11. M1 execution record
+
+Implementation slice: landing primary baseline action and Join/Sign in links; safe navigation-only campaign context on marked Rugby links; narrow registration return to the two public Rugby application entry pages; full player return path/query/hash; structured-baseline instructions and read-only history reload with explicit empty/error states. Existing quick self-report data and coach authority remain separate. No persistent attribution or training assignment was added.
+
+Local evidence: 50 behavior/service tests passed, plus a real HTTP integration test covering account creation, idempotent save, isolation and readback after restarting the application against the same disposable storage. Chromium could not launch locally (missing executable payload; download denied by the environment). The new Rugby first baseline journey workflow runs the committed real Chromium script against a disposable backend in CI; its first run (46562993928 on commit 6c9c4f494d7af61beb19400475a96088ca6191df) passed all nine browser steps, including actual registration, reload persistence, member isolation, readback failure/recovery, round trips and mobile/desktop layout bounds. Final-head CI remains recorded in the PR. An unrelated auth form inventory test also fails on unmodified main because push-up-release.html and visitor-dashboard.html contain additional password forms; this remains a separate backlog concern.
+
+Owner acceptance after deployment:
+
+- Open `/rugby.html` and find Start my baseline, Sign in and Join free.
+- Create an account or sign in and return to the assessment workspace rather than the general trial page.
+- Read the selected procedure, then record an appropriate real result.
+- Save and confirm the success message; reload the page and confirm the same result.
+- Use Reload saved results, return to Rugby HQ, and reopen assessments without signing in again.
+- Check the process on iPhone; report the first failing step and any confusing wording.
+
+Release rollback: revert this slice's squash SHA in a reviewed PR and redeploy frontend/backend to the resulting revision. No schemas or existing records are migrated. Saved structured records remain compatible with the previous implementation. The changed login return is limited to Rugby paths; other registration destinations retain their existing behavior. Human visual/device/UX acceptance stays open.
+
 ## Change log
 
+- 1.1 (2026-11-30): implemented the M1 entry/registration/navigation/reload slice; added isolated HTTP and browser verification plus the owner checklist. End-to-end production acceptance remains open.
 - 1.0 (2026-11-30): established capability inventory, twelve journeys, five delivery milestones after the foundation, acceptance mapping, marketing measurement boundaries, and scope-change process. Preserved existing implementations and unverified states.

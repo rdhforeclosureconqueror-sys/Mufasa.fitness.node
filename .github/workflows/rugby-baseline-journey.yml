@@ -1,0 +1,46 @@
+name: Rugby first baseline journey
+on:
+  pull_request:
+    paths:
+      - 'public/rugby.html'
+      - 'public/rugby-player.html'
+      - 'public/rugby-assessments*'
+      - 'public/rugby-journey-links.js'
+      - 'public/login*'
+      - 'public/auth-navigation.js'
+      - 'public/auth-state-runtime.js'
+      - 'public/rugby-workspace-session.js'
+      - 'src/rugby/assessmentCapture.js'
+      - 'src/routes/rugbyAssessmentCaptureRoutes.js'
+      - 'src/repositories/userStore.js'
+      - 'src/repositories/authCredentialStore.js'
+      - 'src/middleware/auth.js'
+      - 'src/lib/authToken.js'
+      - 'src/lib/authorization.js'
+      - 'server.js'
+      - 'world-bridge-server.js'
+      - 'test/rugby-entry-journey.test.js'
+      - 'test/rugby-baseline-http-journey.test.js'
+      - 'test/rugby-assessment-capture*.test.js'
+      - 'scripts/acceptance-browser-rugby-baseline.js'
+      - '.github/workflows/rugby-baseline-journey.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test test/rugby-entry-journey.test.js test/rugby-baseline-http-journey.test.js test/rugby-assessment-capture*.test.js test/rugby-workspace-navigation.test.js test/auth-navigation.test.js
+      - run: npm run readiness:validate
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/acceptance-browser-rugby-baseline.js

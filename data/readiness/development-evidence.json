@@ -8073,6 +8073,120 @@
       "prNumber": 1512,
       "commitSha": "2d0edba4696606a06bcd1c0c3c64caf2b6885e93",
       "timestamp": "2026-11-30T19:30:38.843Z"
+    },
+    {
+      "operationId": "ec87e3b8-4dd2-428f-ad4b-ed814fb96b92",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "card_creation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [],
+      "automated": null,
+      "evidence": "M1 RQ-01/02/04 and navigation RQ-12: discover, join/sign in, preserve safe destination/campaign context, save structured assessment and reload durable history. No persistent marketing tracking or programme activation.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T02:34:33.463Z"
+    },
+    {
+      "operationId": "e99bf335-b75e-4b99-ba1d-4d44758a6940",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [
+        "public/login.js",
+        "public/rugby.html",
+        "public/rugby-player.html",
+        "public/rugby-journey-links.js",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "test/rugby-entry-journey.test.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-baseline-http-journey.test.js",
+        "scripts/acceptance-browser-rugby-baseline.js",
+        ".github/workflows/rugby-baseline-journey.yml",
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": "PASS",
+      "evidence": "M1 RQ-01/02/04/navigation-RQ-12 implemented. 51 local tests PASS, including real HTTP registration/save/retry/account isolation/restart persistence. Syntax/YAML checks PASS. Local Chromium unavailable (download denied); CI browser result pending. Pre-existing auth form inventory failure reproduced on unmodified main; tracked as unrelated limitation. Production, physical iPhone, visual/UX and human acceptance remain unverified. Rollback: reviewed revert of squash SHA and frontend/backend redeployment; no schema migration.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T02:41:02.531Z"
+    },
+    {
+      "operationId": "d76211c6-e92b-40c4-b36c-8c8dca9821e6",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": null,
+      "evidence": "After deployment: owner iPhone test entry, account creation/sign-in return, procedure, save, reload and return navigation. Human acceptance must be recorded by authorized Admin UI; not self-certified by agent.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T02:41:02.838Z"
+    },
+    {
+      "operationId": "0de01bb2-dcfe-48dc-a6d8-f99628cf4fa4",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [
+        "public/login.js",
+        "public/rugby.html",
+        "public/rugby-player.html",
+        "public/rugby-journey-links.js",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "test/rugby-entry-journey.test.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-baseline-http-journey.test.js",
+        "scripts/acceptance-browser-rugby-baseline.js",
+        ".github/workflows/rugby-baseline-journey.yml",
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR 1513 implementation reference; 51 local checks PASS. Real HTTP account/save/retry/isolation/restart readback verified. CI Chromium acceptance and diff review recorded separately in PR before merge. Local Chromium blocked by environment; production and owner visual/device/UX acceptance remain unverified. Human gate remains open.",
+      "prNumber": 1513,
+      "commitSha": "6c9c4f494d7af61beb19400475a96088ca6191df",
+      "timestamp": "2026-12-01T02:42:12.750Z"
+    },
+    {
+      "operationId": "e99a0a7f-17eb-4728-9426-1a2200e4a3b9",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [
+        "public/rugby.html",
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md",
+        "scripts/acceptance-browser-rugby-baseline.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Initial CI run 46562993928 passed all nine real Chromium steps against disposable backend storage. Corrected a changed play-entry label to retain existing Rugby contract; 31 additional local contract tests PASS. Total relevant local tests: 82. Final-head CI and AI-assisted diff review to be verified in PR. Browser results are technical emulation only, not physical iPhone, production or human UX acceptance.",
+      "prNumber": 1513,
+      "commitSha": "6c9c4f494d7af61beb19400475a96088ca6191df",
+      "timestamp": "2026-12-01T02:43:10.730Z"
+    },
+    {
+      "operationId": "2d79b328-d7a2-46af-90eb-53f554c39d39",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [
+        "public/rugby-assessments.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "scripts/acceptance-browser-rugby-baseline.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Technical review correction: successful reload now clears the preceding readback error message. Nine UI/service tests PASS with failure-to-recovery assertion; real browser assertion added. Production frontend build PASS with dummy local Maps key, changed script bytes verified in output. Final-head CI pending; no human/device acceptance asserted.",
+      "prNumber": 1513,
+      "commitSha": null,
+      "timestamp": "2026-12-01T02:44:33.886Z"
     }
   ]
 }
