@@ -1,12 +1,34 @@
 # Independent Workout Journal: ledger integration
 
-This slice accepts structured, completed workouts and stores them in the existing
-user `workoutTracking` ledger. It does not parse text, photos or files, and does
-not add a user interface. All routes require the current athlete's authenticated
+The journal accepts completed workouts and stores them in the existing user
+`workoutTracking` ledger. The screen at `/independent-workouts.html` supports
+manual per-set entry and deterministic paste/.txt import, followed by backend
+review and explicit custom-exercise confirmation. It does not parse photos or
+PDFs. All journal API routes require the current athlete's authenticated
 session and the same paid-membership or accepted, unexpired-trial entitlement as
 `/api/workouts/track` (including the existing operator bypass).
 
 ## Save and retry
+
+The screen is linked from Dashboard, Rugby HQ and Pocket PT with a matching
+return link. Paste one exercise per line, such as `Pushup | 3 x 12` or
+`Bench press: 3x8 @ 95 lb`. Timed/distance doses use `Plank | 2 x 30 s`
+or `Run | 1 x 1000 m`. The importer requires explicit units for load and rejects
+the whole import if any nonempty line cannot be read. Kilograms are the editor's
+load unit; pounds are converted. Every set remains editable before review.
+
+`POST /api/me/independent-workouts/preview` validates measurements and identifies
+canonical/custom entries without persisting or approving them. Its response
+includes `exercises` and `measuredTotals`. Save still requires explicit custom
+confirmation. Preview has the same authentication and entitlement guards as save.
+
+The browser keeps an unresolved save request in owner-scoped session storage
+before sending it. A failed/lost response locks editing until the same request is
+retried; reload can restore that retry with its original key. History is always
+read from the backend. A changed or signed-out account clears the displayed
+workout/history and the previous account's pending browser request. A successful
+save and a failed history refresh have separate messages. Session storage is a
+retry buffer, never evidence of a saved workout.
 
 `POST /api/me/independent-workouts`
 
@@ -74,12 +96,12 @@ regressions, training-adaptation tests, readiness tests, and
 `npm run readiness:validate -- --base origin/main`.
 
 Both the Render backend and static frontend auto-deploy from main. Owner visual
-and device acceptance remains separate and pending; no new screen is provided in
-this slice. Before merge, record the AI-assisted implementation and technical
+and device acceptance remains separate and pending. Before merge, record the AI-assisted implementation and technical
 reviews, test results and any baseline failures in the PR.
 
 Rollback through a reviewed PR with `git revert -m 1 <merge SHA>` (or revert the
-squash SHA), merge and verify both automatic deployments. This disables the new
-API but retains workouts already saved on the backend persistent disk. No schema
+squash SHA), merge and verify both automatic deployments. Reverting only the
+screen slice removes its UI links and preview API while retaining the previously
+merged save/history API and workouts on the backend persistent disk. No schema
 migration or data deletion is required. The prior version can still count those
 ordinary completed ledger entries. Do not delete user data as part of rollback.

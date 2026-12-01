@@ -31,10 +31,18 @@ test("independent journal enforces auth and trial entitlement, persists once and
   const body = { idempotencyKey: "gym-session-001", title: "Gym day", exercises: [{ name: "pushup", sets: [{ reps: 12 }] }] };
   assert.equal((await request(endpoint)).status, 401);
   assert.equal((await request(endpoint, null, "POST", body)).status, 401);
+  assert.equal((await request(endpoint + "/preview", null, "POST", body)).status, 401);
   const token = await login("journal_athlete");
   assert.equal((await request(endpoint, token)).status, 402);
   assert.equal((await request(endpoint, token, "POST", body)).status, 402);
+  assert.equal((await request(endpoint + "/preview", token, "POST", body)).status, 402);
   assert.equal((await request("/api/me/trial-access/accept", token, "POST", { accepted: true })).status, 200);
+  const preview = await request(endpoint + "/preview", token, "POST", { exercises: [{ name: "pushup", sets: [{ reps: 12 }] }, { name: "Custom row", sets: [{ reps: 8 }] }] });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.json.data.exercises[0].classification, "canonical");
+  assert.equal(preview.json.data.exercises[1].classification, "custom");
+  assert.equal((await request(endpoint, token)).json.data.total, 0, "preview must not save");
+  assert.equal((await request(endpoint + "/preview", token, "POST", { exercises: [{ name: "pushup", sets: [{ reps: -1 }] }] })).status, 400);
   const saved = await request(endpoint, token, "POST", body);
   assert.equal(saved.status, 201, JSON.stringify(saved.json));
   assert.equal(saved.json.data.duplicate, false);

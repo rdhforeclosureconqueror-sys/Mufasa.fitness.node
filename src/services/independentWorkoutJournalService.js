@@ -7,6 +7,12 @@ const { validateIndependentExercises, summarize } = require("../workouts/indepen
 const SOURCE = "independent-workout";
 
 function createIndependentWorkoutJournalService({ userStore, userDataService }) {
+  function preview(input) {
+    if (!input || !Array.isArray(input.exercises)) throw new ApiError("VALIDATION_ERROR", "Provide exercise entries to review", 400);
+    // Preview identifies custom entries without approving or persisting them.
+    const exercises = validateIndependentExercises(input.exercises.map(row => ({ ...row, confirmCustom: true })));
+    return { exercises, measuredTotals: summarize(exercises) };
+  }
   function save(userId, input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw new ApiError("VALIDATION_ERROR", "Provide a workout object", 400);
@@ -52,7 +58,7 @@ function createIndependentWorkoutJournalService({ userStore, userDataService }) 
     return { userId, items: items.slice(-limit).reverse(), total: items.length };
   }
 
-  return { save, history };
+  return { save, history, preview };
 }
 
 module.exports = { createIndependentWorkoutJournalService };

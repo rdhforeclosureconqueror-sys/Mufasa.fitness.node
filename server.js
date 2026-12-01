@@ -3441,6 +3441,9 @@ function createApp(options = {}) {
   }));
 
   const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService });
+  app.post("/api/me/independent-workouts/preview", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.preview(req.body), 200);
+  }));
   app.post("/api/me/independent-workouts", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     const result = independentWorkoutJournalService.save(req.auth.userId, req.body);
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, result, result.duplicate ? 200 : 201);
