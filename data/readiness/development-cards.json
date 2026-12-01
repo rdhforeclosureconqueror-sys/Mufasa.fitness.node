@@ -1286,6 +1286,20 @@
       "createdAt": "2026-12-01T16:02:36.266Z",
       "source": "readiness:update",
       "taskId": "independent-workout-ai-text"
+    },
+    {
+      "id": "launch-development-independent-workout-file-import",
+      "board": "launch",
+      "canonical": false,
+      "title": "Photo and PDF workout import with editable source review",
+      "category": "fitness",
+      "description": "Main mission checkpoint 5 of 5: bounded photo/PDF intake using existing member AI quota and source-reviewed editable drafts; original-file comparison, missing/unclear text warnings, no automatic workout save. Technical milestone gates: audit, implementation, tests/CI, review/merge, production verification. Human document-reading accuracy and iPhone acceptance remain separate.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T16:43:12.729Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-file-import"
     }
   ]
 }

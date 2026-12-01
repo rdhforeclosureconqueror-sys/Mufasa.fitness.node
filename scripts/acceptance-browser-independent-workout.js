@@ -8,11 +8,13 @@ let server, browser; const checks = []; let firstFailure = null, stepName = "set
 async function step(name, fn) { stepName = name; await fn(); checks.push({ name, status: "PASS_LOCAL_BROWSER" }); }
 (async () => { try {
   server = createWorldBridgeApp({ dataDir: dir, workoutTextFetch: async (_url, options) => {
-    const text = JSON.parse(JSON.parse(options.body).input).workoutText;
+    const input = JSON.parse(options.body).input;
+    const isFile = Array.isArray(input);
+    const text = isFile ? "I completed three sets of ten pushup." : JSON.parse(input).workoutText;
     if (text.includes("connectionfailure")) return { ok: false };
     if (text.includes("late reply")) await new Promise(resolve => setTimeout(resolve, 250));
     const source = "I completed three sets of ten pushup.";
-    return { ok: true, json: async () => ({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ exercises: [{ name: "pushup", sourceText: source, setCountText: "three sets", sets: Array.from({length:3},()=>({reps:"ten",load:null,duration:null,distance:null})), questions: [] }], unresolved: text.includes("forgot") ? [{ sourceText:"My bench press weight was 135 but I forgot the units.", question:"Check the bench press reps, sets and load units, or exclude it." }] : [] }) }] }] }) };
+    return { ok: true, json: async () => ({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ ...(isFile ? { transcription:text, fileWarnings:["Check cropped content and all pages against the original."] } : {}), exercises: [{ name: "pushup", sourceText: source, setCountText: "three sets", sets: Array.from({length:3},()=>({reps:"ten",load:null,duration:null,distance:null})), questions: [] }], unresolved: text.includes("forgot") ? [{ sourceText:"My bench press weight was 135 but I forgot the units.", question:"Check the bench press reps, sets and load units, or exclude it." }] : [] }) }] }] }) };
   } }).listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve)); const base = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
@@ -102,6 +104,34 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     await page.locator("#journal-status").filter({hasText:"temporarily unavailable"}).waitFor();
     assert.equal(await page.getByRole("spinbutton",{name:"Reps, exercise 1, set 1",exact:true}).inputValue(),"5");assert.equal(await page.locator("#workout-text").inputValue(),"connectionfailure: keep my text");
   });
+  const fileToken = await login("journal_file_browser"); await api("/api/me/trial-access/accept",fileToken,"POST",{accepted:true});
+  const fileContext = await context(fileToken), filePage = await fileContext.newPage();
+  await filePage.goto(base + "/independent-workouts.html"); await filePage.getByText("Signed in. Your journal is private to your account.",{exact:true}).waitFor();
+  await filePage.locator("#file-import summary").click();
+  await step("photo-import-shows-original-and-needs-review-before-explicit-save",async()=>{
+    await filePage.locator("#workout-document").setInputFiles({name:"workout.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1ioAAAAASUVORK5CYII=","base64")});
+    await filePage.waitForFunction(()=>document.querySelector("#file-preview img")?.naturalWidth>0);
+    await filePage.locator("#interpret-file").click();await filePage.locator("#ai-draft-panel").waitFor({state:"visible"});
+    assert.equal(await filePage.locator("#ai-original img").count(),1);assert.match(await filePage.locator("#ai-sources").textContent(),/AI-read transcription/);assert.equal(await filePage.locator("#review").isDisabled(),true);
+    assert.equal((await api("/api/me/independent-workouts",fileToken)).body.data.total,0);
+    await filePage.locator("#ai-confirm").check();await filePage.locator("#review").click();await filePage.locator("#review-panel").waitFor({state:"visible"});assert.equal((await api("/api/me/independent-workouts",fileToken)).body.data.total,0);
+    await filePage.locator("#save").click();await filePage.getByRole("button",{name:"Workout saved",exact:true}).waitFor();assert.equal((await api("/api/me/independent-workouts",fileToken)).body.data.total,1);
+  });
+  await step("PDF-import-requires-page-comparison-and-invalid-file-preserves-draft",async()=>{
+    await filePage.locator("#new-workout").click();assert.equal(await filePage.locator("#file-preview img").count(),0);
+    await filePage.locator("#workout-document").setInputFiles({name:"workout.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\nfixture\n%%EOF")});await filePage.locator("#interpret-file").click();await filePage.locator("#ai-draft-panel").waitFor({state:"visible"});
+    assert.match(await filePage.locator("#ai-original").textContent(),/every page/);assert.equal(await filePage.locator("#ai-original iframe").count(),0);assert.equal(await filePage.locator("#review").isDisabled(),true);
+    await filePage.locator("#workout-document").setInputFiles({name:"wrong.png",mimeType:"image/png",buffer:Buffer.from("not an image")});await filePage.locator("#interpret-file").click();await filePage.locator("#journal-status").filter({hasText:"contents must match"}).waitFor();
+    assert.equal(await filePage.locator(".exercise").count(),1);assert.match(await filePage.locator("#ai-original").textContent(),/workout.pdf/);assert.equal((await api("/api/me/independent-workouts",fileToken)).body.data.total,1);
+  });
+  await step("file-response-after-signout-cannot-repopulate-a-draft-or-original",async()=>{
+    let release;const gate=new Promise(resolve=>{release=resolve;});
+    await filePage.route("**/api/me/independent-workouts/interpret-file",async route=>{const response=await route.fetch();await gate;await route.fulfill({response});});
+    await filePage.locator("#workout-document").setInputFiles({name:"workout.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\nfixture\n%%EOF")});
+    const started=filePage.waitForRequest(request=>request.url().endsWith("/interpret-file"));const finished=filePage.waitForResponse(response=>response.url().endsWith("/interpret-file"));await filePage.locator("#interpret-file").click();await started;
+    await filePage.evaluate(()=>window.AuthStateRuntime.setCanonicalAuthState({token:null,user:null}));release();await finished;
+    assert.equal(await filePage.locator("#ai-draft-panel").isHidden(),true);assert.equal(await filePage.locator("#file-preview").textContent(),"");assert.equal(await filePage.locator("#ai-original").textContent(),"");assert.equal(await filePage.locator(".exercise").count(),0);
+  });await fileContext.close();
   await step("mobile-desktop-layout-and-account-boundary", async () => {
     for (const width of [320, 390, 1280]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "overflow at " + width); }
     if (process.env.INDEPENDENT_WORKOUT_SCREENSHOT) await page.screenshot({ path: process.env.INDEPENDENT_WORKOUT_SCREENSHOT, fullPage: true });
