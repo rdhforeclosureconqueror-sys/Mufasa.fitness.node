@@ -1,13 +1,19 @@
 "use strict";
 const { chromium } = require("playwright"), assert = require("node:assert/strict"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
-const env = { NODE_ENV: "test", AUTH_TEST_LOGIN_FIXTURE_ENABLED: "true", MEMBERSHIP_GATE_TEST_ENFORCED: "true", AUTH_TOKEN_SECRET: "independent-workout-isolated-auth-secret", PILOT_LOGIN_PASSWORD: "independent-isolated-password", LOGIN_SEED_EMAIL: "isolated-admin@example.invalid", RESEND_API_KEY: "" };
+const env = { NODE_ENV: "test", AUTH_TEST_LOGIN_FIXTURE_ENABLED: "true", MEMBERSHIP_GATE_TEST_ENFORCED: "true", AUTH_TOKEN_SECRET: "independent-workout-isolated-auth-secret", PILOT_LOGIN_PASSWORD: "independent-isolated-password", LOGIN_SEED_EMAIL: "isolated-admin@example.invalid", RESEND_API_KEY: "", OPENAI_API_KEY: "isolated-test-key" };
 const previous = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]])); Object.assign(process.env, env);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "independent-browser-"));
 const { createWorldBridgeApp } = require("../world-bridge-server");
 let server, browser; const checks = []; let firstFailure = null, stepName = "setup";
 async function step(name, fn) { stepName = name; await fn(); checks.push({ name, status: "PASS_LOCAL_BROWSER" }); }
 (async () => { try {
-  server = createWorldBridgeApp({ dataDir: dir }).listen(0, "127.0.0.1");
+  server = createWorldBridgeApp({ dataDir: dir, workoutTextFetch: async (_url, options) => {
+    const text = JSON.parse(JSON.parse(options.body).input).workoutText;
+    if (text.includes("connectionfailure")) return { ok: false };
+    if (text.includes("late reply")) await new Promise(resolve => setTimeout(resolve, 250));
+    const source = "I completed three sets of ten pushup.";
+    return { ok: true, json: async () => ({ output: [{ content: [{ type: "output_text", text: JSON.stringify({ exercises: [{ name: "pushup", sourceText: source, setCountText: "three sets", sets: Array.from({length:3},()=>({reps:"ten",load:null,duration:null,distance:null})), questions: [] }], unresolved: text.includes("forgot") ? [{ sourceText:"My bench press weight was 135 but I forgot the units.", question:"Check the bench press reps, sets and load units, or exclude it." }] : [] }) }] }] }) };
+  } }).listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve)); const base = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
   async function api(route, token, method = "GET", body) { const response = await fetch(base + route, { method, headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: response.status, body: await response.json() }; }
@@ -60,6 +66,7 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     await page.locator("#history-status").filter({ hasText: "1 of 1" }).waitFor();
     assert.equal((await api("/api/progress/dashboard", token)).body.data.workoutsCompleted, 1);
     await page.locator("#history summary").click(); assert.match(await page.locator("#history").innerText(), /My custom row/);
+    await page.unroute("**/api/me/independent-workouts");
   });
   await step("invalid-import-is-not-partially-added-and-file-input-works", async () => {
     await page.locator("#new-workout").click(); await page.locator("#workout-text").fill("Pushup | 2x10\nnot a dose"); await page.locator("#import-text").click();
@@ -76,10 +83,34 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     assert.equal(await page.evaluate(() => window.injected), undefined);
     await page.getByLabel("Exercise name", { exact: true }).fill("pushup"); assert.equal(await page.locator("#review-panel").isHidden(), true); assert.equal(await page.locator("#save").isDisabled(), true);
   });
+  await step("AI-draft-never-saves-without-acknowledgement-review-and-explicit-save", async () => {
+    await page.locator("#new-workout").click();
+    await page.locator("#workout-text").fill("I completed three sets of ten pushup. My bench press weight was 135 but I forgot the units.");
+    await page.getByText("Describe your workout in your own words",{exact:true}).click();
+    await page.locator("#interpret-text").click(); await page.locator("#ai-draft-panel").waitFor({state:"visible"});
+    assert.match(await page.locator("#ai-questions").innerText(),/units/); assert.equal(await page.locator("#review").isDisabled(),true); assert.equal((await api("/api/me/independent-workouts",token)).body.data.total,1);
+    await page.getByRole("spinbutton",{name:"Reps, exercise 1, set 1",exact:true}).fill("12");
+    await page.locator("#ai-confirm").check(); assert.equal(await page.locator("#review").isEnabled(),true);
+    await page.locator("#review").click(); await page.locator("#review-panel").waitFor({state:"visible"}); assert.match(await page.locator("#totals").innerText(),/32 reps/);
+    assert.equal((await api("/api/me/independent-workouts",token)).body.data.total,1,"review does not save");
+    await page.locator("#save").click(); await page.getByRole("button",{name:"Workout saved",exact:true}).waitFor();
+    assert.equal((await api("/api/me/independent-workouts",token)).body.data.total,2);
+  });
+  await step("AI-provider-failure-preserves-existing-draft-and-original-text", async () => {
+    await page.locator("#new-workout").click(); await page.locator("#workout-text").fill("Pushup | 1x5"); await page.locator("#import-text").click();
+    await page.locator("#workout-text").fill("connectionfailure: keep my text"); await page.locator("#interpret-text").click();
+    await page.locator("#journal-status").filter({hasText:"temporarily unavailable"}).waitFor();
+    assert.equal(await page.getByRole("spinbutton",{name:"Reps, exercise 1, set 1",exact:true}).inputValue(),"5");assert.equal(await page.locator("#workout-text").inputValue(),"connectionfailure: keep my text");
+  });
   await step("mobile-desktop-layout-and-account-boundary", async () => {
     for (const width of [320, 390, 1280]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, "overflow at " + width); }
     if (process.env.INDEPENDENT_WORKOUT_SCREENSHOT) await page.screenshot({ path: process.env.INDEPENDENT_WORKOUT_SCREENSHOT, fullPage: true });
+    await page.locator("#workout-text").fill("late reply: I completed three sets of ten pushup.");
+    const lateResponse=page.waitForResponse(response=>response.url().endsWith("/api/me/independent-workouts/interpret"));
+    const lateRequest=page.waitForRequest(request=>request.url().endsWith("/api/me/independent-workouts/interpret"));
+    await page.locator("#interpret-text").click(); await lateRequest;
     await page.evaluate(() => window.AuthStateRuntime.setCanonicalAuthState({ token: null, user: null }));
+    assert.equal((await lateResponse).status(),200); assert.equal(await page.locator("#ai-draft-panel").isHidden(),true);
     assert.equal(await page.locator("#history details").count(), 0); assert.equal(await page.locator(".exercise").count(), 0); assert.equal(await page.locator("#review").isDisabled(), true);
   });
 } catch (error) { firstFailure = { step: stepName, message: error.message }; process.exitCode = 1; }

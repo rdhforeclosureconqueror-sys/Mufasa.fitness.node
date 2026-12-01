@@ -1272,6 +1272,20 @@
       "createdAt": "2026-12-01T04:52:57.346Z",
       "source": "readiness:update",
       "taskId": "independent-workout-import-ui"
+    },
+    {
+      "id": "launch-development-independent-workout-ai-text",
+      "board": "launch",
+      "canonical": false,
+      "title": "AI workout text interpretation with source review",
+      "category": "fitness",
+      "description": "Natural-language workout text to an editable grounded draft using existing structured AI, membership, quotas and canonical workout review/save flow. No automatic ledger writes; unresolved details require explicit review. Main mission checkpoints: 3 of 5 implemented (foundation, ledger/statistics/history, import UI); AI text is checkpoint 4 and photo/PDF intake is checkpoint 5. Current milestone gates: audit, implementation, tests/CI, technical review/merge, deployment verification.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T16:02:36.266Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-ai-text"
     }
   ]
 }

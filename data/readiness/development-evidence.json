@@ -8345,6 +8345,44 @@
       "prNumber": 1516,
       "commitSha": "62c4d4959e39493afa9735dcab17bae6be192c2f",
       "timestamp": "2026-12-01T05:05:03.760Z"
+    },
+    {
+      "operationId": "f7029f48-e054-4d16-9463-45a8a175c729",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-ai-text",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-ai-text",
+      "files": [],
+      "automated": null,
+      "evidence": "Natural-language workout text to an editable grounded draft using existing structured AI, membership, quotas and canonical workout review/save flow. No automatic ledger writes; unresolved details require explicit review. Main mission checkpoints: 3 of 5 implemented (foundation, ledger/statistics/history, import UI); AI text is checkpoint 4 and photo/PDF intake is checkpoint 5. Current milestone gates: audit, implementation, tests/CI, technical review/merge, deployment verification.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T16:02:36.266Z"
+    },
+    {
+      "operationId": "3efaf96d-dd1c-4fa0-b9be-48cc18b86a68",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-ai-text",
+      "sourceType": "implementation",
+      "taskId": "independent-workout-ai-text",
+      "files": [
+        "src/services/workoutTextInterpreter.js",
+        "server.js",
+        "config/route-authorization-contract.js",
+        "public/independent-workouts.html",
+        "public/independent-workouts.js",
+        "public/independent-workouts.css",
+        "test/workout-text-interpreter.test.js",
+        "test/workout-text-interpretation-api.test.js",
+        "scripts/acceptance-browser-independent-workout.js",
+        ".github/workflows/independent-workout-contract.yml",
+        "docs/independent-workout-journal-api.md"
+      ],
+      "automated": "PASS",
+      "evidence": "AI text implementation: existing member entitlement/quota and bounded structured Responses pattern reused; only submitted workout text sent with store:false. Exact source/name/count/metric evidence and token boundaries verified, units converted explicitly, unknowns blank with questions and no fabricated fallback. User review acknowledgment and ordinary canonical/custom review plus separate Save required. Interpretation never writes workoutTracking. Local tests 60/60 PASS covering entitlement, shared quotas, unavailable provider, invalid/truncated/refused output, timeout, invented/subtoken metrics, unit conversion, incomplete dose, no-write drafting and explicit save. Browser script extended for source review/correction, failure preserving draft/text, and authenticated late reply after signout; browser CI pending, not claimed PASS. Main mission 3 of 5 checkpoints implemented; AI text checkpoint 4 in progress, image/PDF checkpoint 5 deferred. Milestone audit and implementation complete; tests/CI, review/merge and deploy gates open. Owner production AI semantic/device/UX acceptance unverified. Rollback reviewed revert and both Render deployments; retain earlier ledger, saved workouts and quota history; no migration or user data deletion.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T16:13:28.699Z"
     }
   ]
 }

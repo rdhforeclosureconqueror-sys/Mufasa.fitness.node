@@ -7,7 +7,7 @@
   const destination = destinations[from] || destinations.fitness;
   $("return-link").href = destination[0]; $("return-link").textContent = destination[1];
   $("access-link").href = "/login.html?returnTo=" + encodeURIComponent(location.pathname + location.search);
-  let owner, epoch = 0, historyVersion = 0, draft = [], reviewed = null, pending = null, busy = false, saved = false;
+  let owner, epoch = 0, historyVersion = 0, draft = [], reviewed = null, pending = null, busy = false, saved = false, aiDraft = null, aiConfirmed = false;
   const ownerId = () => {
     const state = window.AuthStateRuntime?.getCanonicalAuthState?.();
     return state?.isAuthenticated ? String(state.user?.userId || state.user?.id || "") : "";
@@ -25,10 +25,12 @@
     $("workspace").disabled = !owner;
     document.querySelectorAll("#workspace input, #workspace textarea, #workspace button").forEach(node => { node.disabled = !owner || busy || Boolean(pending) || saved; });
     $("save").disabled = !owner || busy || saved || (!pending && (!reviewed || reviewed.exercises.some(x => x.classification === "custom" && !x.confirmCustom)));
+    $("review").disabled = !owner || busy || Boolean(pending) || saved || Boolean(aiDraft && !aiConfirmed);
+    if (aiDraft && !aiConfirmed && !pending) $("save").disabled = true;
     $("new-workout").disabled = !owner || busy || Boolean(pending);
     $("refresh").disabled = !owner || busy;
   }
-  function invalidate() { reviewed = null; $("review-panel").hidden = true; refreshControls(); }
+  function invalidate() { if (aiDraft) { aiConfirmed = false; $("ai-confirm").checked = false; } reviewed = null; $("review-panel").hidden = true; refreshControls(); }
   function field(label, value, update, attrs = {}) {
     const wrap = el("label", label), input = el("input", undefined, attrs);
     input.value = value ?? ""; input.addEventListener("input", () => { update(input.value); invalidate(); });
@@ -54,8 +56,8 @@
       card.append(actions); root.append(card);
     }); refreshControls();
   }
-  async function request(path, method = "GET", body) {
-    const result = await window.MaatApiClient.request(path, { method, body, cache: "no-store" });
+  async function request(path, method = "GET", body, timeoutMs = 15000) {
+    const result = await window.MaatApiClient.request(path, { method, body, cache: "no-store", timeoutMs });
     if (!result.ok || result.payload?.ok !== true) {
       const status = result.response?.status;
       const message = status === 402 ? "An active membership or accepted, unexpired trial is needed. Open Community Hub to manage access." : status === 401 ? "Your session expired. Sign in again to continue." : result.payload?.error?.message || "Connection interrupted. Please try again.";
@@ -81,6 +83,7 @@
     }); $("totals").textContent = totalsText(reviewed.measuredTotals); $("review-panel").hidden = false;
   }
   async function review() {
+    if (aiDraft && !aiConfirmed) return announce("Check the AI draft and acknowledge your corrections before reviewing matches.");
     if (!$("workout-title").value.trim()) return announce("Give your workout a title.");
     const generation = epoch; busy = true; refreshControls(); announce("Checking exercise matches and measurements…");
     try {
@@ -109,6 +112,7 @@
   async function save() {
     const generation = epoch;
     if (!pending) {
+      if (aiDraft && !aiConfirmed) return;
       if (!reviewed || reviewed.exercises.some(x => x.classification === "custom" && !x.confirmCustom)) return;
       pending = { idempotencyKey: crypto.randomUUID(), userId: owner, title: $("workout-title").value.trim(), exercises: reviewed.exercises.map((exercise, index) => ({ ...structuredClone(exercise), name: draft[index].name })) };
       try { sessionStorage.setItem(storageKey(), JSON.stringify(pending)); }
@@ -125,11 +129,39 @@
     finally { if (generation === epoch) { busy = false; refreshControls(); } }
   }
   function reset() {
-    draft = []; reviewed = null; pending = null; saved = false; busy = false;
+    draft = []; reviewed = null; pending = null; saved = false; busy = false; clearAiDraft();
     $("workout-title").value = "My workout"; $("workout-text").value = ""; $("workout-file").value = ""; $("save").textContent = "Save completed workout";
     $("review-panel").hidden = true; $("matches").replaceChildren(); $("totals").textContent = ""; announce(""); renderEditor();
   }
-  function importText() { try { const next = window.IndependentWorkoutParser.parse($("workout-text").value); draft = next; invalidate(); renderEditor(); announce(`Imported ${draft.length} exercises. Check each set, then review.`); } catch (error) { announce(error.message); } }
+  function importText() { try { const next = window.IndependentWorkoutParser.parse($("workout-text").value); clearAiDraft(); draft = next; invalidate(); renderEditor(); announce(`Imported ${draft.length} exercises. Check each set, then review.`); } catch (error) { announce(error.message); } }
+  function clearAiDraft() {
+    aiDraft = null; aiConfirmed = false; $("ai-confirm").checked = false;
+    $("ai-draft-panel").hidden = true; $("ai-questions").replaceChildren(); $("ai-sources").replaceChildren();
+  }
+  async function interpretText() {
+    const text = $("workout-text").value.trim();
+    if (!text || text.length > 8000) return announce("Describe your completed workout in 8,000 characters or fewer, or use formatted text/manual entry.");
+    const generation = epoch; busy = true; refreshControls(); announce("Interpreting your workout. Nothing is being logged…");
+    try {
+      const result = await request(endpoint + "/interpret", "POST", { text }, 45000);
+      if (generation !== epoch) return;
+      clearAiDraft(); aiDraft = result; draft = result.exercises; reviewed = null;
+      $("review-panel").hidden = true; renderEditor();
+      const questions = $("ai-questions");
+      if (result.questions.length) {
+        questions.append(el("h3", "Details to check")); const list = el("ul");
+        result.questions.forEach(question => list.append(el("li", question))); questions.append(list);
+      } else questions.append(el("p", "Check every exercise and set against your original text, even if no questions were flagged."));
+      $("ai-sources").append(el("p", text));
+      result.sources.forEach(source => $("ai-sources").append(el("p", `Exercise ${source.exerciseIndex + 1}: ${source.text}`)));
+      $("ai-draft-panel").hidden = false;
+      announce(draft.length ? "AI draft ready. Correct the sets below, check the source text, then acknowledge your review." : "No completed exercises were identified. Review the questions or enter your completed exercises manually.");
+      $("ai-draft-panel").scrollIntoView({ block: "start", behavior: "auto" });
+    } catch (error) { if (generation === epoch) { announce(error.message); showAccess(error); } }
+    finally { if (generation === epoch) { busy = false; refreshControls(); } }
+  }
+  $("interpret-text").addEventListener("click", interpretText);
+  $("ai-confirm").addEventListener("change", () => { aiConfirmed = $("ai-confirm").checked; refreshControls(); });
   function syncAuth() {
     const next = ownerId(); if (next === owner) return;
     if (owner) { try { sessionStorage.removeItem(storageKey()); } catch (_) {} }

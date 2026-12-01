@@ -4,6 +4,9 @@ on:
     paths:
       - 'src/workouts/independentWorkout.js'
       - 'src/services/independentWorkoutJournalService.js'
+      - 'src/services/workoutTextInterpreter.js'
+      - 'test/workout-text-interpreter.test.js'
+      - 'test/workout-text-interpretation-api.test.js'
       - 'src/services/userDataService.js'
       - 'server.js'
       - 'config/route-authorization-contract.js'
@@ -32,7 +35,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: node --test test/independent-workout.test.js test/independent-workout-journal.test.js test/independent-workout-api.test.js test/retention-api.test.js test/generated-workout-delivery.test.js test/training-adaptation.test.js test/exercise-intelligence.test.js test/readiness-development-os.test.js test/readiness-evidence-integrity.test.js
+      - run: node --test test/independent-workout.test.js test/independent-workout-journal.test.js test/independent-workout-api.test.js test/retention-api.test.js test/generated-workout-delivery.test.js test/training-adaptation.test.js test/exercise-intelligence.test.js test/readiness-development-os.test.js test/readiness-evidence-integrity.test.js test/workout-text-interpreter.test.js test/workout-text-interpretation-api.test.js
       - run: npm run readiness:validate -- --base origin/main
       - run: node --test test/independent-workout-parser.test.js
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright

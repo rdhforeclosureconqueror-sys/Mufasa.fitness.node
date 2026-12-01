@@ -150,6 +150,7 @@ const { createGarveyLaunchHandler } = require("./src/youth-fitness/integration/g
 const { createGuidedExperienceService } = require("./src/services/guidedExperienceService");
 const { createLaunchReadinessService } = require("./src/services/launchReadinessService");
 const { createIndependentWorkoutJournalService } = require("./src/services/independentWorkoutJournalService");
+const { createWorkoutTextInterpreter, validateInput: validateWorkoutTextInput } = require("./src/services/workoutTextInterpreter");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
 const { createCommandCenterService } = require("./src/business-os/command/service");
 const { createProductionCommandBrain } = require("./src/business-os/command/brain");
@@ -3441,6 +3442,17 @@ function createApp(options = {}) {
   }));
 
   const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService });
+  const workoutTextInterpreter = createWorkoutTextInterpreter({ env, fetchImpl: options.workoutTextFetch });
+  const workoutInterpretLimiter = createRateLimiter({ name: "workout-interpret", windowMs: 60000, max: 4 });
+  app.post("/api/me/independent-workouts/interpret", requireAuth, requireMembershipEntitlement, workoutInterpretLimiter, asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const text = validateWorkoutTextInput(req.body);
+    workoutTextInterpreter.assertAvailable();
+    let quotaPassed = false;
+    enforceMemberAiQuota("independent_workout_interpretation")(req, res, () => { quotaPassed = true; });
+    if (!quotaPassed) return;
+    return ok(res, req.requestId, await workoutTextInterpreter.interpret(text), 200);
+  }));
   app.post("/api/me/independent-workouts/preview", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.preview(req.body), 200);
   }));
