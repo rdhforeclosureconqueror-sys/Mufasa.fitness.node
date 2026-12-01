@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "capabilityCount": 14,
+  "capabilities": [
+    "independent_workout_logging", "written_workout_import", "canonical_exercise_identification",
+    "custom_exercise_confirmation", "measured_sets_reps_load_distance_time", "canonical_ledger_save",
+    "workout_history", "progress_statistics", "community_hub_access", "reviewed_complex_movement_interpretation",
+    "voice_draft_entry", "reusable_personal_exercises", "estimated_muscle_exposure", "nutrition_activity_evidence"
+  ],
+  "excluded": [{"id": "camera_movement_recognition", "reason": "Owner explicitly removed camera/athlete observation from this workflow on 2026-12-01."}],
+  "acceptance": "Implementation evidence is separate from owner visual, physical-device and real-input accuracy acceptance. Estimates and unresolved mappings remain explicit."
+}

@@ -1,0 +1,31 @@
+name: Rugby review and workout coexistence
+on:
+  pull_request:
+    paths:
+      - 'test/rugby-review-journal-http.test.js'
+      - 'src/rugby/**'
+      - 'src/routes/rugby*'
+      - 'src/services/userDataService.js'
+      - 'src/services/independentWorkoutJournalService.js'
+      - 'src/repositories/userStore.js'
+      - 'src/workouts/independentWorkout*'
+      - 'server.js'
+      - 'world-bridge-server.js'
+      - '.github/workflows/rugby-review-journal-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test test/rugby-review-journal-http.test.js test/rugby-development-priorities.test.js test/independent-workout-journal.test.js
+      - run: npm run readiness:validate

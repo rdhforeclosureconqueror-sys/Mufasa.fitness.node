@@ -2,6 +2,10 @@
 
 Pilot fitness backend with explicit API write routes, controlled legacy fallback, and bounded rollout hardening.
 
+## Start here before development
+
+All human and automated contributors should read [AGENTS.md](AGENTS.md), the [development delivery contract](docs/project-management/DEVELOPMENT_CONTRACT.md), and the [delivery register](docs/project-management/DELIVERY_REGISTER.md). Reconcile existing work, select the applicable readiness task, and deliver a verified user journey before expanding scope. See [CONTRIBUTING.md](CONTRIBUTING.md) for the entry checklist.
+
 ## Phase 41 live Stripe Embedded Checkout membership
 
 Pocket PT billing uses Stripe Embedded Checkout for one server-configured recurring subscription price. Customers stay on `/membership.html`; Stripe-hosted secure components collect all card numbers, CVC values, and expiration dates. Pocket PT never collects, transmits, logs, or stores raw payment credentials.

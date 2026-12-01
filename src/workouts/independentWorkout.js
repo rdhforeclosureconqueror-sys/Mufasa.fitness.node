@@ -1,5 +1,6 @@
 "use strict";
 const { listExercises } = require("../exercise-intelligence/exerciseCatalog");
+const { validateComponents } = require("./independentWorkoutComponents");
 const { ApiError } = require("../lib/apiResponse");
 const fail = message => { throw new ApiError("VALIDATION_ERROR", message, 400); };
 const normalize = value => value.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -26,7 +27,8 @@ function validateIndependentExercises(rows, catalog = listExercises()) {
       if (!(result.reps > 0 || result.durationSeconds > 0 || result.distanceMeters > 0)) fail("Record reps, duration or distance");
       return result;
     });
-    return {...match, sets};
+    const components = validateComponents(row, catalog);
+    return {...match, sets, ...(components ? {components} : {})};
   });
 }
 function summarize(rows) {
