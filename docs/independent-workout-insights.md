@@ -1,3 +1,7 @@
+# Scope update — December 1, 2026
+
+Camera recognition has been removed by the owner. Current scope: 14 capabilities. The original 15-item discussion below is historical; see [reviewed upgrades](independent-workout-reviewed-upgrades.md) and `config/independent-workout-scope.json` for the superseding implementation and acceptance scope.
+
 # Independent workout journal: original mission and insights release
 
 The original mission has 15 capability criteria. The previously completed five implementation checkpoints covered ingestion/journal entry and did not close all 15 criteria. Do not call the entire original mission complete because intake is shipped.

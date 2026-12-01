@@ -3478,6 +3478,9 @@ function createApp(options = {}) {
   app.get("/api/me/independent-workouts/insights", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.insights(req.auth.userId, { date:req.query.date, timeZone:req.query.timeZone }), 200);
   }));
+  app.get("/api/me/independent-workouts/component-options", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.componentOptions(req.query.q), 200);
+  }));
   app.get("/api/me/independent-workouts/library", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.personalLibrary(req.auth.userId), 200);
   }));

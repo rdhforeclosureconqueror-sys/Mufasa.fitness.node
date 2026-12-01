@@ -6,13 +6,16 @@ const { validateIndependentExercises, summarize } = require("../workouts/indepen
 
 const { analyze, summarizeHistory, library } = require("../workouts/independentWorkoutInsights");
 
+const { componentOptions } = require("../workouts/independentWorkoutComponents");
+const { nutritionTrainingContext } = require("../workouts/independentNutritionInsights");
+
 const SOURCE = "independent-workout";
 
 function createIndependentWorkoutJournalService({ userStore, userDataService, nutritionService }) {
   function preview(input) {
     if (!input || !Array.isArray(input.exercises)) throw new ApiError("VALIDATION_ERROR", "Provide exercise entries to review", 400);
     // Preview identifies custom entries without approving or persisting them.
-    const exercises = validateIndependentExercises(input.exercises.map(row => ({ ...row, confirmCustom: true })));
+    const exercises = validateIndependentExercises(input.exercises.map(row => ({ ...row, confirmCustom: true, confirmComponents: true })));
     return { exercises, measuredTotals: summarize(exercises), analysis: analyze(exercises) };
   }
   function save(userId, input) {
@@ -65,12 +68,12 @@ function createIndependentWorkoutJournalService({ userStore, userDataService, nu
     const workouts = (user.workoutTracking || []).filter(item => item.source === SOURCE);
     const result = summarizeHistory(workouts, options);
     const nutrition = nutritionService?.summarize(userId, result.selectedDay.date);
-    return { userId, ...result, nutrition: nutrition ? { ...nutrition, note: "Logged intake for the selected local calendar date. Missing logs do not mean zero intake. These records do not measure energy expenditure or establish recovery or calorie balance." } : null };
+    return { userId, ...result, nutritionTraining: nutritionTrainingContext({userId,user,workouts,date:result.selectedDay.date,timeZone:result.period.timeZone,nutritionService}), nutrition: nutrition ? { ...nutrition, note: "Logged intake for the selected local calendar date. Missing logs do not mean zero intake. These records do not measure energy expenditure or establish recovery or calorie balance." } : null };
   }
   function personalLibrary(userId) {
     return { userId, ...library((userStore.loadUser(userId).workoutTracking || []).filter(item => item.source === SOURCE)) };
   }
-  return { save, history, preview, insights, personalLibrary };
+  return { save, history, preview, insights, personalLibrary, componentOptions };
 }
 
 module.exports = { createIndependentWorkoutJournalService };
