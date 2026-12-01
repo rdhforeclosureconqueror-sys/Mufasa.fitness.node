@@ -8316,6 +8316,35 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-01T05:00:13.213Z"
+    },
+    {
+      "operationId": "d8c0fe60-3fe7-4fe3-821a-4f0e5a29d533",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-import-ui",
+      "sourceType": "implementation",
+      "taskId": "independent-workout-import-ui",
+      "files": [
+        "public/independent-workouts.html",
+        "public/independent-workouts.css",
+        "public/independent-workouts.js",
+        "public/independent-workout-parser.js",
+        "public/dashboard.html",
+        "public/rugby-player.html",
+        "public/workout.html",
+        "src/services/independentWorkoutJournalService.js",
+        "server.js",
+        "config/route-authorization-contract.js",
+        "test/independent-workout-api.test.js",
+        "test/independent-workout-parser.test.js",
+        "scripts/acceptance-browser-independent-workout.js",
+        ".github/workflows/independent-workout-contract.yml",
+        "docs/independent-workout-journal-api.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR 1516 AI-assisted implementation and separate criteria-based technical review completed on actual full diff. Local 53/53 relevant tests PASS. All 15 implementation-head CI workflows PASS. Independent workout contract run 46579911423/job 142411537659 confirms 7 real Chromium browser scenarios PASS: signed-out and safe return, entitlement messaging, paste/edit/preview/custom confirmation, actual committed save with response deliberately lost followed by reload/retry exactly one ledger entry, invalid import/file input, manual entry/re-review/XSS-safe text, 320/390/1280 layouts and sign-out data clearing. Canonical API client used, no raw token reads, server still validates saved dose and custom confirmation. Preview never persists. Existing route inventory drift verified unchanged from main. Technical browser evidence only; production, physical-device, visual and human UX acceptance remain pending. Rollback reviewed revert of UI PR and redeploy both services; preserve earlier save/history API and ledger records.",
+      "prNumber": 1516,
+      "commitSha": "62c4d4959e39493afa9735dcab17bae6be192c2f",
+      "timestamp": "2026-12-01T05:05:03.760Z"
     }
   ]
 }
