@@ -2,13 +2,17 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const endpoint = "/api/me/independent-workouts";
-  const destinations = { rugby: ["/rugby-player.html", "Back to Rugby HQ"], fitness: ["/dashboard.html", "Back to dashboard"], pocketpt: ["/workout.html", "Back to Pocket PT"] };
+  const destinations = { community: ["/community-hub.html", "Back to Community Hub"], rugby: ["/rugby-player.html", "Back to Rugby HQ"], fitness: ["/dashboard.html", "Back to dashboard"], pocketpt: ["/workout.html", "Back to Pocket PT"] };
   const from = new URLSearchParams(location.search).get("from");
   const destination = destinations[from] || destinations.fitness;
   $("return-link").href = destination[0]; $("return-link").textContent = destination[1];
   $("access-link").href = "/login.html?returnTo=" + encodeURIComponent(location.pathname + location.search);
   let owner, epoch = 0, historyVersion = 0, draft = [], reviewed = null, pending = null, busy = false, saved = false, aiDraft = null, aiConfirmed = false;
   let selectedFile = null, selectionVersion = 0, previewUrl = null, draftUrl = null;
+  let recognition = null, voiceGeneration = 0;
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+  $("insights-date").value = localDate();
   const ownerId = () => {
     const state = window.AuthStateRuntime?.getCanonicalAuthState?.();
     return state?.isAuthenticated ? String(state.user?.userId || state.user?.id || "") : "";
@@ -30,6 +34,11 @@
     if (aiDraft && !aiConfirmed && !pending) $("save").disabled = true;
     $("new-workout").disabled = !owner || busy || Boolean(pending);
     $("refresh").disabled = !owner || busy;
+    $("refresh-insights").disabled = !owner || busy;
+    $("insights-date").disabled = !owner || busy;
+    document.querySelectorAll("#personal-library button, #history button").forEach(node => { node.disabled = !owner || busy || Boolean(pending) || saved; });
+    $("voice-start").disabled ||= Boolean(recognition) || !(window.SpeechRecognition || window.webkitSpeechRecognition);
+    $("voice-stop").disabled = !owner || !recognition;
   }
   function invalidate() { if (aiDraft) { aiConfirmed = false; $("ai-confirm").checked = false; } reviewed = null; $("review-panel").hidden = true; refreshControls(); }
   function field(label, value, update, attrs = {}) {
@@ -81,12 +90,12 @@
         checkbox.addEventListener("change", () => { exercise.confirmCustom = checkbox.checked; refreshControls(); });
         label.append(checkbox, el("span", `Keep “${exercise.name}” as my custom exercise`)); card.append(label);
       } root.append(card);
-    }); $("totals").textContent = totalsText(reviewed.measuredTotals); $("review-panel").hidden = false;
+    }); $("totals").textContent = totalsText(reviewed.measuredTotals); renderAnalysis($("draft-analysis"), reviewed.analysis); $("review-panel").hidden = false;
   }
   async function review() {
     if (aiDraft && !aiConfirmed) return announce("Check the AI draft and acknowledge your corrections before reviewing matches.");
     if (!$("workout-title").value.trim()) return announce("Give your workout a title.");
-    const generation = epoch; busy = true; refreshControls(); announce("Checking exercise matches and measurements…");
+    stopVoice(); const generation = epoch; busy = true; refreshControls(); announce("Checking exercise matches and measurements…");
     try {
       const result = await request(endpoint + "/preview", "POST", { exercises: draft });
       if (generation !== epoch) return;
@@ -106,12 +115,12 @@
         (workout.exercises || []).forEach(exercise => {
           item.append(el("h3", exercise.name + (exercise.classification === "custom" ? " · Custom" : "")));
           const list = el("ol"); exercise.sets.forEach(set => list.append(el("li", Object.entries(set).map(([key, value]) => `${value} ${{ reps: "reps", loadKg: "kg", durationSeconds: "seconds", distanceMeters: "meters" }[key] || key}`).join(" · ")))); item.append(list);
-        }); $("history").append(item);
-      });
+        }); item.append(button("Use workout as a new draft", () => reuse(workout.exercises, workout.title))); $("history").append(item);
+      }); refreshControls();
     } catch (error) { if (generation === epoch && version === historyVersion) { $("history-status").textContent = `History unavailable: ${error.message}`; showAccess(error); } }
   }
   async function save() {
-    const generation = epoch;
+    stopVoice(); const generation = epoch;
     if (!pending) {
       if (aiDraft && !aiConfirmed) return;
       if (!reviewed || reviewed.exercises.some(x => x.classification === "custom" && !x.confirmCustom)) return;
@@ -125,14 +134,14 @@
       if (result?.userId !== owner || result.workout?.idempotencyKey !== `independent:${pending.idempotencyKey}`) throw new Error("The save could not be confirmed.");
       try { sessionStorage.removeItem(storageKey()); } catch (_) {}
       pending = null; saved = true; $("save").textContent = "Workout saved";
-      announce("Workout saved to your account. Your progress now includes these measurements."); await history();
+      announce("Workout saved to your account. Your progress now includes these measurements."); await history(); await Promise.all([loadInsights(), loadLibrary()]);
     } catch (error) { if (generation === epoch) { announce(`${error.message} Your workout is kept for a safe retry. Reuse Retry save before starting another.`); $("save").textContent = "Retry save"; showAccess(error); } }
     finally { if (generation === epoch) { busy = false; refreshControls(); } }
   }
   function reset() {
-    draft = []; reviewed = null; pending = null; saved = false; busy = false; clearAiDraft(); clearSelectedFile();
+    stopVoice(); draft = []; reviewed = null; pending = null; saved = false; busy = false; clearAiDraft(); clearSelectedFile();
     $("workout-title").value = "My workout"; $("workout-text").value = ""; $("workout-file").value = ""; $("save").textContent = "Save completed workout";
-    $("review-panel").hidden = true; $("matches").replaceChildren(); $("totals").textContent = ""; announce(""); renderEditor();
+    $("draft-analysis").replaceChildren(); $("review-panel").hidden = true; $("matches").replaceChildren(); $("totals").textContent = ""; announce(""); renderEditor();
   }
   function importText() { try { const next = window.IndependentWorkoutParser.parse($("workout-text").value); clearAiDraft(); draft = next; invalidate(); renderEditor(); announce(`Imported ${draft.length} exercises. Check each set, then review.`); } catch (error) { announce(error.message); } }
   function clearAiDraft() {
@@ -176,7 +185,7 @@
   });
   async function interpretFile() {
     if (!selectedFile) return announce("Choose a photo or PDF first.");
-    const file = selectedFile, generation = epoch, selection = selectionVersion;
+    stopVoice(); const file = selectedFile, generation = epoch, selection = selectionVersion;
     busy = true; refreshControls(); announce("Reading your file. Nothing is being logged…");
     try {
       const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = () => reject(new Error("Unable to read this file. Choose it again.")); reader.readAsDataURL(file); });
@@ -191,7 +200,7 @@
   async function interpretText() {
     const text = $("workout-text").value.trim();
     if (!text || text.length > 8000) return announce("Describe your completed workout in 8,000 characters or fewer, or use formatted text/manual entry.");
-    const generation = epoch; busy = true; refreshControls(); announce("Interpreting your workout. Nothing is being logged…");
+    stopVoice(); const generation = epoch; busy = true; refreshControls(); announce("Interpreting your workout. Nothing is being logged…");
     try {
       const result = await request(endpoint + "/interpret", "POST", { text }, 45000);
       if (generation !== epoch) return;
@@ -201,10 +210,64 @@
   }
   $("interpret-text").addEventListener("click", interpretText);
   $("ai-confirm").addEventListener("change", () => { aiConfirmed = $("ai-confirm").checked; refreshControls(); });
+  function renderAnalysis(root, analysis) {
+    root.replaceChildren(); if (!analysis) return;
+    root.append(el("p", analysis.limitation));
+    root.append(el("p", `${analysis.coverage.muscleMappedExercises} of ${analysis.coverage.totalExercises} exercise entries have recorded muscle-group metadata. ${analysis.coverage.totalExercises - analysis.coverage.catalogExercises} custom/unmapped entries are excluded from estimates.`));
+    const patterns = el("ul"); analysis.movementPatterns.forEach(row => patterns.append(el("li", `${row.pattern.replaceAll("_", " ")}: ${row.sets} recorded sets`))); root.append(el("h3", "Movement patterns"), patterns);
+    const groups = el("ul"); analysis.muscleExposure.forEach(row => groups.append(el("li", `${row.muscle.replaceAll("_", " ")}: ${row.primarySets} primary-role sets; ${row.secondarySets} secondary-role sets`))); root.append(el("h3", "Estimated muscle-group exposure"), groups);
+    if (analysis.coverage.missingMuscleMetadata.length) root.append(el("p", "Catalog muscle metadata is missing for: " + analysis.coverage.missingMuscleMetadata.join(", ")));
+    if (analysis.coverage.unknownExercises.length) root.append(el("p", "No anatomy estimate for: " + analysis.coverage.unknownExercises.join(", ")));
+  }
+  let insightVersion = 0, libraryVersion = 0;
+  async function loadInsights() {
+    if (!owner) return;
+    const generation = epoch, version = ++insightVersion, date = $("insights-date").value;
+    $("insights-status").textContent = "Loading your training overview…";
+    try {
+      const data = await request(endpoint + "/insights?" + new URLSearchParams({ date, timeZone }));
+      if (generation !== epoch || version !== insightVersion) return;
+      const root = $("training-insights"); root.replaceChildren();
+      root.append(el("p", `${data.period.startDate} through ${data.period.endDate} · ${data.period.timeZone} · ${data.workouts} independent workouts`), el("p", totalsText(data.measuredTotals)));
+      const analysis = el("details"); analysis.append(el("summary", "Muscle groups and movement patterns")); const body = el("div"); renderAnalysis(body,data); analysis.append(body); root.append(analysis);
+      const performance = el("details"); performance.append(el("summary", "Exercise performance history"), el("p",data.comparisonNote));
+      data.comparisons.forEach(row => { const item = el("div", undefined, { class: "match" }); item.append(el("h3",row.latest.name), el("p",`${row.latest.date}: ${totalsText(row.latest.totals)}`), el("p",row.previous ? `Previous ${row.previous.date}: ${totalsText(row.previous.totals)}` : "One recorded session in this period; no comparison yet.")); if(row.latest.exerciseId) item.append(el("a", "View exercise anatomy", {href:"/anatomy-engine/exercise-preview.html?"+new URLSearchParams({exercise:row.latest.exerciseId,from:"journal"})})); performance.append(item); }); root.append(performance);
+      const context = el("details"); context.append(el("summary", "Nutrition and training for selected day"), el("p",`${data.selectedDay.date}: ${data.selectedDay.workouts} independent workouts · ${totalsText(data.selectedDay.measuredTotals)}`));
+      if(data.nutrition){ const n=data.nutrition.fullDay; context.append(el("p", n.mealsLogged ? `${n.mealsLogged} food entries · ${n.calories} logged kcal · ${n.proteinGrams} g protein · ${n.carbohydrateGrams} g carbohydrate · ${n.fatGrams} g fat · ${n.estimatedEntryCount} estimated entries` : "No food entries logged for this date; intake is unknown."),el("p",data.nutrition.note)); }
+      context.append(el("a","Open Nutrition Journal",{href:"/nutrition.html"}));root.append(context);
+      $("insights-status").textContent = data.workouts ? "Overview updated from your saved independent workouts." : "No independent workouts recorded in this 28-day period.";
+    } catch(error) { if(generation === epoch && version === insightVersion){$("insights-status").textContent=error.message;showAccess(error);} }
+  }
+  function reuse(exercises, title) {
+    if(!owner || busy || pending || saved) return;
+    reset(); draft=exercises.map(row=>({name:row.name,sets:structuredClone(row.sets)}));
+    if(title) $("workout-title").value=title;
+    invalidate();renderEditor();announce("Loaded a new draft from your own saved training. Check today’s sets, review matches and save only after completing it.");$("exercise-editor").scrollIntoView({block:"start"});
+  }
+  async function loadLibrary() {
+    if(!owner)return;const generation=epoch,version=++libraryVersion;$("library-status").textContent="Loading your exercises…";
+    try {const data=await request(endpoint+"/library");if(generation!==epoch||version!==libraryVersion)return;const root=$("personal-library");root.replaceChildren();
+      data.exercises.forEach(row=>{const item=el("details");item.append(el("summary",row.name+(row.classification==="custom"?" · Custom":"")),button("Use exercise as a new draft",()=>reuse([row],"My workout")));root.append(item);});$("library-status").textContent=data.exercises.length?`Showing ${data.exercises.length} remembered exercises (up to ${data.limit}).`:"Save a workout to start your personal exercise library.";refreshControls();
+    }catch(error){if(generation===epoch&&version===libraryVersion){$("library-status").textContent=error.message;showAccess(error);}}
+  }
+  function stopVoice() { voiceGeneration++; const active=recognition;recognition=null;try{active?.abort();}catch(_){}$("voice-status").textContent=(window.SpeechRecognition||window.webkitSpeechRecognition)?"Dictation stopped. Check the transcript before interpreting.":"Browser dictation is unavailable here. Use keyboard dictation or type your workout."; }
+  $("voice-start").addEventListener("click",()=>{
+    if(!owner||busy||pending||saved||recognition)return;
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Speech)return;
+    const generation=epoch,version=++voiceGeneration,session=new Speech();recognition=session;session.lang=document.documentElement.lang||"en-US";session.interimResults=false;session.continuous=false;
+    session.onresult=event=>{if(generation!==epoch||version!==voiceGeneration||busy||pending||saved)return;const text=Array.from(event.results).filter(r=>r.isFinal).map(r=>r[0].transcript).join(" ");if(!text)return;const combined=($("workout-text").value+" "+text).trim();if(combined.length>8000){$("voice-status").textContent="Transcript exceeds 8,000 characters. Shorten it before interpreting.";return;}$("workout-text").value=combined;$("voice-status").textContent="Transcript added. Check the text, then choose Interpret with AI.";};
+    session.onerror=()=>{if(generation===epoch&&version===voiceGeneration)$("voice-status").textContent="Dictation could not finish. Check microphone permission or use keyboard dictation.";};
+    session.onend=()=>{if(generation===epoch&&version===voiceGeneration){recognition=null;refreshControls();}};
+    try{session.start();$("voice-status").textContent="Listening… Speak the exercises, sets, repetitions and weight units.";}catch(_){recognition=null;$("voice-status").textContent="Unable to start dictation. Use keyboard dictation or type.";}refreshControls();
+  });
+  $("voice-stop").addEventListener("click",()=>{stopVoice();refreshControls();});
+  window.addEventListener("pagehide",stopVoice);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){stopVoice();refreshControls();}});
+  $("refresh-insights").addEventListener("click",loadInsights);
   function syncAuth() {
     const next = ownerId(); if (next === owner) return;
     if (owner) { try { sessionStorage.removeItem(storageKey()); } catch (_) {} }
-    owner = next; epoch++; reset(); $("history").replaceChildren(); $("history-status").textContent = "";
+    owner = next; epoch++; reset(); $("training-insights").replaceChildren(); $("personal-library").replaceChildren(); $("insights-status").textContent = ""; $("library-status").textContent = ""; $("history").replaceChildren(); $("history-status").textContent = "";
     $("auth-message").textContent = owner ? "Signed in. Your journal is private to your account." : "Sign in to import and save your completed workouts.";
     $("access-link").hidden = Boolean(owner);
     if (owner) {
@@ -215,7 +278,7 @@
           $("review-panel").hidden = false; $("save").textContent = "Retry save"; announce("A save was interrupted. Retry the same workout to check whether it was saved, without duplicating it.");
         }
       } catch (_) { announce("The saved retry could not be loaded. Please check your recent history before starting another workout."); }
-      history();
+      history(); loadInsights(); loadLibrary();
     } refreshControls();
   }
   $("import-text").addEventListener("click", importText);

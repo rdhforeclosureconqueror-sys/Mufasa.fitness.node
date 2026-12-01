@@ -3444,7 +3444,7 @@ function createApp(options = {}) {
     return ok(res, req.requestId, result, 201);
   }));
 
-  const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService });
+  const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService, nutritionService });
   const workoutTextInterpreter = createWorkoutTextInterpreter({ env, fetchImpl: options.workoutTextFetch });
   const workoutInterpretLimiter = createRateLimiter({ name: "workout-interpret", windowMs: 60000, max: 4 });
   app.post("/api/me/independent-workouts/interpret", requireAuth, requireMembershipEntitlement, workoutInterpretLimiter, asyncHandler(async (req, res) => {
@@ -3474,6 +3474,12 @@ function createApp(options = {}) {
   app.post("/api/me/independent-workouts", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     const result = independentWorkoutJournalService.save(req.auth.userId, req.body);
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, result, result.duplicate ? 200 : 201);
+  }));
+  app.get("/api/me/independent-workouts/insights", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.insights(req.auth.userId, { date:req.query.date, timeZone:req.query.timeZone }), 200);
+  }));
+  app.get("/api/me/independent-workouts/library", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.personalLibrary(req.auth.userId), 200);
   }));
   app.get("/api/me/independent-workouts", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
