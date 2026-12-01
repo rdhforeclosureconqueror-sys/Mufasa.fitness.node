@@ -1,5 +1,11 @@
 # Repository agent instructions
 
+## Required delivery workflow for every system
+
+Before changing a system, read [the development delivery contract](docs/project-management/DEVELOPMENT_CONTRACT.md) and [the delivery register](docs/project-management/DELIVERY_REGISTER.md), then inspect the relevant current code, readiness evidence and open PRs. Apply this to fixes, features, audits and bot-driven work. Reconcile unfinished work before creating a duplicate plan, service or task. Follow applicable nested instructions and preserve the readiness and release rules below.
+
+Use PMP-style scope, ownership, dependencies and change control; SDLC planning/design/development/testing/deployment/maintenance in small Agile increments; and measured Define/Measure/Analyze/Improve/Control when optimizing a demonstrated problem. Scale documentation to the change. Do not claim formal certification, statistical proof, or completed acceptance from process labels. Leave the objective, current task, evidence, blockers and next action clear for the next contributor. Follow the contract's entry checklist and handoff format; the delivery register is a planning index, not a replacement for the canonical task board or authenticated acceptance.
+
 ## Readiness / Kanban development contract
 
 For every implementation task, before coding, determine whether it affects a readiness card. If it does, record the board ID and card ID, start the card, and select it as `CURRENT` when it is the active task. If significant tracked work has no card, create one through the canonical readiness mechanism rather than leaving it untracked.
