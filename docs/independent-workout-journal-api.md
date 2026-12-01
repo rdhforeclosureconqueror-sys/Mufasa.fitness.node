@@ -3,10 +3,57 @@
 The journal accepts completed workouts and stores them in the existing user
 `workoutTracking` ledger. The screen at `/independent-workouts.html` supports
 manual per-set entry and deterministic paste/.txt import, followed by backend
-review and explicit custom-exercise confirmation. It does not parse photos or
+review and explicit custom-exercise confirmation. Ordinary text also has an optional AI draft step. It does not parse photos or
 PDFs. All journal API routes require the current athlete's authenticated
 session and the same paid-membership or accepted, unexpired-trial entitlement as
 `/api/workouts/track` (including the existing operator bypass).
+
+## AI text interpretation
+
+`POST /api/me/independent-workouts/interpret` accepts `{ "text": "..." }`
+with 1–8,000 characters. The screen's **Interpret with AI** button uses it to
+prepare an editable draft, not to save a workout. It shares the existing
+membership/trial entitlement and member AI quota (3 daily/10 weekly for
+non-exempt members, UTC periods) and adds a four-request/minute limit. Invalid
+input or absent provider configuration does not consume AI quota. Dispatched
+provider attempts use the existing quota accounting even when the provider fails.
+Paid/operator exemptions follow existing policy.
+
+The adapter reuses the existing Responses API structured-output pattern,
+`OPENAI_API_KEY`, and `OPENAI_MODEL`; `OPENAI_WORKOUT_IMPORT_MODEL` is an optional
+model override. There is no new secret or required configuration. Requests send
+only submitted workout text, set `store:false`, cap output and time, and have no
+tools or authority to write the athlete ledger. Only a separate normal Save
+request can log a completed workout.
+
+The structured response must quote exercise source statements, names, set-count
+evidence and raw measurements from the submitted text. The server checks quote
+boundaries, explicit units, numeric ranges, integer counts, and set consistency,
+and converts lb/min/km/mile measurements into the ledger's kg/seconds/meters.
+Unknown measurements remain blank for editing. Unmatched source fragments and
+unresolved details are shown as questions. An AI source quote is evidence of
+extraction, not proof that the interpretation is semantically correct or that
+a planned workout was completed.
+
+The browser shows the original text, extracted sources and questions. The athlete
+must acknowledge reviewing/correcting/excluding unclear details before the normal
+canonical/custom exercise review is enabled; editing the draft clears that
+acknowledgement. Normal validation still rejects incomplete positive dose and
+requires custom confirmation. Provider/parse/time-out failures do not replace an
+existing draft or the original text. There is no fabricated fallback workout,
+automatic save, or retry loop. Sign-out/account changes clear AI source data and
+ignore late results. Pending-save retries retain the existing stable key.
+
+Provider request/response and errors are exercised with isolated test fixtures;
+tests do not spend provider credits or claim real-model semantic acceptance.
+Authenticated production AI accuracy and owner device/UX acceptance need a real
+member check after deployment. Photos/PDFs remain the next intake milestone.
+
+Mission checkpoints: (1) canonical foundation, (2) ledger/statistics/history,
+(3) review/save UI, (4) AI text, (5) photo/PDF intake. Checkpoints 1–3 are merged;
+checkpoint 4 is this change. Milestone gates are audit, implementation,
+tests/CI, technical review/merge, and live verification. These are completion
+checkpoints rather than estimates of effort or model accuracy.
 
 ## Save and retry
 
