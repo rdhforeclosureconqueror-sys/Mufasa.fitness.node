@@ -1244,6 +1244,20 @@
       "createdAt": "2026-12-01T04:05:39.595Z",
       "source": "readiness:update",
       "taskId": "PR-1514"
+    },
+    {
+      "id": "launch-development-independent-workout-ledger",
+      "board": "launch",
+      "canonical": false,
+      "title": "Independent workout ledger persistence and history",
+      "category": "fitness",
+      "description": "Authenticated member-owned independent workout logging through the canonical workoutTracking ledger, retry idempotency and conflict detection, measured statistics and history readback. Preserve plan authority and avoid inferred form or progression. Import UI, AI/camera and owner device acceptance remain deferred.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T04:16:12.798Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-ledger"
     }
   ]
 }

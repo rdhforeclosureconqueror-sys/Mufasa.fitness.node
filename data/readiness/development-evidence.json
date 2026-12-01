@@ -8217,6 +8217,63 @@
       "prNumber": 1514,
       "commitSha": "fb5ddfd252e2aafec7312a157612b9d09caac98a",
       "timestamp": "2026-12-01T04:05:52.643Z"
+    },
+    {
+      "operationId": "39e7c0bf-5d3c-4722-b8de-a90f0486cf26",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-ledger",
+      "sourceType": "card_creation",
+      "taskId": "independent-workout-ledger",
+      "files": [],
+      "automated": null,
+      "evidence": "Authenticated member-owned independent workout logging through the canonical workoutTracking ledger, retry idempotency and conflict detection, measured statistics and history readback. Preserve plan authority and avoid inferred form or progression. Import UI, AI/camera and owner device acceptance remain deferred.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T04:16:12.798Z"
+    },
+    {
+      "operationId": "5f9ecf02-3865-461c-b2be-27913717860c",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-ledger",
+      "sourceType": "implementation",
+      "taskId": "independent-workout-ledger",
+      "files": [
+        "src/services/independentWorkoutJournalService.js",
+        "src/services/userDataService.js",
+        "server.js",
+        "config/route-authorization-contract.js",
+        "test/independent-workout-api.test.js",
+        "test/independent-workout-journal.test.js",
+        ".github/workflows/independent-workout-contract.yml",
+        "docs/independent-workout-journal-api.md"
+      ],
+      "automated": "PASS",
+      "evidence": "AI-assisted implementation and criteria-based technical review: member-owned POST/GET independent-workouts use existing entitlement and canonical workoutTracking ledger. Scoped idempotency and payload conflict detection run in synchronous atomic user update; duplicate retries preserve original reward and newer latest reward; no extra events or ledger entries. Automated contract, real HTTP auth/trial/paid/ownership/retry/conflict/invalid-input tests, persistence reload and disk-failure retry, dashboard/streak/reward statistics, plan/health restriction regressions, catalog and readiness tests: 51/51 PASS. Existing route-inventory launch test fails identically on main; baseline comparison proves no new missing/stale routes, both endpoints declared. No invented form, calorie or XP claims, no assigned session credit or progression. Browser/device/human acceptance not performed; UI, AI/camera import, backdating and paginated archive deferred. Current file store is single backend writer; multi-process transaction locking remains outside scope. Rollback reviewed revert PR and redeploy frontend/backend; preserve saved ledger records, no migration/deletion.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T04:20:39.180Z"
+    },
+    {
+      "operationId": "677fda45-2ffb-403a-b059-7de55ae88ee7",
+      "board": "launch",
+      "cardId": "launch-development-independent-workout-ledger",
+      "sourceType": "implementation",
+      "taskId": "independent-workout-ledger",
+      "files": [
+        "src/services/independentWorkoutJournalService.js",
+        "src/services/userDataService.js",
+        "server.js",
+        "config/route-authorization-contract.js",
+        "test/independent-workout-api.test.js",
+        "test/independent-workout-journal.test.js",
+        ".github/workflows/independent-workout-contract.yml",
+        "docs/independent-workout-journal-api.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR 1515 implementation reference and AI-assisted technical review: 51/51 relevant automated checks PASS; canonical ledger save/reload, current-athlete ownership, expired trial lockout and paid access, retry idempotency and payload conflicts, original reward reuse without replacing newer rewards, atomic failure/retry, existing statistics, assigned-plan and health-review precedence verified. Existing route authorization inventory drift unchanged from main; both new endpoints registered. Production/browser/device/UX acceptance not yet performed. UI and parser remain deferred. Rollback reviewed revert and redeploy both existing Render services; retain saved ledger records.",
+      "prNumber": 1515,
+      "commitSha": "789d1c04f32d256516a3878a5d8853a4e3006e34",
+      "timestamp": "2026-12-01T04:22:15.063Z"
     }
   ]
 }
