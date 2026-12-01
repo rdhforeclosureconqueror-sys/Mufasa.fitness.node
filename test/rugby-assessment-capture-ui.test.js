@@ -45,7 +45,7 @@ function page({denied=false,failReadback=false}={}){
   }catch(error){return {ok:false,status:error.status||500,payload:{error:{message:error.message}}};}
  }}};
  vm.runInNewContext(source,{document,window,Date,URLSearchParams,location:{search:''},crypto:{randomUUID}});
- return {elements,users,requests,service,actor,submit:async id=>{await elements[id].handlers.submit({preventDefault(){},currentTarget:elements[id]});await tick();}};
+ return {elements,users,requests,service,actor,setReadbackFailure(value){failReadback=value;},submit:async id=>{await elements[id].handlers.submit({preventDefault(){},currentTarget:elements[id]});await tick();}};
 }
 test('physical and movement capture save through the actual service and read back into history',async()=>{
  const p=page();await tick();assert.equal(p.elements.workspace.hidden,false);
@@ -88,6 +88,8 @@ test('failed reload does not display saved-baseline confirmation',async()=>{
  await p.submit('capture-form');assert.match(e['baseline-status'].textContent,/could not be confirmed/);
  await e['reload-capture'].handlers.click();assert.match(e['baseline-status'].textContent,/could not be checked/);
  assert.equal(e['reload-capture'].disabled,false);
+ p.setReadbackFailure(false);await e['reload-capture'].handlers.click();
+ assert.match(e['baseline-status'].textContent,/1 current assessment/);assert.match(e.status.textContent,/Saved results reloaded/);
 });
 test('position preferences save through the service and filter relevant primary/secondary menus',async()=>{
  const p=page();await tick();const e=p.elements;

@@ -104,7 +104,7 @@
  }
  $('reload-capture').addEventListener('click',async()=>{
   const button=$('reload-capture');button.disabled=true;
-  try{await history();}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
+  try{await history();$('status').textContent='Saved results reloaded from the athlete record. Your form entries are unchanged.';}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
  });
  $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',renderProtocol);
  $('capture-athlete').addEventListener('change',()=>{savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});

@@ -62,6 +62,7 @@ async function step(id,fn){stepId=id;await fn();checks.push({id,status:'PASS_LOC
   await page.route('**/api/me/rugby/assessment-records',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:{message:'Isolated readback unavailable'}})}));
   await page.locator('#reload-capture').click();await page.waitForFunction(()=>document.querySelector('#baseline-status').textContent.includes('could not be checked'));
   await page.unroute('**/api/me/rugby/assessment-records');await page.locator('#reload-capture').click();await page.waitForFunction(()=>document.querySelector('#baseline-status').textContent.includes('1 current assessment'));
+  assert.match(await page.locator('#status').innerText(),/Saved results reloaded/);
  });
  await step('return-to-dashboard-and-assessments',async()=>{
   await page.getByRole('link',{name:'Return to my Rugby HQ',exact:true}).click();await page.locator('#dashboard').waitFor({state:'visible'});
