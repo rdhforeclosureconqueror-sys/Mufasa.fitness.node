@@ -35,7 +35,10 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     assert.match(await signedOut.locator("#access-link").getAttribute("href"), /returnTo=%2Findependent-workouts.html%3Ffrom%3Drugby/);
   }); await anonymous.close();
   await step("community-entry-has-journal-and-safe-return",async()=>{
-    const publicContext=await context(),publicPage=await publicContext.newPage();await publicPage.goto(base+"/community-hub.html");assert.equal(await publicPage.locator('a[href="/independent-workouts.html?from=community"]').count(),1);
+    const communityToken=await login("community_journal_browser");
+    assert.equal((await api("/api/me/residential-wellness",communityToken,"PUT",{communicationConsent:true,interests:["general_wellness"]})).status,200);
+    await api("/api/me/trial-access/accept",communityToken,"POST",{accepted:true});
+    const publicContext=await context(communityToken),publicPage=await publicContext.newPage();await publicPage.goto(base+"/community-hub.html");await publicPage.locator('a[href="/independent-workouts.html?from=community"]').waitFor();assert.equal(await publicPage.locator('a[href="/independent-workouts.html?from=community"]').count(),1);
     await publicPage.goto(base+"/independent-workouts.html?from=community");assert.equal(await publicPage.locator("#return-link").getAttribute("href"),"/community-hub.html");await publicContext.close();
   });
   const free = await login("journal_free_browser"), lockedContext = await context(free), locked = await lockedContext.newPage();
