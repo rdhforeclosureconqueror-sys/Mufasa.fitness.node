@@ -1370,6 +1370,20 @@
       "createdAt": "2026-12-01T17:29:12.901Z",
       "source": "readiness:update",
       "taskId": "independent-workout-camera-recognition"
+    },
+    {
+      "id": "launch-development-rugby-review-journal-contract",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby assessment review and workout coexistence contract",
+      "category": "RUGBY HQ",
+      "description": "Audit changes since M1 and prove full HTTP baseline to authorized review to working priority with journal coexistence, separate entitlements, corrections and ownership. Tests and planning only; no dependent user-facing release.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": false,
+      "createdAt": "2026-12-01T19:41:49.551Z",
+      "source": "readiness:update",
+      "taskId": "rugby-sdlc-m2-audit"
     }
   ]
 }

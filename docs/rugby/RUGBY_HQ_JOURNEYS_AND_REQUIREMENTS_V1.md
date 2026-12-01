@@ -1,6 +1,6 @@
 # Rugby HQ: athlete journeys and requirements, version 1
 
-Version: 1.1, 2026-11-30. Product owner: Rashad. Status: implementation-backed planning baseline; owner priorities and post-deployment experience acceptance remain open.
+Version: 1.2, 2026-12-01. Product owner: Rashad. Status: implementation-backed planning baseline; owner priorities and post-deployment experience acceptance remain open.
 
 Source baseline: `2d88fb773c53edcc0d87c9e4b14954e08ec813a8` on main. Repository evidence is not production acceptance. This plan refines, rather than replaces, `rugby-hq-coaching-os-handoff.md` and the existing readiness cards.
 
@@ -160,7 +160,14 @@ Owner acceptance after deployment:
 
 Release rollback: revert this slice's squash SHA in a reviewed PR and redeploy frontend/backend to the resulting revision. No schemas or existing records are migrated. Saved structured records remain compatible with the previous implementation. The changed login return is limited to Rugby paths; other registration destinations retain their existing behavior. Human visual/device/UX acceptance stays open.
 
+## 12. Current-main impact and M2 integration evidence
+
+See [the M2 impact and handoff](RUGBY_HQ_M2_IMPACT_AND_HANDOFF.md) for the 30-commit comparison after M1. The new journal uses the same canonical user store with separate workout records and existing trial/membership entitlement. A full-application HTTP contract now traces baseline -> authorized review -> saved working priority, then verifies journal coexistence, isolation, evidence correction/re-review and restart persistence. No new runtime behavior or coach-facing flow is shipped by that contract.
+
+M1 remains technically implemented with owner/device acceptance separate. M2 backend integration is supported by executable evidence; the next runtime gap is preserving an authorized reviewer's selected athlete between capture, evidence review and priority screens. Keep the original milestones: do not replace structured assessment evidence with workout totals or add journal/camera/marketing work to this slice.
+
 ## Change log
 
+- 1.2 (2026-12-01): audited current workout-journal additions, established cross-system HTTP evidence for existing M2 services, and specified the next same-athlete navigation slice. No dependent user-facing release or human acceptance claimed.
 - 1.1 (2026-11-30): implemented the M1 entry/registration/navigation/reload slice; added isolated HTTP and browser verification plus the owner checklist. End-to-end production acceptance remains open.
 - 1.0 (2026-11-30): established capability inventory, twelve journeys, five delivery milestones after the foundation, acceptance mapping, marketing measurement boundaries, and scope-change process. Preserved existing implementations and unverified states.
