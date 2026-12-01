@@ -1314,6 +1314,62 @@
       "createdAt": "2026-12-01T17:15:04.101Z",
       "source": "readiness:update",
       "taskId": "independent-workout-insights"
+    },
+    {
+      "id": "launch-development-independent-workout-compound-movements",
+      "board": "launch",
+      "canonical": false,
+      "title": "Reviewed compound movement interpretation",
+      "category": "fitness",
+      "description": "Map compound exercises to reviewed components and catalog references with explicit unknowns and dose allocation. Preserve original wording, require athlete confirmation and avoid double-counting sets/volume. AI text extraction alone does not close this criterion.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T17:29:11.966Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-compound-movements"
+    },
+    {
+      "id": "launch-development-independent-workout-muscle-coverage",
+      "board": "launch",
+      "canonical": false,
+      "title": "Independent workout muscle metadata coverage",
+      "category": "fitness",
+      "description": "Audit unmapped canonical entries including common aliases and supplemental exercises. Reuse documented equivalent catalog references only where justified; retain source/version, explain assumptions and test exposure totals. Anatomical exposure remains an estimate, not measured activation.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T17:29:12.327Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-muscle-coverage"
+    },
+    {
+      "id": "launch-development-independent-workout-nutrition-intelligence",
+      "board": "launch",
+      "canonical": false,
+      "title": "Independent training and nutrition insights",
+      "category": "fitness",
+      "description": "Advance current selected-day log co-viewing into traceable goal/readiness-aware insights, with explicit missing/estimated log coverage and no unsupported calorie-expenditure or recovery claims. Validate accepted scope and owner usefulness before claiming completion.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T17:29:12.615Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-nutrition-intelligence"
+    },
+    {
+      "id": "launch-development-independent-workout-camera-recognition",
+      "board": "launch",
+      "canonical": false,
+      "title": "Reviewed camera movement capture for independent workouts",
+      "category": "fitness",
+      "description": "Define supported movements, reuse existing pose/sequence infrastructure where evidence supports it, reject unknown/low-confidence observations, and feed reviewable drafts through explicit save. Require camera/media lifecycle privacy, technical fixtures and real movement/iPhone acceptance. Pose runtime existence is not recognition evidence.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T17:29:12.901Z",
+      "source": "readiness:update",
+      "taskId": "independent-workout-camera-recognition"
     }
   ]
 }
