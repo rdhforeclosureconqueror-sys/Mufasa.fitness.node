@@ -1230,6 +1230,20 @@
       "createdAt": "2026-12-01T02:34:33.463Z",
       "source": "readiness:update",
       "taskId": "rugby-sdlc-m1"
+    },
+    {
+      "id": "launch-development-independent-workout-journal-foundation",
+      "board": "launch",
+      "canonical": false,
+      "title": "Independent Workout Journal ingestion foundation",
+      "category": "fitness",
+      "description": "PR 1514: exact canonical identity and alias matching, confirmed custom exercises, bounded per-set metric validation and aggregation. Deferred: persistence, entitlement, idempotency, rewards/adaptation, history readback, UI, AI and camera. Human acceptance of future end-to-end functionality remains pending.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T04:05:39.595Z",
+      "source": "readiness:update",
+      "taskId": "PR-1514"
     }
   ]
 }
