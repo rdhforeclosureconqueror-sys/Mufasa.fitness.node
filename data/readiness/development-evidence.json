@@ -8127,6 +8127,32 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-01T02:41:02.838Z"
+    },
+    {
+      "operationId": "0de01bb2-dcfe-48dc-a6d8-f99628cf4fa4",
+      "board": "launch",
+      "cardId": "launch-development-rugby-first-baseline-journey",
+      "sourceType": "implementation",
+      "taskId": "rugby-sdlc-m1",
+      "files": [
+        "public/login.js",
+        "public/rugby.html",
+        "public/rugby-player.html",
+        "public/rugby-journey-links.js",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "test/rugby-entry-journey.test.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-baseline-http-journey.test.js",
+        "scripts/acceptance-browser-rugby-baseline.js",
+        ".github/workflows/rugby-baseline-journey.yml",
+        "docs/rugby/RUGBY_HQ_JOURNEYS_AND_REQUIREMENTS_V1.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR 1513 implementation reference; 51 local checks PASS. Real HTTP account/save/retry/isolation/restart readback verified. CI Chromium acceptance and diff review recorded separately in PR before merge. Local Chromium blocked by environment; production and owner visual/device/UX acceptance remain unverified. Human gate remains open.",
+      "prNumber": 1513,
+      "commitSha": "6c9c4f494d7af61beb19400475a96088ca6191df",
+      "timestamp": "2026-12-01T02:42:12.750Z"
     }
   ]
 }
