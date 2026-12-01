@@ -9051,6 +9051,65 @@
       "prNumber": 1525,
       "commitSha": "b6891961831d983aab1a90e61f87750888e91b87",
       "timestamp": "2026-12-01T19:45:49.656Z"
+    },
+    {
+      "operationId": "2d0c9b77-8b50-4763-9f52-78d0ce1b8fcc",
+      "board": "launch",
+      "cardId": "launch-development-project-delivery-contract",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Organize scoped work with SDLC, Agile increments and measured improvement; link agent and human entry points and reconcile current Rugby and fitness work.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:26:50.737Z"
+    },
+    {
+      "operationId": "6755a99d-9104-404b-9002-1b2d1e7cfe45",
+      "board": "launch",
+      "cardId": "launch-development-project-delivery-contract",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:26:51.129Z"
+    },
+    {
+      "operationId": "e083a1b0-b71e-410d-8fb0-2fcb3e31fe78",
+      "board": "launch",
+      "cardId": "launch-development-project-delivery-contract",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:26:51.442Z"
+    },
+    {
+      "operationId": "61406500-c862-4232-a72b-44d93a53bf4b",
+      "board": "launch",
+      "cardId": "launch-development-project-delivery-contract",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "AGENTS.md",
+        "README.md",
+        "CONTRIBUTING.md",
+        "docs/project-management/DEVELOPMENT_CONTRACT.md",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/project-management/OPEN_PR_INVENTORY.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Documentation-only delivery contract and dated 80-open-PR inventory; agent and human entry points linked. Local links validated; readiness validation and 19 existing readiness tests passed. Current card selection applies to this checkout, not production OPS. No runtime, deployment, human acceptance, PR closure or bot automation claimed.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:29:13.657Z"
     }
   ]
 }

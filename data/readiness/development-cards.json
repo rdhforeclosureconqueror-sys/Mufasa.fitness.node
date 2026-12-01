@@ -1384,6 +1384,20 @@
       "createdAt": "2026-12-01T19:41:49.551Z",
       "source": "readiness:update",
       "taskId": "rugby-sdlc-m2-audit"
+    },
+    {
+      "id": "launch-development-project-delivery-contract",
+      "board": "launch",
+      "canonical": false,
+      "title": "Repository delivery contract and unfinished-work register",
+      "category": "PROJECT DELIVERY",
+      "description": "Organize scoped work with SDLC, Agile increments and measured improvement; link agent and human entry points and reconcile current Rugby and fitness work.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": false,
+      "createdAt": "2026-12-01T20:26:50.737Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
