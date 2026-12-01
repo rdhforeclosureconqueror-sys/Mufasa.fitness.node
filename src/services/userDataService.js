@@ -1,6 +1,8 @@
 "use strict";
 
 const { adaptTraining } = require("./trainingAdaptationService");
+const { ApiError } = require("../lib/apiResponse");
+const { summarize: summarizeIndependentExercises } = require("../workouts/independentWorkout");
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -151,9 +153,14 @@ function createUserDataService({ userStore }) {
   function buildCoachMessages({ latestWorkout = null, streak = null, goalsBaseline = null, program = null } = {}) {
     const messages = [];
     const formScore = Number(latestWorkout?.formScore);
+    const correction = latestWorkout?.source === "independent-workout"
+      ? "Form was not measured for this workout."
+      : Number.isFinite(formScore) && formScore < 75
+        ? "Slow the tempo next session and brace before every rep."
+        : "Your form improved this session.";
     const completedToday = latestWorkout ? `You showed up today. That counts.` : "Your plan is alive—next session builds momentum.";
     messages.push({ type: "encouragement", text: completedToday });
-    messages.push({ type: "correction", text: Number.isFinite(formScore) && formScore < 75 ? "Slow the tempo next session and brace before every rep." : "Your form improved this session." });
+    messages.push({ type: "correction", text: correction });
     messages.push({ type: "comeback", text: streak?.missedWorkouts > 0 ? "You missed a day, but the plan is still alive." : "No missed sessions this week—keep stacking wins." });
     messages.push({ type: "streak", text: `${streak?.currentStreak || 0}-day streak active.` });
     messages.push({ type: "progress", text: `You are progressing toward ${goalsBaseline?.goal || program?.goal || "your goal"}.` });
@@ -182,7 +189,7 @@ function createUserDataService({ userStore }) {
       exercises: exercisesCompleted,
       totalReps: reps,
       formScoreSummary: Number.isFinite(currentForm) ? currentForm : null,
-      bestFormCueImproved,
+      bestFormCueImproved: workout.source === "independent-workout" ? "Form was not measured for this workout." : bestFormCueImproved,
       streakUpdate: `${streak.currentStreak}-day streak`,
       nextScheduledWorkout: `Next ${program?.movementFocus?.[0] || "training"} workout is queued.`,
       momentumMessage: "You’re building momentum."
@@ -317,18 +324,35 @@ function createUserDataService({ userStore }) {
     const now = Date.now();
     let totalLogged = 0;
     let latestReward = null;
+    let saved = null;
+    let duplicate = false;
     userStore.updateUser(userId, (user) => {
       user.workoutTracking = Array.isArray(user.workoutTracking) ? user.workoutTracking : [];
+      if (source === "independent-workout") {
+        const existing = user.workoutTracking.find(item => item.idempotencyKey === tracking.idempotencyKey);
+        if (existing) {
+          if (existing.payloadHash !== tracking.payloadHash) {
+            throw new ApiError("IDEMPOTENCY_CONFLICT", "This idempotency key was already used for a different workout", 409);
+          }
+          saved = existing;
+          duplicate = true;
+          totalLogged = user.workoutTracking.length;
+          latestReward = existing.rewardSummary || null;
+          return user;
+        }
+      }
       const record = { ...tracking, ts: now, source };
       user.workoutTracking.push(record);
       latestReward = summarizeReward({ workout: record, allWorkouts: user.workoutTracking, program: user.program });
       user.latestRewardSummary = latestReward;
+      if (source === "independent-workout") record.rewardSummary = latestReward;
+      saved = record;
       totalLogged = user.workoutTracking.length;
       user.events = user.events || [];
       user.events.push({ command: "fitness.workoutTracked", ts: now, payload: { workoutId: tracking.workoutId, source } });
       return user;
     });
-    return { userId, totalLogged, rewardSummary: latestReward };
+    return { userId, totalLogged, rewardSummary: latestReward, ...(source === "independent-workout" ? { workout: saved, duplicate } : {}) };
   }
 
   function upsertWeeklyCheckIn({ userId, checkIn, source = "api" }) {
@@ -398,6 +422,7 @@ function createUserDataService({ userStore }) {
     const user = userStore.loadUser(userId);
     const trainingAdaptation = adaptTraining(user);
     const workouts = user.workoutTracking || [];
+    const independentWorkouts = workouts.filter(w => w.source === "independent-workout");
     const checkIns = user.checkIns || [];
     const formScores = workouts.map((w) => w.formScore).filter((n) => Number.isFinite(n));
     const strengthSamples = workouts.map((w) => ({ workoutId: w.workoutId, reps: w.reps ?? null, sets: w.sets ?? null }));
@@ -439,6 +464,10 @@ function createUserDataService({ userStore }) {
       userId,
       weeklyConsistency: checkIns.slice(-4).map((item) => ({ ts: item.ts, adherence: item.adherence })),
       workoutsCompleted: workouts.filter((w) => String(w.completionStatus).toLowerCase() === "completed").length,
+      independentWorkouts: {
+        count: independentWorkouts.length,
+        measuredTotals: summarizeIndependentExercises(independentWorkouts.flatMap(w => w.exercises || []))
+      },
       formScoreTrend: formScores,
       strengthImprovements: strengthSamples,
       checkInTrend: checkIns.slice(-12).map((item) => ({ ts: item.ts, energy: item.energy, soreness: item.soreness, motivation: item.motivation })),

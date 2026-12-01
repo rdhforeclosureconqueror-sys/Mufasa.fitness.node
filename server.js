@@ -149,6 +149,7 @@ const { createYouthCsrf } = require("./src/youth-fitness/runtime/csrf");
 const { createGarveyLaunchHandler } = require("./src/youth-fitness/integration/garveyLaunch");
 const { createGuidedExperienceService } = require("./src/services/guidedExperienceService");
 const { createLaunchReadinessService } = require("./src/services/launchReadinessService");
+const { createIndependentWorkoutJournalService } = require("./src/services/independentWorkoutJournalService");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
 const { createCommandCenterService } = require("./src/business-os/command/service");
 const { createProductionCommandBrain } = require("./src/business-os/command/brain");
@@ -3437,6 +3438,16 @@ function createApp(options = {}) {
       source: "api"
     });
     return ok(res, req.requestId, result, 201);
+  }));
+
+  const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService });
+  app.post("/api/me/independent-workouts", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    const result = independentWorkoutJournalService.save(req.auth.userId, req.body);
+    return ok(res.set("Cache-Control", "private, no-store"), req.requestId, result, result.duplicate ? 200 : 201);
+  }));
+  app.get("/api/me/independent-workouts", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
+    return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.history(req.auth.userId, { limit }), 200);
   }));
 
   app.post("/api/workouts/track", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
