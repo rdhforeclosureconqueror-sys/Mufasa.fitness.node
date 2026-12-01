@@ -1,0 +1,21 @@
+name: Independent workout contract
+on:
+  pull_request:
+    paths:
+      - 'src/workouts/independentWorkout.js'
+      - 'src/exercise-intelligence/**'
+      - 'data/exercise.json'
+      - 'test/independent-workout.test.js'
+      - '.github/workflows/independent-workout-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test test/independent-workout.test.js
