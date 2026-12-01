@@ -70,6 +70,25 @@ test('readback failures are not presented as successful saves; retry does not du
 test('denied access keeps the workspace hidden and renders an actionable error',async()=>{
  const p=page({denied:true});await tick();assert.equal(p.elements.workspace.hidden,true);assert.match(p.elements.status.textContent,/Verified sign-in required/);
 });
+test('saved baseline reload is read-only and preserves unsaved form input',async()=>{
+ const p=page();await tick();const e=p.elements;
+ assert.match(e['baseline-status'].textContent,/No structured assessments/);
+ e['capture-value'].value='2.3';e['capture-notes'].value='Standing start, dry grass, stopwatch.';
+ await p.submit('capture-form');assert.match(e['baseline-status'].textContent,/1 current assessment/);
+ const writes=p.requests.filter(r=>r.options?.method==='POST').length;
+ e['capture-value'].value='2.4';e['capture-notes'].value='Unsaved next observation.';
+ await e['reload-capture'].handlers.click();
+ assert.equal(p.requests.filter(r=>r.options?.method==='POST').length,writes);
+ assert.equal(e['capture-value'].value,'2.4');assert.equal(e['capture-notes'].value,'Unsaved next observation.');
+ assert.match(e['baseline-status'].textContent,/loaded from your account/);
+});
+test('failed reload does not display saved-baseline confirmation',async()=>{
+ const p=page({failReadback:true});await tick();const e=p.elements;
+ e['capture-value'].value='2.3';e['capture-notes'].value='Standing start, dry grass.';
+ await p.submit('capture-form');assert.match(e['baseline-status'].textContent,/could not be confirmed/);
+ await e['reload-capture'].handlers.click();assert.match(e['baseline-status'].textContent,/could not be checked/);
+ assert.equal(e['reload-capture'].disabled,false);
+});
 test('position preferences save through the service and filter relevant primary/secondary menus',async()=>{
  const p=page();await tick();const e=p.elements;
  assert.equal(e['capture-primary'].children.length,16);

@@ -1216,6 +1216,20 @@
       "createdAt": "2026-11-30T19:26:23.236Z",
       "source": "readiness:update",
       "taskId": "rugby-sdlc-02"
+    },
+    {
+      "id": "launch-development-rugby-first-baseline-journey",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby entry to first structured baseline",
+      "category": "RUGBY HQ",
+      "description": "M1 RQ-01/02/04 and navigation RQ-12: discover, join/sign in, preserve safe destination/campaign context, save structured assessment and reload durable history. No persistent marketing tracking or programme activation.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-01T02:34:33.463Z",
+      "source": "readiness:update",
+      "taskId": "rugby-sdlc-m1"
     }
   ]
 }
