@@ -2,6 +2,7 @@
 
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
+  ...["insights", "library"].map(feature => ({ method:"GET", path:`/api/me/independent-workouts/${feature}`, authentication:"required", allowedRoles:[], requiredPermissions:[], membership:"required", ownership:"authenticated-user-self", featureFlag:null, publicOutput:"owner-scoped-independent-workout-analysis", rateLimit:null, compatibility:null, publicWrite:null })),
   { method: "POST", path: "/api/me/independent-workouts/interpret-file", authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "required", ownership: "authenticated-user-self", featureFlag: null, publicOutput: "AI-read-file-editable-draft-no-write", rateLimit: "4/minute-and-member-AI-quota", compatibility: null, publicWrite: null },
   { method: "POST", path: "/api/me/independent-workouts/interpret", authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "required", ownership: "authenticated-user-self", featureFlag: null, publicOutput: "source-grounded-editable-workout-draft-no-write", rateLimit: "4/minute-and-member-AI-quota", compatibility: null, publicWrite: null },
   { method: "POST", path: "/api/me/independent-workouts/preview", authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "required", ownership: "authenticated-user-self", featureFlag: null, publicOutput: "validated-workout-preview-no-write", rateLimit: null, compatibility: null, publicWrite: null },

@@ -22,7 +22,8 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
   async function login(id) { const result = await api("/api/auth/login", null, "POST", { email: id + "@example.invalid", password: env.PILOT_LOGIN_PASSWORD, testUserId: id }); assert.equal(result.status, 200); return result.body.token; }
   async function context(token) {
     const result = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
-    await result.addInitScript(({ base, token }) => { window.MAAT_BACKEND_ORIGIN = base; if (token) sessionStorage.setItem("maatAuthToken", token); }, { base, token });
+    await result.addInitScript(({ base, token }) => { window.SpeechRecognition = class { start(){window.__testSpeech=this;} abort(){this.aborted=true;} };
+      window.MAAT_BACKEND_ORIGIN = base; if (token) sessionStorage.setItem("maatAuthToken", token); }, { base, token });
     await result.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort()); return result;
   }
   const anonymous = await context(), signedOut = await anonymous.newPage();
@@ -33,6 +34,10 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     assert.equal(await signedOut.locator("#return-link").getAttribute("href"), "/rugby-player.html");
     assert.match(await signedOut.locator("#access-link").getAttribute("href"), /returnTo=%2Findependent-workouts.html%3Ffrom%3Drugby/);
   }); await anonymous.close();
+  await step("community-entry-has-journal-and-safe-return",async()=>{
+    const publicContext=await context(),publicPage=await publicContext.newPage();await publicPage.goto(base+"/community-hub.html");assert.equal(await publicPage.locator('a[href="/independent-workouts.html?from=community"]').count(),1);
+    await publicPage.goto(base+"/independent-workouts.html?from=community");assert.equal(await publicPage.locator("#return-link").getAttribute("href"),"/community-hub.html");await publicContext.close();
+  });
   const free = await login("journal_free_browser"), lockedContext = await context(free), locked = await lockedContext.newPage();
   await step("entitlement-errors-are-visible", async () => {
     await locked.goto(base + "/independent-workouts.html"); await locked.locator("#history-status").filter({ hasText: "active membership" }).waitFor();
@@ -69,6 +74,26 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     assert.equal((await api("/api/progress/dashboard", token)).body.data.workoutsCompleted, 1);
     await page.locator("#history summary").click(); assert.match(await page.locator("#history").innerText(), /My custom row/);
     await page.unroute("**/api/me/independent-workouts");
+  });
+  await step("training-overview-shows-own-ledger-coverage-and-missing-nutrition",async()=>{
+    await page.locator("#insights-status").filter({hasText:"Overview updated"}).waitFor();
+    assert.match(await page.locator("#training-insights").textContent(),/1 independent workouts/);
+    assert.match(await page.locator("#training-insights").textContent(),/not measured activation/);
+    assert.match(await page.locator("#training-insights").textContent(),/My custom row/);
+    assert.match(await page.locator("#training-insights").textContent(),/intake is unknown/);
+  });
+  await step("saved-workout-and-custom-exercise-reuse-create-drafts-without-saving",async()=>{
+    await page.locator("#new-workout").click();
+    await page.getByRole("button",{name:"Use workout as a new draft",exact:true}).click();assert.equal(await page.locator(".exercise").count(),3);assert.equal(await page.locator("#save").isDisabled(),true);
+    await page.locator("#personal-library summary").filter({hasText:"My custom row"}).click();
+    await page.locator("#personal-library details").filter({hasText:"My custom row"}).getByRole("button").click();assert.equal(await page.locator(".exercise").count(),1);assert.equal(await page.getByLabel("Exercise name",{exact:true}).inputValue(),"My custom row");
+    await page.locator("#review").click();await page.locator("#review-panel").waitFor({state:"visible"});assert.equal(await page.locator("#save").isDisabled(),true);assert.equal((await api("/api/me/independent-workouts",token)).body.data.total,1);
+  });
+  await step("voice-final-results-are-editable-text-and-stopped-results-are-discarded",async()=>{
+    await page.locator("#new-workout").click();await page.locator("#voice-entry summary").click();await page.locator("#voice-start").click();
+    await page.evaluate(()=>{const result=[{transcript:"I completed ten pushups"}];result.isFinal=true;window.__testSpeech.onresult({results:[result]});});
+    assert.equal(await page.locator("#workout-text").inputValue(),"I completed ten pushups");assert.equal(await page.locator(".exercise").count(),0);
+    await page.locator("#voice-stop").click();await page.evaluate(()=>{const result=[{transcript:"late private text"}];result.isFinal=true;window.__testSpeech.onresult({results:[result]});});assert.equal(await page.locator("#workout-text").inputValue(),"I completed ten pushups");assert.equal((await api("/api/me/independent-workouts",token)).body.data.total,1);
   });
   await step("invalid-import-is-not-partially-added-and-file-input-works", async () => {
     await page.locator("#new-workout").click(); await page.locator("#workout-text").fill("Pushup | 2x10\nnot a dose"); await page.locator("#import-text").click();
@@ -141,6 +166,7 @@ async function step(name, fn) { stepName = name; await fn(); checks.push({ name,
     await page.locator("#interpret-text").click(); await lateRequest;
     await page.evaluate(() => window.AuthStateRuntime.setCanonicalAuthState({ token: null, user: null }));
     assert.equal((await lateResponse).status(),200); assert.equal(await page.locator("#ai-draft-panel").isHidden(),true);
+    assert.equal(await page.locator("#training-insights").textContent(), "");assert.equal(await page.locator("#personal-library").textContent(), "");
     assert.equal(await page.locator("#history details").count(), 0); assert.equal(await page.locator(".exercise").count(), 0); assert.equal(await page.locator("#review").isDisabled(), true);
   });
 } catch (error) { firstFailure = { step: stepName, message: error.message }; process.exitCode = 1; }
