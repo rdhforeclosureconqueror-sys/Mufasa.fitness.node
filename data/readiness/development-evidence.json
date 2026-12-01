@@ -9167,6 +9167,24 @@
       "prNumber": 1517,
       "commitSha": null,
       "timestamp": "2026-12-01T20:50:26.366Z"
+    },
+    {
+      "operationId": "ca1d1bbf-5436-4dd6-b777-e01028010c83",
+      "board": "launch",
+      "cardId": "launch-development-fitness-scope-reconciliation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/community-fitness-capability-migration.md",
+        "docs/community-fitness-capability-inventory.md",
+        "docs/community-fitness-migration-contracts.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Publication correction: existing PR1517 branch update failed twice and readback confirmed unchanged head. Replacement PR1527 preserves its history and contains the reviewed docs; original closes only after replacement merge/readback. PR1449 remains open with surviving WI requirements. Existing 16 tests and disposable measurement passed; final documentation/links/whitespace/readiness checks passed. No runtime or human acceptance claims.",
+      "prNumber": 1527,
+      "commitSha": null,
+      "timestamp": "2026-12-01T20:53:06.086Z"
     }
   ]
 }

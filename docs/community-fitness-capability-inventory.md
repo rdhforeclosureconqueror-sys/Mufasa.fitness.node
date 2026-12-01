@@ -38,7 +38,7 @@ The actual one-file diff was inspected, not just its title. Its screenshot-deriv
 | WI07 Rugby linkage | Separate assessment-to-priority services and review-journal coexistence tests exist | Pending explicit workout-to-priority/progression/retest design; training volume does not prove field transfer or authorize assignment |
 | WI08 release/acceptance | Existing journal/API/insights/Rugby tests are available | Partial: new dedicated dashboard HTTP/browser, deployed-version and owner phone acceptance remain future F1 work |
 
-Disposition: PR #1517 becomes the governing dedicated-fitness plan with this crosswalk. Keep #1449 open as historical proposed requirements until this crosswalk is merged and its remaining requirements have verified task ownership. Do not silently close it or count all milestones as delivered. Any later supersession should link this crosswalk and preserve its remaining acceptance requirements.
+Disposition: replacement PR #1527 carries the reconciled #1517 documents as the governing dedicated-fitness plan with this crosswalk. Close the original #1517 only after replacement merge and readback. Keep #1449 open as historical proposed requirements until this crosswalk is merged and its remaining requirements have verified task ownership. Do not silently close it or count all milestones as delivered. Any later supersession should link this crosswalk and preserve its remaining acceptance requirements.
 
 ## Confirmed presentation problems and limits
 

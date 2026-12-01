@@ -37,7 +37,7 @@ The first overview must say **independent workouts** and display the server-retu
 
 ## Ordered increments and dependencies
 
-1. **F0 scope reconciliation (this PR):** source/API map, old-roadmap disposition, deterministic measurement and F1 acceptance. Merge only as a plan, not a product release.
+1. **F0 scope reconciliation (replacement PR #1527):** source/API map, old-roadmap disposition, deterministic measurement and F1 acceptance. Merge only as a plan, not a product release.
 2. **F1 first complete journey:** implement the route, precise existing independent read models, navigation and honest empty/access/error states. Include only the metrics necessary for accurate F1 readback; no decorative empty feature panels.
 3. **F2 accurate combined progress:** map prescribed/generated and independent authorities, canonical IDs and duplicate/reward semantics before adding combined history, weekly targets or adherence. Repair confirmed legacy presentation defects if those components are retained.
 4. **Rugby continuation:** preserve same-athlete capture → authorized review → priority → capture as the next Rugby increment; release sequencing follows remaining M1 owner acceptance. Fitness does not replace this milestone.
