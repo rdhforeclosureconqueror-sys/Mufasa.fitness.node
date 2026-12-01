@@ -28,7 +28,7 @@ test("independent journal enforces auth and trial entitlement, persists once and
     return result.json.token;
   };
   const endpoint = "/api/me/independent-workouts";
-  for (const route of ["insights", "library"]) assert.equal((await request(endpoint + "/" + route)).status, 401);
+  for (const route of ["insights", "library", "component-options?q=pushup"]) assert.equal((await request(endpoint + "/" + route)).status, 401);
   const body = { idempotencyKey: "gym-session-001", title: "Gym day", exercises: [{ name: "pushup", sets: [{ reps: 12 }] }] };
   assert.equal((await request(endpoint)).status, 401);
   assert.equal((await request(endpoint, null, "POST", body)).status, 401);
@@ -37,7 +37,7 @@ test("independent journal enforces auth and trial entitlement, persists once and
   assert.equal((await request(endpoint, token)).status, 402);
   assert.equal((await request(endpoint, token, "POST", body)).status, 402);
   assert.equal((await request(endpoint + "/preview", token, "POST", body)).status, 402);
-  for (const route of ["insights", "library"]) assert.equal((await request(endpoint + "/" + route, token)).status, 402);
+  for (const route of ["insights", "library", "component-options?q=pushup"]) assert.equal((await request(endpoint + "/" + route, token)).status, 402);
   assert.equal((await request("/api/me/trial-access/accept", token, "POST", { accepted: true })).status, 200);
   const preview = await request(endpoint + "/preview", token, "POST", { exercises: [{ name: "pushup", sets: [{ reps: 12 }] }, { name: "Custom row", sets: [{ reps: 8 }] }] });
   assert.equal(preview.status, 200);
@@ -62,6 +62,7 @@ test("independent journal enforces auth and trial entitlement, persists once and
   assert.equal((await request(endpoint + "?limit=invalid", token)).status, 400);
   const insights = await request(endpoint + "/insights?timeZone=America%2FChicago&userId=another_athlete", token);
   assert.equal(insights.status, 200);assert.equal(insights.json.data.userId, "journal_athlete");assert.equal(insights.json.data.workouts, 1);assert.match(insights.headers.get("cache-control"), /no-store/);
+  const options = await request(endpoint + "/component-options?q=pushup",token);assert.equal(options.status,200);assert.ok(options.json.data.items.some(c=>c.exerciseId==="push_up"));assert.match(options.headers.get("cache-control"),/no-store/);assert.equal((await request(endpoint+"/component-options?q=x",token)).status,400);
   const remembered = await request(endpoint + "/library", token);assert.equal(remembered.json.data.exercises.length,1);assert.equal(remembered.json.data.userId,"journal_athlete");
   assert.equal((await request(endpoint + "/insights?date=2026-02-30",token)).status,400);
   assert.equal((await request(endpoint + "/insights?timeZone=invalid",token)).status,400);
