@@ -16,6 +16,7 @@ test("source-grounded narrative becomes editable doses with unit conversion and 
  assert.equal(result.exercises[1].sets[0].durationSeconds,30); assert.equal(result.exercises[2].sets[0].distanceMeters,1609.344);
  assert.equal(result.requiresReview,true); assert.match(result.questions.join(" "),/Set count was not stated/); assert.match(result.questions.join(" "),/not matched/);
  assert.equal(result.sources[0].text,draft.exercises[0].sourceText); assert.equal(result.exercises[0].confirmCustom,undefined);
+ const timed="I completed one set Run for two minutes over 1 km.";const converted=normalizeDraft({exercises:[{name:"Run",sourceText:timed,setCountText:"one set",sets:[{reps:null,load:null,duration:"two minutes",distance:"1 km"}],questions:[]}],unresolved:[]},timed);assert.equal(converted.exercises[0].sets[0].durationSeconds,120);assert.equal(converted.exercises[0].sets[0].distanceMeters,1000);
 });
 test("rejects invented names, invented metrics, missing units, inconsistent set counts, malformed and excessive output",()=>{
  for(const mutate of [
