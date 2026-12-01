@@ -1412,6 +1412,20 @@
       "createdAt": "2026-12-01T20:47:12.315Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-integration-closure-plan",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby master integration closure and SDLC reconciliation",
+      "category": "RUGBY DELIVERY",
+      "description": "Reconcile the 53-milestone archive roadmap, 800 identifier ledger and actual runtime consumers into evidence-backed completion sequence without activating rules.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": false,
+      "createdAt": "2026-12-01T21:20:11.173Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

@@ -48,6 +48,10 @@ The December 1 GitHub open-PR inventory returned 80 PRs. This is a metadata inve
 | #1288 Business OS work blockers | Inspect existing coordinator/projection before adding PM automation; this contract does not implement orchestration |
 | Remaining older work | Park for system-specific comparison: nutrition, community identity, wellness content/events, business bots and avatar/motion; no silent deletion or broad activation |
 
+## Rugby master integration organization
+
+The owner requested an SDLC reconciliation of the recovered master-intelligence batch. [The integration closeout index](../rugby/master-intelligence-v1/SDLC_INTEGRATION_CLOSEOUT.md) now maps all 23 unchecked original criteria and current runtime evidence. It preserves the 53-item checklist and the distinction between 800 recovered identifiers and rule-level runtime verification. R1 same-athlete navigation remains the next Rugby runtime increment; source/protocol closure, domain prescription, authorized plan lifecycle and full acceptance follow with explicit dependencies. This independent planning audit does not cancel or silently reorder fitness F1.
+
 ## Next contributor start point
 
 After verifying replacement #1527 merge, register the F1 runtime slice through the readiness CLI and implement the acceptance-defined fitness-to-journal-to-results journey. Use period-scoped independent insights, not legacy session history; preserve existing caller returns with an explicit new home origin. Carry remaining Rugby acceptance forward; do not repeat tests Rashad already reported as though no owner feedback exists.

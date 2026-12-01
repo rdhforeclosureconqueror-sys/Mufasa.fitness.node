@@ -2,11 +2,11 @@
 
 Do not fabricate these.
 
-## Missing ACR ranges
+## Historical missing ACR ranges now recovered
 - ACR-001–152
 - ACR-237–250
 
-The user plans to recover these from earlier thread/course material.
+These ranges were subsequently recovered. The current registry and incremental_recovery section account for all 780 ACR identifiers plus 20 master records; all 800 pointers were re-resolved on December 1, 2026. Do not request these identifiers again. Identifier recovery does not resolve independent source verification or supporting protocols below. See [the current closeout index](../SDLC_INTEGRATION_CLOSEOUT.md).
 
 ## Items to source-verify before production hard-coding
 - Exact course wording of all reconstructed ACR rules.
