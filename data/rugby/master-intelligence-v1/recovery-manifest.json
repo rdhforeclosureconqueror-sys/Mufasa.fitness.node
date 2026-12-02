@@ -1614,5 +1614,28 @@
     "automatic_scoring": false,
     "runtime_progression": false,
     "human_acceptance_pending": true
+  },
+  "integration_closeout": {
+    "path": "docs/rugby/master-intelligence-v1/SDLC_INTEGRATION_CLOSEOUT.md",
+    "audited_main": "15d132eee2d66553a371cbf20ea004a717da37a3",
+    "audit_date": "2026-12-01",
+    "source_pointers_resolved": 800,
+    "original_checklist": {
+      "total": 53,
+      "checked": 30,
+      "unchecked": 23,
+      "changed_by_audit": false
+    },
+    "local_tests": {
+      "passed": 328,
+      "failed": 0,
+      "skipped": 0,
+      "scope": "recovered prototypes and selected current Rugby service/HTTP contracts"
+    },
+    "rule_level_runtime_evidence": "all 800 utilization rows remain unverified; component runtime connection is documented separately",
+    "all_rules_runtime_approved": false,
+    "human_acceptance_recorded_by_audit": false,
+    "production_database_verified_by_audit": false,
+    "next_rugby_increment": "same-athlete authorized capture/review/priority round trip; preserve separate fitness F1"
   }
 }

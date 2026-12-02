@@ -1,5 +1,7 @@
 # Rugby HQ master intelligence roadmap
 
+Current execution index: [SDLC integration closeout](SDLC_INTEGRATION_CLOSEOUT.md). December 1 reconciliation preserves all original 53 rows (30 checked, 23 unchecked), maps every remaining row to a completion package and distinguishes recovered source, tested components and connected runtime. Do not interpret the historical checklist percentage as full athlete-journey readiness.
+
 Tracking branch: rugby/master-intelligence-v1-recovery. PR #1406.
 Production destination: Mufasa.fitness.node. No competing scoring engine.
 Update this checklist with every completed milestone, in the same PR where practical. Check an item only after its stated acceptance evidence exists. Source recovery is not evidence validation or live activation.
