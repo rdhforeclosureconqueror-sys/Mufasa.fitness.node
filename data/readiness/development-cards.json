@@ -1468,6 +1468,20 @@
       "createdAt": "2026-12-02T03:00:15.573Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-sprint-source-audit",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 10m sprint source and protocol audit",
+      "category": "RUGBY",
+      "description": "Independent non-runtime R2 audit: exact recovered-source pointers, builtin/candidate/registry identity, current consumers and bounded comparability contract. Preserve pending R1 phone acceptance; no protocol approval, scoring or activation.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": false,
+      "createdAt": "2026-12-02T13:08:35.885Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
