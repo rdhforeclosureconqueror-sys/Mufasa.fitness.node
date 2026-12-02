@@ -9585,6 +9585,19 @@
       "prNumber": 1531,
       "commitSha": null,
       "timestamp": "2026-12-02T03:16:25.186Z"
+    },
+    {
+      "operationId": "567a2bba-6cc5-49fd-ae32-0676d29fb446",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "ci_first_failure",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Pinned-browser run passed six R1 steps: capture/review/priority, save/reload/return, corrections, switching/refresh and invalid selection. Member access was correctly denied, but browser expected an admin-access message. Real API client returns HTTP status in response.status while pages read only top-level status. Corrected all three workspace adapters to read nested status with direct fallback; unit denial cases now use real wrapper shape. No authorization changes. Final rerun required.",
+      "prNumber": 1531,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:19:23.910Z"
     }
   ]
 }

@@ -5,7 +5,8 @@
  async function api(path,body){
   await window.RugbyWorkspaceSession.require();
   const response=await window.MaatApiClient.request(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
-  if(!response.ok||response.payload?.ok!==true)throw Error(response.payload?.error?.message||(response.status===401?'Please sign in first.':'Could not access assessment records.'));
+  const status=response.response?.status??response.status;
+  if(!response.ok||response.payload?.ok!==true)throw Error(response.payload?.error?.message||(status===401?'Please sign in first.':'Could not access assessment records.'));
   return response.payload.data;
  }
  function syncAthleteLinks(){

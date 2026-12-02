@@ -8,7 +8,8 @@
  async function request(path){
   await window.RugbyWorkspaceSession.require();
   const response=await window.MaatApiClient.request(path);
-  if(!response.ok||response.payload?.ok!==true)throw Error(response.status===403?'Verified admin access is required.':response.status===401?'Please sign in to review athletes.':'Could not load saved athlete records. Please retry.');
+  const status=response.response?.status??response.status;
+  if(!response.ok||response.payload?.ok!==true)throw Error(status===403?'Verified admin access is required.':status===401?'Please sign in to review athletes.':'Could not load saved athlete records. Please retry.');
   return response.payload.data;
  }
  const words=value=>String(value||'unknown').replaceAll('_',' ');

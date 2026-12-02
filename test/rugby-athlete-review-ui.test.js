@@ -26,7 +26,7 @@ test('review loads actual response, renders text safely and speaks the same evid
  p.elements.listen.handlers.click();assert.match(p.spoken[0],/Coach observation needed/);
 });
 test('authorization failures expose no review; empty roster has an actionable message',async()=>{
- const denied=page(async()=>({ok:false,status:403}));await tick();assert.match(denied.elements.status.textContent,/admin/);assert.equal(denied.elements.selection.hidden,true);
+ const denied=page(async()=>({ok:false,response:{status:403}}));await tick();assert.match(denied.elements.status.textContent,/admin/);assert.equal(denied.elements.selection.hidden,true);
  const empty=page(async()=>success([]));await tick();assert.equal(empty.elements.selection.hidden,true);assert.match(empty.elements.status.textContent,/Save a profile/);
 });
 test('switching selection while a request is pending prevents stale evidence display',async()=>{
