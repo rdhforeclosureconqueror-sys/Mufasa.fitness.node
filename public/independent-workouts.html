@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>My Workout Journal | Milele Fit</title><link rel="stylesheet" href="/independent-workouts.css?v=3">
 <script src="/api-client.js" defer></script><script src="/auth-state-runtime.js" defer></script>
-<script src="/independent-workout-parser.js?v=1" defer></script><script src="/independent-workouts.js?v=5" defer></script>
+<script src="/independent-workout-parser.js?v=1" defer></script><script src="/independent-workouts.js?v=6" defer></script>
 </head><body><header><a class="brand" href="/dashboard.html">MILELE FIT</a><a id="return-link" href="/dashboard.html">Back to dashboard</a></header>
 <main><div class="intro"><p class="eyebrow">Your training. Your progress.</p><h1>My Workout Journal</h1><p>Bring your own workout. Review what you actually completed, then save it to your progress.</p></div>
 <p id="auth-message" role="status">Checking your sign-in…</p><p><a id="access-link" href="/login.html?returnTo=%2Findependent-workouts.html" hidden>Sign in to your journal</a></p>
@@ -24,5 +24,5 @@
 <p id="journal-status" role="status" aria-live="polite"></p>
 <section class="panel" aria-labelledby="insights-heading"><p class="eyebrow">Your own training · Your insights</p><h2 id="insights-heading">Training overview</h2><label>Calendar date<input id="insights-date" type="date"></label><button id="refresh-insights" type="button" class="secondary">Refresh overview</button><p id="insights-status" role="status"></p><div id="training-insights"></div></section>
 <section class="panel" aria-labelledby="library-heading"><h2 id="library-heading">My exercise library</h2><p>Exercises remembered from your saved workouts, including your custom movements. Reuse starts an editable draft. Check today’s sets and review again before saving.</p><p id="library-status" role="status"></p><div id="personal-library"></div></section>
-<section class="panel" aria-labelledby="history-heading"><div class="section-head"><div><p class="eyebrow">Your saved work</p><h2 id="history-heading">Recent workouts</h2></div><button id="refresh" type="button" class="secondary">Refresh history</button></div><p id="history-status" role="status"></p><div id="history"></div><a href="/dashboard.html">View my progress dashboard</a></section>
+<section class="panel" aria-labelledby="history-heading"><div class="section-head"><div><p class="eyebrow">Your saved work</p><h2 id="history-heading">Recent workouts</h2></div><button id="refresh" type="button" class="secondary">Refresh history</button></div><p id="history-status" role="status"></p><div id="history"></div><a id="progress-link" href="/dashboard.html">View my progress dashboard</a></section>
 </main><footer>MILELE FIT · THE MILELE WAY</footer></body></html>

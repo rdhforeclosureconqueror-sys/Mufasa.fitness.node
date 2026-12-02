@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Fitness | Milele Fit</title><link rel="stylesheet" href="/fitness-home.css?v=1">
+<script src="/runtime-config.js" defer></script><script src="/api-client.js" defer></script><script src="/auth-state-runtime.js" defer></script><script src="/fitness-home.js?v=1" defer></script>
+</head><body><a class="skip" href="#fitness-main">Skip to my fitness</a><header><a class="brand" href="/community-hub.html">MILELE FIT</a><a href="/community-hub.html">Back to Community Hub</a></header>
+<main id="fitness-main"><section class="intro"><p class="eyebrow">The Milele Way</p><h1>Your training.<br>Your next move.</h1><p>Bring your own workout. See what you recorded. Move with intention.</p></section>
+<p id="auth-status" role="status">Checking your sign-in…</p><a id="access-link" class="button" href="/login.html?returnTo=%2Ffitness.html" hidden>Sign in to My Fitness</a>
+<div id="fitness-workspace" hidden><nav class="actions" aria-label="Fitness tools"><a id="journal-link" class="button" href="/independent-workouts.html?from=fitness-home">Log a completed workout</a><a id="movement-link" class="button secondary" href="/anatomy-engine/exercise-preview.html?from=fitness-home">Explore Intentional Movement</a><a class="button secondary" href="/nutrition.html">Nutrition Journal</a></nav>
+<section class="panel" aria-labelledby="overview-title"><p class="eyebrow">What have I done?</p><h2 id="overview-title">My independent training</h2><p class="muted">These totals include workouts you logged yourself. Prescribed-program activity is separate.</p>
+<form id="period-form"><label for="period-date">Through date</label><div class="date-row"><input id="period-date" type="date" required><button id="refresh" type="submit">Refresh results</button></div></form><p id="time-zone" class="muted"></p>
+<p id="overview-status" role="status" aria-live="polite"></p><div id="overview-results"></div><div id="selected-day"></div><p class="muted">Load volume is recorded repetitions × external load. Exercise time is the sum of recorded set durations, not elapsed workout time.</p>
+</section>
+<section class="panel" aria-labelledby="history-title"><p class="eyebrow">Your saved work</p><h2 id="history-title">Recent independent workouts</h2><p id="history-status" role="status" aria-live="polite"></p><ol id="recent-workouts"></ol></section>
+<section class="panel" aria-labelledby="program-title"><p class="eyebrow">What can I do next?</p><h2 id="program-title">My program</h2><p id="program-status" role="status" aria-live="polite"></p><a id="program-link" class="button secondary" href="/workout.html" hidden>Open my training</a><p class="muted">You can log your own training without an assigned program. A workout log does not automatically complete a prescribed session.</p></section>
+</div></main><footer>MILELE FIT · MOVE WITH INTENTION</footer></body></html>

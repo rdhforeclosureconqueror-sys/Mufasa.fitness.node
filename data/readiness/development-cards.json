@@ -1426,6 +1426,20 @@
       "createdAt": "2026-12-01T21:20:11.173Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-fitness-f1-home",
+      "board": "launch",
+      "canonical": false,
+      "title": "Fitness F1 member home and journal round trip",
+      "category": "FITNESS DELIVERY",
+      "description": "Dedicated Fitness Home using existing period-scoped journal reads, private account lifecycle, program status and safe journal/anatomy returns; F1-01 through F1-12.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-02T01:50:27.821Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
