@@ -9759,6 +9759,19 @@
       "prNumber": 1533,
       "commitSha": null,
       "timestamp": "2026-12-02T14:17:27.131Z"
+    },
+    {
+      "operationId": "35a90c2e-9d04-498f-ba8f-70a7036a6470",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-sprint-comparability",
+      "sourceType": "technical_review",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "UI review removed default hand-timing assumption: method selector starts blank and requires explicit selection when optional procedure capture is enabled. Updated real browser fixture to choose actual method. Unknown readiness remains explicit unknown. Browser CI pending; R1 owner release gate unchanged.",
+      "prNumber": 1533,
+      "commitSha": null,
+      "timestamp": "2026-12-02T14:18:25.138Z"
     }
   ]
 }

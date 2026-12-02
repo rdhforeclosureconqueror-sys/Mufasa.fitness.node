@@ -72,7 +72,7 @@
  }
  const methodKeys=['timingMethod','startProcedure','equipment','surface','footwear','warmup','recovery','trialRule','conditions','readiness'];
  function renderMethod(){const protocol=catalog?.protocols.find(p=>p.id===$('capture-protocol').value),supported=protocol?.id==='sprint_10m'&&protocol.version===1&&!protocol.candidateId;const enabled=supported&&$('method-enabled').checked;$('sprint-procedure').hidden=!supported;$('method-fields').hidden=!enabled;for(const key of methodKeys){$('method-'+key).disabled=!enabled;$('method-'+key).required=enabled;}}
- function clearMethod(){ $('method-enabled').checked=false;for(const key of methodKeys)$('method-'+key).value=key==='timingMethod'?'hand_stopwatch':key==='readiness'?'unknown':'';renderMethod();}
+ function clearMethod(){ $('method-enabled').checked=false;for(const key of methodKeys)$('method-'+key).value=key==='readiness'?'unknown':'';renderMethod();}
  $('method-enabled').addEventListener('change',renderMethod);
  function renderProtocol(){
   const protocol=catalog.protocols.find(item=>item.id===$('capture-protocol').value);if(!protocol)return;
