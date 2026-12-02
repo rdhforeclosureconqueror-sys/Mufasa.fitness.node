@@ -9572,6 +9572,19 @@
       "prNumber": 1531,
       "commitSha": null,
       "timestamp": "2026-12-02T03:09:41.599Z"
+    },
+    {
+      "operationId": "4361f1ab-c4d2-4d36-9cbe-48cf1061f7b4",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "ci_reproducibility",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Baseline browser install remained in progress while the broad Rugby job passed with pinned Playwright1.62.1. Align baseline job with that existing pinned version for reproducible browser tooling; keep all real browser scenarios and assertions. No runtime changes or acceptance bypass.",
+      "prNumber": 1531,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:16:25.186Z"
     }
   ]
 }

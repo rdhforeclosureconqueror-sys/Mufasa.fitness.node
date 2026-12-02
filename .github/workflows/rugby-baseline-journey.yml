@@ -46,7 +46,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --test test/rugby-entry-journey.test.js test/rugby-baseline-http-journey.test.js test/rugby-assessment-capture*.test.js test/rugby-workspace-navigation.test.js test/auth-navigation.test.js test/rugby-development-ui.test.js test/rugby-athlete-review-ui.test.js test/rugby-review-journal-http.test.js
       - run: npm run readiness:validate
-      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/acceptance-browser-rugby-baseline.js
       - run: node scripts/acceptance-browser-rugby-same-athlete.js
