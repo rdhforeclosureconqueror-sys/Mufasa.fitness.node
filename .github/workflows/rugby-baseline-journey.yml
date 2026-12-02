@@ -5,6 +5,8 @@ on:
       - 'public/rugby.html'
       - 'public/rugby-player.html'
       - 'public/rugby-assessments*'
+      - 'public/rugby-athlete-review*'
+      - 'public/rugby-development-review*'
       - 'public/rugby-journey-links.js'
       - 'public/login*'
       - 'public/auth-navigation.js'
@@ -23,6 +25,9 @@ on:
       - 'test/rugby-baseline-http-journey.test.js'
       - 'test/rugby-assessment-capture*.test.js'
       - 'scripts/acceptance-browser-rugby-baseline.js'
+      - 'scripts/acceptance-browser-rugby-same-athlete.js'
+      - 'test/rugby-development-ui.test.js'
+      - 'test/rugby-athlete-review-ui.test.js'
       - '.github/workflows/rugby-baseline-journey.yml'
   workflow_dispatch:
 permissions:
@@ -39,8 +44,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --test test/rugby-entry-journey.test.js test/rugby-baseline-http-journey.test.js test/rugby-assessment-capture*.test.js test/rugby-workspace-navigation.test.js test/auth-navigation.test.js
+      - run: node --test test/rugby-entry-journey.test.js test/rugby-baseline-http-journey.test.js test/rugby-assessment-capture*.test.js test/rugby-workspace-navigation.test.js test/auth-navigation.test.js test/rugby-development-ui.test.js test/rugby-athlete-review-ui.test.js test/rugby-review-journal-http.test.js
       - run: npm run readiness:validate
-      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/acceptance-browser-rugby-baseline.js
+      - run: node scripts/acceptance-browser-rugby-same-athlete.js
