@@ -7,6 +7,7 @@ function installRugbyAssessmentCaptureRoutes({app,requireAuth,writeLimit,service
    return res.status(status).json({ok:false,error:{message:status===500?'Assessment service unavailable':error.message}});
   }
  };
+ app.get('/api/admin/rugby/athletes/:athleteId/assessment-comparison',requireAuth,wrap(req=>service.adminCompare(req.auth,req.params.athleteId,req.query.baselineId,req.query.retestId)));
  app.get('/api/me/rugby/assessment-catalog',requireAuth,wrap(req=>service.catalog(req.auth)));
  app.get('/api/me/rugby/assessment-positions',requireAuth,wrap(req=>service.getPositions(req.auth,req.auth.userId)));
  app.post('/api/me/rugby/assessment-positions',requireAuth,writeLimit,wrap(req=>service.savePositions(req.auth,req.auth.userId,req.body)));

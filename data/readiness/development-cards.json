@@ -1482,6 +1482,20 @@
       "createdAt": "2026-12-02T13:08:35.885Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-sprint-comparability",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 recorded sprint procedure comparison",
+      "category": "RUGBY",
+      "description": "Optional explicit 10m procedure capture with server-owned identity; authorized read-only pair comparison in existing priorities. Unknown legacy method remains unknown; no automatic improvement/approval. Release depends on R1 owner acceptance.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-02T14:10:10.303Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

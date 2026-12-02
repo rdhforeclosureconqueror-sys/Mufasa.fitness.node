@@ -18,6 +18,17 @@
 <div id="physical-fields"><label>Measurement (<span id="capture-unit"></span>)<input id="capture-value" type="number" min="0" max="1000000" step="any"></label></div>
 <div id="movement-fields" hidden></div>
 <div id="context-fields" hidden></div>
+<details id="sprint-procedure" hidden><summary>Optional · record the 10 m sprint procedure</summary><p>Use actual procedure details so a coach can review a later comparison. These declarations are not an independently validated protocol. Leave this off when details are unknown; older results remain unchanged.</p><label><input id="method-enabled" type="checkbox">Record procedure details for this result</label><div id="method-fields" hidden>
+<label>Timing method<select id="method-timingMethod"><option value="hand_stopwatch">Hand stopwatch</option><option value="electronic_gates">Electronic gates</option></select></label>
+<label>Start stance, start-line offset, timing trigger and gate height when used<input id="method-startProcedure" minlength="3" maxlength="400"></label>
+<label>Actual timing equipment<input id="method-equipment" minlength="3" maxlength="400"></label>
+<label>Actual surface<input id="method-surface" minlength="3" maxlength="400"></label>
+<label>Footwear<input id="method-footwear" minlength="3" maxlength="400"></label>
+<label>Warm-up used<input id="method-warmup" minlength="3" maxlength="400"></label>
+<label>Recovery between trials<input id="method-recovery" minlength="3" maxlength="400"></label>
+<label>Trial count and how this individual trial was selected<input id="method-trialRule" minlength="3" maxlength="400"></label>
+<label>Weather, venue and relevant session conditions<input id="method-conditions" minlength="3" maxlength="400"></label>
+<label>Reported readiness context<select id="method-readiness"><option value="unknown">Unknown</option><option value="fresh">Fresh</option><option value="normal">Normal</option><option value="fatigued">Fatigued</option></select></label></div></details>
 <label>Pain during the test?<select id="capture-pain"><option value="unknown">Not assessed / unknown</option><option value="no">No</option><option value="yes">Yes</option></select></label>
 <label>Actual procedure and notes<textarea id="capture-notes" minlength="5" maxlength="1000" required placeholder="Record timing method, equipment, surface, technique and relevant observations."></textarea></label>
 <p>Movement observations are descriptive. Self-reports and admin-recorded results are identified separately; neither automatically verifies a score or changes an athlete stage.</p><button id="save-capture" type="submit">Save assessment and verify readback</button></form></section>

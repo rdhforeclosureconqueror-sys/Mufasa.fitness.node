@@ -9680,6 +9680,72 @@
       "prNumber": 1532,
       "commitSha": "033fd501215684145ebb572e0b48bba5cd9e8c63",
       "timestamp": "2026-12-02T13:12:01.844Z"
+    },
+    {
+      "operationId": "50f9cd10-b4f0-4a30-b93e-3a13bca96e04",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-sprint-comparability",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Optional explicit 10m procedure capture with server-owned identity; authorized read-only pair comparison in existing priorities. Unknown legacy method remains unknown; no automatic improvement/approval. Release depends on R1 owner acceptance.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T14:10:10.303Z"
+    },
+    {
+      "operationId": "dc65c5f3-63f6-41e4-b503-2b7a01a6405c",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-sprint-comparability",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T14:10:10.585Z"
+    },
+    {
+      "operationId": "7ec349d2-6afc-42f8-8526-9ad30ee9c3cc",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-sprint-comparability",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T14:10:10.810Z"
+    },
+    {
+      "operationId": "104be4fa-a29d-4acc-800a-44e689bd0ae3",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-sprint-comparability",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "src/rugby/sprintProcedure.js",
+        "src/rugby/assessmentCapture.js",
+        "src/routes/rugbyAssessmentCaptureRoutes.js",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-development-review.html",
+        "public/rugby-development-review.js",
+        "test/rugby-sprint-procedure.test.js",
+        "test/rugby-sprint-comparison-http.test.js",
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        ".github/workflows/rugby-baseline-journey.yml",
+        "docs/rugby/RUGBY_R2_SPRINT_COMPARISON_ACCEPTANCE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Prepared R2 procedure capture and authorized read-only comparison. Server-owned unverified snapshot; exact method/conditions checks, legacy unknown, no comparable/improvement/training approval. Local regressions passed; browser CI pending. Separate actual-diff AI technical review and rollback recorded in acceptance/PR; R1 phone gate remains unconfirmed. No production writes or human approval.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T14:15:16.501Z"
     }
   ]
 }
