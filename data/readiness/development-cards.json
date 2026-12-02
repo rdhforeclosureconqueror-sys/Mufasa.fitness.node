@@ -1454,6 +1454,20 @@
       "createdAt": "2026-12-02T02:22:47.488Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-same-athlete-r1",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R1 same-athlete review journey",
+      "category": "RUGBY",
+      "description": "Preserve roster-validated athlete selection through assessment capture, authorized review, priorities and return; invalid URLs never silently fall back. Reuse existing APIs and stores; no prescription or scoring changes.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-02T03:00:15.573Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

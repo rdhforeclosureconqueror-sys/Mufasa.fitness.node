@@ -8,6 +8,11 @@
   if(!response.ok||response.payload?.ok!==true)throw Error(response.payload?.error?.message||(response.status===401?'Please sign in first.':'Could not access assessment records.'));
   return response.payload.data;
  }
+ function syncAthleteLinks(){
+  const id=$('capture-athlete').value,query=id?'?athleteId='+encodeURIComponent(id):'';
+  for(const [link,path] of [['athlete-review-link','/rugby-athlete-review.html'],['development-review-link','/rugby-development-review.html']]){$(link).href=path+query;$(link).hidden=!catalog?.canConfigure||!id;}
+ }
+ function rememberAthlete(){const url=new URL(location.href);if($('capture-athlete').value)url.searchParams.set('athleteId',$('capture-athlete').value);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);syncAthleteLinks();}
  function option(value,label){const item=document.createElement('option');item.value=value;item.textContent=label;return item;}
  function endpoint(){return $('capture-athlete').value?'/api/admin/rugby/athletes/'+encodeURIComponent($('capture-athlete').value)+'/assessment-records':'/api/me/rugby/assessment-records';}
  function positionEndpoint(){return endpoint().replace('assessment-records','assessment-positions');}
@@ -107,7 +112,7 @@
   try{await history();$('status').textContent='Saved results reloaded from the athlete record. Your form entries are unchanged.';}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
  });
  $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',renderProtocol);
- $('capture-athlete').addEventListener('change',()=>{savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
+ $('capture-athlete').addEventListener('change',()=>{rememberAthlete();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
  $('capture-correction').addEventListener('change',()=>{
   const record=savedRecords.find(record=>record.id===$('capture-correction').value);if(!record)return;
   $('capture-combine').value=record.combine?.id||'';renderProtocols();$('capture-protocol').value=record.protocol.id;renderProtocol();$('capture-correction').value=record.id;$('capture-session').value=record.combine?.sessionName||'';
@@ -151,8 +156,12 @@
  $('binding-form').addEventListener('submit',event=>{event.preventDefault();saveConfig(event.currentTarget,{kind:'candidate_capture',candidateId:$('framework-candidate').value,name:$('binding-name').value,setup:$('binding-setup').value});});
  const today=new Date();$('capture-date').value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  (async()=>{
-  try{await loadCatalog();if(catalog.canConfigure){const athletes=await api('/api/admin/rugby/athlete-reviews');for(const athlete of athletes)$('capture-athlete').append(option(athlete.athleteId,athlete.name+' · admin recording'));const target=new URLSearchParams(location.search).get('athleteId');if(athletes.some(athlete=>athlete.athleteId===target))$('capture-athlete').value=target;}
-   await loadPositions();await history();$('workspace').hidden=false;$('status').textContent='Movement, physical and rugby-skill capture is active.';
+  try{await loadCatalog();const params=new URLSearchParams(location.search),requested=params.has('athleteId'),target=params.get('athleteId');
+   if(catalog.canConfigure){const athletes=await api('/api/admin/rugby/athlete-reviews');for(const athlete of athletes)$('capture-athlete').append(option(athlete.athleteId,athlete.name+' · admin recording'));
+    if(requested&&(params.getAll('athleteId').length!==1||!athletes.some(athlete=>athlete.athleteId===target)))throw Error('Requested athlete is unavailable or not authorized. Return to Rugby HQ or athlete review and choose an available athlete. No other account was selected.');
+    if(requested)$('capture-athlete').value=target;
+   }else if(requested)throw Error('Verified admin access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
+   syncAthleteLinks();await loadPositions();await history();$('workspace').hidden=false;$('status').textContent='Movement, physical and rugby-skill capture is active.';
   }catch(error){$('status').textContent=error.message;}
  })();
 })();

@@ -1,6 +1,8 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);let revision=0,spoken='';
+ let athletes=[];
+ function rememberAthlete(){const url=new URL(location.href);if($('athlete').value)url.searchParams.set('athleteId',$('athlete').value);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);}
  const nav=document.createElement('p'),priorityLink=document.createElement('a'),checklistLink=document.createElement('a');
  priorityLink.href='/rugby-development-review.html';priorityLink.textContent='Review development priorities';checklistLink.href='/rugby-acceptance-checklist.html';checklistLink.textContent='Your testing checklist';nav.append(priorityLink,document.createTextNode(' · '),checklistLink);document.querySelector('main').prepend(nav);
  async function request(path){
@@ -12,9 +14,9 @@
  const words=value=>String(value||'unknown').replaceAll('_',' ');
  function list(id,items){$(id).replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));}
  function clear(){revision++;$('result').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
- $('selection').addEventListener('change',clear);
+ $('selection').addEventListener('change',()=>{clear();rememberAthlete();});
  $('selection').addEventListener('submit',async event=>{
-  event.preventDefault();clear();const selected=revision;$('review').disabled=true;$('status').textContent='Loading saved evidence…';
+  event.preventDefault();clear();if(!athletes.some(a=>a.athleteId===$('athlete').value)){$('status').textContent='Choose an available athlete to review. No other account was selected.';return;}rememberAthlete();const selected=revision;$('review').disabled=true;$('status').textContent='Loading saved evidence…';
   try{
    const data=await request('/api/admin/rugby/athlete-reviews/'+encodeURIComponent($('athlete').value)+'?stageId='+encodeURIComponent($('stage').value));
    if(selected!==revision)return;
@@ -57,8 +59,13 @@
   }catch(error){if(selected===revision)$('status').textContent=error.message;}finally{$('review').disabled=false;}
  });
  $('listen').addEventListener('click',()=>{window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));});
- request('/api/admin/rugby/athlete-reviews').then(athletes=>{
+ request('/api/admin/rugby/athlete-reviews').then(roster=>{
+  athletes=roster;
   for(const athlete of athletes){const option=document.createElement('option');option.value=athlete.athleteId;option.textContent=athlete.name;$('athlete').append(option);}
-  $('selection').hidden=!athletes.length;$('status').textContent=athletes.length?'Choose an athlete and a stage to inspect.':'No saved Rugby athlete records yet. Save a profile or assessment in Rugby HQ first.';
+  $('selection').hidden=!athletes.length;const params=new URLSearchParams(location.search),target=params.get('athleteId');
+  if(params.has('athleteId')){
+   if((params.getAll('athleteId').length!==1||!athletes.some(athlete=>athlete.athleteId===target))){$('athlete').value='';$('status').textContent='Requested athlete is unavailable or not authorized. Choose an available athlete. No other account was selected.';return;}
+   $('athlete').value=target;clear();$('selection').requestSubmit();
+  }else $('status').textContent=athletes.length?'Choose an athlete and a stage to inspect.':'No saved Rugby athlete records yet. Save a profile or assessment in Rugby HQ first.';
  }).catch(error=>{$('status').textContent=error.message;});
 })();

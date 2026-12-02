@@ -1,0 +1,62 @@
+'use strict';
+// Real authentication, routes and stores in disposable storage. No production writes.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+const settings={NODE_ENV:'test',AUTH_TOKEN_SECRET:'rugby-r1-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'r1-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-r1-admin-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};
+const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
+const {createWorldBridgeApp}=require('../world-bridge-server');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rugby-r1-')),originalFetch=global.fetch;
+let server,browser,base,stepId='setup',firstFailure=null;const checks=[];
+async function step(id,fn){stepId=id;await fn();checks.push({id,status:'PASS_ISOLATED_BROWSER'});}
+async function api(route,token,body){const response=await fetch(base+route,{method:body?'POST':'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});assert.ok(response.ok,route+' returned '+response.status);return response.json();}
+async function context(){const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await c.addInitScript(origin=>{window.MAAT_BACKEND_ORIGIN=origin;},base);await c.route('**/*',async route=>{if(new URL(route.request().url()).origin!==base)return route.abort();if(new URL(route.request().url()).pathname==='/runtime-config.js'){const response=await route.fetch();return route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'application/javascript'});}return route.continue();});return c;}
+async function login(page,email,password,destination){await page.goto(base+destination);await page.waitForURL(u=>u.pathname==='/login.html');assert.equal(new URL(page.url()).searchParams.get('returnTo'),destination);await page.locator('#email').fill(email);await page.locator('#password').fill(password);await page.locator('#submit').click();await page.waitForURL(u=>u.pathname!=='/login.html');}
+(async()=>{try{
+ server=createWorldBridgeApp({dataDir:dir}).listen(0,'127.0.0.1');await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject);});base='http://127.0.0.1:'+server.address().port;
+ global.fetch=(url,options)=>{if(new URL(String(url)).origin!==base)throw Error('External requests disabled in isolated acceptance');return originalFetch(url,options);};
+ const password=crypto.randomBytes(18).toString('hex');
+ async function athlete(name,value){const a=await api('/api/auth/register',null,{name,email:crypto.randomBytes(8).toString('hex')+'@example.invalid',password});const record=(await api('/api/me/rugby/assessment-records',a.token,{requestId:crypto.randomUUID(),protocolId:'sprint_10m',date:new Date().toISOString().slice(0,10),trial:1,value,pain:false,setupNotes:'Isolated fixture: standing start, dry grass, stopwatch.'})).data;return {...a,record};}
+ const a=await athlete('R1 Athlete Alpha',2.1),b=await athlete('R1 Athlete Beta',2.8);
+ browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
+ const adminContext=await context(),page=await adminContext.newPage();
+ const capture='/rugby-assessments.html?athleteId='+encodeURIComponent(a.user.id),review='/rugby-athlete-review.html?athleteId='+encodeURIComponent(a.user.id),priority='/rugby-development-review.html?athleteId='+encodeURIComponent(a.user.id);
+ let adminToken,savedPriority;
+ await step('sign-in-restores-selected-athlete',async()=>{await login(page,settings.LOGIN_SEED_EMAIL,settings.PILOT_LOGIN_PASSWORD,capture);await page.locator('#workspace').waitFor({state:'visible'});assert.equal(await page.locator('#capture-athlete').inputValue(),a.user.id);assert.match(await page.locator('#capture-history').innerText(),/2.1 seconds/);assert.doesNotMatch(await page.locator('#capture-history').innerText(),/2.8 seconds/);adminToken=await page.evaluate(()=>window.AuthStateRuntime.getAuthToken());});
+ await step('capture-review-priority-retains-athlete',async()=>{
+  await page.locator('#athlete-review-link').click();await page.locator('#result').waitFor({state:'visible'});assert.equal(new URL(page.url()).pathname,'/rugby-athlete-review.html');assert.equal(await page.locator('#athlete').inputValue(),a.user.id);assert.equal(await page.locator('#athlete-name').innerText(),a.user.name);assert.match(await page.locator('#assessments').innerText(),/2.1 seconds/);assert.doesNotMatch(await page.locator('#assessments').innerText(),/2.8 seconds/);
+  await page.getByRole('link',{name:'Review development priorities',exact:true}).click();await page.locator('#workspace').waitFor({state:'visible'});assert.equal(await page.locator('#athlete').inputValue(),a.user.id);assert.match(await page.locator('#review-link').getAttribute('href'),new RegExp(encodeURIComponent(a.user.id)));assert.match(await page.locator('#gates').innerText(),/HOLD/);
+ });
+ await step('save-reload-and-same-athlete-return',async()=>{
+  await page.locator('#domain').selectOption('acceleration');await page.locator('#evidence input').first().check();await page.locator('#exercises input[value="front_squat"]').check();
+  for(const[id,text]of Object.entries({finding:'Review acceleration technique.',rationale:'A self-reported trial requires comparable timing and observation.',alternative:'Timing or surface may explain this result.',retest:'Repeat standing start on dry grass with the same timing procedure.'}))await page.locator('#'+id).fill(text);
+  await page.locator('#save').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('saved and read back'));
+  const result=(await api('/api/admin/rugby/athletes/'+a.user.id+'/development-priorities',adminToken)).data;assert.equal(result.priorities.length,1);savedPriority=result.priorities[0].id;assert.equal(result.priorities[0].trainingAuthorized,false);assert.equal(result.priorities[0].evidenceSnapshots[0].id,a.record.id);
+  await page.reload();await page.locator('#workspace').waitFor({state:'visible'});assert.match(await page.locator('#history').innerText(),/Review acceleration technique/);assert.match(await page.locator('#history').innerText(),/HOLD/);
+  await page.locator('#capture').click();await page.locator('#workspace').waitFor({state:'visible'});assert.equal(new URL(page.url()).searchParams.get('athleteId'),a.user.id);assert.equal(await page.locator('#capture-athlete').inputValue(),a.user.id);
+ });
+ await step('correction-retains-history-and-requires-rereview',async()=>{
+  await page.locator('#capture-protocol').selectOption('sprint_10m');await page.locator('#capture-correction').selectOption(a.record.id);await page.locator('#capture-value').fill('2.3');await page.locator('#capture-notes').fill('Corrected transcription of isolated stopwatch result.');await page.locator('#save-capture').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('saved and read back'));
+  assert.match(await page.locator('#capture-history').innerText(),/Superseded historical/);await page.locator('#development-review-link').click();await page.locator('#workspace').waitFor({state:'visible'});assert.match(await page.locator('#history').innerText(),/needs re review/i);assert.match(await page.locator('#history').innerText(),/2.1 seconds/);assert.match(await page.locator('#evidence').innerText(),/2.3 seconds/);
+  const result=(await api('/api/admin/rugby/athletes/'+a.user.id+'/development-priorities',adminToken)).data;assert.equal(result.priorities.length,1);assert.equal(result.priorities[0].id,savedPriority);assert.equal(result.trainingAuthorized,false);
+ });
+ await step('explicit-switch-and-refresh-retain-beta',async()=>{
+  await page.locator('#athlete').selectOption(b.user.id);await page.waitForFunction(id=>document.querySelector('#capture').href.includes(encodeURIComponent(id)),b.user.id);assert.match(await page.locator('#evidence').innerText(),/2.8 seconds/);assert.doesNotMatch(await page.locator('#history').innerText(),/Review acceleration technique/);await page.reload();await page.locator('#workspace').waitFor({state:'visible'});assert.equal(await page.locator('#athlete').inputValue(),b.user.id);await page.locator('#review-link').click();await page.locator('#result').waitFor({state:'visible'});assert.equal(await page.locator('#athlete-name').innerText(),b.user.name);
+ });
+ await step('missing-and-invalid-selection-never-fall-back',async()=>{
+  for(const path of ['/rugby-assessments.html','/rugby-athlete-review.html','/rugby-development-review.html']){
+   const privateRequests=[];const listener=req=>{if(/\/api\/(?:admin\/rugby\/(?:athletes\/|athlete-reviews\/)|me\/rugby\/assessment-(?:records|positions))/.test(new URL(req.url()).pathname))privateRequests.push(req.url());};page.on('request',listener);
+   await page.goto(base+path+'?athleteId=not-in-authorized-roster');await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('unavailable'));assert.equal(privateRequests.length,0,path);assert.equal(await page.locator(path.includes('athlete-review')?'#result':'#workspace').isVisible(),false);page.off('request',listener);
+  }
+  for(const path of ['/rugby-athlete-review.html','/rugby-development-review.html']){await page.goto(base+path);await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Choose an athlete'));assert.equal(await page.locator('#athlete').inputValue(),'');}
+  await page.locator('#athlete').selectOption(b.user.id);await page.locator('#workspace').waitFor({state:'visible'});assert.match(await page.locator('#evidence').innerText(),/2.8 seconds/);
+ });
+ await step('ordinary-athlete-denied-other-athlete-context',async()=>{
+  const memberContext=await context(),member=await memberContext.newPage();await login(member,a.user.email,password,review);await member.waitForFunction(()=>document.querySelector('#status').textContent.includes('admin'));assert.equal(await member.locator('#result').isVisible(),false);
+  await member.goto(base+'/rugby-development-review.html?athleteId='+b.user.id);await member.waitForFunction(()=>document.querySelector('#status').textContent.includes('admin'));assert.equal(await member.locator('#workspace').isVisible(),false);
+  await member.goto(base+'/rugby-assessments.html?athleteId='+b.user.id);await member.waitForFunction(()=>document.querySelector('#status').textContent.includes('admin'));assert.equal(await member.locator('#workspace').isVisible(),false);
+  await member.goto(base+'/rugby-assessments.html');await member.locator('#workspace').waitFor({state:'visible'});assert.equal(await member.locator('#athlete-review-link').isVisible(),false);assert.match(await member.locator('#capture-history').innerText(),/2.3 seconds/);await memberContext.close();
+ });
+ await step('review-sign-in-preserves-requested-athlete',async()=>{const c=await context(),p=await c.newPage();await login(p,settings.LOGIN_SEED_EMAIL,settings.PILOT_LOGIN_PASSWORD,review);await p.locator('#result').waitFor({state:'visible'});assert.equal(await p.locator('#athlete').inputValue(),a.user.id);await c.close();});
+ await step('mobile-and-desktop-layout-bounds',async()=>{for(const url of [capture,review,priority])for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+url);await page.locator(url===review?'#result':'#workspace').waitFor({state:'visible'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,url+' overflow at '+width);}});
+ }catch(error){firstFailure={id:stepId,message:String(error.stack||error)};process.exitCode=1;}
+ finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));global.fetch=originalFetch;fs.rmSync(dir,{recursive:true,force:true});for(const[k,v]of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;console.log(JSON.stringify({kind:'RugbyR1SameAthleteAcceptance',checks,firstFailure,productionVerified:false,physicalDeviceVerified:false,humanAcceptance:false},null,2));}
+})();

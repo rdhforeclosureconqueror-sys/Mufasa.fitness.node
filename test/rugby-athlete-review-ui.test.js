@@ -5,14 +5,15 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const source=fs.readFileSync(require.resolve('../public/rugby-athlete-review.js'),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function page(request){
+function page(request,search=""){
  const elements={};
  function element(){return {hidden:true,value:'',textContent:'',children:[],handlers:{},append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;},addEventListener(event,handler){this.handlers[event]=handler;}};}
  const main=element();main.prepend=child=>main.children.unshift(child);
  const document={getElementById(id){return elements[id]??=element();},createElement:element,createTextNode:element,querySelector(){return main;}};
  for(const match of fs.readFileSync(require.resolve('../public/rugby-athlete-review.html'),'utf8').matchAll(/id="([^"]+)"/g))document.getElementById(match[1]);
- const spoken=[];const window={RugbyWorkspaceSession:{require:async()=>({ok:true})},MaatApiClient:{request},speechSynthesis:{cancel(){},speak(value){spoken.push(value.text);}}};
- vm.runInNewContext(source,{document,window,SpeechSynthesisUtterance:function(text){this.text=text;}});
+ const spoken=[];const window={history:{replaceState(){}},RugbyWorkspaceSession:{require:async()=>({ok:true})},MaatApiClient:{request},speechSynthesis:{cancel(){},speak(value){spoken.push(value.text);}}};
+ elements.selection.requestSubmit=()=>elements.selection.handlers.submit({preventDefault(){}});
+ vm.runInNewContext(source,{document,window,URL,URLSearchParams,location:{search,href:'https://milelefit.com/rugby-athlete-review.html'+search},SpeechSynthesisUtterance:function(text){this.text=text;}});
  return {elements,spoken,main};
 }
 const success=data=>({ok:true,payload:{ok:true,data}});
@@ -36,3 +37,5 @@ test('switching selection while a request is pending prevents stale evidence dis
  assert.equal(p.elements.result.hidden,true);assert.equal(p.elements.review.disabled,false);
 });
 test('visible development link follows selected athlete before a new review loads',async()=>{const p=page(async()=>success([{athleteId:'a',name:'A'},{athleteId:'b',name:'B'}]));await tick();p.elements.athlete.value='a';p.elements.selection.handlers.change();assert.match(p.main.children[0].children[0].href,/athleteId=a/);p.elements.athlete.value='b';p.elements.selection.handlers.change();assert.match(p.main.children[0].children[0].href,/athleteId=b/);});
+
+test('unavailable requested athlete never triggers review or first-person fallback',async()=>{const paths=[];const p=page(async path=>{paths.push(path);return success([{athleteId:'a',name:'A'}]);},'?athleteId=missing');await tick();assert.equal(paths.length,1);assert.equal(p.elements.athlete.value,'');assert.equal(p.elements.result.hidden,true);assert.match(p.elements.status.textContent,/unavailable/);});

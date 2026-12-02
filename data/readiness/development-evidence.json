@@ -9468,6 +9468,71 @@
       "prNumber": 1530,
       "commitSha": "102d91062ccf2722b154a87a538391b8462b240c",
       "timestamp": "2026-12-02T02:27:26.093Z"
+    },
+    {
+      "operationId": "85248397-c376-4c72-a0a3-9e7646db8190",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Preserve roster-validated athlete selection through assessment capture, authorized review, priorities and return; invalid URLs never silently fall back. Reuse existing APIs and stores; no prescription or scoring changes.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:00:15.573Z"
+    },
+    {
+      "operationId": "66c11be3-0b71-4401-9b57-89ae81efbff3",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:00:15.739Z"
+    },
+    {
+      "operationId": "79e2c4d1-f9c7-4ef2-a12c-01fa4e5ce378",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:00:15.885Z"
+    },
+    {
+      "operationId": "e0db46c7-42b2-4c31-8271-106374fe333c",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.html",
+        "public/rugby-athlete-review.js",
+        "public/rugby-development-review.html",
+        "public/rugby-development-review.js",
+        "test/rugby-athlete-review-ui.test.js",
+        "test/rugby-development-ui.test.js",
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        ".github/workflows/rugby-baseline-journey.yml",
+        "docs/rugby/RUGBY_R1_SAME_ATHLETE_ACCEPTANCE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "R1 reuses server roster and existing APIs; linked selection and refresh preserved. Invalid/empty/duplicate requests stop without silent fallback. Local HTTP and UI regressions passed. Local browser unavailable: download403 and system Chromium binary absent; real disposable-account browser runner added to CI, pending. Owner phone acceptance remains open; no training activation or human approval.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:04:10.523Z"
     }
   ]
 }
