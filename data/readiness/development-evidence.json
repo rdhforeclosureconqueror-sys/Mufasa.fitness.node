@@ -9357,6 +9357,21 @@
       "prNumber": 1529,
       "commitSha": "2255fa52e6b777d6e27b079c644b049fd843e788",
       "timestamp": "2026-12-02T02:03:10.382Z"
+    },
+    {
+      "operationId": "b17aa022-abc3-437a-82c8-f4de58d60809",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/FITNESS_F1_ACCEPTANCE.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Evidence count correction after inspecting actual CI logs: initial run46791707787 passed 12 browser scenarios, not 13. All F1-01 through F1-12 requirements are mapped, with some combined scenarios. Prior 13-scenario count was a reporting error; no runtime code change in this correction. Final current-head CI still required; human/device acceptance remains open.",
+      "prNumber": 1529,
+      "commitSha": null,
+      "timestamp": "2026-12-02T02:03:54.448Z"
     }
   ]
 }
