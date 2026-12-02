@@ -1440,6 +1440,20 @@
       "createdAt": "2026-12-02T01:50:27.821Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-shared-backgrounds",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby background rotation on shared journal and movement screens",
+      "category": "RUGBY EXPERIENCE",
+      "description": "Connect shared Rugby-origin pages to the existing transition engine with origin allowlists and no general-fitness theme takeover.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-02T02:22:47.488Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
