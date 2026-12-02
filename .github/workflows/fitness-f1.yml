@@ -1,0 +1,41 @@
+name: Fitness F1 journey
+on:
+  pull_request:
+    paths:
+      - 'public/fitness.html'
+      - 'public/fitness-home.*'
+      - 'public/community-hub.html'
+      - 'public/independent-workouts*'
+      - 'public/anatomy-engine/exercise-preview.html'
+      - 'public/login*'
+      - 'public/auth-state-runtime.js'
+      - 'public/api-client.js'
+      - 'src/services/independentWorkoutJournalService.js'
+      - 'src/services/userDataService.js'
+      - 'src/workouts/**'
+      - 'server.js'
+      - 'world-bridge-server.js'
+      - 'test/fitness-f1-http.test.js'
+      - 'scripts/acceptance-browser-fitness-f1.js'
+      - '.github/workflows/fitness-f1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test test/fitness-f1-http.test.js test/independent-workout-api.test.js test/independent-workout-journal.test.js test/independent-workout-insights.test.js test/rugby-review-journal-http.test.js test/auth-navigation.test.js
+      - run: npm run readiness:validate -- --base origin/main
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/acceptance-browser-fitness-f1.js

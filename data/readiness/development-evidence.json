@@ -9262,6 +9262,73 @@
       "prNumber": 1528,
       "commitSha": "3f293fee4ebfa1adc9ba3c25c46d1948626a8a2a",
       "timestamp": "2026-12-01T21:24:44.300Z"
+    },
+    {
+      "operationId": "53bca302-6151-48c6-a797-64fe41500c1c",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Dedicated Fitness Home using existing period-scoped journal reads, private account lifecycle, program status and safe journal/anatomy returns; F1-01 through F1-12.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T01:50:27.821Z"
+    },
+    {
+      "operationId": "de44a073-7c92-4811-a629-7012ffe13ba3",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T01:50:28.214Z"
+    },
+    {
+      "operationId": "8af73e29-e61d-4924-a562-f94f88e6d5e1",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T01:50:28.429Z"
+    },
+    {
+      "operationId": "b2f0567e-bf84-46a6-9b13-8968454075c0",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/fitness.html",
+        "public/fitness-home.js",
+        "public/fitness-home.css",
+        "public/community-hub.html",
+        "public/independent-workouts.html",
+        "public/independent-workouts.js",
+        "public/anatomy-engine/exercise-preview.html",
+        "public/login.js",
+        "public/login.html",
+        "test/fitness-f1-http.test.js",
+        "scripts/acceptance-browser-fitness-f1.js",
+        ".github/workflows/fitness-f1.yml",
+        "docs/FITNESS_F1_ACCEPTANCE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "F1 implemented with existing independent journal read models and safe origin-aware returns; canonical auth lifecycle and private DOM clearing. 25 targeted HTTP/service/auth tests passed. Local Chromium launch blocked by process-singleton socket permission; browser validation pending genuine GitHub CI. Owner phone acceptance remains open. No production writes or self-approved human criteria. Existing legacy fitness.js preserved.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T01:59:31.438Z"
     }
   ]
 }
