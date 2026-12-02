@@ -3,7 +3,9 @@ const {createHash}=require('node:crypto');
 const {isDeepStrictEqual}=require('node:util');
 const fields=['timingMethod','startProcedure','equipment','surface','footwear','warmup','recovery','trialRule','conditions','readiness'];
 const textFields=fields.filter(k=>!['timingMethod','readiness'].includes(k));
-const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// Canonical keys keep identity stable across JSON storage property ordering.
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;
+const hash=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 function methodSnapshot(protocol,input){
  if(input===undefined)return undefined;
  const bad=message=>{const error=Error(message);error.status=400;throw error;};

@@ -9772,6 +9772,19 @@
       "prNumber": 1533,
       "commitSha": null,
       "timestamp": "2026-12-02T14:18:25.138Z"
+    },
+    {
+      "operationId": "5f8475fe-8163-4d5b-b8b3-8cb2022c0968",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-sprint-comparability",
+      "sourceType": "technical_review",
+      "taskId": null,
+      "files": [],
+      "automated": "PASS",
+      "evidence": "Actual-diff storage review found protocol object property ordering could change its content identity. Canonicalized hash object keys recursively (array order retained); test now reorders both protocol and snapshot objects.45 targeted tests passed including HTTP persistence/restart. No production snapshots exist in this unreleased increment; R1 gate and browser CI remain pending.",
+      "prNumber": 1533,
+      "commitSha": null,
+      "timestamp": "2026-12-02T14:22:33.734Z"
     }
   ]
 }
