@@ -5,7 +5,7 @@ const settings={NODE_ENV:'test',AUTH_TOKEN_SECRET:'rugby-r1-isolated-secret-32-c
 const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
 const {createWorldBridgeApp}=require('../world-bridge-server');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rugby-r1-')),originalFetch=global.fetch;
-let server,browser,base,stepId='setup',firstFailure=null;const checks=[];
+let server,browser,base,page,stepId='setup',firstFailure=null;const checks=[];
 async function step(id,fn){stepId=id;await fn();checks.push({id,status:'PASS_ISOLATED_BROWSER'});}
 async function api(route,token,body){const response=await fetch(base+route,{method:body?'POST':'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});assert.ok(response.ok,route+' returned '+response.status);return response.json();}
 async function context(){const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await c.addInitScript(origin=>{window.MAAT_BACKEND_ORIGIN=origin;},base);await c.route('**/*',async route=>{if(new URL(route.request().url()).origin!==base)return route.abort();if(new URL(route.request().url()).pathname==='/runtime-config.js'){const response=await route.fetch();return route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'application/javascript'});}return route.continue();});return c;}
@@ -17,7 +17,7 @@ async function login(page,email,password,destination){await page.goto(base+desti
  async function athlete(name,value){const a=await api('/api/auth/register',null,{name,email:crypto.randomBytes(8).toString('hex')+'@example.invalid',password});const record=(await api('/api/me/rugby/assessment-records',a.token,{requestId:crypto.randomUUID(),protocolId:'sprint_10m',date:new Date().toISOString().slice(0,10),trial:1,value,pain:false,setupNotes:'Isolated fixture: standing start, dry grass, stopwatch.'})).data;return {...a,record};}
  const a=await athlete('R1 Athlete Alpha',2.1),b=await athlete('R1 Athlete Beta',2.8);
  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
- const adminContext=await context(),page=await adminContext.newPage();
+ const adminContext=await context();page=await adminContext.newPage();
  const capture='/rugby-assessments.html?athleteId='+encodeURIComponent(a.user.id),review='/rugby-athlete-review.html?athleteId='+encodeURIComponent(a.user.id),priority='/rugby-development-review.html?athleteId='+encodeURIComponent(a.user.id);
  let adminToken,savedPriority;
  await step('sign-in-restores-selected-athlete',async()=>{await login(page,settings.LOGIN_SEED_EMAIL,settings.PILOT_LOGIN_PASSWORD,capture);await page.locator('#workspace').waitFor({state:'visible'});assert.equal(await page.locator('#capture-athlete').inputValue(),a.user.id);assert.match(await page.locator('#capture-history').innerText(),/2.1 seconds/);assert.doesNotMatch(await page.locator('#capture-history').innerText(),/2.8 seconds/);adminToken=await page.evaluate(()=>window.AuthStateRuntime.getAuthToken());});
@@ -57,6 +57,6 @@ async function login(page,email,password,destination){await page.goto(base+desti
  });
  await step('review-sign-in-preserves-requested-athlete',async()=>{const c=await context(),p=await c.newPage();await login(p,settings.LOGIN_SEED_EMAIL,settings.PILOT_LOGIN_PASSWORD,review);await p.locator('#result').waitFor({state:'visible'});assert.equal(await p.locator('#athlete').inputValue(),a.user.id);await c.close();});
  await step('mobile-and-desktop-layout-bounds',async()=>{for(const url of [capture,review,priority])for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+url);await page.locator(url===review?'#result':'#workspace').waitFor({state:'visible'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,url+' overflow at '+width);}});
- }catch(error){firstFailure={id:stepId,message:String(error.stack||error)};process.exitCode=1;}
+ }catch(error){firstFailure={id:stepId,message:String(error.stack||error),page:page?{url:page.url(),status:await page.locator('#status').textContent({timeout:1000}).catch(()=>null)}:null};process.exitCode=1;}
  finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));global.fetch=originalFetch;fs.rmSync(dir,{recursive:true,force:true});for(const[k,v]of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;console.log(JSON.stringify({kind:'RugbyR1SameAthleteAcceptance',checks,firstFailure,productionVerified:false,physicalDeviceVerified:false,humanAcceptance:false},null,2));}
 })();

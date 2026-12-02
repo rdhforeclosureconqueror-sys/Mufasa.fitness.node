@@ -9559,6 +9559,19 @@
       "prNumber": 1531,
       "commitSha": null,
       "timestamp": "2026-12-02T03:07:25.624Z"
+    },
+    {
+      "operationId": "b6d9f6a9-57da-4690-9032-1f4d353f71bf",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "ci_first_failure",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Real browser second run passed selected capture/review then priority screen could not initialize. Actual existing HTML omitted closing script tag after rugby-development-review.js, consuming the page body. Repaired closing tag and added failure URL/status diagnostics to runner. Technical review confirmed real shell defect; no backend/API/permissions changed. Rerun required.",
+      "prNumber": 1531,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:09:41.599Z"
     }
   ]
 }
