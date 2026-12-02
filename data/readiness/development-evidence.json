@@ -9372,6 +9372,102 @@
       "prNumber": 1529,
       "commitSha": null,
       "timestamp": "2026-12-02T02:03:54.448Z"
+    },
+    {
+      "operationId": "17608aa3-9277-4f11-a56d-6984b289f2f1",
+      "board": "launch",
+      "cardId": "launch-development-rugby-shared-backgrounds",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Connect shared Rugby-origin pages to the existing transition engine with origin allowlists and no general-fitness theme takeover.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T02:22:47.488Z"
+    },
+    {
+      "operationId": "56399c85-9a20-4d02-b791-a846bbc7c8fc",
+      "board": "launch",
+      "cardId": "launch-development-rugby-shared-backgrounds",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T02:22:47.783Z"
+    },
+    {
+      "operationId": "37347c76-d5bd-435d-8b0d-7adec0b93c39",
+      "board": "launch",
+      "cardId": "launch-development-rugby-shared-backgrounds",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T02:22:48.062Z"
+    },
+    {
+      "operationId": "130a9392-dac7-4ebc-81bb-4284c12953ac",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Owner explicitly reported all F1 tests passed in this conversation. This is attributed owner feedback recorded by a machine, not an authenticated human-verification state change. Separate follow-up: shared Rugby-related page background coverage. Formal human state remains controlled by the authorized Admin interface.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T02:22:48.410Z"
+    },
+    {
+      "operationId": "81f0626d-3bf7-45c2-8849-9dd773500a97",
+      "board": "launch",
+      "cardId": "launch-development-rugby-shared-backgrounds",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/rugby-background-build.js",
+        "public/rugby-backgrounds.js",
+        "test/rugby-background-build.test.js",
+        "test/rugby-background-context.test.js",
+        ".github/workflows/rugby-hq-tests.yml",
+        ".github/workflows/fitness-f1.yml",
+        "docs/FITNESS_F1_ACCEPTANCE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Live inspection confirmed missing engine on shared Journal and Intentional Movement while named Rugby assessment/review/learning pages already included it. Build now injects engine into shared outputs; runtime checks explicit Rugby/Beast/nested journal origin before fetching images or styling. Existing30s transitions,7s player cadence,reduced-motion and policy exclusion preserved. Six focused build/runtime tests and full frontend artifact checks passed. Owner reports all F1 tests passed; visual acceptance of new backgrounds remains separate and open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-02T02:25:48.263Z"
+    },
+    {
+      "operationId": "921a35ff-982a-4eb8-9a7e-d6c904bc5880",
+      "board": "launch",
+      "cardId": "launch-development-rugby-shared-backgrounds",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/rugby-background-build.js",
+        "public/rugby-backgrounds.js",
+        "test/rugby-background-build.test.js",
+        "test/rugby-background-context.test.js",
+        ".github/workflows/rugby-hq-tests.yml",
+        ".github/workflows/fitness-f1.yml",
+        "docs/FITNESS_F1_ACCEPTANCE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "PR1530 correlated with reviewed coverage fix. Six focused tests and static artifact checks passed. Separate AI-assisted actual-diff technical review completed; cache version and both regression triggers verified. CI pending; production background and owner visual acceptance not self-approved. F1 all-tests-passed report remains attributed owner feedback.",
+      "prNumber": 1530,
+      "commitSha": "102d91062ccf2722b154a87a538391b8462b240c",
+      "timestamp": "2026-12-02T02:27:26.093Z"
     }
   ]
 }

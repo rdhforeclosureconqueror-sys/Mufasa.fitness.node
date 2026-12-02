@@ -29,6 +29,10 @@ Local targeted suite: 25 tests passed. Local Chromium launch failed because the 
 
 The program fallback API can initialize its existing draft journey profile. Tests therefore verify that workoutTracking, workout events/rewards, program assignment and trial acceptance remain unchanged by F1 reads, rather than incorrectly claiming no existing metadata bootstrap can occur.
 
+## Owner report
+
+Rashad reported that all F1 tests passed in this conversation. A separate follow-up covers missing transitional backgrounds on shared Rugby-origin pages. This attributed report does not impersonate an authenticated Admin human-verification update.
+
 ## Owner checklist after verified deployment
 
 Use the same signed-in account throughout. Record whether it is trial/paid or ineligible. Existing Rugby baseline checks already reported by Rashad remain evidence; this is the new Fitness F1 cycle.

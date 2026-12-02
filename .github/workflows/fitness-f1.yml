@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'public/fitness.html'
+      - 'public/rugby-backgrounds.*'
+      - 'scripts/rugby-background-build.js'
       - 'public/fitness-home.*'
       - 'public/community-hub.html'
       - 'public/independent-workouts*'

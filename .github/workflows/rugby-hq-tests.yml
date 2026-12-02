@@ -5,6 +5,8 @@ on:
     paths:
       - 'public/rugby-backgrounds.*'
       - 'scripts/rugby-background-build.js'
+      - 'test/rugby-background-context.test.js'
+      - 'test/rugby-background-build.test.js'
       - 'public/rugby-player.html'
       - 'public/rugby.html'
       - 'public/game/rugby-hq/**'
@@ -31,6 +33,8 @@ on:
     paths:
       - 'public/rugby-backgrounds.*'
       - 'scripts/rugby-background-build.js'
+      - 'test/rugby-background-context.test.js'
+      - 'test/rugby-background-build.test.js'
       - 'public/rugby-player.html'
       - 'public/rugby.html'
       - 'public/game/rugby-hq/**'
@@ -64,7 +68,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run rugby background contract tests
-        run: node --test test/rugby-background-build.test.js
+        run: node --test test/rugby-background-build.test.js test/rugby-background-context.test.js
       - name: Run rugby contract tests
         run: node --test test/rugby-godot-web.test.js test/rugby-attack-intelligence.test.js test/rugby-acceptance-contract.test.js test/rugby-assessment-validation.test.js test/rugby-checkin-validation.test.js test/rugby-inseason-plan.test.js test/rugby-profile-validation.test.js
       - name: Run original playbook and route tests

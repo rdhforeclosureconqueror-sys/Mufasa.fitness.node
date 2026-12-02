@@ -5,9 +5,17 @@ function integrate(output){
  fs.writeFileSync(path.join(dir,"manifest.json"),JSON.stringify({images}));
  const pages=fs.readdirSync(output).filter(n=>/^(?:rugby(?:-[\w-]+)?|quins-rugby-3d-preview)\.html$/.test(n));
  for(const folder of ["rugby-positions","rugby-assessment-guides"]){const nested=path.join(output,folder);if(fs.existsSync(nested))for(const name of fs.readdirSync(nested).filter(n=>n.endsWith(".html")))pages.push(folder+"/"+name);}
+ for(const shared of ["independent-workouts.html","anatomy-engine/exercise-preview.html"]){if(fs.existsSync(path.join(output,shared)))pages.push(shared);}
  const excluded=pages.indexOf("rugby-policy-dashboard.html");if(excluded>=0)pages.splice(excluded,1);
  const game='game/rugby-hq/index.html';if(fs.existsSync(path.join(output,game)))pages.push(game);
- for(const name of pages){const file=path.join(output,name),html=fs.readFileSync(file,"utf8");if(!html.includes("</head>"))throw Error("Missing head: "+name);if(!html.includes("/rugby-backgrounds.js"))fs.writeFileSync(file,html.replace("</head>",'<link rel="stylesheet" href="/rugby-backgrounds.css"><script defer src="/rugby-backgrounds.js"></script></head>'));}
+ for(const name of pages){
+  const file=path.join(output,name),html=fs.readFileSync(file,"utf8");
+  if(html.includes("/rugby-backgrounds.js"))continue;
+  // The existing anatomy shell has an implicit head ending at its first nav.
+  const marker=html.includes("</head>")?"</head>":name==="anatomy-engine/exercise-preview.html"&&html.includes("<nav")?"<nav":null;
+  if(!marker)throw Error("Missing head: "+name);
+  fs.writeFileSync(file,html.replace(marker,'<link rel="stylesheet" href="/rugby-backgrounds.css"><script defer src="/rugby-backgrounds.js?v=shared-context-1"></script>'+marker));
+ }
  console.log("Rugby backgrounds:",images.length,"images,",pages.length,"pages");
  return {images,pages};
 }
