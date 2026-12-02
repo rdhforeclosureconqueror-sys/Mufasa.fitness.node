@@ -7,7 +7,7 @@ const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex
 function methodSnapshot(protocol,input){
  if(input===undefined)return undefined;
  const bad=message=>{const error=Error(message);error.status=400;throw error;};
- if(protocol.id!=='sprint_10m'||protocol.version!==1||protocol.unit!=='seconds'||protocol.candidateId)bad('Recorded sprint procedure is supported only for the builtin 10 m sprint version 1.');
+ if(protocol.id!=='sprint_10m'||protocol.version!==1||protocol.unit!=='seconds'||protocol.category!=='physical'||protocol.candidateId)bad('Recorded sprint procedure is supported only for the builtin 10 m sprint version 1.');
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!fields.includes(k))||fields.some(k=>!Object.hasOwn(input,k)))bad('Complete all recorded sprint procedure fields.');
  if(!['hand_stopwatch','electronic_gates'].includes(input.timingMethod)||!['fresh','normal','fatigued','unknown'].includes(input.readiness))bad('Choose the actual timing method and readiness context.');
  if(textFields.some(k=>typeof input[k]!=='string'||input[k].trim().length<3||input[k].trim().length>400))bad('Each sprint procedure description must contain 3 to 400 characters.');
@@ -21,13 +21,13 @@ function validSnapshot(record){
  try{const expected=methodSnapshot(record.protocol,saved.context);return isDeepStrictEqual(expected,saved)?saved:null;}catch{return null;}
 }
 function compareSprints(athleteId,baseline,retest){
- const reasons=[],result={schemaVersion:1,athleteId,state:'requires_review',methodMatch:null,comparable:false,scientificValidityEstablished:false,improvementEstablished:false,trainingAuthorized:false,automaticProgression:false};
+ const reasons=[],result={schemaVersion:1,athleteId,state:'requires_review',methodMatch:null,comparable:false,scientificValidityEstablished:false,improvementEstablished:false,trainingAuthorized:false,automaticProgression:false,safetyReviewRequired:true};
  const summary=r=>({id:r.id,date:r.date,trial:r.trial,value:r.value,unit:r.unit,source:r.source,methodContext:validSnapshot(r)?.context||null});
  if(!baseline||!retest||baseline.athleteId!==athleteId||retest.athleteId!==athleteId)throw Error('Comparison requires two records for the selected athlete.');
  result.baseline=summary(baseline);result.retest=summary(retest);
  if(baseline.id===retest.id)reasons.push('choose_two_different_records');
  if(retest.date<=baseline.date)reasons.push('retest_must_be_on_a_later_date');
- for(const r of [baseline,retest])if(r.protocol?.id!=='sprint_10m'||r.protocol?.version!==1||r.protocol?.candidateId||r.unit!=='seconds')reasons.push('unsupported_protocol_version_or_metric');
+ for(const r of [baseline,retest])if(r.protocol?.id!=='sprint_10m'||r.protocol?.version!==1||r.protocol?.candidateId||r.protocol?.unit!=='seconds'||r.protocol?.category!=='physical'||r.unit!=='seconds')reasons.push('unsupported_protocol_version_or_metric');
  const left=validSnapshot(baseline),right=validSnapshot(retest);
  if(left&&right){
   result.methodMatch=left.methodHash===right.methodHash;
@@ -38,8 +38,8 @@ function compareSprints(athleteId,baseline,retest){
  const mismatch=reasons.some(r=>r!=='procedure_metadata_missing_or_unsupported');
  if(mismatch)result.state='not_comparable';
  else reasons.push('procedure_validity_and_comparability_require_coach_review');
- result.safetyReviewRequired=baseline.pain!==false||retest.pain!==false||!left||!right||left.context.readiness==='unknown'||right.context.readiness==='unknown';
- if(result.safetyReviewRequired)reasons.push('pain_or_readiness_context_requires_review');
+ result.recordedSafetyContextRequiresReview=baseline.pain!==false||retest.pain!==false||!left||!right||left.context.readiness==='unknown'||right.context.readiness==='unknown';
+ if(result.recordedSafetyContextRequiresReview)reasons.push('pain_or_readiness_context_requires_review');
  result.reasons=[...new Set(reasons)];return result;
 }
 module.exports={methodSnapshot,compareSprints};
