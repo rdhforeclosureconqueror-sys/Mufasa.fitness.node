@@ -9546,6 +9546,19 @@
       "prNumber": 1531,
       "commitSha": "19ef980c5e7745b60c391e66a748466d61da401b",
       "timestamp": "2026-12-02T03:05:51.328Z"
+    },
+    {
+      "operationId": "22ab0f8d-f9fb-4f60-8e12-6294d97c2c29",
+      "board": "launch",
+      "cardId": "launch-development-rugby-same-athlete-r1",
+      "sourceType": "ci_first_failure",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "CI initial R1 browser reached capture and selected-athlete review; fixture wrongly expected auth-registration name in Rugby store. Existing roster deliberately falls back to user ID when no display name stored. Corrected fixture to assert exact isolated athlete ID, preserving distinct 2.1/2.8 evidence checks. Runtime unchanged; rerun required.",
+      "prNumber": 1531,
+      "commitSha": null,
+      "timestamp": "2026-12-02T03:07:25.624Z"
     }
   ]
 }
