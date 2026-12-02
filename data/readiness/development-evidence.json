@@ -9329,6 +9329,34 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-02T01:59:31.438Z"
+    },
+    {
+      "operationId": "61210875-c05a-49b6-a9bc-e9d56e030bb0",
+      "board": "launch",
+      "cardId": "launch-development-fitness-f1-home",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/fitness.html",
+        "public/fitness-home.js",
+        "public/fitness-home.css",
+        "public/community-hub.html",
+        "public/independent-workouts.html",
+        "public/independent-workouts.js",
+        "public/anatomy-engine/exercise-preview.html",
+        "public/login.js",
+        "public/login.html",
+        "test/fitness-f1-http.test.js",
+        "scripts/acceptance-browser-fitness-f1.js",
+        ".github/workflows/fitness-f1.yml",
+        "docs/FITNESS_F1_ACCEPTANCE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Initial F1 CI real browser: 13 scenarios passed, run 46791707787; 25 targeted local tests passed. Separate AI-assisted actual-diff review checked identity capture, stale/private DOM, entitlement preservation, markup, origins, source units/windows and unchanged legacy runtime. Corrected malformed program status handling and inherited-property return origin fallback; browser regressions added and local tests passed. Final-head CI pending. Production/device/human acceptance not self-approved.",
+      "prNumber": 1529,
+      "commitSha": "2255fa52e6b777d6e27b079c644b049fd843e788",
+      "timestamp": "2026-12-02T02:03:10.382Z"
     }
   ]
 }

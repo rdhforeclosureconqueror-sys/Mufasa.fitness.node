@@ -80,7 +80,15 @@
         $("recent-workouts").append(...rows); $("history-status").textContent = data.total ? `Showing ${data.items.length} of ${data.total} saved independent workouts. Recent history is separate from the selected period above.` : "No saved independent workouts yet. Log your first completed workout when you are ready.";
       }),
       section("/api/programs/current", "program-status", data => {
-        const assigned = data.available === true && data.assignment?.status === "active" || Boolean(data.program?.programId && data.program?.assignedAt);
+        if (data.available === true) {
+          if (!data.assignment || typeof data.assignment.status !== "string") throw Error("Program status could not be confirmed.");
+          const active = data.assignment.status === "active";
+          $("program-status").textContent = active ? "An assigned program is available. Its prescribed sessions are separate from your independent workout totals." : "Your program status is " + data.assignment.status + ". Independent workout totals are separate.";
+          $("program-link").hidden = !active;
+          return;
+        }
+        if (data.userId !== account || data.authoritative?.available !== false || !Object.hasOwn(data, "program") || data.program !== null && !(data.program?.programId && data.program?.assignedAt)) throw Error("Program status could not be confirmed.");
+        const assigned = data.program !== null;
         $("program-status").textContent = assigned ? "An assigned program is available. Its prescribed sessions are separate from your independent workout totals." : "No assigned program. You can keep logging your own training.";
         $("program-link").hidden = !assigned;
       })

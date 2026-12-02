@@ -25,7 +25,7 @@ New registrations returning to the exact `/fitness.html` path keep that safe des
 | F1-11 | Existing Rugby first-baseline and review/journal regression contracts plus unchanged production safety/evidence services |
 | F1-12 | Browser widths 320/390/1280, keyboard focus/status/labels; physical phone UX remains owner acceptance |
 
-Local targeted suite: 25 tests passed. Local Chromium launch failed because the environment denied its process-singleton socket; no local browser pass is claimed. The Fitness F1 CI workflow runs the real browser against the full local application and disposable registered accounts, blocks external provider traffic, and records the first failure. CI outcome and any corrections are recorded in the PR. No real production workout or account is created by the assistant.
+Local targeted suite: 25 tests passed. Local Chromium launch failed because the environment denied its process-singleton socket; no local browser pass is claimed. The Fitness F1 CI workflow runs the real browser against the full local application and disposable registered accounts, blocks external provider traffic, and records the first failure. The initial CI browser run passed all 13 scenarios (run 46791707787); final-head outcome and review corrections are recorded in the PR. No real production workout or account is created by the assistant.
 
 The program fallback API can initialize its existing draft journey profile. Tests therefore verify that workoutTracking, workout events/rewards, program assignment and trial acceptance remain unchanged by F1 reads, rather than incorrectly claiming no existing metadata bootstrap can occur.
 

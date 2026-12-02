@@ -4,7 +4,7 @@
   const endpoint = "/api/me/independent-workouts";
   const destinations = { "fitness-home": ["/fitness.html", "Back to My Fitness"], community: ["/community-hub.html", "Back to Community Hub"], rugby: ["/rugby-player.html", "Back to Rugby HQ"], fitness: ["/dashboard.html", "Back to dashboard"], pocketpt: ["/workout.html", "Back to Pocket PT"] };
   const from = new URLSearchParams(location.search).get("from");
-  const destination = destinations[from] || destinations.fitness;
+  const destination = Object.hasOwn(destinations, from) ? destinations[from] : destinations.fitness;
   $("return-link").href = destination[0]; $("return-link").textContent = destination[1];
   if (from === "fitness-home") { $("progress-link").href = "/fitness.html"; $("progress-link").textContent = "View My Fitness results"; document.querySelector("header .brand").href = "/fitness.html"; }
   function anatomyHref(id) { return "/anatomy-engine/exercise-preview.html?" + new URLSearchParams({ exercise: id, from: "journal", ...(Object.hasOwn(destinations, from) ? { journalFrom: from } : {}) }); }
