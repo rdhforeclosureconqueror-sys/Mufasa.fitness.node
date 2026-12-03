@@ -77,7 +77,18 @@ async function login(page,email,password,destination){activePage=page;await page
  await step('review-sprint-methods-without-improvement-or-training-claims',async()=>{
   const records=(await api('/api/me/rugby/assessment-records',a.token)).data,baseline=records.find(r=>r.methodSnapshot&&r.date==='2026-11-01'),retest=records.find(r=>r.methodSnapshot&&r.date==='2026-11-02');
   await page.locator('#development-review-link').click();await page.locator('#workspace').waitFor({state:'visible'});await page.locator('#comparison-baseline').selectOption(baseline.id);await page.locator('#comparison-retest').selectOption(retest.id);await page.locator('#compare-sprints').click();await page.waitForFunction(()=>document.querySelector('#comparison-status').textContent.includes('Requires coach review'));assert.match(await page.locator('#comparison-details').innerText(),/No improvement/);
-  await page.locator('#athlete').selectOption(b.user.id);await page.waitForFunction(id=>document.querySelector('#capture').href.includes(encodeURIComponent(id)),b.user.id);assert.equal(await page.locator('#sprint-comparison').isVisible(),false);assert.equal(await page.locator('#comparison-details').innerText(),'');
+  const note='Confirm the timing setup before interpreting the result.';
+  await page.locator('#comparison-note').fill(note);
+  await page.locator('#save-comparison-note').click();
+  await page.waitForFunction(()=>document.querySelector('#comparison-note-status').textContent==='Review note saved.');
+  await page.reload();
+  await page.locator('#workspace').waitFor({state:'visible'});
+  await page.locator('#comparison-baseline').selectOption(baseline.id);
+  await page.locator('#comparison-retest').selectOption(retest.id);
+  await page.locator('#compare-sprints').click();
+  await page.locator('#comparison-note-history li').waitFor({state:'visible'});
+  assert.ok((await page.locator('#comparison-note-history').innerText()).includes(note));
+  await page.locator('#athlete').selectOption(b.user.id);await page.waitForFunction(id=>document.querySelector('#capture').href.includes(encodeURIComponent(id)),b.user.id);assert.equal(await page.locator('#sprint-comparison').isVisible(),false);assert.equal(await page.locator('#comparison-details').innerText(),'');assert.equal(await page.locator('#comparison-note-history').innerText(),'');
  });
  await step('mobile-and-desktop-layout-bounds',async()=>{for(const url of [capture,review,priority])for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+url);await page.locator(url===review?'#result':'#workspace').waitFor({state:'visible'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,url+' overflow at '+width);}});
  }catch(error){firstFailure={id:stepId,message:String(error.stack||error),page:(activePage||page)?{url:(activePage||page).url(),status:await (activePage||page).locator('#status').textContent({timeout:1000}).catch(()=>null)}:null};process.exitCode=1;}

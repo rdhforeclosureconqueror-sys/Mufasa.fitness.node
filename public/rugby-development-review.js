@@ -8,12 +8,46 @@
  function checkbox(value,text){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=value;label.append(input,element('span',text));return label;}
  function evidenceLabel(record){const value=record.protocol.category==='physical'?record.value+' '+record.unit:Object.entries(record.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');return [record.date,record.protocol.name,'Trial '+record.trial,value,record.combine?'Combine: '+record.combine.name+'; session: '+record.combine.sessionName:'No combine session',...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value)),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.setupNotes,'Record '+record.id].join(' · ');}
  function domain(){const link=data.domains.find(link=>link.domain===$('domain').value);$('guidance').textContent=[link.question,link.interpretation,'Exercise families: '+link.exerciseFamilies.join(', '),link.retest].join(' ');$('exercises').replaceChildren(...link.exerciseOptions.map(option=>checkbox(option.exerciseId,option.displayName)));if(!link.exerciseOptions.length)$('exercises').append(element('p','This menu has drill families for review but no registered exercise options yet.'));}
- let comparisonRevision=0;
+ let comparisonRevision=0,activeComparison,pendingNote;
  const methodLabels={timingMethod:"Timing method",startProcedure:"Start and timing trigger",equipment:"Equipment",surface:"Surface",footwear:"Footwear",warmup:"Warm-up",recovery:"Recovery",trialRule:"Trial selection",conditions:"Conditions",readiness:"Reported readiness"};
- function clearComparison(){comparisonRevision++;$('comparison-status').textContent='';$('comparison-details').replaceChildren();}
+ function clearComparison(){
+  comparisonRevision++;activeComparison=undefined;pendingNote=undefined;
+  $('comparison-status').textContent='';$('comparison-details').replaceChildren();
+  $('comparison-notes').hidden=true;$('comparison-note-history').replaceChildren();
+  $('comparison-note').value='';$('comparison-note-status').textContent='';$('save-comparison-note').disabled=false;
+ }
+ function renderNotes(notes){
+  $('comparison-note-history').replaceChildren(...(notes||[]).map(note=>element('li',note.note+' · '+note.recordedAt)));
+ }
  function renderComparison(result){clearComparison();const records=result.evidence.filter(r=>r.protocol.id==='sprint_10m');$('sprint-comparison').hidden=records.length<2;for(const id of ['comparison-baseline','comparison-retest'])$(id).replaceChildren(...records.map(r=>{const option=element('option',r.date+' · trial '+r.trial+' · '+r.value+' '+r.unit+' · '+r.id);option.value=r.id;return option;}));if(records.length>1)$('comparison-retest').value=records[1].id;}
  for(const id of ['comparison-baseline','comparison-retest'])$(id).addEventListener('change',clearComparison);
- $('compare-sprints').addEventListener('click',async()=>{clearComparison();const seq=comparisonRevision,athlete=$('athlete').value,query=new URLSearchParams({baselineId:$('comparison-baseline').value,retestId:$('comparison-retest').value});$('comparison-status').textContent='Checking current records and recorded procedures…';try{const result=await request('/api/admin/rugby/athletes/'+encodeURIComponent(athlete)+'/assessment-comparison?'+query);if(seq!==comparisonRevision||athlete!==$('athlete').value)return;$('comparison-status').textContent=result.state==='not_comparable'?'Not comparable under the recorded conditions.':'Requires coach review; comparability is not established.';$('comparison-details').replaceChildren(...result.reasons.map(reason=>element('li',words(reason))),element('li','Baseline: '+result.baseline.value+' '+result.baseline.unit+' · '+result.baseline.date),element('li','Later result: '+result.retest.value+' '+result.retest.unit+' · '+result.retest.date),element('li','No improvement, scientific validity or training authorization established.'));for(const [label,record] of [['Baseline',result.baseline],['Later result',result.retest]]){if(record.methodContext)for(const [key,value]of Object.entries(record.methodContext))$('comparison-details').append(element('li',label+' · '+(methodLabels[key]||words(key))+': '+words(value)));else $('comparison-details').append(element('li',label+' · procedure metadata is missing or unsupported.'));}}catch(error){if(seq===comparisonRevision)$('comparison-status').textContent=error.message;}});
+ $('compare-sprints').addEventListener('click',async()=>{clearComparison();const seq=comparisonRevision,athlete=$('athlete').value,query=new URLSearchParams({baselineId:$('comparison-baseline').value,retestId:$('comparison-retest').value});$('comparison-status').textContent='Checking current records and recorded procedures…';try{const path='/api/admin/rugby/athletes/'+encodeURIComponent(athlete)+'/assessment-comparison';
+ const result=await request(path+'?'+query);if(seq!==comparisonRevision||athlete!==$('athlete').value)return;$('comparison-status').textContent=result.state==='not_comparable'?'Not comparable under the recorded conditions.':'Requires coach review; comparability is not established.';$('comparison-details').replaceChildren(...result.reasons.map(reason=>element('li',words(reason))),element('li','Baseline: '+result.baseline.value+' '+result.baseline.unit+' · '+result.baseline.date),element('li','Later result: '+result.retest.value+' '+result.retest.unit+' · '+result.retest.date),element('li','No improvement, scientific validity or training authorization established.'));for(const [label,record] of [['Baseline',result.baseline],['Later result',result.retest]]){if(record.methodContext)for(const [key,value]of Object.entries(record.methodContext))$('comparison-details').append(element('li',label+' · '+(methodLabels[key]||words(key))+': '+words(value)));else $('comparison-details').append(element('li',label+' · procedure metadata is missing or unsupported.'));}
+ if(!result.reasons.some(reason=>['choose_two_different_records','retest_must_be_on_a_later_date','unsupported_protocol_version_or_metric'].includes(reason))){
+  activeComparison={path,query,seq,athlete,baselineId:result.baseline.id,retestId:result.retest.id};
+  renderNotes(result.reviewNotes);$('comparison-notes').hidden=false;
+ }
+ }catch(error){if(seq===comparisonRevision)$('comparison-status').textContent=error.message;}});
+ $('comparison-note-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const selected=activeComparison,note=$('comparison-note').value.trim(),button=$('save-comparison-note');
+  if(!selected||button.disabled)return;
+  const stillSelected=()=>activeComparison===selected&&$('athlete').value===selected.athlete;
+  if(!pendingNote||pendingNote.note!==note)pendingNote={note,requestId:crypto.randomUUID()};
+  button.disabled=true;$('comparison-note-status').textContent='Saving review note…';
+  try{
+   const payload={...pendingNote,baselineId:selected.baselineId,retestId:selected.retestId};
+   const saved=await request(selected.path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   if(!stillSelected())return;
+   const readback=await request(selected.path+'?'+selected.query);
+   if(!stillSelected())return;
+   if(!readback.reviewNotes?.some(entry=>entry.id===saved.id))throw Error('Save could not be confirmed. Retry the same note.');
+   renderNotes(readback.reviewNotes);pendingNote=undefined;
+   if($('comparison-note').value.trim()===note)$('comparison-note').value='';
+   $('comparison-note-status').textContent='Review note saved.';
+  }catch(error){if(stillSelected())$('comparison-note-status').textContent=error.message;}
+  finally{if(stillSelected())button.disabled=false;}
+ });
  function sourceContextDetail(priority){
   const detail=document.createElement('details');detail.className='priority-source-context';detail.dataset.priorityId=priority.id;
   detail.append(element('summary','Saved assessment source context · '+words(priority.sourceContextReview?.state||'not_recorded')));

@@ -1,6 +1,6 @@
 # R2 recorded sprint procedure comparison
 
-Card: `launch-development-rugby-r2-sprint-comparability`. Implements the first bounded runtime contract after the [source audit](master-intelligence-v1/R2_SPRINT_PROTOCOL_SOURCE_AUDIT.md). Contributor owns technical work; Rashad owns phone acceptance. R1's six phone checks remain unconfirmed. AGENTS.md requires sequential dependent releases to await owner verification; prepare and test this PR, retain that release dependency and do not manufacture approval.
+Card: `launch-development-rugby-r2-sprint-comparability`. Implements the first bounded runtime contract after the [source audit](master-intelligence-v1/R2_SPRINT_PROTOCOL_SOURCE_AUDIT.md). Contributor owns technical work; Rashad owns phone acceptance. The delivery register records the later R1 owner feedback.
 
 ## Included journey
 
@@ -25,9 +25,9 @@ The page displays both raw values and recorded procedure fields. It does not cal
 
 Automated results and PR/commit evidence are recorded through the readiness CLI and PR. New real-browser scenarios must pass in CI before release. Local browser availability must be reported honestly.
 
-## Phone acceptance after this PR is released
+## Dependent phone test complete
 
-On December 3, 2026, Rashad reported that all phone checks in the #1539 saved-priority handoff and the separate #1533 comparison handoff passed. This is attributed owner feedback for those handoffs. Formal readiness verification and qualified method review remain pending. The list below defines the original release checklist. The owner's report applies to the comparison handoff given in chat.
+On December 3, 2026, Rashad reported that all phone checks in the #1539 saved-priority handoff and the separate #1533 comparison handoff passed. This is attributed owner feedback for those handoffs. Formal readiness verification and qualified method review remain pending. **Dependency status: PASS, owner-reported.** The list below preserves the original release scenarios for regression testing. The owner's report applies to the comparison handoff given in chat.
 
 Use real results you are authorized to manage, with actual procedure details. Do not invent times or reinterpret existing results to fill the fields.
 
