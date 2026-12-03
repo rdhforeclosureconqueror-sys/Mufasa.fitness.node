@@ -1,5 +1,6 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
+const {createPrioritySourceContext}=require('./prioritySourceContext');
 const {currentCapturedAssessments}=require('./assessmentCapture');
 const {evaluateStoredReadiness}=require('./storedReadiness');
 const {getExercise}=require('../exercise-intelligence/exerciseCatalog');
@@ -14,7 +15,7 @@ function exerciseOption(id){
  // Catalog defaults are reference content, not a rugby training dose.
  return {exerciseId:id,displayName:exercise.displayName,schemaVersion:exercise.schemaVersion,contentVersion:exercise.contentVersion,movementPattern:exercise.classification.movementPattern};
 }
-function createDevelopmentPriorityService({userStore,authorizationResolver,now=()=>new Date().toISOString()}){
+function createDevelopmentPriorityService({userStore,authorizationResolver,now=()=>new Date().toISOString(),sourceContext=createPrioritySourceContext()}){
  function authorize(auth){if(!auth?.userId||auth.providerVerified!==true||auth.provider==='pilot_bypass'||auth.identityClass==='pilot_bypass'||!['admin','super_admin'].includes(authorizationResolver.resolveRole(auth).role))fail('Admin required',403);}
  function load(athleteId){const user=userStore.listUsers().find(user=>user.userId===athleteId);if(!user)fail('Athlete unavailable',404);return user;}
  function menus(){return development.links.map(link=>({...structuredClone(link),exerciseOptions:link.canonicalExerciseExamples.map(exerciseOption).filter(Boolean)}));}
@@ -33,7 +34,9 @@ function createDevelopmentPriorityService({userStore,authorizationResolver,now=(
   const priorities=(user.rugbyDevelopmentPriorities||[]).map(priority=>{
    if(priority.athleteId!==athleteId)throw Error('Invalid priority history');
    const evidenceCurrent=priority.evidenceIds.every(id=>currentIds.has(id));
-   return {...structuredClone(priority),exerciseIntelligence:buildAssessmentExerciseIntelligence(priority,evidence,currentGates.readiness,development.links.find(link=>link.domain===priority.domain)),positionContext:buildPositionEvidenceContext(user.rugbyAssessmentPositions,priority,evidence),evidenceCurrent,currentReviewState:evidenceCurrent?'working_priority':'needs_re_review'};
+   const sourceContextReview=sourceContext.review(priority,evidence);
+   const sourceChanged=priority.sourceContextSnapshot&&sourceContextReview.requiresReview;
+   return {...structuredClone(priority),sourceContextReview,exerciseIntelligence:buildAssessmentExerciseIntelligence(priority,evidence,currentGates.readiness,development.links.find(link=>link.domain===priority.domain)),positionContext:buildPositionEvidenceContext(user.rugbyAssessmentPositions,priority,evidence),evidenceCurrent,currentReviewState:evidenceCurrent&&!sourceChanged?'working_priority':'needs_re_review'};
   });
   return {athlete:{athleteId,name:String(user.displayName||user.name||athleteId).slice(0,120)},evidence,domains:menus(),priorities,...currentGates,trainingAuthorized:false,automaticPrescription:false};
  }
@@ -57,7 +60,7 @@ function createDevelopmentPriorityService({userStore,authorizationResolver,now=(
    const current=currentCapturedAssessments(user,athleteId),selected=input.evidenceIds.map(id=>current.find(record=>record.id===id));
    if(selected.some(record=>!record))fail('Supporting evidence is unavailable or superseded; reload the athlete review',409);
    if(input.exerciseIds.length&&selected.some(record=>evidenceDomain(record)!==domain.domain))fail('Exercise options require supporting assessments from the selected development domain');
-   result={id:randomUUID(),requestId:input.requestId,fingerprint,version:1,athleteId,recordedBy:auth.userId,recordedAt:now(),state:'working_priority',...request,evidenceSnapshots:structuredClone(selected),domainSnapshot:structuredClone(domain),exerciseOptions:input.exerciseIds.map(exerciseOption),reviewSnapshot:gates(user,athleteId,selected),independentVerificationGranted:false,trainingAuthorized:false,automaticPrescription:false,stageChangeAuthorized:false};
+   result={id:randomUUID(),requestId:input.requestId,fingerprint,version:1,athleteId,recordedBy:auth.userId,recordedAt:now(),state:'working_priority',...request,evidenceSnapshots:structuredClone(selected),sourceContextSnapshot:sourceContext.snapshot(selected),domainSnapshot:structuredClone(domain),exerciseOptions:input.exerciseIds.map(exerciseOption),reviewSnapshot:gates(user,athleteId,selected),independentVerificationGranted:false,trainingAuthorized:false,automaticPrescription:false,stageChangeAuthorized:false};
    user.rugbyDevelopmentPriorities=[...history,result];return user;
   });
   return structuredClone(result);

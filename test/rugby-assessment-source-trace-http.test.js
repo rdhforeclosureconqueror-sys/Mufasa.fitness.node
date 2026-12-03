@@ -14,7 +14,15 @@ test('source context is read-only, current-record and selected-athlete scoped un
  const review=await api(route(a.user.id),admin);assert.equal(review.status,200);assert.match(review.cache,/private.*no-store/);
  const trace=review.body.data.assessmentSourceContext.records[0];assert.equal(trace.evidenceId,first.id);assert.equal(trace.status,'context_available');assert.equal(review.body.data.assessmentSourceContext.context.relatedSources.length,4);assert.equal(review.body.data.readiness.status,'HOLD');assert.equal(review.body.data.stageChangeAuthorized,false);assert.deepEqual(store.loadUser(a.user.id),before);
  assert.equal((await api(route(a.user.id),null)).status,401);assert.equal((await api(route(a.user.id),b.token)).status,403);
+ const priorityRoute='/api/admin/rugby/athletes/'+a.user.id+'/development-priorities';
+ const priorityInput={requestId:crypto.randomUUID(),domain:'acceleration',priorityType:'needs_more_evidence',evidenceIds:[first.id],exerciseIds:[],finding:'Investigate the capture procedure.',rationale:'One trial requires repeated documented timing before interpretation.',alternative:'Timing setup may explain the result.',retestPlan:'Repeat the same documented timing after coaching review.'};
+ assert.equal((await api(priorityRoute,null)).status,401);assert.equal((await api(priorityRoute,b.token)).status,403);
+ assert.equal((await api(priorityRoute,admin,{...priorityInput,sourceContextSnapshot:{approved:true}})).status,400);
+ const saved=await api(priorityRoute,admin,priorityInput);assert.equal(saved.status,201);assert.match(saved.cache,/private.*no-store/);assert.equal(saved.body.data.sourceContextSnapshot.context.relatedSources.length,4);assert.equal(saved.body.data.trainingAuthorized,false);
+ assert.equal((await api(priorityRoute,admin,priorityInput)).body.data.id,saved.body.data.id);
+ const priorityView=await api(priorityRoute,admin);assert.equal(priorityView.body.data.priorities[0].sourceContextReview.state,'context_unchanged');assert.equal(priorityView.body.data.priorities.length,1);
  const corrected=(await api('/api/me/rugby/assessment-records',a.token,{...capture,requestId:crypto.randomUUID(),supersedes:first.id,value:2.2})).body.data;
+ const changedPriority=(await api(priorityRoute,admin)).body.data.priorities[0];assert.equal(changedPriority.sourceContextReview.state,'evidence_changed');assert.deepEqual(changedPriority.sourceContextSnapshot,saved.body.data.sourceContextSnapshot);
  const after=await api(route(a.user.id),admin);assert.deepEqual(after.body.data.assessmentSourceContext.records.map(s=>s.evidenceId),[corrected.id]);assert.equal(after.body.data.developmentAssessments[0].value,2.2);
  assert.equal((await api(route(b.user.id),admin)).status,404);
  await api('/api/me/rugby/assessment-records',b.token,{...capture,requestId:crypto.randomUUID(),value:3.2});const other=await api(route(b.user.id),admin);assert.ok(other.body.data.assessmentSourceContext.records.every(s=>s.evidenceId!==corrected.id));assert.equal(other.body.data.developmentAssessments[0].value,3.2);

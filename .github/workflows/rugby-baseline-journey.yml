@@ -15,6 +15,9 @@ on:
       - 'src/rugby/assessmentCapture.js'
       - 'src/rugby/sprintProcedure.js'
       - 'src/rugby/assessmentSourceTrace.js'
+      - 'src/rugby/prioritySourceContext.js'
+      - 'src/rugby/developmentPriorityService.js'
+      - 'test/rugby-priority-source-context*.test.js'
       - 'src/rugby/athleteReviewService.js'
       - 'test/rugby-assessment-source-trace*.test.js'
       - 'test/rugby-sprint-*.test.js'
@@ -49,7 +52,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --test test/rugby-entry-journey.test.js test/rugby-baseline-http-journey.test.js test/rugby-assessment-capture*.test.js test/rugby-workspace-navigation.test.js test/auth-navigation.test.js test/rugby-development-ui.test.js test/rugby-athlete-review-ui.test.js test/rugby-review-journal-http.test.js test/rugby-sprint-procedure.test.js test/rugby-sprint-comparison-http.test.js test/rugby-assessment-source-trace.test.js test/rugby-assessment-source-trace-http.test.js
+      - run: node --test test/rugby-entry-journey.test.js test/rugby-baseline-http-journey.test.js test/rugby-assessment-capture*.test.js test/rugby-workspace-navigation.test.js test/auth-navigation.test.js test/rugby-development-ui.test.js test/rugby-athlete-review-ui.test.js test/rugby-review-journal-http.test.js test/rugby-sprint-procedure.test.js test/rugby-sprint-comparison-http.test.js test/rugby-assessment-source-trace.test.js test/rugby-assessment-source-trace-http.test.js test/rugby-priority-source-context.test.js test/rugby-development-priorities.test.js
       - run: npm run readiness:validate
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
       - run: npx playwright install --with-deps chromium
