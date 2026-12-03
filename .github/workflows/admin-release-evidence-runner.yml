@@ -1,0 +1,65 @@
+name: Admin release verification evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/admin-release-evidence-runner.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify deployed release without production writes
+        run: |
+          python - <<'PY'
+          import urllib.request,urllib.error,json,hashlib,time,pathlib
+          release="94da1280bda4e3f6357810022bfb287cf21d573d"
+          def read(url):
+           with urllib.request.urlopen(url,timeout=20) as response:
+            return response.read()
+          front=json.loads(read("https://milelefit.com/__frontend-version.json"))
+          back=json.loads(read("https://mufasa-fitness-node.onrender.com/api/deployment/identity"))
+          assert front.get("commit")==release,front.get("commit")
+          assert back.get("data",{}).get("commit")==release,back.get("data",{}).get("commit")
+          assert json.loads(read("https://mufasa-fitness-node.onrender.com/health")).get("ok") is True
+          assert b"Admin Home" in read("https://milelefit.com/admin-home.html")
+          for name in ["workspace-navigation.js","workspace-navigation.css"]:
+           assert hashlib.sha256(read("https://milelefit.com/"+name)).digest()==hashlib.sha256(pathlib.Path("public/"+name).read_bytes()).digest(),name
+          try:
+           read("https://mufasa-fitness-node.onrender.com/api/admin/workspace")
+           raise AssertionError("Anonymous directory request must be denied")
+          except urllib.error.HTTPError as error:
+           assert error.code==401,error.code
+          print("PRODUCTION_PROBES_PASS release="+release+" frontend/backend identity, health, public shell, exact JS/CSS and unsigned401; no authenticated writes or human acceptance")
+          
+          PY
+      - name: Record canonical machine evidence
+        env:
+          READINESS_OPS_FILE: /tmp/admin-release-ops.json
+        run: |
+          FILES=$(git diff --name-only 763bdb9a26ac59617186289eefcdde0affaff535 94da1280bda4e3f6357810022bfb287cf21d573d | paste -sd, -)
+          node scripts/readiness-update.js --board launch --action evidence --card launch-development-admin-workspace-separation --files "$FILES" --pr 1534 --commit 94da1280bda4e3f6357810022bfb287cf21d573d --result PASS --codeComplete true --note 'PR1534 merged at 94da1280bda4e3f6357810022bfb287cf21d573d; all30 applicable CI workflows passed on 0058c5d00155d3b9342151a6694f29d1c9a29538. Public probes verified both deployed commit identities, health, Admin Home shell, exact JS/CSS bytes and unsigned catalog401. Render lists both services live on release. Nine real Chromium admin scenarios and retained Fitness F1/workout/Rugby/registration workflows passed; local full Rugby70/focused11/auth9 passed. AI-assisted actual-diff review covered roles/bypass denial, no-store/read-only behavior, account/stale clearing, loading order, same-account navigation, customer Debug hiding and stronger actual check-in response/final dialog sequencing. Four old global-navigation static failures reproduced on unchanged base; recorded. Owner phone/visual acceptance remains pending; no humanVerified state changed. Revert reviewed squash/redeploy both services; no migrations/member writes. Local CLI audit does not prove production OPS selection.' > /tmp/admin-evidence.json
+          node scripts/readiness-update.js --board launch --action evidence --card launch-development-rugby-r2-sprint-comparability --files public/rugby-assessments.js,public/rugby-development-review.js,src/rugby/sprintProcedure.js,docs/rugby/RUGBY_R2_SPRINT_COMPARISON_ACCEPTANCE.md --pr 1533 --commit 763bdb9a26ac59617186289eefcdde0affaff535 --result PASS --codeComplete true --note 'PR1533 merged after owner-attributed R1 pass. Seven CI/45 local/11 browser scenarios passed; both services and sprint JS bytes previously verified on763bdb9; new release contains this implementation. R2 owner phone acceptance remains pending; no scientific, improvement, readiness, training or human verification inferred.' > /tmp/r2-evidence.json
+          npm run readiness:validate -- --base 763bdb9a26ac59617186289eefcdde0affaff535
+      - name: Emit generated audit and handoff
+        run: |
+          node - <<'JS'
+          const fs=require('node:fs');
+          console.log('BEGIN_CANONICAL_AUDIT');
+          process.stdout.write(fs.readFileSync('data/readiness/development-evidence.json','utf8'));
+          console.log('END_CANONICAL_AUDIT');
+          const scope=fs.readFileSync('docs/project-management/ADMIN_WORKSPACE_ACCEPTANCE.md','utf8')+'\n## Verified release handoff\n\nPR #1534 merged at 94da1280bda4e3f6357810022bfb287cf21d573d. All30 applicable CI workflows passed on 0058c5d00155d3b9342151a6694f29d1c9a29538, including nine real Chromium Admin Home scenarios and the retained Fitness F1, workout, registration/attendance and Rugby journeys. Public probes verified both deployed identities, health, exact new JS/CSS, public shell and unsigned catalog denial. Render lists both services live on release. No production records were written.\n\nOwner phone/visual acceptance remains pending for the new Admin Home and R2 comparison. Reuse the six phone checks above. Raw athlete-ID headings, qualified Rugby procedure/source closure and original23 criteria/800 source-use obligations remain follow-ups. This documentation/readiness handoff changes no runtime behavior.\n';
+          console.log('BEGIN_RELEASE_SCOPE');process.stdout.write(scope);console.log('END_RELEASE_SCOPE');
+          const register=fs.readFileSync('docs/project-management/DELIVERY_REGISTER.md','utf8')+'\nAdmin Home PR #1534 merged at 94da1280bda4e3f6357810022bfb287cf21d573d: all30 CI workflows passed on 0058c5d00155d3b9342151a6694f29d1c9a29538; both live service versions, health, public shell, exact new JS/CSS and unsigned catalog denial verified. Current owner action: Admin Home phone acceptance. New R2 comparison phone acceptance stays separate. F1 and owner-reported R1 pass preserved; no humanVerified state is set by this audit.\n';
+          console.log('BEGIN_RELEASE_REGISTER');process.stdout.write(register);console.log('END_RELEASE_REGISTER');
+          
+          JS
