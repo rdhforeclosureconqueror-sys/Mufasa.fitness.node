@@ -8,6 +8,8 @@ A working note is preparatory evidence for the [qualified procedure review](RUGB
 
 ## Phone acceptance
 
+Rashad reported PASS on iPhone on December 3, 2026. He saved a later 10 m result, opened the comparison and saved a working note. The note disappeared when he selected another athlete and returned when he reopened the original athlete’s comparison. The screenshot shows the saved note. This records his observed workflow for #1541.
+
 1. In Admin Home, open Development priorities and select an athlete with two current 10 m results on different dates.
 2. Choose the earlier baseline and later result, open the comparison and save a real limitation or follow-up.
 3. Confirm the saved note appears, then refresh and reopen the same pair to confirm readback.

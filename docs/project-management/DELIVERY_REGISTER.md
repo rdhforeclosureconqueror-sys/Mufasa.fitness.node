@@ -83,3 +83,5 @@ December 3 owner follow-up. On December 3, 2026, Rashad reported that all phone 
 ## Rugby R2 baseline and retest working notes
 
 The #1533 dependent phone test and #1539 source context phone test are complete as reported by Rashad. The next increment lets verified admins save and reopen a working note on two current 10 m records for the same athlete. See the [release and phone checklist](../rugby/RUGBY_R2_COMPARISON_NOTES.md). Qualified procedure review and a recorded comparability decision are still open.
+
+Rashad reported PASS on iPhone on December 3, 2026. He saved a later 10 m result, opened the comparison and saved a working note. The note disappeared when he selected another athlete and returned when he reopened the original athlete’s comparison. The screenshot shows the saved note. This records his observed workflow for #1541. The next step is a qualified decision on one actual local timing setup. The [reviewer worksheet](../rugby/RUGBY_R2_10M_PROCEDURE_REVIEW.md#reviewer-worksheet) maps current capture fields to the decisions still needed. The observed pair remains pending timing/setup evidence.

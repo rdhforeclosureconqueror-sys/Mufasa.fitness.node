@@ -21,6 +21,29 @@ Ask the reviewer to specify the allowed timing equipment and configuration, star
 
 Record reviewer name, role and relevant qualifications, date, exact local procedure version, exact source passages and versions, decision (accept for stated use, revise or insufficient evidence), scope and rationale. Leave unresolved fields open.
 
+## Reviewer worksheet
+
+Use one worksheet per timing setup. The current capture supports a hand stopwatch or electronic gates. Select the one actually used locally and identify the setup before reviewing its suitability.
+
+| Decision area | Already captured | Reviewer input required |
+| --- | --- | --- |
+| Timing and start | Timing method, start procedure and equipment | Actual device and configuration, measured distance, start position and offset, trigger and finish event |
+| Repeatability | Warm-up, recovery, trial rule and individual trial number | Required warm-up and familiarization, recovery, valid trial criteria, rerun rules and how multiple trials are reported |
+| Conditions | Surface, footwear, conditions, declared readiness and separate pain response | Which differences prevent comparison and how to handle incomplete context |
+| Interpretation | Raw seconds and dates for the two current results | Intended athletes and use, evidence for repeatability, and the limits of interpreting changes |
+
+**Current evidence disposition.** The pair seen in the phone check displayed both results and flagged missing procedure information on both. Keep that pair in **further evidence required** for the worksheet until the timing and setup can be substantiated. This is a pre-review evidence finding. Record any recovered details with their provenance. If the details are unavailable, start a new baseline when the reviewed setup is available, then use it for a later retest.
+
+Fill in the following to return the procedure decision:
+
+- Reviewer, relevant qualification and date
+- Local procedure name/version, timing setup and completed decisions from the table
+- Exact sources reviewed and their relevance to this setup and athlete population
+- Decision (**Accept for stated use**, **Revise**, or **Insufficient evidence**) and rationale
+- Applicable use, limits and any follow-up evidence required
+
+The reviewer decision is pending. Once returned, use it to define the fields and permissions for the formal decision in Rugby HQ. Keep athlete-specific evidence in the authorized workspace.
+
 ## Baseline/retest decision record
 
 Apply the reviewed procedure to two current records for one athlete. Record the exact baseline and later result IDs and revisions, dates, metric/unit, actual procedure and session conditions. List mismatches and unknowns. The reviewer selects comparable for the stated purpose, not comparable, or further evidence required, with a reason and any follow-up measurement. A correction to either result or a material source/procedure change requires re-review against the new evidence, with the earlier decision retained as history. Store athlete-specific information through the authorized review workflow when available. Keep the repository copy blank of athlete identifiers and results.
