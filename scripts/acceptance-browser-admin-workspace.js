@@ -11,6 +11,7 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
 
  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
  const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+ await c.addInitScript(origin=>{window.MAAT_BACKEND_ORIGIN=origin;},base);
  await c.route('**/*',async route=>{if(new URL(route.request().url()).origin!==base)return route.abort();if(new URL(route.request().url()).pathname==='/runtime-config.js'){const response=await route.fetch();return route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'application/javascript'});}return route.continue();});
  const page=await c.newPage();await page.goto(base+'/admin-home.html');
  await step('anonymous-directory-hidden',async()=>{await page.getByRole('link',{name:'Sign in',exact:true}).waitFor();assert.equal(await page.locator('#admin-directory').isVisible(),false);});
