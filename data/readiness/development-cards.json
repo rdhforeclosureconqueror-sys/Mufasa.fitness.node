@@ -1552,6 +1552,20 @@
       "createdAt": "2026-12-03T16:54:31.691Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-profile-readiness",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 player profile readiness",
+      "category": "DEVELOPMENT",
+      "description": "Show the existing server-owned daily check-in review status on My Rugby HQ",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-03T22:19:19.188Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
