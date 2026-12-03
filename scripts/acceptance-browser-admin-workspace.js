@@ -7,6 +7,8 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
  server=createWorldBridgeApp({dataDir:dir}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;
  async function api(route,body){const r=await fetch(base+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.ok(r.ok,route);return r.json();}
  const admin=await api('/api/auth/login',{email:settings.LOGIN_SEED_EMAIL,password:settings.PILOT_LOGIN_PASSWORD});const member=await api('/api/auth/register',{name:'Workspace Member',email:crypto.randomUUID()+'@example.invalid',password:crypto.randomBytes(18).toString('hex')});
+ const enrollment=await fetch(base+'/api/me/residential-wellness',{method:'PUT',headers:{authorization:'Bearer '+admin.token,'content-type':'application/json'},body:JSON.stringify({communicationConsent:true,interests:['general_wellness']})});assert.equal(enrollment.status,200); // Disposable fixture: customer navigation respects actual onboarding.
+
  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
  const c=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
  await c.route('**/*',async route=>{if(new URL(route.request().url()).origin!==base)return route.abort();if(new URL(route.request().url()).pathname==='/runtime-config.js'){const response=await route.fetch();return route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'application/javascript'});}return route.continue();});
