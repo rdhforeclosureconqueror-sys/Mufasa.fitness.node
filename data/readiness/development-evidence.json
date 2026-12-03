@@ -9840,6 +9840,25 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-03T05:03:05.632Z"
+    },
+    {
+      "operationId": "18d946ab-68f8-47a7-b965-695d7592697c",
+      "board": "launch",
+      "cardId": "launch-development-admin-workspace-separation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/workspace-navigation.js",
+        "public/dashboard.html",
+        "scripts/acceptance-browser-admin-workspace.js",
+        "test/community-optional-retention-routing.test.js",
+        "test/rugby-workspace-navigation.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Actual-diff follow-up review: selected-athlete assessment URL uses admin label only after verified role; captured request controller avoids cancelling newer request; legacy console has its own title. Initial CI exposed obsolete expectations requiring privileged links on player/Hub; updated those two tests to require self-assessment plus catalog destinations, no privileged event probe and no player policy link, retaining nutrition/retention and session safeguards. Nine updated local contracts passed. Added catalog unavailable/retry browser scenario. Initial CI not final; browser gate pending.",
+      "prNumber": 1534,
+      "commitSha": "ffc4e0bb5a3cb64adc6b34d4b3729c25ea021eff",
+      "timestamp": "2026-12-03T05:05:52.841Z"
     }
   ]
 }

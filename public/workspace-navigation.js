@@ -17,15 +17,15 @@
   const run=++generation;controller?.abort();clear();if($('workspace-retry'))$('workspace-retry').hidden=true;
   const auth=state();if(!auth?.isAuthenticated||!auth.token){status('Sign in to access administration.');if(home||legacy){bar.append(link('Sign in','/login.html?returnTo='+encodeURIComponent(location.pathname+(legacy?'?workspace=admin':''))));bar.hidden=false;}return;}
   const roles=[auth.user?.role,...(auth.user?.roles||[])];if(!roles.some(r=>['admin','super_admin'].includes(r))){status('Administrator access is required. Use the customer experience with your current account.');return;}
-  const token=auth.token,userId=auth.user?.id||auth.user?.userId;controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
+  const token=auth.token,userId=auth.user?.id||auth.user?.userId;controller=new AbortController();const requestController=controller;const timeout=setTimeout(()=>requestController.abort(),12000);
   try{
-   const response=await fetch((global.MaatApiClient?.origin?.()||global.MAAT_BACKEND_ORIGIN||'https://mufasa-fitness-node.onrender.com')+'/api/admin/workspace',{headers:{authorization:'Bearer '+token},cache:'no-store',signal:controller.signal});
+   const response=await fetch((global.MaatApiClient?.origin?.()||global.MAAT_BACKEND_ORIGIN||'https://mufasa-fitness-node.onrender.com')+'/api/admin/workspace',{headers:{authorization:'Bearer '+token},cache:'no-store',signal:requestController.signal});
    const result=await response.json();if(run!==generation||state()?.token!==token)return;
    if(!response.ok)throw Error(response.status===403?'Administrator access is required.':response.status===401?'Your session needs to be verified again. Sign in and retry.':'Administration is unavailable. Retry the access check.');
    if(result?.ok!==true||result.data?.userId!==userId||!['admin','super_admin'].includes(result.data.role)||!Array.isArray(result.data.tools))throw Error('Administration verification failed.');
    // Fixed local navigation only, even if a malformed server response is received.
    tools=result.data.tools.filter(t=>typeof t.href==='string'&&/^\/(?!\/)[a-zA-Z0-9/_?=.-]+$/.test(t.href));verified=true;
-   const admin=home||legacy||doc.body.dataset.workspacePage==='admin-tool';doc.body.dataset.workspaceContext=admin?'admin':'customer';
+   const admin=home||legacy||doc.body.dataset.workspacePage==='admin-tool'||(location.pathname==='/rugby-assessments.html'&&new URLSearchParams(location.search).has('athleteId'));doc.body.dataset.workspaceContext=admin?'admin':'customer';
    const label=doc.createElement('strong');label.textContent=admin?'Admin view':'Customer view';bar.append(label,link('Admin Home','/admin-home.html',home),link('Customer view','/community-hub.html',!admin));
    if(admin){bar.append(link('My Fitness','/fitness.html'),link('My Rugby HQ','/rugby-player.html'),link('Mindfulness','/mindfulness.html'));}
    const note=doc.createElement('small');note.textContent='Same account. Your existing permissions and membership still apply.';bar.append(note);bar.hidden=false;
