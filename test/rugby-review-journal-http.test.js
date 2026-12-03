@@ -88,10 +88,28 @@ test('baseline, authorized review and priority survive workout logging, correcti
  const workoutHistory=data(await request(journal,athlete.token));assert.equal(workoutHistory.total,1);
  assert.deepEqual(data(await request(captures,other.token)),[]);
 
+ // A dated daily check-in must agree across player and coach views for the same account.
+ const checkinDate=new Date().toISOString().slice(0,10);
+ const playerReadiness='/api/me/rugby/profile-readiness';
+ data(await request('/api/me/rugby/checkins',athlete.token,{date:checkinDate,readiness:'normal',week:1}),201);
+ const playerResult=await request(playerReadiness,athlete.token);
+ const coachResult=await request(reviewPath,admin);
+ assert.match(playerResult.cache,/private.*no-store/);
+ assert.match(coachResult.cache,/private.*no-store/);
+ const playerCheckin=data(playerResult);
+ const coachCheckin=data(coachResult).readiness;
+ assert.equal(playerCheckin.status,'REVIEW_REQUIRED');
+ assert.equal(playerCheckin.date,checkinDate);
+ assert.deepEqual(playerCheckin,{status:coachCheckin.status,reason:coachCheckin.reason,date:coachCheckin.date});
+ assert.deepEqual(data(await request(playerReadiness+'?athleteId='+athlete.user.id,other.token)),{status:'HOLD',reason:'missing_history',date:null});
+ assert.equal((await request(reviewPath,other.token)).status,403);
+
  await new Promise(resolve=>server.close(resolve));await start();
  const after=data(await request(priorityPath,admin));
  assert.equal(after.evidence[0].id,correction.id);assert.equal(after.priorities[0].id,saved.id);
  assert.equal(after.priorities[0].currentReviewState,'needs_re_review');assert.equal(after.trainingAuthorized,false);
  assert.equal(data(await request(journal,athlete.token)).items[0].workoutId,workoutId);
  assert.equal(data(await request(reviewPath,admin)).assignedStage,null);
+ assert.deepEqual(data(await request(playerReadiness,athlete.token)),playerCheckin);
+ assert.equal(data(await request(reviewPath,admin)).readiness.date,checkinDate);
 });

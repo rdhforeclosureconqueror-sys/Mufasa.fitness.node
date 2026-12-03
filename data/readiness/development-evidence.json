@@ -10304,6 +10304,23 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-03T23:28:00.126Z"
+    },
+    {
+      "operationId": "fb137437-9b10-4aea-87bc-2a26168808c5",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-date",
+      "sourceType": "integration_check",
+      "taskId": null,
+      "files": [
+        "test/rugby-review-journal-http.test.js",
+        "docs/rugby/RUGBY_R2_COACH_CHECKIN_DATE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "12 isolated checks passed, including matching same-athlete player/coach check-in status, reason and date; cross-account isolation and restart. Owner confirmed player visibility and absence in another view; corresponding coach athlete selection is unconfirmed.",
+      "prNumber": 1545,
+      "commitSha": "0cf8fbab1decea6afab0002d0b63d848c51f664e",
+      "timestamp": "2026-12-03T23:52:50.701Z"
     }
   ]
 }
