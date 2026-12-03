@@ -45,3 +45,5 @@ Further regression review removed newly inserted runtime-config tags from 11 exi
 The final browser fixture explicitly binds its local API origin before every navigation, including pages that have never loaded runtime-config. External requests remain aborted. This is fixture configuration, not a production origin override.
 
 Deployment-boundary review: on five existing pages with synchronous auth restoration, the newly required API client now loads synchronously first. This prevents a first restore from falling back to the static frontend origin before the canonical cross-origin API client exists. Existing runtime-config loading remains intact. The isolated fixture also rewrites the legacy dashboard inline backend origin to its local backend; production configuration is unchanged.
+
+The wider registration/attendance browser acceptance now awaits the real check-in POST response and final native alert before asserting saved attendance. It retains the member readback and prompt/confirm/alert assertions; no attendance API or customer data is changed. This addresses a modal sequencing race observed in broader CI rather than relaxing the release gate.
