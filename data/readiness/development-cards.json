@@ -1566,6 +1566,20 @@
       "createdAt": "2026-12-03T22:19:19.188Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-coach-checkin-date",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 dated coach check-in review",
+      "category": "DEVELOPMENT",
+      "description": "Show the selected athlete’s stored check-in date and reason in Athlete Review",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-03T23:27:44.416Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

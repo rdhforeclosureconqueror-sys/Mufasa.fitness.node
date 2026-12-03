@@ -90,6 +90,21 @@ async function login(page,email,password,destination){activePage=page;await page
   assert.ok((await page.locator('#comparison-note-history').innerText()).includes(note));
   await page.locator('#athlete').selectOption(b.user.id);await page.waitForFunction(id=>document.querySelector('#capture').href.includes(encodeURIComponent(id)),b.user.id);assert.equal(await page.locator('#sprint-comparison').isVisible(),false);assert.equal(await page.locator('#comparison-details').innerText(),'');assert.equal(await page.locator('#comparison-note-history').innerText(),'');
  });
+ await step('dated-coach-checkin-follows-selected-athlete',async()=>{
+  const date=new Date().toISOString().slice(0,10);
+  await api('/api/me/rugby/checkins',a.token,{date,readiness:'fatigued',week:1});
+  await page.goto(base+review);
+  await page.locator('#result').waitFor({state:'visible'});
+  const readiness=page.locator('#readiness');
+  assert.match(await readiness.innerText(),/fatigue or high team load/);
+  assert.ok((await readiness.innerText()).includes('Check-in date: '+date));
+  await page.locator('#athlete').selectOption(b.user.id);
+  assert.equal(await readiness.textContent(),'');
+  await page.locator('#review').click();
+  await page.locator('#result').waitFor({state:'visible'});
+  assert.match(await readiness.innerText(),/No saved check-in/);
+  assert.ok(!(await readiness.innerText()).includes(date));
+ });
  await step('mobile-and-desktop-layout-bounds',async()=>{for(const url of [capture,review,priority])for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+url);await page.locator(url===review?'#result':'#workspace').waitFor({state:'visible'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,url+' overflow at '+width);}});
  }catch(error){firstFailure={id:stepId,message:String(error.stack||error),page:(activePage||page)?{url:(activePage||page).url(),status:await (activePage||page).locator('#status').textContent({timeout:1000}).catch(()=>null)}:null};process.exitCode=1;}
  finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));global.fetch=originalFetch;fs.rmSync(dir,{recursive:true,force:true});for(const[k,v]of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;console.log(JSON.stringify({kind:'RugbyR1SameAthleteAcceptance',checks,firstFailure,productionVerified:false,physicalDeviceVerified:false,humanAcceptance:false},null,2));}

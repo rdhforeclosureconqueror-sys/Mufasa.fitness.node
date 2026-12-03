@@ -15,6 +15,22 @@
   return response.payload.data;
  }
  const words=value=>String(value||'unknown').replaceAll('_',' ');
+ const readinessReasons={
+  missing_history:'No saved check-in is available.',
+  missing_checkin:'No saved check-in is available.',
+  invalid_history:'The saved check-ins could not be reviewed.',
+  stale_checkin:'The saved check-in is from an earlier date.',
+  reported_pain_or_injury:'The check-in reports pain or an injury concern.',
+  reported_fatigue_or_team_load:'The check-in reports fatigue or high team load.',
+  coach_safety_review_required:'The saved check-in needs coach review.',
+  detailed_readiness_or_privacy_review_required:'The saved check-in needs more context for review.'
+ };
+ function readinessSummary(readiness){
+  const label=readiness.status==='REVIEW_REQUIRED'?'Coach review needed':words(readiness.status);
+  const reason=Object.hasOwn(readinessReasons,readiness.reason)?readinessReasons[readiness.reason]:'Check-in context is unavailable.';
+  const date=readiness.date?'Check-in date: '+readiness.date+'.':'';
+  return ['Readiness: '+label+'.',reason,date].filter(Boolean).join(' ');
+ }
  function list(id,items){$(id).replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));}
  function sourceContext(data){
   const target=$('assessment-source-traces');target.replaceChildren();const spoken=[],bindings=new Map((data.assessmentSourceContext?.records||[]).map(binding=>[binding.evidenceId,binding]));
@@ -37,7 +53,7 @@
   }
   $('source-trace-section').hidden=!target.children.length;return spoken;
  }
- function clear(){revision++;$('result').hidden=true;$('assessment-source-traces').replaceChildren();$('source-trace-section').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
+ function clear(){revision++;$('result').hidden=true;$('readiness').textContent='';$('assessment-source-traces').replaceChildren();$('source-trace-section').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
  $('selection').addEventListener('change',()=>{clear();rememberAthlete();});
  $('selection').addEventListener('submit',async event=>{
   event.preventDefault();clear();if(!athletes.some(a=>a.athleteId===$('athlete').value)){$('status').textContent='Choose an available athlete to review. No other account was selected.';return;}rememberAthlete();const selected=revision;$('review').disabled=true;$('status').textContent='Loading saved evidence…';
@@ -46,7 +62,7 @@
    if(selected!==revision)return;
    const positionLine=data.positions?.primary?'Assessment menu positions: primary '+data.positions.primary+(data.positions.secondary?', secondary '+data.positions.secondary:'')+'.':'';
    $('athlete-name').textContent=data.athlete.name;$('summary').textContent=data.summary+(positionLine?' '+positionLine:'');
-   const readiness='Readiness: '+words(data.readiness.status)+'. '+words(data.readiness.reason)+'.';$('readiness').textContent=readiness;
+   const readiness=readinessSummary(data.readiness);$('readiness').textContent=readiness;
    const assessments=data.assessments.map(item=>item.measurement?words(item.measurement.type)+': '+item.measurement.value+' '+item.measurement.unit+', '+item.measurement.date+'. Coach review: '+words(item.review)+'.':'A linked measurement is unavailable and cannot be used.');
    for(const item of data.developmentAssessments||[]){
     const result=item.protocol.category==='physical'?item.value+' '+item.unit:Object.entries(item.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
