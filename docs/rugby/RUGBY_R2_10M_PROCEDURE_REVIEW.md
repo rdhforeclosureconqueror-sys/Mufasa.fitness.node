@@ -15,6 +15,12 @@ The live `sprint_10m` version 1 captures a 10 m result in seconds and optional a
 
 The [source audit](master-intelligence-v1/R2_SPRINT_PROTOCOL_SOURCE_AUDIT.md) locates each exact record. Green, Blake and Caulfield studied a battery that included 10 m and 30 m speed measures in academy and club groups. The abstract supplies study context. Compare the full methods with the actual local setup before relying on that study for a method decision. [PubMed abstract](https://pubmed.ncbi.nlm.nih.gov/21116198/)
 
+## Additional primary source for the procedure review
+
+Green, Blake and Caulfield’s separate 2009 conference paper, [Field testing to predict performance in rugby union players](https://ojs.ub.uni-konstanz.de/cpa/article/view/3242), gives a full method description for its cohort of 26 All-Ireland League players ages 18 to 23. In the Methods section, see “10/30 Meter Linear Speed” and “Data analysis and Statistical Testing.” The authors used a standing start with a 0.7 m start offset and electronic gates at the start, 10 m and 30 m. They used three trials separated by three minutes and analyzed the mean of three trials. Their 10 m measurement is a split in a longer run. Rugby HQ stores individual trial results in seconds.
+
+For the reviewer, compare the actual local device, trigger, start setup, distance, run-through and trial reporting against that source before deciding which elements apply. The conference paper provides a documented electronic-gate example for a specific cohort. Local stopwatch equivalence, between-session measurement error and a threshold for individual change still require evidence. The separate 2011 paper’s full methods remain unverified, so retain its abstract as context.
+
 ## Procedure decision
 
 Ask the reviewer to specify the allowed timing equipment and configuration, start stance and offset, trigger and finish event, distance measurement, warm-up, familiarization, recovery, valid trial and repeat rules, and how to report multiple trials. Identify which surface, footwear, weather and readiness differences block comparison and which only need a note. Identify the intended athlete population, known limitations and the evidence required to interpret a change beyond measurement variation.
