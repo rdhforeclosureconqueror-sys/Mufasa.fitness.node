@@ -45,3 +45,9 @@ Targeted tests cover exact pointers and hashes, qualified namespace, duplicate/m
 A separate AI-assisted actual-diff review checks source identity/content pins, namespace fidelity, missing/changed-source behavior, current-record/account isolation, unchanged authority flags, payload sharing, optional API compatibility and text/link rendering. Findings and checks go in the PR; this is not independent human/course/clinical approval.
 
 Rollback: reviewed squash revert in a new PR and redeploy frontend/backend. No schema/data migration or production writes. Removing the optional metadata or UI leaves existing capture/review results and the separately released comparison usable. Owner acceptance follows deployed-version verification; do not clear human gates through the machine CLI.
+
+## Verified release handoff
+
+PR #1537 merged at b22def11bcea34fef65aac2ab1379960424af979. All7 applicable CI workflows passed on 23e531e980f30396c71c379d74c551c88d7e1758; real Chromium passed13 R1/R2/source scenarios, original baseline and Admin Home browser regressions. Local84 tests and static build/readiness/diff passed. Frontend/backend identities and backend health200 were verified on the release; live review JS matched committed bytes and the HTML includes the source section. No production athlete records were written or inspected through an authenticated session.
+
+Owner phone acceptance is pending for this source-context view. A UI pass does not approve a research method or source meaning, and it does not substitute for the separate R2 comparison checks. Source-use800 rows and original23 open criteria remain unchanged. Next: owner verifies this view; qualified procedure/source closure and persisted comparison review retain their applicable dependencies.
