@@ -38,3 +38,11 @@ Use genuine existing evidence and your own findings; do not fabricate results to
 Rollback: reviewed revert of the eventual squash merge and redeploy both Render services (frontend `srv-d4qicd7diees739b6n7g`, backend `srv-d4qdha49c44c73bb7vbg`). No database migration. Added optional metadata on new priority records remains stored; the old runtime ignores it. Preserve athlete records and idempotency history; do not delete stored snapshots. Production probes are read-only, without creating member data.
 
 Next: after owner acceptance, advance qualified procedure/review requirements in R2 and explicit recorded baseline/retest review, carrying the separate comparison acceptance dependency. This release does not publish a validated method or activate R3/R4 programmes.
+
+## Release evidence
+
+PR #1539 merged at `3dfd4493f1b0990dc1248f9e908dc094807e309f`, final implementation head `5d372e17a87e4d2025c4fb1a463516d6793905cc`.48 local regression tests passed, zero failures/skips. All six final-head CI workflows passed: baseline47143146429 (job144383836608), HQ47143146167, recovery47143146368, coexistence47143146121, PostgreSQL47143146096 and policy dashboard47143146113. The existing baseline browser script and14 same-athlete/source-context browser scenarios passed with firstFailure=null. Isolated Maps-placeholder static build/readiness validation passed.
+
+Initial-head browser CI detected session restoration being confused with a later account change. The fix establishes the first canonical session before enabling invalidation; the focused restore test and real browser round trip passed. The automated review finding was answered with the correction and test evidence and its thread resolved. Reviews are AI-assisted technical review, not independent human/source approval.
+
+Production verified December3: frontend version JSON and backend identity both returned merge3dfd449 with HTTP200; live development-review JS matched repository bytes; health200/ok=true; unsigned priority GET401. Both Render deployments reported live. Brief backend502 during rollout cleared before acceptance handoff. No authenticated production records were created/read/written. New six-step phone acceptance remains pending in the editable report; prior #1537 owner-reported five-check pass is preserved. Only qualified review can establish protocol/source approval.
