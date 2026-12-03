@@ -47,3 +47,9 @@ The final browser fixture explicitly binds its local API origin before every nav
 Deployment-boundary review: on five existing pages with synchronous auth restoration, the newly required API client now loads synchronously first. This prevents a first restore from falling back to the static frontend origin before the canonical cross-origin API client exists. Existing runtime-config loading remains intact. The isolated fixture also rewrites the legacy dashboard inline backend origin to its local backend; production configuration is unchanged.
 
 The wider registration/attendance browser acceptance now awaits the real check-in POST response and final native alert before asserting saved attendance. It retains the member readback and prompt/confirm/alert assertions; no attendance API or customer data is changed. This addresses a modal sequencing race observed in broader CI rather than relaxing the release gate.
+
+## Verified release handoff
+
+PR #1534 merged at 94da1280bda4e3f6357810022bfb287cf21d573d. All30 applicable CI workflows passed on 0058c5d00155d3b9342151a6694f29d1c9a29538, including nine real Chromium Admin Home scenarios and the retained Fitness F1, workout, registration/attendance and Rugby journeys. Public probes verified both deployed identities, health, exact new JS/CSS, public shell and unsigned catalog denial. Render lists both services live on release. No production records were written.
+
+Owner phone/visual acceptance remains pending for the new Admin Home and R2 comparison. Reuse the six phone checks above. Raw athlete-ID headings, qualified Rugby procedure/source closure and original23 criteria/800 source-use obligations remain follow-ups. This documentation/readiness handoff changes no runtime behavior.
