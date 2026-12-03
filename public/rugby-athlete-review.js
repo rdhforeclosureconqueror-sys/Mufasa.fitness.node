@@ -1,20 +1,43 @@
 'use strict';
 (()=>{
- const $=id=>document.getElementById(id);let revision=0,spoken='';
+ const $=id=>document.getElementById(id);let revision=0,identityRevision=0,spoken='';
  let athletes=[];
  function rememberAthlete(){const url=new URL(location.href);if($('athlete').value)url.searchParams.set('athleteId',$('athlete').value);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);}
  const nav=document.createElement('p'),priorityLink=document.createElement('a'),checklistLink=document.createElement('a');
  priorityLink.href='/rugby-development-review.html';priorityLink.textContent='Review development priorities';checklistLink.href='/rugby-acceptance-checklist.html';checklistLink.textContent='Your testing checklist';nav.append(priorityLink,document.createTextNode(' · '),checklistLink);document.querySelector('main').prepend(nav);
  async function request(path){
   await window.RugbyWorkspaceSession.require();
+  const token=window.AuthStateRuntime?.getAuthToken?.(),identity=identityRevision;
   const response=await window.MaatApiClient.request(path);
+  if(identity!==identityRevision||token!==window.AuthStateRuntime?.getAuthToken?.())throw Error('Account changed. Reload to verify this review.');
   const status=response.response?.status??response.status;
   if(!response.ok||response.payload?.ok!==true)throw Error(status===403?'Verified admin access is required.':status===401?'Please sign in to review athletes.':'Could not load saved athlete records. Please retry.');
   return response.payload.data;
  }
  const words=value=>String(value||'unknown').replaceAll('_',' ');
  function list(id,items){$(id).replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));}
- function clear(){revision++;$('result').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
+ function sourceContext(data){
+  const target=$('assessment-source-traces');target.replaceChildren();const spoken=[],bindings=new Map((data.assessmentSourceContext?.records||[]).map(binding=>[binding.evidenceId,binding]));
+  for(const record of data.developmentAssessments||[]){
+   const binding=bindings.get(record.id);if(!binding)continue;const trace={...data.assessmentSourceContext.context,...binding};
+   const details=document.createElement('details'),heading=document.createElement('summary'),description=document.createElement('p');
+   details.dataset.evidenceId=record.id;
+   heading.textContent=record.date+' · '+record.protocol.name+' · Trial '+record.trial+' — '+words(trace.status);
+   if(trace.status==='context_available'){
+    description.textContent=(trace.definitionKind==='builtin_capture'?'Local capture definition':'Registered candidate capture')+' revision '+trace.captureDefinitionVersion+'. Candidate '+trace.candidate.id+' v'+trace.candidate.version+' is a local coaching proposal. Proposed registry version: '+(trace.proposedRegistry.protocolVersion===null?'unverified':trace.proposedRegistry.protocolVersion)+'. Scoring approval is not established.';
+    const notice=document.createElement('p');notice.textContent=trace.notice;
+    const sources=document.createElement('ul');
+    for(const source of trace.relatedSources){const li=document.createElement('li'),label=document.createElement('span'),a=document.createElement('a');label.textContent=source.id+' · '+(source.label||words(source.classification))+'. Related context only; not an applied rule. ';a.textContent=source.revisionPinned?'Inspect pinned repository source':'Inspect repository source (revision unavailable)';a.rel='noopener noreferrer';a.target='_blank';li.append(label);if(typeof source.url==='string'&&/^https:\/\/github\.com\/rdhforeclosureconqueror-sys\/Mufasa\.fitness\.node\/blob\/(?:main|[a-f0-9]{40})\/data\/rugby\//.test(source.url)){a.href=source.url;li.append(a);}sources.append(li);}
+    const technical=document.createElement('details'),title=document.createElement('summary'),list=document.createElement('ul');title.textContent='Technical source identities';
+    for(const source of [trace.candidate,trace.proposedRegistry,...trace.relatedSources]){const li=document.createElement('li');li.textContent=source.path+' · SHA-256 '+source.artifactSha256+(source.recordSha256?' · record SHA-256 '+source.recordSha256:'');list.append(li);}
+    technical.append(title,list);details.append(heading,description,notice,sources,technical);
+    spoken.push(record.date+' '+record.protocol.name+'. Local definition matched. Source context remains unverified; no scoring or training approval.');
+   }else{description.textContent=trace.reason||'This assessment does not yet have a mapped source context. Its saved result remains available above.';details.append(heading,description);spoken.push(description.textContent);}
+   target.append(details);
+  }
+  $('source-trace-section').hidden=!target.children.length;return spoken;
+ }
+ function clear(){revision++;$('result').hidden=true;$('assessment-source-traces').replaceChildren();$('source-trace-section').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
  $('selection').addEventListener('change',()=>{clear();rememberAthlete();});
  $('selection').addEventListener('submit',async event=>{
   event.preventDefault();clear();if(!athletes.some(a=>a.athleteId===$('athlete').value)){$('status').textContent='Choose an available athlete to review. No other account was selected.';return;}rememberAthlete();const selected=revision;$('review').disabled=true;$('status').textContent='Loading saved evidence…';
@@ -34,6 +57,7 @@
    priorityLink.href='/rugby-development-review.html?athleteId='+encodeURIComponent(data.athlete.athleteId);
    if(!assessments.length)assessments.push('No linked assessment evidence recorded yet.');list('assessments',assessments);
    $('legacy').textContent=data.legacyAssessmentCount?data.legacyAssessmentCount+' older or unlinked assessment records remain outside this review.':'';
+   const sourceSpeech=sourceContext(data);
    const competency=data.competency, competencySpeech=[];
    $('competency-section').hidden=!competency;
    $('position-reviews').replaceChildren();
@@ -55,11 +79,12 @@
    }
    const c=data.criteria;const criteria='Inspecting '+data.reviewTargetStage+'. Minimum score '+c.minimumScore+'. Observe on '+c.candidateMinimumDistinctDays+' different days across at least '+c.candidateMinimumSpanDays+' days. Dimensions: '+c.proposedDimensions.map(words).join(', ')+'. Contexts: '+c.candidateContexts.map(words).join(', ')+'.';
    $('criteria').textContent=criteria;list('gaps',data.gaps);
-   spoken=[data.athlete.name,data.summary,positionLine,readiness,...assessments,...competencySpeech,criteria,'These are candidate requirements.',...data.gaps].join(' ');
+   spoken=[data.athlete.name,data.summary,positionLine,readiness,...assessments,...sourceSpeech,...competencySpeech,criteria,'These are candidate requirements.',...data.gaps].join(' ');
    $('listen').hidden=!window.speechSynthesis;$('result').hidden=false;$('status').textContent='Review loaded from saved records. Athlete stage unchanged.';
   }catch(error){if(selected===revision)$('status').textContent=error.message;}finally{$('review').disabled=false;}
  });
  $('listen').addEventListener('click',()=>{window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));});
+ window.addEventListener?.('auth:changed',()=>{identityRevision++;clear();athletes=[];$('selection').hidden=true;$('athlete').replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Choose an athlete';$('athlete').append(blank);$('assessments').replaceChildren();$('status').textContent='Account changed. Reload to verify this review.';});
  request('/api/admin/rugby/athlete-reviews').then(roster=>{
   athletes=roster;
   for(const athlete of athletes){const option=document.createElement('option');option.value=athlete.athleteId;option.textContent=athlete.name;$('athlete').append(option);}

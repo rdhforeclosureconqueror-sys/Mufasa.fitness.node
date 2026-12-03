@@ -1510,6 +1510,20 @@
       "createdAt": "2026-12-03T04:56:34.076Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-assessment-source-trace",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 assessment source trace in athlete review",
+      "category": "RUGBY",
+      "description": "Connect selected 10m assessment capture identity to pinned candidate/proposed-registry/recovered-source context in existing authorized athlete review. Read-only independent R1-based metadata; no comparison writes, scoring, prescription, source approval or source-ledger promotion. Preserve23 original criteria and800 unverified source rows. Rashad owns phone acceptance.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-03T13:23:14.614Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

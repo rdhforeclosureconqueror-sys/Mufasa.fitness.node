@@ -6,6 +6,7 @@ const {defaultPolicy}=require('./beastModePolicy');
 const {evaluateAthleteEligibility}=require('./athleteEligibility');
 const {reviewCandidate}=require('./beastModeCandidateReview');
 const {currentCapturedAssessments}=require('./assessmentCapture');
+const {assessmentSourceContext}=require('./assessmentSourceTrace');
 
 // Read-only adapter. Identities, measurements and safety come from server stores.
 function createAthleteReviewService({userStore,authorizationResolver,now=()=>new Date().toISOString()}){
@@ -54,7 +55,7 @@ function createAthleteReviewService({userStore,authorizationResolver,now=()=>new
   if(!assessments.some(item=>item.measurement&&item.review==='confirmed'))gaps.unshift('Assessment capture does not establish independent verification. Arrange a coach review.');
   if(developmentAssessments.some(item=>item.pain===true||item.context?.readiness==='pain'))gaps.unshift('An assessment records pain. Review that finding before training progression.');
   const summary=safety.readiness.status==='REFER'?'Reported pain or injury needs appropriate review before progression.':'Assessment review is active. Progression needs the evidence and approvals listed below.';
-  return {athlete:label(user),positions:structuredClone(user.rugbyAssessmentPositions||{primary:null,secondary:null}),reviewActive:true,reviewedAt:at,reviewTargetStage:stageId,assignedStage:null,criteria:{...stage,approved:false},assessments,developmentAssessments,legacyAssessmentCount:Math.max(0,(user.rugbyAssessments||[]).length-assessments.filter(item=>item.measurement).length),readiness:safety.readiness,eligibility:safety.eligibility,candidate,gaps,summary,competency:summarizeCompetency({assessments,developmentAssessments,readiness:safety.readiness,positions:user.rugbyAssessmentPositions}),stageChangeAuthorized:false};
+  return {athlete:label(user),positions:structuredClone(user.rugbyAssessmentPositions||{primary:null,secondary:null}),reviewActive:true,reviewedAt:at,reviewTargetStage:stageId,assignedStage:null,criteria:{...stage,approved:false},assessments,developmentAssessments,assessmentSourceContext:assessmentSourceContext(developmentAssessments),legacyAssessmentCount:Math.max(0,(user.rugbyAssessments||[]).length-assessments.filter(item=>item.measurement).length),readiness:safety.readiness,eligibility:safety.eligibility,candidate,gaps,summary,competency:summarizeCompetency({assessments,developmentAssessments,readiness:safety.readiness,positions:user.rugbyAssessmentPositions}),stageChangeAuthorized:false};
  }
  return {list,read};
 }

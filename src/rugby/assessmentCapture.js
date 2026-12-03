@@ -132,4 +132,5 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   adminRead:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return read(auth,athleteId);},
   adminRecord:(auth,athleteId,input)=>{requireAdmin(auth,authorizationResolver);return record(auth,athleteId,input);}};
 }
-module.exports={createAssessmentCapture,readCapturedAssessments,currentCapturedAssessments};
+function getBuiltinProtocol(id){const protocol=builtins.find(item=>item.id===id);return protocol?structuredClone(protocol):null;}
+module.exports={createAssessmentCapture,readCapturedAssessments,currentCapturedAssessments,getBuiltinProtocol};
