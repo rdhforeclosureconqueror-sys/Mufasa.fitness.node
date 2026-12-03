@@ -89,3 +89,5 @@ Rashad reported PASS on iPhone on December 3, 2026. He saved a later 10 m result
 ## Rugby R2 player profile readiness
 
 Rashad deferred the 10 m stopwatch procedure review. That assessment's qualified review and its dependent R3 work remain pending. Continue the independent R23 profile criterion by showing the server's saved check-in status in My Rugby HQ. The coach view already reads this evaluator. See [scope, verification and rollback](../rugby/RUGBY_R2_PROFILE_READINESS.md).
+
+Rashad reported the #1544 player save and refresh check passed on iPhone. The next R2 recovery increment displays the selected athlete's dated check-in status and reason in the existing coach view. See [coach readback scope and phone acceptance](../rugby/RUGBY_R2_COACH_CHECKIN_DATE.md).

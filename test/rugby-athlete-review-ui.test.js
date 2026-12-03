@@ -58,3 +58,22 @@ test('same-token role/auth invalidation also rejects an in-flight roster',async(
  let resolve;const p=page(()=>new Promise(done=>resolve=done));await tick();p.changeAccount(true);resolve(success([{athleteId:'old-private-athlete',name:'Old Private Name'}]));await tick();
  assert.equal(p.elements.selection.hidden,true);assert.equal(p.elements.athlete.children.some(n=>n.textContent==='Old Private Name'),false);
 });
+
+test('dated check-in is displayed and spoken for the selected athlete and cleared on switch',async()=>{
+ const first=sourceReview();
+ first.readiness={status:'HOLD',reason:'stale_checkin',date:'2026-12-01'};
+ const second={...sourceReview(),athlete:{athleteId:'b',name:'Second Athlete'},readiness:{status:'HOLD',reason:'missing_history'}};
+ const p=page(async url=>success(!url.includes('?')?[{athleteId:'a',name:'A'},{athleteId:'b',name:'B'}]:url.includes('/b?')?second:first));
+ await tick();
+ p.elements.athlete.value='a';p.elements.stage.value='BM-01';
+ await p.elements.selection.handlers.submit({preventDefault(){}});
+ assert.match(p.elements.readiness.textContent,/earlier date.*Check-in date: 2026-12-01/);
+ p.elements.listen.handlers.click();
+ assert.match(p.spoken[0],/Check-in date: 2026-12-01/);
+ p.elements.athlete.value='b';
+ p.elements.selection.handlers.change();
+ assert.equal(p.elements.readiness.textContent,'');
+ await p.elements.selection.handlers.submit({preventDefault(){}});
+ assert.match(p.elements.readiness.textContent,/No saved check-in/);
+ assert.doesNotMatch(p.elements.readiness.textContent,/2026-12-01/);
+});

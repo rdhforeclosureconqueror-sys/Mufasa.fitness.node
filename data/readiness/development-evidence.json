@@ -10255,6 +10255,55 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-03T22:20:21.198Z"
+    },
+    {
+      "operationId": "65dbf126-e535-4fa0-b25b-744b32e5880b",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-date",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Show the selected athlete’s stored check-in date and reason in Athlete Review",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-03T23:27:44.416Z"
+    },
+    {
+      "operationId": "afc12c91-fd47-4570-98bf-95b86c0b375e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-profile-readiness",
+      "sourceType": "owner_report",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_R2_PROFILE_READINESS.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": null,
+      "evidence": "Rashad reports PASS on iPhone after saving and refreshing the dated player check-in status.",
+      "prNumber": 1544,
+      "commitSha": "db5f584fc971823a3e16afa023a68f286c7fb4a4",
+      "timestamp": "2026-12-03T23:27:59.484Z"
+    },
+    {
+      "operationId": "bb7a112f-d208-49a4-b10e-ffb708ec6d9b",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-date",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_R2_COACH_CHECKIN_DATE.md",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/rugby/RUGBY_R2_PROFILE_READINESS.md",
+        "public/rugby-athlete-review.js",
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        "test/rugby-athlete-review-ui.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "34 local UI, athlete review and stored-readiness checks passed. Browser CI and new phone acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-03T23:28:00.126Z"
     }
   ]
 }
