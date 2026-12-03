@@ -5,7 +5,14 @@ const {appendSelfReport,currentEvidence}=require('../rugby/athleteEvidence');
 const {randomUUID}=require('node:crypto');
 const {validateCheckin}=require('../rugby/checkinValidation');
 const {makePlan}=require('../rugby/inSeasonPlan');
-function installRugbyProfileRoutes({app,requireAuth,userStore}) {
+const {evaluateStoredReadiness}=require('../rugby/storedReadiness');
+function installRugbyProfileRoutes({app,requireAuth,userStore,now=()=>new Date().toISOString()}) {
+ app.get('/api/me/rugby/profile-readiness',requireAuth,(req,res)=>{
+  res.set('Cache-Control','private, no-store');
+  const athleteId=req.auth.userId;
+  const readiness=evaluateStoredReadiness(userStore.loadUser(athleteId),athleteId,now().slice(0,10));
+  return res.json({ok:true,data:{status:readiness.status,reason:readiness.reason,date:readiness.date||null}});
+ });
  app.get('/api/me/rugby/checkins',requireAuth,(req,res)=>{
   res.set('Cache-Control','private, no-store');
   const user=userStore.loadUser(req.auth.userId);

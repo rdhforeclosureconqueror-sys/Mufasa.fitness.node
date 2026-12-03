@@ -81,7 +81,10 @@ async function step(id,fn){stepId=id;await fn();checks.push({id,status:'PASS_LOC
   const login=await returning.newPage();await login.goto(base+'/rugby-player.html?utm_source=nfc#baseline-title');await login.waitForURL(u=>u.pathname==='/login.html');
   assert.equal(new URL(login.url()).searchParams.get('returnTo'),'/rugby-player.html?utm_source=nfc#baseline-title');
   await login.locator('#email').fill(email);await login.locator('#password').fill(password);await login.locator('#submit').click();await login.locator('#dashboard').waitFor({state:'visible'});
-  assert.equal(new URL(login.url()).hash,'#baseline-title');await returning.close();
+  assert.equal(new URL(login.url()).hash,'#baseline-title');
+  await login.waitForFunction(()=>document.querySelector('#profile-readiness').textContent.includes('There is no saved check-in.'));
+  assert.match(await login.locator('#profile-readiness').innerText(),/^Hold/);
+  await returning.close();
  });
  await step('mobile-and-desktop-layout-bounds',async()=>{
   for(const width of [390,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Assessment layout overflow at '+width);}

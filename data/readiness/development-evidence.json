@@ -10221,6 +10221,40 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-03T16:56:37.877Z"
+    },
+    {
+      "operationId": "03cd7cf8-b6b3-49dc-aefc-75cc26678eac",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-profile-readiness",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Show the existing server-owned daily check-in review status on My Rugby HQ",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-03T22:19:19.188Z"
+    },
+    {
+      "operationId": "f16c1998-3c80-40ee-86bb-ade6d322c512",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-profile-readiness",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_R2_PROFILE_READINESS.md",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "public/rugby-checkin.js",
+        "public/rugby-player.html",
+        "scripts/acceptance-browser-rugby-baseline.js",
+        "src/routes/rugbyProfileRoutes.js",
+        "test/rugby-acceptance-contract.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "23 local profile/check-in and stored-readiness checks passed. CI browser and live phone acceptance remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-03T22:20:21.198Z"
     }
   ]
 }
