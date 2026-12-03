@@ -120,13 +120,45 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   });
   return structuredClone(result);
  }
- function adminCompare(auth,athleteId,baselineId,retestId){
-  requireAdmin(auth,authorizationResolver);const current=currentCapturedAssessments(userStore.loadUser(athleteId),athleteId);
+ function selectedComparison(user,athleteId,baselineId,retestId){
+  const current=currentCapturedAssessments(user,athleteId);
   const baseline=current.find(r=>r.id===baselineId),retest=current.find(r=>r.id===retestId);
   if(!baseline||!retest){const error=Error('Selected evidence is unavailable or superseded; reload the athlete review.');error.status=409;throw error;}
   return compareSprints(athleteId,baseline,retest);
  }
- return {catalog,configure,read,record,getPositions,savePositions,adminCompare,
+ function adminCompare(auth,athleteId,baselineId,retestId){
+  requireAdmin(auth,authorizationResolver);
+  const user=userStore.loadUser(athleteId);
+  const result=selectedComparison(user,athleteId,baselineId,retestId);
+  const reviewNotes=(user.rugbySprintComparisonNotes||[]).filter(note=>note.baselineId===baselineId&&note.retestId===retestId);
+  return {...result,reviewNotes:structuredClone(reviewNotes)};
+ }
+ function saveComparisonNote(auth,athleteId,input){
+  requireAdmin(auth,authorizationResolver);
+  object(input,['baselineId','retestId','requestId','note']);
+  if(!text(input.baselineId,1,100)||!text(input.retestId,1,100)||!text(input.note,5,1500))invalid('Choose both results and enter a review note of 5 to 1500 characters.');
+  if(typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))invalid('A valid submission ID is required');
+  const {baselineId,retestId,requestId}=input;
+  const note=input.note.trim();
+  let saved;
+  if(!userStore.listUsers().some(user=>user.userId===athleteId)){const error=Error('Athlete unavailable');error.status=404;throw error;}
+  userStore.updateUser(athleteId,user=>{
+   const comparison=selectedComparison(user,athleteId,baselineId,retestId);
+   if(comparison.reasons.some(reason=>['choose_two_different_records','retest_must_be_on_a_later_date','unsupported_protocol_version_or_metric'].includes(reason)))invalid('Choose two supported 10 m results with the baseline recorded on an earlier date.');
+   const notes=user.rugbySprintComparisonNotes||[];
+   saved=notes.find(entry=>entry.requestId===requestId);
+   if(saved){
+    if(saved.baselineId!==baselineId||saved.retestId!==retestId||saved.note!==note||saved.recordedBy!==auth.userId){const error=Error('Submission ID already used for another review note');error.status=409;throw error;}
+    return user;
+   }
+   if(notes.length>=1000)invalid('Comparison note history limit reached');
+   saved={id:randomUUID(),requestId,baselineId,retestId,note,recordedBy:auth.userId,recordedAt:now(),state:'working_note'};
+   user.rugbySprintComparisonNotes=[...notes,saved];
+   return user;
+  });
+  return structuredClone(saved);
+ }
+ return {catalog,configure,read,record,getPositions,savePositions,adminCompare,saveComparisonNote,
   adminGetPositions:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return getPositions(auth,athleteId);},
   adminSavePositions:(auth,athleteId,input)=>{requireAdmin(auth,authorizationResolver);return savePositions(auth,athleteId,input);},
   adminRead:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return read(auth,athleteId);},

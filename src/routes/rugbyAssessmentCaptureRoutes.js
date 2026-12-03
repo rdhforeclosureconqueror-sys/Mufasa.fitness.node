@@ -8,6 +8,7 @@ function installRugbyAssessmentCaptureRoutes({app,requireAuth,writeLimit,service
   }
  };
  app.get('/api/admin/rugby/athletes/:athleteId/assessment-comparison',requireAuth,wrap(req=>service.adminCompare(req.auth,req.params.athleteId,req.query.baselineId,req.query.retestId)));
+ app.post('/api/admin/rugby/athletes/:athleteId/assessment-comparison',requireAuth,writeLimit,wrap(req=>service.saveComparisonNote(req.auth,req.params.athleteId,req.body),true));
  app.get('/api/me/rugby/assessment-catalog',requireAuth,wrap(req=>service.catalog(req.auth)));
  app.get('/api/me/rugby/assessment-positions',requireAuth,wrap(req=>service.getPositions(req.auth,req.auth.userId)));
  app.post('/api/me/rugby/assessment-positions',requireAuth,writeLimit,wrap(req=>service.savePositions(req.auth,req.auth.userId,req.body)));

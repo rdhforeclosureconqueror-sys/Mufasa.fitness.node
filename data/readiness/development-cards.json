@@ -1538,6 +1538,20 @@
       "createdAt": "2026-12-03T15:42:38.546Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-comparison-notes",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 baseline and retest review notes",
+      "category": "DEVELOPMENT",
+      "description": "Save and read back a working note on two current 10 m results",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-03T16:54:31.691Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
