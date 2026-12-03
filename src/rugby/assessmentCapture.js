@@ -1,6 +1,7 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
 const fullXv=require('./fullXvCapture');
+const {methodSnapshot,compareSprints}=require('./sprintProcedure');
 const faultKeys=['squat_depth','arms_fall_forward','heels_lift','knees_collapse','torso_lean','hip_shift'];
 const builtins=[
  ['sprint_10m','10 m sprint','seconds'],['sprint_20m','20 m sprint','seconds'],
@@ -74,7 +75,7 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   requireVerified(auth);if(athleteId!==auth.userId)requireAdmin(auth,authorizationResolver);
   if(typeof athleteId!=='string'||!athleteId)invalid('Athlete required');
   if(athleteId!==auth.userId&&!userStore.listUsers().some(user=>user.userId===athleteId)){const error=Error('Athlete unavailable');error.status=404;throw error;}
-  object(input,['protocolId','date','value','observations','pain','setupNotes','combineId','sessionName','trial','requestId','context','supersedes']);
+  object(input,['protocolId','date','value','observations','pain','setupNotes','combineId','sessionName','trial','requestId','context','supersedes','methodContext']);
   if(typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))invalid('A valid submission ID is required');
   const at=now();
   // A date is local to the test venue. Allow the UTC+14 edge without accepting arbitrary future days.
@@ -83,6 +84,7 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   const available=catalog(auth),protocol=available.protocols.find(protocol=>protocol.id===input.protocolId);
   if(!protocol)invalid('Unknown assessment protocol');
   const context=fullXv.context(protocol,input.context);
+  const method=methodSnapshot(protocol,input.methodContext);
   const measurement={};
   if(protocol.category==='physical'){
    if(input.observations!==undefined||typeof input.value!=='number'||!Number.isFinite(input.value)||input.value<0||input.value>1000000||(protocol.unit==='reps'&&!Number.isInteger(input.value)))invalid('Invalid physical measurement');
@@ -100,7 +102,7 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
    combine={id:definition.id,name:definition.name,version:definition.version,sessionName:input.sessionName.trim(),setup:definition.setup};
   }else if(input.sessionName)invalid('Choose a combine for this session');
   let result;
-  const fingerprint=createHash('sha256').update(JSON.stringify({protocolId:protocol.id,date:input.date,trial:input.trial,...measurement,pain:input.pain,setupNotes:input.setupNotes.trim(),combine,context,supersedes:input.supersedes})).digest('hex');
+  const fingerprint=createHash('sha256').update(JSON.stringify({protocolId:protocol.id,date:input.date,trial:input.trial,...measurement,pain:input.pain,setupNotes:input.setupNotes.trim(),combine,context,supersedes:input.supersedes,...(method?{methodSnapshot:method}:{})})).digest('hex');
   userStore.updateUser(athleteId,user=>{
    const records=readCapturedAssessments(user,athleteId);
    const existing=records.find(record=>record.requestId===input.requestId);
@@ -113,12 +115,18 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
     if(!prior||prior.protocol.id!==protocol.id||records.some(record=>record.supersedes===prior.id))invalid('Correction must reference a current result for the same athlete and procedure');
    }
    if(records.length>=1000)invalid('Assessment history limit reached');
-   result={id:randomUUID(),requestId:input.requestId,fingerprint,captureVersion:1,athleteId,recordedAt:at,assessorId:auth.userId,date:input.date,trial:input.trial,protocol:structuredClone(protocol),...measurement,pain:input.pain,setupNotes:input.setupNotes.trim(),combine,...(input.supersedes?{supersedes:input.supersedes}:{}),...(context?{context,reviewState:'review_required',participationAuthorized:false}:{}),source:athleteId===auth.userId?'athlete_self_report':'admin_recorded',independentlyVerified:false};
+   result={id:randomUUID(),requestId:input.requestId,fingerprint,captureVersion:1,athleteId,recordedAt:at,assessorId:auth.userId,date:input.date,trial:input.trial,protocol:structuredClone(protocol),...(method?{methodSnapshot:method}:{}),...measurement,pain:input.pain,setupNotes:input.setupNotes.trim(),combine,...(input.supersedes?{supersedes:input.supersedes}:{}),...(context?{context,reviewState:'review_required',participationAuthorized:false}:{}),source:athleteId===auth.userId?'athlete_self_report':'admin_recorded',independentlyVerified:false};
    user.rugbyAssessmentRecords=[...records,result];return user;
   });
   return structuredClone(result);
  }
- return {catalog,configure,read,record,getPositions,savePositions,
+ function adminCompare(auth,athleteId,baselineId,retestId){
+  requireAdmin(auth,authorizationResolver);const current=currentCapturedAssessments(userStore.loadUser(athleteId),athleteId);
+  const baseline=current.find(r=>r.id===baselineId),retest=current.find(r=>r.id===retestId);
+  if(!baseline||!retest){const error=Error('Selected evidence is unavailable or superseded; reload the athlete review.');error.status=409;throw error;}
+  return compareSprints(athleteId,baseline,retest);
+ }
+ return {catalog,configure,read,record,getPositions,savePositions,adminCompare,
   adminGetPositions:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return getPositions(auth,athleteId);},
   adminSavePositions:(auth,athleteId,input)=>{requireAdmin(auth,authorizationResolver);return savePositions(auth,athleteId,input);},
   adminRead:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return read(auth,athleteId);},

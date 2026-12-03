@@ -70,12 +70,16 @@
   $('capture-correction').replaceChildren(option('','New result'),...savedRecords.filter(record=>record.protocol.id===$('capture-protocol').value&&!superseded.has(record.id)).map(record=>option(record.id,'Correct '+record.date+' · trial '+record.trial+' · '+record.id)));
   if(savedRecords.some(record=>record.id===previous&&record.protocol.id===$('capture-protocol').value&&!superseded.has(record.id)))$('capture-correction').value=previous;
  }
+ const methodKeys=['timingMethod','startProcedure','equipment','surface','footwear','warmup','recovery','trialRule','conditions','readiness'];
+ function renderMethod(){const protocol=catalog?.protocols.find(p=>p.id===$('capture-protocol').value),supported=protocol?.id==='sprint_10m'&&protocol.version===1&&!protocol.candidateId;const enabled=supported&&$('method-enabled').checked;$('sprint-procedure').hidden=!supported;$('method-fields').hidden=!enabled;for(const key of methodKeys){$('method-'+key).disabled=!enabled;$('method-'+key).required=enabled;}}
+ function clearMethod(){ $('method-enabled').checked=false;for(const key of methodKeys)$('method-'+key).value=key==='readiness'?'unknown':'';renderMethod();}
+ $('method-enabled').addEventListener('change',renderMethod);
  function renderProtocol(){
   const protocol=catalog.protocols.find(item=>item.id===$('capture-protocol').value);if(!protocol)return;
   const movement=protocol.category!=='physical';$('protocol-setup').textContent=protocol.setup+(protocol.candidateSnapshot?' '+protocol.candidateSnapshot.validityCriteria.join(' ')+' '+protocol.candidateSnapshot.stopRule:'');$('physical-fields').hidden=movement;$('movement-fields').hidden=!movement;$('capture-value').required=!movement;$('capture-value').disabled=movement;$('capture-value').value='';$('capture-unit').textContent=protocol.unit||'';
   $('movement-fields').replaceChildren();
   for(const key of protocol.observationKeys||[]){const label=document.createElement('label'),select=document.createElement('select');label.textContent=words(key);select.dataset.observation=key;for(const value of protocol.observationValues?.[key]||['not_assessed','observed','not_observed'])select.append(option(value,words(value)));label.append(select);$('movement-fields').append(label);}
-  renderContext(protocol);
+  renderMethod();renderContext(protocol);
   renderCorrections();
  }
  function renderProtocols(){
@@ -96,7 +100,7 @@
  }
  function describe(record){
   const result=record.protocol.category==='physical'?record.value+' '+record.unit:Object.entries(record.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
-  return [record.date,record.protocol.name,result,'trial '+record.trial,words(record.source),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.combine?record.combine.name+' / '+record.combine.sessionName:'Standalone assessment',record.setupNotes,...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value))].join(' · ');
+  return [record.date,record.protocol.name,result,'trial '+record.trial,words(record.source),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.combine?record.combine.name+' / '+record.combine.sessionName:'Standalone assessment',record.setupNotes,record.protocol.id==='sprint_10m'?(record.methodSnapshot?.schemaVersion===1&&record.methodSnapshot.context?.timingMethod?'Recorded sprint procedure: '+words(record.methodSnapshot.context.timingMethod)+' · declared, not independently verified':'Sprint procedure identity not recorded'):'',...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value))].join(' · ');
  }
  async function history(){
   const selected=++revision,path=endpoint();$('capture-history').replaceChildren();$('baseline-status').textContent='Checking saved results…';
@@ -112,12 +116,13 @@
   const button=$('reload-capture');button.disabled=true;
   try{await history();$('status').textContent='Saved results reloaded from the athlete record. Your form entries are unchanged.';}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
  });
- $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',renderProtocol);
- $('capture-athlete').addEventListener('change',()=>{rememberAthlete();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
+ $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',()=>{clearMethod();renderProtocol();});
+ $('capture-athlete').addEventListener('change',()=>{rememberAthlete();clearMethod();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
  $('capture-correction').addEventListener('change',()=>{
   const record=savedRecords.find(record=>record.id===$('capture-correction').value);if(!record)return;
   $('capture-combine').value=record.combine?.id||'';renderProtocols();$('capture-protocol').value=record.protocol.id;renderProtocol();$('capture-correction').value=record.id;$('capture-session').value=record.combine?.sessionName||'';
   $('capture-date').value=record.date;$('capture-trial').value=String(record.trial);$('capture-pain').value=record.pain===null?'unknown':record.pain?'yes':'no';$('capture-notes').value=record.setupNotes;
+  clearMethod();if(record.methodSnapshot?.schemaVersion===1&&record.methodSnapshot.context){$('method-enabled').checked=true;for(const key of methodKeys)$('method-'+key).value=record.methodSnapshot.context[key];renderMethod();}
   if(record.protocol.category==='physical')$('capture-value').value=String(record.value);
   for(const select of $('movement-fields').querySelectorAll('select'))select.value=record.observations?.[select.dataset.observation]||'not_assessed';
   for(const [key,input] of Object.entries(contextInputs))input.value=String(record.context?.[key]??'');
@@ -136,6 +141,7 @@
    const body={protocolId:protocol.id,date:$('capture-date').value,trial:Number($('capture-trial').value),pain:$('capture-pain').value==='unknown'?null:$('capture-pain').value==='yes',setupNotes:$('capture-notes').value};
    if(protocol.category==='physical')body.value=Number($('capture-value').value);
    else body.observations=Object.fromEntries([...$('movement-fields').querySelectorAll('select')].map(select=>[select.dataset.observation,select.value]));
+   if(protocol.id==='sprint_10m'&&!protocol.candidateId&&$('method-enabled').checked)body.methodContext=Object.fromEntries(methodKeys.map(key=>[key,$('method-'+key).value]));
    if(protocol.candidateId)body.context=Object.fromEntries(Object.entries(contextInputs).map(([key,control])=>[key,key==='position'?Number(control.value):control.value]));
    if($('capture-correction').value)body.supersedes=$('capture-correction').value;
    if($('capture-combine').value){body.combineId=$('capture-combine').value;body.sessionName=$('capture-session').value;}
