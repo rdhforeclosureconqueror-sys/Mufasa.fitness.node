@@ -1,0 +1,43 @@
+name: Admin workspace separation
+on:
+  pull_request:
+    paths:
+      - 'public/admin-*'
+      - 'public/workspace-*'
+      - 'public/global-nav.js'
+      - 'public/community-hub*'
+      - 'public/dashboard.html'
+      - 'public/fitness.html'
+      - 'public/mindfulness.html'
+      - 'public/rugby-*.html'
+      - 'public/independent-workouts.html'
+      - 'public/command-center.html'
+      - 'public/event-studio.html'
+      - 'public/eight-pillars-story-review.html'
+      - 'src/config/adminWorkspaceCatalog.js'
+      - 'src/routes/adminWorkspaceRoutes.js'
+      - 'server.js'
+      - 'test/admin-workspace*'
+      - 'scripts/acceptance-browser-admin-workspace.js'
+      - '.github/workflows/admin-workspace.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --test test/admin-workspace-http.test.js test/fitness-f1-http.test.js test/rugby-development-ui.test.js test/rugby-athlete-review-ui.test.js
+      - run: node --test --test-name-pattern='role-aware menu|auth restoration|Account A|neutral restoring|successful restoration|signed-out state|verification unavailability|auth-readiness presentation|bounded and canonical' test/global-navigation-auth.test.js
+      - run: npm run readiness:validate
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/acceptance-browser-admin-workspace.js

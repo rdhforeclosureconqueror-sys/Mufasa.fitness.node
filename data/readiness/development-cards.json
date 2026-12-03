@@ -1496,6 +1496,20 @@
       "createdAt": "2026-12-02T14:10:10.303Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-admin-workspace-separation",
+      "board": "launch",
+      "canonical": false,
+      "title": "Admin Home and customer workspace separation",
+      "category": "PLATFORM",
+      "description": "Owner observed mixed admin/customer dashboards and hard-to-find athlete review. Build searchable directory, explicit same-account workspace switch, suppress customer debug/admin panels, reuse existing authorization and tools. Phone UX acceptance required; no impersonation or role grant.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-03T04:56:34.076Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

@@ -140,7 +140,7 @@
     {id:"inbox",label:"Messages / Inbox",href:"/inbox.html",section:"Communication",auth:"member"},
     {id:"membership",label:"Membership / Access",href:"/membership.html",section:"Account",auth:"member"},
     {id:"guided-tours",label:"Help / Guide Center",href:"/guide-center.html",section:"Account",auth:"member"},
-    {id:"admin",label:"Admin Dashboard",href:"/dashboard.html#admin",section:"Administration",auth:"member",roles:["admin","super_admin"]},
+    {id:"admin",label:"Admin Home",href:"/admin-home.html",section:"Administration",auth:"member",roles:["admin","super_admin"]},
     {id:"launch-readiness",label:"Launch Readiness",href:"/admin-launch-readiness.html",section:"Administration",auth:"member",roles:["admin","super_admin"]},
     {id:"avatar-development",label:"Avatar Development Board",href:"/admin-avatar-development.html",section:"Administration",auth:"member",roles:["admin","super_admin"]},
     {id:"crm",label:"Client Management",href:"/admin-members.html",section:"Administration",auth:"member",roles:["admin","super_admin"]}

@@ -841,6 +841,7 @@ function createApp(options = {}) {
       }
       : { enabled: false }
   }));
+  require('./src/routes/adminWorkspaceRoutes').installAdminWorkspaceRoutes({app,requireAuth,authorizationResolver});
   installRugbyPlaybookRoutes({ app, requireAuth });
   // Member-owned Community ID records. Routes are mounted after authContext.
   const communityCardService = createCommunityCardService({ userStore });

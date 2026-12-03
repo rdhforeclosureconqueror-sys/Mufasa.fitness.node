@@ -9,14 +9,12 @@ test("Community Hub keeps Nutrition direct and Retention Journey optional",()=>{
  assert.match(hub,/id="optionalRetentionJourney"/);
  assert.match(hub,/href="\/retention-journey-start\.html\?source=community-hub"/);
  assert.match(hub,/href="\/nutrition\.html"/);
- const owner=hub.match(/<section class="card" id="ownerFitnessLinks" hidden[\s\S]*?<\/section>/);
- assert.ok(owner);
- assert.match(owner[0],/href="\/dashboard\.html"/);
- assert.doesNotMatch(hub.replace(owner[0],""),/href="\/(?:dashboard|workout|free-run-club)\.html"/);
- assert.match(read("community-hub.js"),/data\.authz\?\.role/);
- assert.match(read("community-hub.js"),/roles\.includes\("super_admin"\)\|\|roles\.includes\("admin"\)/);
- assert.match(hub,/id="ownerAccessStatus"/);
- assert.match(read("rugby-player.html"),/href="\/rugby-policy-dashboard\.html"/);
+ // Customer Hub keeps its existing nutrition/retention destinations but no longer probes admin events.
+ assert.match(hub,/data-admin-tool id="ownerFitnessLinks" hidden/);
+ assert.match(hub,/workspace-navigation\.js/);
+ assert.doesNotMatch(read("community-hub.js"),/api\("\/api\/admin\/community\/events"/);
+ assert.ok(require('../src/config/adminWorkspaceCatalog').some(tool=>tool.href==='/rugby-policy-dashboard.html'));
+ assert.doesNotMatch(read("rugby-player.html"),/href="\/rugby-policy-dashboard\.html"/);
  assert.match(read("rugby-policy-dashboard.html"),/href="\/rugby-player\.html"/);
  assert.doesNotMatch(hub,/href="\/trial\.html">🥗 Nutrition/);
 });
