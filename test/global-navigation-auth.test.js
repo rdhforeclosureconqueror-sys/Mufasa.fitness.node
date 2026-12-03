@@ -35,7 +35,7 @@ test("role-aware menu matrix hides privileged tools from ordinary memberships",(
   assert.equal(JSON.stringify(signedOut),JSON.stringify(["Home","Exercise Library","Run Club"]));
   for(const member of [free,trial,paid]){assert.ok(member.includes("Dashboard"));assert.ok(member.includes("Yoga"));assert.ok(!member.includes("Trainer / Coach"));assert.ok(!member.includes("Client Management"));}
   assert.ok(trainer.includes("Trainer / Coach"));assert.ok(!trainer.includes("Client Management"));
-  assert.ok(admin.includes("Trainer / Coach"));assert.ok(admin.includes("Admin Dashboard"));assert.ok(admin.includes("Client Management"));
+  assert.ok(admin.includes("Trainer / Coach"));assert.ok(admin.includes("Admin Home"));assert.ok(admin.includes("Client Management"));
 });
 
 function loadNavigationContract(){

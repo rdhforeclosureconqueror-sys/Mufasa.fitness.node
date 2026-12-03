@@ -206,13 +206,17 @@
     <link rel="stylesheet" href="/community-backgrounds.css?v=20261014-v1" />
     <script src="/community-backgrounds.manifest.js?v=20261014-v1"></script>
     <script src="/community-backgrounds.js?v=20261014-v1"></script>
-  </head>
-  <body>
+  <link rel="stylesheet" href="/workspace-navigation.css?v=1">
+<script defer src="/runtime-config.js"></script>
+<script defer src="/api-client.js"></script>
+<script defer src="/workspace-navigation.js?v=1"></script>
+</head>
+  <body data-workspace-context="customer" data-workspace-page="customer">
     <main class="shell">
       <p class="eyebrow">MILELE FIT · COMMUNITY</p>
       <h1>Your Community Hub</h1>
-      <section class="card" id="ownerFitnessLinks" hidden aria-label="Platform administration"><h2>My Fitness Command Center</h2><a class="btn" href="/dashboard.html">Fitness Dashboard</a> <a class="btn secondary" href="/command-center">Command Center</a></section>
-      <p id="ownerAccessStatus" role="status" class="muted">Checking account authorization…</p><p id="eventStudioLink" hidden>
+      <section class="card" data-admin-tool id="ownerFitnessLinks" hidden aria-label="Platform administration"><h2>My Fitness Command Center</h2><a class="btn" href="/dashboard.html">Fitness Dashboard</a> <a class="btn secondary" href="/command-center">Command Center</a></section>
+      <p data-admin-tool id="ownerAccessStatus" role="status" class="muted">Checking account authorization…</p><p data-admin-tool id="eventStudioLink" hidden>
         <a class="btn secondary" href="/event-studio.html">Manage Events →</a>
       </p>
       <p>
@@ -396,7 +400,7 @@
           >
         </p>
       </section>
-      <section class="card">
+      <section data-admin-tool class="card">
         <p class="eyebrow">COMMUNITY DEBUG</p>
         <button class="btn secondary" id="debugBtn">
           Run First-Failure Check

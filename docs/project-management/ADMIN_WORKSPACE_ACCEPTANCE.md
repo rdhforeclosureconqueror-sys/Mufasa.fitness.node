@@ -1,0 +1,37 @@
+# Admin Home and customer view separation
+
+Owner-requested increment, December 2, 2026. Readiness: `launch-development-admin-workspace-separation` (launch board). Rashad owns phone and UX acceptance; contributor owns implementation and technical evidence.
+
+## Outcome and boundaries
+
+One searchable Admin Home at `/admin-home.html` links existing Rugby review/priorities, member/client selection, coaching, community/marketing, delivery and diagnostic entry points. A same-account Admin Home / Customer view switch appears on the principal dashboards and admin tools. Opening a directory does not activate training, send campaigns, grant membership or impersonate a member. Underlying destination permissions, flags and human gates remain authoritative. Record-specific client detail is reached through member selection, rather than an empty detail URL.
+
+Reuse canonical auth restoration and server authorization. `/api/admin/workspace` is a private no-store read-only catalog for verified admin/super_admin roles; pilot-bypass and members are denied. Catalog contains navigation descriptions only, no member records. Client clears directory on auth changes, stale requests, denial and errors; retry is explicit. Query flags affect legacy layout only after server verification and never grant access. Existing destinations retain their own errors and permissions.
+
+Community Hub no longer probes the event administration API on startup. Customer presentation hides the Community Debug panel, legacy launch/CRM/development panels and the floating Mirror Debug center. Rugby player navigation retains self-assessments, learning, journal and game, with administrator review/policy links moved to the directory. Legacy tools remain at `/dashboard.html?workspace=admin`; member controls remain at the default dashboard. Existing source IDs and handlers are retained. Main Fitness F1 APIs, journal source and stats logic are unchanged.
+
+## Reconciliation and remaining scope
+
+- #301 is trainer-to-client assignment directory work, not an admin landing page; preserved.
+- #1227's customer debug hiding goal is incorporated here; its open PR is not merged or closed automatically.
+- #1228 contains broader customer cleanup; preserved for separate inspection.
+- Command Center remains available from Operations; no replacement orchestration or new task database.
+- R1 owner reports all applicable live checks passed. R2 #1533 is merged and live at `763bdb9a26ac59617186289eefcdde0affaff535` with frontend/backend identity and health verified; its new phone checks remain pending.
+- Large raw athlete-ID headings observed in screenshots are a separate identity presentation follow-up. No athlete record or note is changed. HOLD missing history remains intact. Original 23 Rugby criteria and 800 source-use rows remain open/unmodified.
+
+## Verification and known limits
+
+Local real-auth HTTP, member denial, catalog coverage and repeat read checks passed. Fitness and Rugby UI regressions passed. Nine selected global navigation auth/role tests passed. The older full global-navigation suite has four repository-wide static installation/version assertions failing; the same four failures were reproduced on unchanged base 763bdb9 in a separate worktree. Do not replace those assertions with claimed passes. Local browser execution is unavailable (installed Chromium launcher points to a missing binary); the pinned real Chromium workflow is the technical browser authority for this release. Static frontend build passed with an isolated placeholder Maps key (no real provider call); initial no-key build correctly refused to build. Physical iPhone and owner visual acceptance remain unverified until owner performs them.
+
+## Owner phone checklist after deployment
+
+- [ ] Open Admin Home while signed in as admin; find Athlete evidence review by search and Rugby area filter.
+- [ ] Open athlete review and return using Admin Home. Check selected-athlete navigation still works within Rugby.
+- [ ] Switch to Customer view: Community Hub shows community tools without admin cards or a Debug overlay.
+- [ ] Open My Fitness and My Rugby HQ. Confirm journal, results, assessments and learning remain reachable; use Admin Home to switch back.
+- [ ] Open Legacy administration console from Admin Home; confirm launch health and CRM are reachable separately from member cards.
+- [ ] Sign out and sign in as a regular member: Admin Home must not reveal tools or private evidence. Test phone readability and browser back/refresh.
+
+## Rollback and handoff
+
+Review actual diff separately against authorization, account changes, stale responses, hidden-control behavior, existing route access and responsive layout. Record findings and corrections as AI-assisted technical review, never human approval. Applicable CI must pass before merge. Revert the reviewed squash commit in a new PR, then redeploy frontend and backend. No schema migration, athlete/member write or data deletion; existing URLs/records remain. Owner testing occurs after deployment. Continue Rugby R2 qualified procedure/source closure after acceptance, with the original integration plan preserved.

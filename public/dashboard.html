@@ -165,10 +165,13 @@
     @media(max-width:600px){header{align-items:flex-start;flex-direction:column}.dashboard-actions{width:100%;grid-template-columns:1fr}.wrap{padding:10px}.row{flex-direction:column}}
   </style>
 <link rel="stylesheet" href="/global-nav.css?v=20260824-global-nav-production-repair-v3">
+<link rel="stylesheet" href="/workspace-navigation.css?v=1">
+<script defer src="/runtime-config.js"></script>
+<script defer src="/workspace-navigation.js?v=1"></script>
 </head>
-<body>
+<body data-workspace-context="customer" data-workspace-page="customer">
   <a class="skip-link" href="#memberHome">Skip to member home</a>
-  <header>
+  <header data-customer-tool>
     <div class="title">
       <h1>Ma’at 2.0 — Results Dashboard</h1>
     <div class="sub">Client view: backend-synced weekly workouts + safe local fallback</div>
@@ -183,7 +186,7 @@
       <a class="btn" href="/yoga.html">Yoga</a>
       <a class="btn" href="#gamificationExperience">Progress &amp; Rewards</a>
       <a id="aiCoachLink" class="btn" href="/coach.html">AI Coach</a>
-      <a id="commandCenterLink" class="btn" href="/command-center">Command Center</a>
+      <a data-admin-tool id="commandCenterLink" class="btn" href="/command-center">Command Center</a>
       <a class="btn" href="/" data-tour="profile">Profile &amp; Settings</a>
     </nav>
     <div hidden aria-hidden="true">
@@ -194,7 +197,7 @@
   </header>
 
   <div class="wrap">
-    <main id="memberHome" aria-labelledby="memberHomeTitle" data-tour="dashboard-home">
+    <main data-customer-tool id="memberHome" aria-labelledby="memberHomeTitle" data-tour="dashboard-home">
       <section id="daily-check-in" data-daily-check-in aria-label="Daily check-in">
         <h2>Daily check-in</h2>
         <button type="button" disabled>Complete today's check-in</button>
@@ -232,11 +235,11 @@
         </div>
       </section>
     </main>
-    <section id="gamificationExperience" class="card gamification" aria-label="Your progression" aria-live="polite" aria-atomic="false" data-tour="progress-summary"></section>
-    <section id="notificationExperience" class="card" aria-label="Notifications"></section>
-    <section id="leaderboardExperience" class="card gamification" aria-label="Universal gamification leaderboard"></section>
+    <section data-customer-tool id="gamificationExperience" class="card gamification" aria-label="Your progression" aria-live="polite" aria-atomic="false" data-tour="progress-summary"></section>
+    <section data-customer-tool id="notificationExperience" class="card" aria-label="Notifications"></section>
+    <section data-customer-tool id="leaderboardExperience" class="card gamification" aria-label="Universal gamification leaderboard"></section>
     <div class="grid">
-      <div class="card">
+      <div data-customer-tool class="card">
         <h2>This Week</h2>
         <div class="kpis">
           <div class="kpi">
@@ -261,19 +264,19 @@
         </div>
       </div>
 
-      <div class="card">
+      <div data-customer-tool class="card">
         <h2>Current Active Workout</h2>
         <div id="activeBox" class="muted">No active workout found.</div>
         <div class="mini" id="activeMini"></div>
       </div>
 
-      <div class="card" style="grid-column:1/-1;">
+      <div data-customer-tool class="card" style="grid-column:1/-1;">
         <h2>Workout History</h2>
         <div id="dashboardRuntimeStatus" class="diagPre muted" style="margin-bottom:8px;">Dashboard runtime waiting for backend history.</div>
         <div class="list" id="historyList"></div>
       </div>
 
-      <div id="developmentLaunchCard" class="card" style="grid-column:1/-1;" hidden>
+      <div data-admin-tool id="developmentLaunchCard" class="card" style="grid-column:1/-1;" hidden>
         <h2>Development &amp; Launch</h2>
         <div class="btn-row" style="display:flex;flex-wrap:wrap;gap:12px">
           <a class="btn" href="/admin-launch-readiness.html"><strong>Launch Readiness</strong><br><small>Review launch gates, blockers, evidence, and human verification.</small></a>
@@ -281,13 +284,13 @@
         </div>
       </div>
 
-      <div id="clientManagementCard" class="card" style="grid-column:1/-1;" hidden>
+      <div data-admin-tool id="clientManagementCard" class="card" style="grid-column:1/-1;" hidden>
         <h2>Client Management</h2>
         <p class="muted">View every registered account, authoritative access status, member journey, and secure messages.</p>
         <div class="btn-row" style="display:flex;flex-wrap:wrap;gap:12px"><a class="btn" href="/admin-members.html">Open Client Management</a><a id="eventCheckinsDashboardLink" class="btn" href="/admin-event-checkins.html" hidden>Manage Event Attendees</a><a id="acceptanceLabDashboardLink" class="btn" href="/admin-acceptance-lab.html" hidden>Open Acceptance Test Center</a></div>
       </div>
 
-      <div class="card" style="grid-column:1/-1;">
+      <div data-admin-tool class="card" style="grid-column:1/-1;">
         <h2>Launch Health Console (Admin)</h2>
         <pre id="authContinuityStatus" class="diagPre">Checking canonical authentication…</pre>
         <div class="diagPre muted" style="margin-bottom:8px;">
