@@ -97,3 +97,7 @@ The owner confirmed the saved player check-in was visible and reported that it d
 Rashad confirmed #1545 passed and the blank check-in belonged to a different athlete. The next R2 recovery increment is [coach feedback on a saved check-in](../rugby/RUGBY_R2_CHECKIN_FEEDBACK.md). Comparable recovery trends and the separately deferred 10 m procedure review are still open. R3 depends on the relevant R2 evidence for the selected domain.
 
 On December 4, 2026, Rashad reported that all R2 phone tests passed. This closes the owner acceptance of #1547’s released check-in feedback flow: coach share and readback, athlete readback after refresh, and separation when switching athletes. Begin the R3 entry review for one domain against its relevant R2 evidence. Retain the deferred 10 m procedure and comparable recovery trends as separate open evidence work.
+
+## Rugby R3 resistance options review
+
+Start with the [lower-body strength review](../rugby/RUGBY_R3_RESISTANCE_REVIEW.md) under the existing Development Priorities workflow. This coach-facing reference preview maps to R41 and R47. It shows catalog options and reported scheduling constraints for the current local lower-body strength capture while qualified procedure and source review remain pending. Dosing, athlete assignment and the remaining domain acceptance stay tracked separately.

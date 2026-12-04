@@ -1594,6 +1594,20 @@
       "createdAt": "2026-12-04T00:44:14.475Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r3-resistance-review",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R3 resistance exercise review",
+      "category": "DEVELOPMENT",
+      "description": "Preview strength exercise references and calendar constraints for a current saved strength priority",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-04T12:57:41.681Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
