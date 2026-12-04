@@ -1608,6 +1608,20 @@
       "createdAt": "2026-12-04T12:57:41.681Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-position-job-navigation",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby position job assessment navigation",
+      "category": "RUGBY HQ",
+      "description": "Open a group, position and job in Assessments, then use its mapped guide and existing athlete capture.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-04T16:54:44.065Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

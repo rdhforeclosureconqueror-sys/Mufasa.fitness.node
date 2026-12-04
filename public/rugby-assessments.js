@@ -1,6 +1,8 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);let catalog,revision=0,pendingSubmission=null,positionRevision=0,contextInputs={},savedRecords=[],bindingCandidateId=null;
+ let guidedCandidateId = null;
+ const jobs = window.RugbyPositionJobs && window.createRugbyJobBrowser?.($('rugby-job-browser'), openJobCapture);
  const words=value=>String(value).replaceAll('_',' ');
  async function api(path,body){
   await window.RugbyWorkspaceSession.require();
@@ -20,7 +22,29 @@
  function relevantIds(){
   const selected=[$('capture-primary').value,$('capture-secondary').value].filter(Boolean).map(Number);
   if(!selected.length)return new Set((catalog.candidateAssessments||[]).map(item=>item.id));
-  return new Set((catalog.positionProfiles||[]).filter(profile=>selected.includes(profile.number)).flatMap(profile=>[...profile.assessmentIds,...Object.values(profile.alternatives).flat()]));
+  const ids = new Set((catalog.positionProfiles||[]).filter(profile=>selected.includes(profile.number)).flatMap(profile=>[...profile.assessmentIds,...Object.values(profile.alternatives).flat()]));
+  if (guidedCandidateId) ids.add(guidedCandidateId);
+  return ids;
+ }
+ function openJobCapture(candidateId, protocolId, positionNumber, role) {
+  if ($('save-capture').disabled || $('binding-form').querySelector('button').disabled) return;
+  guidedCandidateId = candidateId;
+  $('capture-combine').value = '';
+  renderPositionMenu();
+  $('framework-candidate').value = candidateId;
+  $('framework-candidate').closest('details').open = true;
+  renderCandidate();
+
+  if (protocolId) {
+   $('capture-protocol').value = protocolId;
+   clearMethod();
+   renderProtocol();
+   contextInputs.position.value = String(positionNumber);
+   contextInputs.role.value = role;
+   $('capture-protocol').focus();
+  } else {
+   $('binding-name').focus();
+  }
  }
  function renderCandidate(){
   const candidate=(catalog.candidateAssessments||[]).find(item=>item.id===$('framework-candidate').value);if(!candidate)return;
@@ -97,6 +121,10 @@
   $('combine-tests').replaceChildren();
   for(const protocol of catalog.protocols){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=protocol.id;label.append(input,document.createTextNode(protocol.name));$('combine-tests').append(label);}
   $('configuration').hidden=!catalog.canConfigure;renderPositionMenu();
+  if (jobs) {
+   jobs.update(catalog);
+   $('rugby-job-browser').hidden = false;
+  }
  }
  function describe(record){
   const result=record.protocol.category==='physical'?record.value+' '+record.unit:Object.entries(record.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
@@ -117,7 +145,7 @@
   try{await history();$('status').textContent='Saved results reloaded from the athlete record. Your form entries are unchanged.';}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
  });
  $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',()=>{clearMethod();renderProtocol();});
- $('capture-athlete').addEventListener('change',()=>{rememberAthlete();clearMethod();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
+ $('capture-athlete').addEventListener('change',()=>{guidedCandidateId=null;rememberAthlete();clearMethod();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
  $('capture-correction').addEventListener('change',()=>{
   const record=savedRecords.find(record=>record.id===$('capture-correction').value);if(!record)return;
   $('capture-combine').value=record.combine?.id||'';renderProtocols();$('capture-protocol').value=record.protocol.id;renderProtocol();$('capture-correction').value=record.id;$('capture-session').value=record.combine?.sessionName||'';
@@ -127,7 +155,7 @@
   for(const select of $('movement-fields').querySelectorAll('select'))select.value=record.observations?.[select.dataset.observation]||'not_assessed';
   for(const [key,input] of Object.entries(contextInputs))input.value=String(record.context?.[key]??'');
  });
- for(const id of ['capture-primary','capture-secondary'])$(id).addEventListener('change',renderPositionMenu);
+ for(const id of ['capture-primary','capture-secondary'])$(id).addEventListener('change',()=>{guidedCandidateId=null;renderPositionMenu();});
  $('framework-candidate').addEventListener('change',renderCandidate);
  $('position-form').addEventListener('submit',async event=>{
   event.preventDefault();const path=positionEndpoint(),target=$('capture-athlete').value,button=event.currentTarget.querySelector('button');button.disabled=true;
