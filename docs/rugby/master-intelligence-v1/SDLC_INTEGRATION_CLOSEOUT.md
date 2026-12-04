@@ -114,3 +114,7 @@ December 3 owner follow-up. On December 3, 2026, Rashad reported that all phone 
 ### Current R2 checkpoint after #1542
 
 R2 remains the active stage for the 10 m assessment. The owner-reported #1541 phone pass covers saving a working note, reopening it and clearing it when switching athletes. The [10 m reviewer worksheet](../RUGBY_R2_10M_PROCEDURE_REVIEW.md#reviewer-worksheet) is ready for a decision on one actual timing setup. The next planned milestone is to document that setup and obtain the qualified procedure/source decision, then record a comparability review for a same-athlete pair against the reviewed procedure. This work contributes evidence to R17 and the R2 stage. R17 and the relevant R3 dependency remain open.
+
+### December 4 R2 phone acceptance and R3 handoff
+
+On December 4, 2026, Rashad reported that all R2 phone tests passed. This closes the owner acceptance of #1547’s released check-in feedback flow: coach share and readback, athlete readback after refresh, and separation when switching athletes. R3 planning can start with one domain and an inventory of the current consumer, reviewed inputs and unresolved dependencies. An R3 release still requires the relevant R2 evidence and domain acceptance in the ordered packages table. The [10 m procedure decision](../RUGBY_R2_10M_PROCEDURE_REVIEW.md) and comparable recovery trends are separate open evidence items.
