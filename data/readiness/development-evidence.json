@@ -10804,6 +10804,71 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-04T23:44:03.748Z"
+    },
+    {
+      "operationId": "e848488d-0708-46a5-8fbc-0bb86888ae60",
+      "board": "avatar",
+      "cardId": "avatar-development-supported-mini-squat-rig",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:52:54.678Z"
+    },
+    {
+      "operationId": "d21f532e-08ee-4c61-84a2-b269b5e71302",
+      "board": "avatar",
+      "cardId": "avatar-development-supported-mini-squat-rig",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:52:54.785Z"
+    },
+    {
+      "operationId": "78fdea1b-13a1-45f5-9e5b-b28058fbd336",
+      "board": "avatar",
+      "cardId": "avatar-development-supported-mini-squat-rig",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/disposable-motion-session.js",
+        "public/motion/supported-mini-squat-clip.js",
+        "scripts/motion/build-supported-mini-squat.py",
+        "test/motion-lab-supported-mini-squat.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Owner corrected the authoring target. The actual existing Avaturn Coach GLB plays the generated clip with all tracks bound and four fixed contacts. The previous standalone model and generator are superseded. Owner movement review remains open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:55:27.035Z"
+    },
+    {
+      "operationId": "189fe38c-46d5-4d31-854c-09f7e31a5cef",
+      "board": "launch",
+      "cardId": "launch-development-motion-mini-squat-anatomy",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md",
+        "motion-lab/index.html",
+        "motion-lab/motion-lab-bootstrap.js",
+        "motion-lab/motion-lab-runtime.js",
+        "motion-lab/assets/supported-mini-squat-v1.glb",
+        "server.js",
+        "test/motion-lab.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Authenticated phone-width Chromium loaded the existing Coach Avatar, played the supported mini squat, reported zero unbound tracks, and disposed the canvas. The new authoring path replaces the previous mannequin preview. Owner review and member release remain open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:55:27.178Z"
     }
   ]
 }

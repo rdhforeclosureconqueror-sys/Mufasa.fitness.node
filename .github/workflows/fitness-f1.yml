@@ -13,7 +13,7 @@ on:
       - 'test/quick-workout-http.test.js'
       - 'motion-lab/**'
       - 'public/motion/disposable-motion-session.js'
-      - 'scripts/motion/build-supported-mini-squat.py'
+      - 'public/motion/supported-mini-squat-clip.js'
       - 'test/motion-lab-supported-mini-squat.test.js'
       - 'test/motion-lab.test.js'
       - 'scripts/acceptance-browser-quick-workout.js'
