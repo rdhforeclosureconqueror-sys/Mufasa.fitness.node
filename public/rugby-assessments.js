@@ -2,7 +2,7 @@
 (()=>{
  const $=id=>document.getElementById(id);let catalog,revision=0,pendingSubmission=null,positionRevision=0,contextInputs={},savedRecords=[],bindingCandidateId=null;
  let guidedCandidateId = null;
- const jobs = window.createRugbyJobBrowser($('rugby-job-browser'), openJobCapture);
+ const jobs = window.RugbyPositionJobs && window.createRugbyJobBrowser?.($('rugby-job-browser'), openJobCapture);
  const words=value=>String(value).replaceAll('_',' ');
  async function api(path,body){
   await window.RugbyWorkspaceSession.require();
@@ -120,7 +120,11 @@
   $('capture-combine').replaceChildren(option('','Standalone assessment'),...catalog.combines.map(item=>option(item.id,item.name)));
   $('combine-tests').replaceChildren();
   for(const protocol of catalog.protocols){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=protocol.id;label.append(input,document.createTextNode(protocol.name));$('combine-tests').append(label);}
-  $('configuration').hidden=!catalog.canConfigure;renderPositionMenu();jobs.update(catalog);
+  $('configuration').hidden=!catalog.canConfigure;renderPositionMenu();
+  if (jobs) {
+   jobs.update(catalog);
+   $('rugby-job-browser').hidden = false;
+  }
  }
  function describe(record){
   const result=record.protocol.category==='physical'?record.value+' '+record.unit:Object.entries(record.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
