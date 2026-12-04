@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const settings={NODE_ENV:'test',AUTH_TOKEN_SECRET:'workspace-browser-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'workspace-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-workspace-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
+const settings={NODE_ENV:'test',ENABLE_MOTION_LAB:'true',AUTH_TOKEN_SECRET:'workspace-browser-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'workspace-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-workspace-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
 const {createWorldBridgeApp}=require('../world-bridge-server');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'workspace-browser-'));let browser,server,base;const checks=[];
 async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROWSER'});}
 (async()=>{try{
@@ -20,6 +20,43 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
  await step('customer-switch-hides-admin-and-floating-debug',async()=>{await page.locator('.workspace-switch').getByRole('link',{name:'Customer view',exact:true}).click();await page.locator('.workspace-switch').waitFor();assert.equal(await page.locator('#ownerFitnessLinks').isVisible(),false);assert.equal(await page.locator('#debugBtn').isVisible(),false);await page.evaluate(()=>{if(!document.getElementById('pocketptMirrorDebugLauncher')){const b=document.createElement('button');b.id='pocketptMirrorDebugLauncher';b.textContent='Debug';document.body.append(b);}});assert.equal(await page.locator('#pocketptMirrorDebugLauncher').isVisible(),false);assert.equal(await page.evaluate(()=>AuthStateRuntime.getCanonicalAuthState().user.id),admin.user.id);});
  await step('rugby-and-fitness-customer-links-preserved',async()=>{for(const url of ['/rugby-player.html','/fitness.html','/independent-workouts.html?from=fitness-home']){await page.goto(base+url);await page.locator('.workspace-switch').waitFor();assert.equal(await page.evaluate(()=>document.body.dataset.workspaceContext),'customer');assert.equal(await page.locator('a[href="/rugby-development-review.html"]').count(),0);}await page.goto(base+'/fitness.html');await page.locator('#fitness-workspace').waitFor();assert.equal(await page.locator('#journal-link').getAttribute('href'),'/independent-workouts.html?from=fitness-home');});
  await step('legacy-admin-tools-separated',async()=>{await page.goto(base+'/dashboard.html');await page.locator('.workspace-switch').waitFor();assert.equal(await page.getByRole('heading',{name:'Launch Health Console (Admin)',exact:true}).isVisible(),false);await page.goto(base+'/dashboard.html?workspace=admin');await page.waitForFunction(()=>document.body.dataset.workspaceContext==='admin');assert.equal(await page.getByRole('heading',{name:'Launch Health Console (Admin)',exact:true}).isVisible(),true);assert.equal(await page.locator('#memberHome').isVisible(),false);});
+ await step('motion-lab-launches-from-legacy-admin-links',async()=>{
+  for(const selector of ['#motionLabNav','#motionLabDashboardLink']){
+   await c.clearCookies();
+   const popupPromise=page.waitForEvent('popup');
+   await page.locator(selector).click();
+   const popup=await popupPromise;
+   try{
+    await popup.waitForURL(base+'/dev/motion-lab');
+    await popup.getByRole('button',{name:'Initialize Runtime'}).waitFor();
+   }finally{await popup.close();}
+  }
+ });
+ await step('motion-lab-launches-from-milelefit-admin-home',async()=>{
+  const frontend='https://milelefit.com',backend='https://mufasa-fitness-node.onrender.com';
+  const split=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try{
+   await split.addInitScript(({frontend,token})=>{
+    if(location.origin===frontend)sessionStorage.setItem('maatAuthToken',token);
+   },{frontend,token:admin.token});
+   await split.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==frontend&&url.origin!==backend)return route.abort();
+    const response=await route.fetch({url:base+url.pathname+url.search});
+    return route.fulfill({response});
+   });
+   const directory=await split.newPage();
+   await directory.goto(frontend+'/admin-home.html');
+   const entry=directory.getByRole('link',{name:/Motion Lab/});
+   await entry.waitFor();
+   const [popup]=await Promise.all([directory.waitForEvent('popup'),entry.click()]);
+   await popup.waitForURL(backend+'/dev/motion-lab');
+   await popup.getByRole('button',{name:'Initialize Runtime'}).waitFor();
+   const cookie=(await split.cookies(backend)).find(cookie=>cookie.name==='PocketPTMotionLabSession');
+   assert.equal(cookie?.httpOnly,true);
+   assert.equal(directory.url(),frontend+'/admin-home.html');
+  }finally{await split.close();}
+ });
  await step('unavailable-catalog-clears-and-explicit-retry-recovers',async()=>{await page.route('**/api/admin/workspace',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false})}));await page.goto(base+'/admin-home.html');await page.locator('#workspace-retry').waitFor();assert.equal(await page.locator('#admin-directory').isVisible(),false);assert.equal(await page.locator('.admin-tool-card').count(),0);await page.unroute('**/api/admin/workspace');await page.locator('#workspace-retry').click();await page.locator('#admin-directory').waitFor();});
  await step('member-and-forged-mode-denied-clears-directory',async()=>{await page.goto(base+'/admin-home.html');await page.locator('#admin-directory').waitFor();await page.evaluate(token=>AuthStateRuntime.setCanonicalAuthState({token,user:{id:'spoof',role:'super_admin',roles:['super_admin']}},{reason:'isolated-test'}),member.token);await page.waitForFunction(()=>document.querySelector('#admin-directory').hidden);await page.waitForTimeout(400);assert.equal(await page.locator('.admin-tool-card').count(),0);await page.evaluate(token=>{sessionStorage.setItem('maatAuthToken',token);},member.token);await page.goto(base+'/admin-home.html?workspace=admin&role=super_admin');await page.waitForFunction(()=>document.querySelector('#workspace-status').textContent.includes('Administrator access'));assert.equal(await page.locator('#admin-directory').isVisible(),false);});
  await step('layout-bounds-mobile-desktop',async()=>{await page.evaluate(token=>sessionStorage.setItem('maatAuthToken',token),admin.token);for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+'/admin-home.html');await page.locator('#admin-directory').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);}});

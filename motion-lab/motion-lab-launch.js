@@ -1,13 +1,14 @@
 (function () {
   "use strict";
   const PRODUCTION_FRONTEND_ORIGIN = "https://mufasafitsite.onrender.com";
-  const BUILD = "2026-09-09-yoga-context-v1";
+  const BUILD = "2026-12-04-admin-launch-v1";
   const status = document.getElementById("status");
   const configuredOrigins = Array.isArray(window.PocketPTMotionLabLaunchConfig?.allowedOrigins)
     ? window.PocketPTMotionLabLaunchConfig.allowedOrigins.filter((value) => typeof value === "string" && value)
     : [];
   const ALLOWED_OPENER_ORIGINS = new Set([
     PRODUCTION_FRONTEND_ORIGIN,
+    "https://milelefit.com",
     window.location.origin,
     ...configuredOrigins
   ]);

@@ -158,7 +158,8 @@ module.exports = Object.freeze([
   {
     "id": "tool-22",
     "label": "Motion Lab",
-    "href": "/dev/motion-lab",
+    "href": "/dashboard.html?workspace=admin",
+    "action": "launch-motion-lab",
     "category": "Diagnostics and labs",
     "description": "Open the existing motion laboratory; additional flags or access may apply."
   }

@@ -11,9 +11,12 @@ test('admin directory uses verified server role, is read-only and covers existin
  assert.equal((await request('/api/admin/workspace?workspace=admin&role=super_admin',member.token)).status,403);
  const r=await request('/api/admin/workspace',admin.token);assert.equal(r.status,200);assert.match(r.cache,/private.*no-store/);assert.equal(r.body.data.userId,admin.user.id);assert.equal(r.body.data.role,'super_admin');
  const catalog=r.body.data.tools;assert.equal(new Set(catalog.map(t=>t.id)).size,catalog.length);
+ const motionLab=catalog.find(tool=>tool.id==='tool-22');
+ assert.equal(motionLab?.href,'/dashboard.html?workspace=admin');
+ assert.equal(motionLab?.action,'launch-motion-lab');
  const hrefs=new Set(catalog.map(t=>t.href.split('?')[0]));
  for(const file of fs.readdirSync(path.join(__dirname,'../public')).filter(x=>/^admin-.*\.html$/.test(x)&&x!=='admin-home.html'))assert.ok(hrefs.has('/'+(file==='admin-client.html'?'admin-members.html':file)),file+' missing');
- for(const tool of catalog){assert.match(tool.href,/^\/(?!\/)[a-zA-Z0-9/_?=.-]+$/);assert.deepEqual(Object.keys(tool).sort(),['category','description','href','id','label']);if(tool.href.includes('.html'))assert.ok(fs.existsSync(path.join(__dirname,'../public',tool.href.split('?')[0])));}
+ for(const tool of catalog){assert.match(tool.href,/^\/(?!\/)[a-zA-Z0-9/_?=.-]+$/);assert.deepEqual(Object.keys(tool).sort(),[...(tool===motionLab?['action']:[]),'category','description','href','id','label']);if(tool.href.includes('.html'))assert.ok(fs.existsSync(path.join(__dirname,'../public',tool.href.split('?')[0])));}
  assert.equal((await request('/api/admin/workspace',admin.token,{activate:true})).status,404);
  const repeat=await request('/api/admin/workspace',admin.token);assert.deepEqual(repeat.body,r.body);
 });
