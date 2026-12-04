@@ -56,6 +56,7 @@ const { createPolicyManager } = require("./src/gamification/policyManager");
 const { createGamificationPreflightService } = require("./src/gamification/preflightService");
 const { createUserDataService } = require("./src/services/userDataService");
 const { createJourneyIntakeService } = require("./src/services/journeyIntakeService");
+const { buildQuickWorkout } = require("./src/workouts/quickWorkout");
 const { createGeneratedWorkoutService } = require("./src/services/generatedWorkoutService");
 const { createGeneratedWorkoutProgressionService } = require("./src/services/generatedWorkoutProgressionService");
 const { createTrainingAdaptationService } = require("./src/services/trainingAdaptationService");
@@ -3469,6 +3470,11 @@ function createApp(options = {}) {
     if (!quotaPassed) return;
     return ok(res, req.requestId, await workoutTextInterpreter.interpretFile(file), 200);
   }));
+  app.post("/api/me/quick-workout/preview", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    return ok(res, req.requestId, buildQuickWorkout(req.body, userStore.loadUser(req.auth.userId)), 200);
+  }));
+
   app.post("/api/me/independent-workouts/preview", requireAuth, requireMembershipEntitlement, asyncHandler(async (req, res) => {
     return ok(res.set("Cache-Control", "private, no-store"), req.requestId, independentWorkoutJournalService.preview(req.body), 200);
   }));

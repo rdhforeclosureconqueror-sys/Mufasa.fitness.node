@@ -1622,6 +1622,20 @@
       "createdAt": "2026-12-04T16:54:44.065Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-fitness-quick-workout-p1",
+      "board": "launch",
+      "canonical": false,
+      "title": "Fitness quick workout phase 1",
+      "category": "FITNESS DELIVERY",
+      "description": "My Fitness quick session, bounded exercise selection, review routing, swaps, Journal handoff and simulated member verification.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-04T19:44:42.312Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

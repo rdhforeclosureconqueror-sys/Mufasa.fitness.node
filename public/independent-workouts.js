@@ -3,7 +3,8 @@
   const $ = id => document.getElementById(id);
   const endpoint = "/api/me/independent-workouts";
   const destinations = { "fitness-home": ["/fitness.html", "Back to My Fitness"], community: ["/community-hub.html", "Back to Community Hub"], rugby: ["/rugby-player.html", "Back to Rugby HQ"], fitness: ["/dashboard.html", "Back to dashboard"], pocketpt: ["/workout.html", "Back to Pocket PT"] };
-  const from = new URLSearchParams(location.search).get("from");
+  const params = new URLSearchParams(location.search);
+  const from = params.get("from");
   const destination = Object.hasOwn(destinations, from) ? destinations[from] : destinations.fitness;
   $("return-link").href = destination[0]; $("return-link").textContent = destination[1];
   if (from === "fitness-home") { $("progress-link").href = "/fitness.html"; $("progress-link").textContent = "View My Fitness results"; document.querySelector("header .brand").href = "/fitness.html"; }
@@ -287,6 +288,20 @@
   window.addEventListener("pagehide",stopVoice);
   document.addEventListener("visibilitychange",()=>{if(document.hidden){stopVoice();refreshControls();}});
   $("refresh-insights").addEventListener("click",loadInsights);
+  function importQuickWorkout() {
+    if (params.get("draft") !== "quick-workout" || pending) return;
+    const key = "milele.quick-workout.draft." + owner;
+    try {
+      const handoff = JSON.parse(sessionStorage.getItem(key) || "null");
+      sessionStorage.removeItem(key);
+      if (handoff?.userId !== owner || !Array.isArray(handoff.exercises) ||
+          !Number.isFinite(handoff.createdAt) || Date.now() - handoff.createdAt > 30 * 60 * 1000) return;
+      reuse(handoff.exercises, handoff.title);
+      announce("Your completed sets are ready to review. Check the reps, time, and any weight before saving.");
+    } catch (_) {
+      announce("The quick workout draft could not be loaded. You can enter your sets here.");
+    }
+  }
   function syncAuth() {
     const next = ownerId(); if (next === owner) return;
     if (owner) { try { sessionStorage.removeItem(storageKey()); } catch (_) {} }
@@ -301,7 +316,7 @@
           $("review-panel").hidden = false; $("save").textContent = "Retry save"; announce("A save was interrupted. Retry the same workout to check whether it was saved, without duplicating it.");
         }
       } catch (_) { announce("The saved retry could not be loaded. Please check your recent history before starting another workout."); }
-      history(); loadInsights(); loadLibrary();
+      importQuickWorkout(); history(); loadInsights(); loadLibrary();
     } refreshControls();
   }
   $("import-text").addEventListener("click", importText);
