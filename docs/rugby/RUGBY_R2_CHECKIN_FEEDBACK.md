@@ -6,6 +6,8 @@ A verified admin opens Athlete Review, selects an athlete with a saved basic che
 
 ## Phone acceptance
 
+On December 4, 2026, Rashad reported that all R2 phone tests passed. This closes the owner acceptance of #1547’s released check-in feedback flow: coach share and readback, athlete readback after refresh, and separation when switching athletes.
+
 1. In Athlete Review, choose the correct athlete and find Feedback for this check-in.
 2. Share a real follow-up and confirm it appears after reopening the review.
 3. Open My Rugby HQ as that athlete, refresh, and look for the same note under Coach feedback on your check-in.
