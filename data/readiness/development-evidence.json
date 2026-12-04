@@ -10447,6 +10447,38 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-04T13:01:10.114Z"
+    },
+    {
+      "operationId": "d96df2fb-cb85-400f-83d9-bf86ecabf6be",
+      "board": "launch",
+      "cardId": "launch-development-rugby-position-job-navigation",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Open a group, position and job in Assessments, then use its mapped guide and existing athlete capture.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T16:54:44.065Z"
+    },
+    {
+      "operationId": "8f4f4293-8e65-4948-9198-162986589465",
+      "board": "launch",
+      "cardId": "launch-development-rugby-position-job-navigation",
+      "sourceType": "browser_qa",
+      "taskId": null,
+      "files": [
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-position-jobs.js",
+        "public/rugby-job-browser.js",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "390 px Chromium test passed with synthetic API data: groups, 150 jobs, 8 gaps, guide links, selected-athlete save/readback/isolation and admin registration handoff. Live deployment and iPhone acceptance pending.",
+      "prNumber": 1554,
+      "commitSha": "1c5d3d69fd87822e35e04f344a03d81c74d40de4",
+      "timestamp": "2026-12-04T16:58:18.556Z"
     }
   ]
 }
