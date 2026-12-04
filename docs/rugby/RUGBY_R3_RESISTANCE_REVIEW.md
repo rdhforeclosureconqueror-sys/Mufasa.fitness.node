@@ -13,6 +13,36 @@ The response identifies the current priority and evidence, catalog versions, rea
 3. Run the review with workload blank, then with a known number. Confirm the screen distinguishes unknown from reported minutes and shows match proximity when dates are entered.
 4. Switch athletes. Confirm the first athlete's preview clears.
 
-This test uses existing genuine records. If a matching strength assessment has not been recorded, the missing prerequisite stays visible in the workflow. The release requires qualified review before any dose can be proposed and does not close all of R41 or R47.
+Use genuine results for real athletes. The following fixture is for a designated test athlete. If a matching strength assessment has not been recorded, the missing prerequisite stays visible in the workflow. The release requires qualified review before any dose can be proposed and does not close all of R41 or R47.
+
+## Mock strength assessment for testing
+
+Use a designated test athlete and label the assessment and priority **TEST ONLY**. Keep synthetic results out of real athletes' records. The [automated browser scenario](../../scripts/acceptance-browser-rugby-same-athlete.js) uses disposable local storage.
+
+1. In **Assessments and combines**, choose **Familiar lower-body strength test** under **Relevant framework assessment**. Reuse a registered procedure for this test if available. If setting up an isolated test environment, register **TEST ONLY — Lower-body strength** with the procedure note “Synthetic R3 fixture. Simulated barbell squat with a fixed movement range. No lift was performed.” Use the registered framework procedure rather than a generic physical test.
+2. Save the assessment with these values.
+
+   | Field | Test value |
+   | --- | --- |
+   | Date | Date of the test run |
+   | Trial and result | Trial 1, 40 kg |
+   | Pain | No (simulated) |
+   | Position and role | 14, Wing |
+   | Side, environment and pressure | Bilateral, Gym, Controlled |
+   | Readiness | Normal (simulated) |
+   | Conditions and procedure notes | TEST ONLY. Simulated gym setup and fixed squat range. No lift was performed. |
+
+3. In **Development Priorities**, select the same test athlete, attach the saved strength assessment, and select **Strength → Physical capacity**. Use these working priority fields.
+
+   | Field | Test value |
+   | --- | --- |
+   | Finding | TEST ONLY — review lower-body strength |
+   | Reasoning | Check that the saved strength record opens resistance review. |
+   | Alternative explanation | Technique could affect a real result. |
+   | Retest plan | Use the same setup and movement range for a comparable retest. |
+   | Exercise selection | Optional; leave blank for this manual test. |
+
+4. Save the priority. In **Saved working priorities**, open **Review resistance options**. Choose a proposed date, **Intermediate** experience and **Barbell**. Leave workload and match dates blank and tap **Review options**.
+5. **Pass:** Barbell Deadlift appears as a catalog reference and workload and match dates show as unknown. Uncheck Barbell and review again. Barbell Deadlift should no longer appear. If testing account separation, switch athletes and verify the previous preview clears.
 
 Rollback is a reviewed squash revert of the feature and redeploy of both services. No migration or stored athlete data changes.
