@@ -10396,6 +10396,57 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-04T00:50:06.417Z"
+    },
+    {
+      "operationId": "eae22307-4b43-4494-b585-2d8eb5abb80c",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r3-resistance-review",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Preview strength exercise references and calendar constraints for a current saved strength priority",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T12:57:41.681Z"
+    },
+    {
+      "operationId": "bc6238fa-eba7-4b55-b757-7eda4c2d292f",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r3-resistance-review",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_R3_RESISTANCE_REVIEW.md",
+        "src/rugby/resistanceReview.js",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "public/rugby-development-review.html",
+        "public/rugby-development-review.js",
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        "src/routes/rugbyDevelopmentPriorityRoutes.js",
+        "test/rugby-review-journal-http.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "22 local checks passed including real-auth resistance review, calendar and workload, referral suppression, account separation, and stale evidence rejection. Browser and owner acceptance tracked separately.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T13:00:28.818Z"
+    },
+    {
+      "operationId": "f8584cb5-c47a-4756-8bad-b590cfa1682d",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r3-resistance-review",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        "public/rugby-development-review.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Isolated Chromium coach journey passed: saved strength priority, versioned reference, unknown versus zero workload, explicit match calendar and athlete switch. Phone acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T13:01:10.114Z"
     }
   ]
 }

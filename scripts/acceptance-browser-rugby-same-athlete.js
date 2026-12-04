@@ -127,6 +127,30 @@ async function login(page,email,password,destination){activePage=page;await page
   assert.match(await readiness.innerText(),/No saved check-in/);
   assert.ok(!(await readiness.innerText()).includes(date));
  });
+ await step('r3-strength-references-with-calendar-and-workload-context',async()=>{
+  const protocol=(await api('/api/admin/rugby/assessment-catalog',adminToken,{kind:'candidate_capture',candidateId:'lower_strength',name:'Isolated strength method',setup:'Documented fixture method and observed movement range.'})).data;
+  const day=new Date().toISOString().slice(0,10);
+  const strength=(await api('/api/me/rugby/assessment-records',a.token,{requestId:crypto.randomUUID(),protocolId:protocol.id,date:day,trial:1,value:40,pain:false,
+   setupNotes:'Isolated fixture, actual test setup.',context:{position:14,role:'Wing',side:'bilateral',environment:'gym',pressure:'controlled',readiness:'normal',conditions:'Familiar gym with fixed lift and range.'}})).data;
+  await api('/api/admin/rugby/athletes/'+a.user.id+'/development-priorities',adminToken,{requestId:crypto.randomUUID(),domain:'strength',priorityType:'physical_capacity',evidenceIds:[strength.id],exerciseIds:['barbell_deadlift'],finding:'Review lower body strength.',rationale:'The dated result supports reviewing strength context.',alternative:'Technique may explain the measured load.',retestPlan:'Use the same setup and movement range.'});
+  await page.goto(base+priority);
+  await page.locator('#workspace').waitFor({state:'visible'});
+  await page.getByText('Review resistance options',{exact:true}).click();
+  await page.getByLabel('Proposed session date').fill(day);
+  await page.getByLabel('Training experience').selectOption('intermediate');
+  await page.getByLabel('barbell',{exact:true}).check();
+  await page.getByRole('button',{name:'Review options',exact:true}).click();
+  await page.getByText('Same-day workload unknown.',{exact:true}).waitFor();
+  await page.getByText('Match calendar unknown.',{exact:true}).waitFor();
+  await page.getByRole('link',{name:'Barbell Deadlift',exact:true}).waitFor();
+  await page.getByLabel('Other training minutes that day', {exact:false}).fill('0');
+  await page.getByLabel('I checked the schedule',{exact:false}).check();
+  await page.getByRole('button',{name:'Review options',exact:true}).click();
+  await page.getByText('Other training: 0 minutes reported.',{exact:true}).waitFor();
+  await page.getByText('Match calendar provided.',{exact:true}).waitFor();
+  await page.locator('#athlete').selectOption(b.user.id);
+  assert.equal(await page.getByText('Review resistance options',{exact:true}).count(),0);
+ });
  await step('mobile-and-desktop-layout-bounds',async()=>{for(const url of [capture,review,priority])for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+url);await page.locator(url===review?'#result':'#workspace').waitFor({state:'visible'});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,url+' overflow at '+width);}});
  }catch(error){firstFailure={id:stepId,message:String(error.stack||error),page:(activePage||page)?{url:(activePage||page).url(),status:await (activePage||page).locator('#status').textContent({timeout:1000}).catch(()=>null)}:null};process.exitCode=1;}
  finally{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));global.fetch=originalFetch;fs.rmSync(dir,{recursive:true,force:true});for(const[k,v]of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;console.log(JSON.stringify({kind:'RugbyR1SameAthleteAcceptance',checks,firstFailure,productionVerified:false,physicalDeviceVerified:false,humanAcceptance:false},null,2));}
