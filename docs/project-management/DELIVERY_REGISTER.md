@@ -101,3 +101,7 @@ On December 4, 2026, Rashad reported that all R2 phone tests passed. This closes
 ## Rugby R3 resistance options review
 
 Start with the [lower-body strength review](../rugby/RUGBY_R3_RESISTANCE_REVIEW.md) under the existing Development Priorities workflow. This coach-facing reference preview maps to R41 and R47. It shows catalog options and reported scheduling constraints for the current local lower-body strength capture while qualified procedure and source review remain pending. Dosing, athlete assignment and the remaining domain acceptance stay tracked separately.
+
+## Rugby position jobs and field assessment planning
+
+Rashad directed Rugby HQ to start with the position’s field jobs and use supporting assessments and workouts to address what the coach observes. The [position-job assessment map](../rugby/RUGBY_POSITION_JOB_ASSESSMENT_MAP.md) records the first scenarios, starter coverage for XV positions and the next proposed guide increment for wings, centres and tackle reload. This is design work alongside R3. Keep resistance-review acceptance and any new structured field-capture approval tracked separately.
