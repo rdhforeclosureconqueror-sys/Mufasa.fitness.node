@@ -13,12 +13,13 @@
     return [...roles].some((role) => allowed.has(role));
   }
 
-  function ensureAdminLaunchLink(row, { id, href, title, description }) {
+  function ensureAdminLaunchLink(row, { id, href, title, description, motionLab = false }) {
     if (!row || document.getElementById(id)) return Boolean(document.getElementById(id));
     const link = document.createElement("a");
     link.id = id;
     link.className = "btn";
     link.href = href;
+    if (motionLab) link.dataset.motionLabLaunch = "";
     link.innerHTML = `<strong>${title}</strong><br><small>${description}</small>`;
     row.append(link);
     return true;
@@ -56,7 +57,8 @@
     });
     ensureAdminLaunchLink(row, {
       id: "motionLabDashboardLink",
-      href: "/dev/motion-lab",
+      href: "/admin-home.html",
+      motionLab: true,
       title: "Motion Lab",
       description: "Open the protected avatar, motion-spec, animation, and movement-engine laboratory."
     });

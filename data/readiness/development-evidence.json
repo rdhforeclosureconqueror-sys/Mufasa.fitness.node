@@ -10709,6 +10709,101 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-04T23:29:13.403Z"
+    },
+    {
+      "operationId": "dc515fa6-dfb2-457d-96a4-ef03f23be5bf",
+      "board": "launch",
+      "cardId": "launch-development-motion-mini-squat-anatomy",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:41:32.242Z"
+    },
+    {
+      "operationId": "0498e35a-4b67-4664-a274-7a4cd2495c50",
+      "board": "launch",
+      "cardId": "launch-development-motion-mini-squat-anatomy",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:41:32.414Z"
+    },
+    {
+      "operationId": "cbf8bf57-0336-454a-9718-bd9ffeb7f522",
+      "board": "launch",
+      "cardId": "launch-development-admin-workspace-separation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:41:37.465Z"
+    },
+    {
+      "operationId": "68dee768-a864-43ba-8eac-b0761a76952f",
+      "board": "launch",
+      "cardId": "launch-development-admin-workspace-separation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:41:37.583Z"
+    },
+    {
+      "operationId": "6a981810-2a6f-4fd3-8fd7-67cced5209d3",
+      "board": "launch",
+      "cardId": "launch-development-admin-workspace-separation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/admin-workspace.yml",
+        "public/admin-home.html",
+        "public/admin-motion-lab-launch.js",
+        "public/dashboard.html",
+        "public/dashboard.js",
+        "public/trainer-navigation.js",
+        "public/workspace-navigation.js",
+        "scripts/acceptance-browser-admin-workspace.js",
+        "src/config/adminWorkspaceCatalog.js",
+        "test/admin-workspace-http.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Corrected the owner-reported Admin Home link to use the shared first-party launch handoff. Ten adjacent/browser journeys and the new split-origin launch are covered by isolated browser acceptance. Physical device retest remains open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:44:03.625Z"
+    },
+    {
+      "operationId": "a4dab215-b771-46c5-90f1-b40c96f08141",
+      "board": "launch",
+      "cardId": "launch-development-motion-mini-squat-anatomy",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "motion-lab/motion-lab-launch.html",
+        "motion-lab/motion-lab-launch.js",
+        "public/admin-motion-lab-launch.js",
+        "test/motion-lab.test.js",
+        "scripts/acceptance-browser-admin-workspace.js"
+      ],
+      "automated": "PASS",
+      "evidence": "The launcher trusts the exact Milele Fit production origin. The split-origin Chromium fixture crossed into the backend popup, issued an HttpOnly session, and loaded the protected lab. Legacy links and anonymous and ordinary member denial checks passed. Owner review remains open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:44:03.748Z"
     }
   ]
 }

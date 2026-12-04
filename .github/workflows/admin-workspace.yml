@@ -7,6 +7,9 @@ on:
       - 'public/global-nav.js'
       - 'public/community-hub*'
       - 'public/dashboard.html'
+      - 'public/trainer-navigation.js'
+      - 'motion-lab/motion-lab-launch*'
+      - 'test/motion-lab.test.js'
       - 'public/fitness.html'
       - 'public/mindfulness.html'
       - 'public/rugby-*.html'
@@ -37,6 +40,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --test test/admin-workspace-http.test.js test/fitness-f1-http.test.js test/rugby-development-ui.test.js test/rugby-athlete-review-ui.test.js
       - run: node --test --test-name-pattern='role-aware menu|auth restoration|Account A|neutral restoring|successful restoration|signed-out state|verification unavailability|auth-readiness presentation|bounded and canonical' test/global-navigation-auth.test.js
+      - run: node --test test/motion-lab.test.js
       - run: npm run readiness:validate
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.62.1
       - run: npx playwright install --with-deps chromium

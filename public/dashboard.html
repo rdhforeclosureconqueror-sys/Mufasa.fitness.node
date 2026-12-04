@@ -308,9 +308,9 @@
           <button id="copyRepairSummaryBtn" class="btn">Copy Codex Repair Summary</button>
           <button id="refreshDiagnosticBtn" class="btn">Refresh</button>
           <a id="runClubDiagnosticsNav" class="btn" href="/admin-run-club-diagnostics.html" hidden>Run Club Diagnostics</a>
-          <a id="motionLabNav" class="btn" href="/dev/motion-lab" hidden>Motion Lab</a>
+          <a id="motionLabNav" class="btn" href="/admin-home.html" data-motion-lab-launch hidden>Motion Lab</a>
         </div>
-        <pre id="motionLabLaunchStatus" class="diagPre muted" aria-live="polite">Motion Lab launcher 2026-08-20-ios-trace-v2 · not started</pre>
+        <pre id="motionLabLaunchStatus" class="diagPre muted" aria-live="polite">Motion Lab launcher ready.</pre>
         <div id="diagnosticStatus" class="diagPre muted">No diagnostic report yet.</div>
         <h3 style="margin-top:14px;">Mobile Auth Diagnostics</h3>
         <button id="runMobileAuthDiagnosticsBtn" class="btn" type="button">Run Mobile Auth Diagnostics</button>
@@ -341,8 +341,9 @@
   <script src="/dashboard-runtime.js?v=20260514"></script>
   <script src="/member-home-runtime.js?v=20260719"></script>
   <a id="trainerWorkspaceNav" href="/trainer.html" hidden>Trainer Workspace</a>
-  <script src="/trainer-navigation.js?v=20260719"></script>
-  <script src="/dashboard.js?v=20260821-mobile-route"></script>
+  <script src="/trainer-navigation.js?v=motion-lab-launch-v1"></script>
+  <script src="/admin-motion-lab-launch.js?v=1"></script>
+  <script src="/dashboard.js?v=motion-lab-launch-v1"></script>
   <script src="/gamification.js?v=20260730-2"></script>
   <script src="/notifications.js?v=20260731-launch-readiness"></script>
   <script src="/client-capability-evidence.js?v=20260802-client-contract"></script>
