@@ -105,3 +105,9 @@ Start with the [lower-body strength review](../rugby/RUGBY_R3_RESISTANCE_REVIEW.
 ## Rugby position jobs and field assessment planning
 
 Rashad clarified the scope to five attacking and five defending jobs for every XV position. The [position-job assessment map](../rugby/RUGBY_POSITION_JOB_ASSESSMENT_MAP.md) records the starter jobs, what a coach should observe and which existing assessment guide to review. Earlier examples inform the evidence standard. Review the job lists against team assignments, verify procedure coverage and confirm gaps before proposing new tests or changing the position guides. This is design work alongside R3. Resistance-review acceptance and any new structured field-capture approval are tracked in their existing work.
+
+### Rugby position-job navigation
+
+The owner approved position-first navigation in Assessments. The `launch-development-rugby-position-job-navigation` increment connects Backs (9–15) and Forwards (1–8) to the ten jobs per position in the reviewed [position-job assessment map](../rugby/RUGBY_POSITION_JOB_ASSESSMENT_MAP.md). The job view uses existing candidate guides and explicitly shows missing local procedures or coverage gaps. The record action opens the existing form with the selected athlete and job context. It does not save position preferences or register procedures automatically.
+
+Phone acceptance: open Assessments, tap **Backs → Wing 11 → Recover a kick behind**, inspect the assessment and supporting tests, then open a registered procedure if available and check the athlete and job fields. Go back and check **Forwards → Hooker → Coordinate the throw on own lineout**. A wing kick-chase job should show the open coverage gap. Use actual or designated test data when recording. Roll back by reverting this UI commit and redeploying; no storage migration is required.
