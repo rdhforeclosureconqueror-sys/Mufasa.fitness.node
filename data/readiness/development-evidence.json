@@ -10648,6 +10648,67 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-04T20:45:39.414Z"
+    },
+    {
+      "operationId": "28ec0acc-b2f8-4099-9640-3eedab66f1a5",
+      "board": "launch",
+      "cardId": "launch-development-motion-mini-squat-anatomy",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Original neutral rig and supported exercise clip for gated Motion Lab review. Validate contacts, clip binding, technical and human review before any member demo release.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:23:46.077Z"
+    },
+    {
+      "operationId": "84d204ed-4f56-4337-a364-950e53f12e47",
+      "board": "launch",
+      "cardId": "launch-development-motion-mini-squat-anatomy",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "motion-lab/assets/supported-mini-squat-v1.glb",
+        "test/motion-lab-supported-mini-squat.test.js",
+        "test/motion-lab.test.js",
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Actual GLB loaded and played in an authenticated 390px Chromium session. Node verifies skinned materials, bound tracks, stationary contacts and a shallow descent. Protected asset delivery passed. Five broader suite failures reproduce on the base commit. Human visual and movement review remains open before member release.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:28:58.894Z"
+    },
+    {
+      "operationId": "a6438691-ea56-4c3d-aff6-8129f76134ff",
+      "board": "avatar",
+      "cardId": "avatar-development-supported-mini-squat-rig",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Original neutral, branded skinned review rig with attachment and playback checks for the supported mini squat.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:29:13.299Z"
+    },
+    {
+      "operationId": "67efc56e-36da-4937-8865-75cea424ed65",
+      "board": "avatar",
+      "cardId": "avatar-development-supported-mini-squat-rig",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/disposable-motion-session.js",
+        "scripts/motion/build-supported-mini-squat.py",
+        "test/motion-lab-supported-mini-squat.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Actual skinned asset loads with zero unbound tracks and retains fixed hand and foot contacts while lowering. Movement and artwork review pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T23:29:13.403Z"
     }
   ]
 }
