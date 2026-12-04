@@ -44,6 +44,7 @@
     status.textContent = owner ? "" : "Sign in to build a workout.";
   }
   function time(seconds) {
+    if (seconds < 60) return seconds + " sec";
     return Math.floor(seconds / 60) + " min" + (seconds % 60 ? " " + seconds % 60 + " sec" : "");
   }
   function sendToJournal(plan, actual, message) {
@@ -82,6 +83,8 @@
         element("h3", move.name, { tabindex: "-1" }),
         element("p", move.sets + (move.sets === 1 ? " set" : " sets") + " · " + dose + " per set")
       );
+      const visual = window.MileleWorkoutVisuals?.renderMovement(move);
+      if (visual) item.append(visual);
       if (move.sets > 1) item.append(element("p", "Rest " + time(move.restSeconds) + " between sets."));
       item.append(element("p", move.cue));
       const actions = element("div", null, { class: "actions" });

@@ -31,3 +31,11 @@ Launch readiness card for the active increment: `launch-development-fitness-quic
 Written starting movement examples are based on [NHS strength exercises](https://www.nhs.uk/live-well/exercise/strength-exercises/) and [NHS balance exercises](https://www.nhs.uk/live-well/exercise/balance-exercises/). Review the workout wording and accessibility as part of owner verification.
 
 Rollback by reverting the release merge and redeploying frontend and backend. No migration is needed. Existing independent workout entries remain valid and can be read and maintained through the existing Journal.
+
+### Phone feedback on exercise visuals
+
+Phase 1 phone evidence shows the workout opened, started and carried performed quick-workout movements into the Journal editor. The selected-day refresh screenshot showed no quick workout for that date, so the new completion's save and readback, review routing and timed phone run remain open.
+
+This follow-up adds age- and race-neutral exercise illustrations and the existing neutral male and female front/back anatomy models within the workout and Journal. The Journal summary shows muscle-group exposure derived from recorded sets. Highlighted exercise groups are approximate references. The pictures show positions alongside the original written cues.
+
+On iPhone, build a legs-and-balance session, check all three pictures, open View muscles, switch model and view, then swap one exercise and check its picture changes. Start and review the actual sets in the Journal. Open the muscle groups section for saved training and verify its model uses the recorded groups. Review all illustrated positions before recording phone acceptance. The visual change has no storage migration. Revert the visual follow-up to roll back.

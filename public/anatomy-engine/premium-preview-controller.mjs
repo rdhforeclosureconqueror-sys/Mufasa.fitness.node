@@ -1,4 +1,4 @@
-import {translateClassification} from './muscle-translation.mjs?rev=1490';
+import {supportedGroups,translateClassification} from './muscle-translation.mjs?rev=1490';
 import {getActivation} from './activation-registry.mjs';
 import {mountPremiumModel,MODEL_IDS} from './premium-adapter.mjs?rev=1490';
 const $=id=>document.getElementById(id);
@@ -27,3 +27,30 @@ $('model').addEventListener('change',safeRender);$('sample').addEventListener('c
 $('view').addEventListener('change',()=>{clear();$('models').dataset.view=$('view').value;});
 $('trace').addEventListener('change',()=> $('models').classList.toggle('trace',$('trace').checked));
 if(experimental){const row=Object.fromEntries(['primaryMuscles','secondaryMuscles','stabilizers'].map(key=>[key,params.getAll(key)]));const translated=translateClassification(row);candidate={candidates:translated.candidates.flatMap(g=>g.muscleIds.map(muscleId=>({muscleId,role:g.role,side:'unspecified'})))};groupMode=true;}safeRender();
+
+const embeddedWorkout = exerciseMode && params.get("embed") === "workout" && window.parent !== window;
+if (embeddedWorkout) {
+ document.body.classList.add("workout-anatomy");
+ const model = $("model");
+ for (const option of [...model.options]) {
+  if (!option.value.startsWith("neutral-")) option.remove();
+  else option.textContent = option.value === "neutral-female" ? "Female" : "Male";
+ }
+ model.value = "neutral-female";
+ const key = document.createElement("p");
+ key.id = "workout-anatomy-key";
+ key.textContent = "Muscle-group reference · Gold: primary · Emerald: secondary";
+ $("models").after(key);
+ window.addEventListener("message", event => {
+  if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== "milele-workout-muscle-groups") return;
+  const allowed = new Set(supportedGroups());
+  const groups = value => Array.isArray(value) ? [...new Set(value.filter(group => allowed.has(group)))].slice(0, allowed.size) : [];
+  const classification = { primaryMuscles: groups(event.data.primary), secondaryMuscles: groups(event.data.secondary) };
+  const translated = translateClassification(classification);
+  candidate = { candidates: translated.candidates.flatMap(group => group.muscleIds.map(muscleId => ({ muscleId, role:group.role, side:"unspecified" }))) };
+  groupMode = true;
+  safeRender();
+  if (!candidate.candidates.length) key.textContent = "No muscle regions available for these groups.";
+ });
+ safeRender();
+}

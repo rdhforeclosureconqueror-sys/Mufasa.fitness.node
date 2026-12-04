@@ -85,7 +85,21 @@ async function main() {
     await area.getByRole("heading", { name: "Legs and balance quick workout" }).waitFor();
     assert.match(await area.innerText(), /Chair sit-to-stand/);
     assert.match(await area.innerText(), /Supported side-to-side weight shift/);
+    const firstCard = area.locator("li").first();
+    const photo = firstCard.locator(".workout-visual img");
+    await photo.waitFor();
+    await page.waitForFunction(() => [...document.querySelectorAll("#quick-result .workout-visual img")].every(img => img.complete && img.naturalWidth > 0));
+    assert.equal(await area.locator(".workout-visual img").count(), 3);
+    await firstCard.locator("summary").click();
+    const map = firstCard.frameLocator("iframe");
+    await map.locator("#models figure[data-model=neutral-female] [data-region-id][aria-label*='primary']").first().waitFor({ state: "attached" });
+    assert.equal(await map.locator("#model").inputValue(), "neutral-female");
+    await map.locator("#model").selectOption("neutral-male");
+    await map.locator("#view").selectOption("posterior");
+    await map.locator("#models[data-model=neutral-male][data-view=posterior] figure[data-model=neutral-male][data-view=posterior]").waitFor();
+    console.log("PASS Three movement illustrations and the embedded female and male front/back anatomy viewer");
     await page.getByRole("button", { name: "Swap Chair sit-to-stand" }).click();
+    assert.match(await photo.getAttribute("src"), /mini-squat\.webp$/);
     assert.match(await area.innerText(), /Supported mini squat/);
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -103,6 +117,7 @@ async function main() {
     await page.waitForURL("**/independent-workouts.html?from=fitness-home&draft=quick-workout");
     await page.getByText("Your completed sets are ready to review.").waitFor();
     assert.equal(await page.locator("#exercise-editor .exercise").count(), 1);
+    assert.match(await page.locator("#exercise-editor .workout-visual img").getAttribute("src"), /mini-squat\.webp$/);
     assert.equal(await page.getByLabel("Reps, exercise 1, set 1", { exact: true }).inputValue(), "4");
     await page.locator("#review").click();
     await page.locator("#review-panel").waitFor();
