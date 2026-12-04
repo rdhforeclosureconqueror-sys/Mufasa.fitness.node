@@ -251,7 +251,7 @@ function createWorldBridgeApp(options = {}) {
     const {installRugbyAthleteReviewRoutes}=require('./src/routes/rugbyAthleteReviewRoutes');
     const userStore=createCanonicalUserStore(options),authorizationResolver=createAuthorizationResolver(parseAuthorizationConfig(options.env||process.env));
     const service=createAthleteReviewService({userStore,authorizationResolver});
-    installRugbyAthleteReviewRoutes({app,requireAuth,service});
+    installRugbyAthleteReviewRoutes({app,requireAuth,service,writeLimit:createRateLimiter({name:"rugby-checkin-feedback",windowMs:60000,max:20})});
     const {createAssessmentCapture}=require('./src/rugby/assessmentCapture');
     const {installRugbyAssessmentCaptureRoutes}=require('./src/routes/rugbyAssessmentCaptureRoutes');
     installRugbyAssessmentCaptureRoutes({app,requireAuth,writeLimit:createRateLimiter({name:'rugby-assessment-capture',windowMs:60000,max:30}),service:createAssessmentCapture({userStore,authorizationResolver})});

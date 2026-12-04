@@ -7,6 +7,7 @@ const {evaluateAthleteEligibility}=require('./athleteEligibility');
 const {reviewCandidate}=require('./beastModeCandidateReview');
 const {currentCapturedAssessments}=require('./assessmentCapture');
 const {assessmentSourceContext}=require('./assessmentSourceTrace');
+const {feedbackForCheckin,saveCheckinFeedback}=require('./checkinFeedback');
 
 // Read-only adapter. Identities, measurements and safety come from server stores.
 function createAthleteReviewService({userStore,authorizationResolver,now=()=>new Date().toISOString()}){
@@ -55,8 +56,14 @@ function createAthleteReviewService({userStore,authorizationResolver,now=()=>new
   if(!assessments.some(item=>item.measurement&&item.review==='confirmed'))gaps.unshift('Assessment capture does not establish independent verification. Arrange a coach review.');
   if(developmentAssessments.some(item=>item.pain===true||item.context?.readiness==='pain'))gaps.unshift('An assessment records pain. Review that finding before training progression.');
   const summary=safety.readiness.status==='REFER'?'Reported pain or injury needs appropriate review before progression.':'Assessment review is active. Progression needs the evidence and approvals listed below.';
-  return {athlete:label(user),positions:structuredClone(user.rugbyAssessmentPositions||{primary:null,secondary:null}),reviewActive:true,reviewedAt:at,reviewTargetStage:stageId,assignedStage:null,criteria:{...stage,approved:false},assessments,developmentAssessments,assessmentSourceContext:assessmentSourceContext(developmentAssessments),legacyAssessmentCount:Math.max(0,(user.rugbyAssessments||[]).length-assessments.filter(item=>item.measurement).length),readiness:safety.readiness,eligibility:safety.eligibility,candidate,gaps,summary,competency:summarizeCompetency({assessments,developmentAssessments,readiness:safety.readiness,positions:user.rugbyAssessmentPositions}),stageChangeAuthorized:false};
+  return {athlete:label(user),positions:structuredClone(user.rugbyAssessmentPositions||{primary:null,secondary:null}),reviewActive:true,reviewedAt:at,reviewTargetStage:stageId,assignedStage:null,criteria:{...stage,approved:false},assessments,developmentAssessments,assessmentSourceContext:assessmentSourceContext(developmentAssessments),legacyAssessmentCount:Math.max(0,(user.rugbyAssessments||[]).length-assessments.filter(item=>item.measurement).length),readiness:safety.readiness,checkinFeedback:feedbackForCheckin(user,athleteId,safety.readiness),eligibility:safety.eligibility,candidate,gaps,summary,competency:summarizeCompetency({assessments,developmentAssessments,readiness:safety.readiness,positions:user.rugbyAssessmentPositions}),stageChangeAuthorized:false};
  }
- return {list,read};
+ function saveFeedback(auth,athleteId,input){
+  authorize(auth);
+  if(typeof athleteId!=='string'||!athleteId)throw Error('Invalid review selection');
+  if(!userStore.listUsers().some(user=>user.userId===athleteId&&hasRugby(user)))throw Error('Athlete unavailable');
+  return saveCheckinFeedback(userStore,athleteId,auth.userId,now(),input);
+ }
+ return {list,read,saveFeedback};
 }
 module.exports={createAthleteReviewService};

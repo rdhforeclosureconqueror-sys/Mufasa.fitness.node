@@ -2,9 +2,9 @@
 
 Readiness card `launch-development-rugby-r2-coach-checkin-date`. This is a bounded readback step under R34 in the [integration plan](master-intelligence-v1/SDLC_INTEGRATION_CLOSEOUT.md). The existing verified-admin Athlete Review displays the date that accompanies the server's readiness status, explains the reason in plain language and includes both in read-aloud. With no usable check-in date, the view explains the status without substituting today's date. Changing athletes clears the previous result while the coach selects or loads another record. The existing review payload, evaluator and recording path supply the evidence.
 
-## Owner report and remaining check
+## Owner phone acceptance
 
-Rashad confirmed that his saved check-in appeared on his player (pilot) page and did not appear on the other page he checked. The athlete selected on the other page is unconfirmed. Same-athlete coach readback remains pending phone verification.
+Rashad clarified that the original athlete’s check-in was correct and the other profile belonged to a different athlete. The check-in was absent on that other profile. Record PASS for the owner’s #1545 readback and athlete-switch checks.
 
 The full-application HTTP contract now compares the player status, reason and date to the authorized coach’s result for the exact same athlete. It separately checks that a second signed-in athlete cannot read the first athlete’s check-in through either flow and verifies the date survives restart. This is isolated technical evidence.
 

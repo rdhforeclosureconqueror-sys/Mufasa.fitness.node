@@ -98,8 +98,18 @@ async function login(page,email,password,destination){activePage=page;await page
   const readiness=page.locator('#readiness');
   assert.match(await readiness.innerText(),/fatigue or high team load/);
   assert.ok((await readiness.innerText()).includes('Check-in date: '+date));
+  const feedback='Please follow up about this check-in before the next session.';
+  await page.locator('#checkin-feedback-note').fill(feedback);
+  await page.locator('#checkin-feedback-save').click();
+  await page.waitForFunction(()=>document.querySelector('#checkin-feedback-status').textContent==='Feedback saved for the athlete.');
+  assert.deepEqual((await api('/api/me/rugby/profile-readiness',a.token)).data.feedback.map(entry=>entry.note),[feedback]);
+  assert.equal((await api('/api/me/rugby/profile-readiness',b.token)).data.feedback,undefined);
+  await page.reload();
+  await page.locator('#result').waitFor({state:'visible'});
+  assert.equal(await page.locator('#checkin-feedback-items').innerText(),feedback);
   await page.locator('#athlete').selectOption(b.user.id);
   assert.equal(await readiness.textContent(),'');
+  assert.equal(await page.locator('#checkin-feedback').isVisible(),false);
   await page.locator('#review').click();
   await page.locator('#result').waitFor({state:'visible'});
   assert.match(await readiness.innerText(),/No saved check-in/);

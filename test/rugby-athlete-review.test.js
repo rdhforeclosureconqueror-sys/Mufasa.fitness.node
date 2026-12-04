@@ -61,7 +61,7 @@ test('broken measurement links are visible but never eligible measurements',()=>
 });
 test('routes require authentication, keep responses private and hide internal failures',()=>{
  const {service}=fixture(),routes={},auth=()=>{};
- installRugbyAthleteReviewRoutes({app:{get(path,middleware,handler){assert.equal(middleware,auth);routes[path]=handler;}},requireAuth:auth,service});
+ installRugbyAthleteReviewRoutes({app:{get(path,middleware,handler){assert.equal(middleware,auth);routes[path]=handler;},post(){}},requireAuth:auth,writeLimit:()=>{},service});
  function call(path,req){const res={code:200,set(k,v){this[k]=v;},status(n){this.code=n;return this;},json(body){this.body=body;return this;}};routes[path](req,res);return res;}
  const route='/api/admin/rugby/athlete-reviews/:athleteId';
  let res=call(route,{auth:admin,params:{athleteId:'a'},query:{stageId:'BM-01',eligibility:'ELIGIBLE_FOR_COACH_REVIEW'}});
