@@ -1,0 +1,35 @@
+.workout-visual { margin-block: .65rem 1rem; }
+.workout-visual img {
+  display: block;
+  width: min(100%, 28rem);
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #0b1a17;
+  border: 1px solid #49665a;
+  border-radius: .75rem;
+}
+.workout-anatomy-panel {
+  margin-block: .65rem;
+  padding: .55rem .75rem;
+  border: 1px solid #49665a;
+  border-radius: .65rem;
+}
+.workout-anatomy-panel > summary {
+  color: #e5ca81;
+  padding-block: .35rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.workout-anatomy-panel iframe {
+  display: block;
+  width: 100%;
+  height: 445px;
+  border: 0;
+}
+body.workout-anatomy { padding: .25rem; box-sizing: border-box; }
+.workout-anatomy :is(h1, .notice, .premium-role-legend, label:has(#trace), #render-status) { display: none; }
+body.workout-anatomy > details { display: none; }
+.workout-anatomy :is(.controls, #selection) { margin-block: .25rem; }
+.workout-anatomy select { font-size: .9rem; margin: .2rem; padding: .35rem; }
+.workout-anatomy #models figure svg { height: auto; max-height: 285px; }
+.workout-anatomy #workout-anatomy-key { display: block; margin-block: .35rem; font-size: .85rem; }

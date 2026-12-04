@@ -63,7 +63,13 @@ async function step(name,fn){stepName=name;await fn();checks.push({name,status:'
  });
  await step('F1-10-fitness-library-return-and-nested-journal-origin',async()=>{
   await page.locator('#movement-link').click();assert.equal(await page.locator('#return-link').getAttribute('href'),'/fitness.html');await page.locator('#return-link').click();await homeReady();
-  await page.locator('#journal-link').click();await page.locator('#insights-status').filter({hasText:'Overview updated'}).waitFor();await page.locator('#training-insights summary').filter({hasText:'Exercise performance history'}).click();await page.getByRole('link',{name:'View exercise anatomy',exact:true}).first().click();assert.equal(await page.locator('#return-link').getAttribute('href'),'/independent-workouts.html?from=fitness-home');await page.locator('#return-link').click();assert.equal(await page.locator('#return-link').getAttribute('href'),'/fitness.html');await page.locator('#return-link').click();await homeReady();
+  await page.locator('#journal-link').click();await page.locator('#insights-status').filter({hasText:'Overview updated'}).waitFor();const groups=page.locator('#training-insights').getByText('Muscle groups and movement patterns',{exact:true});await groups.click();
+  const muscleView=page.locator('#training-insights .workout-anatomy-panel');
+  await muscleView.locator('summary').click();
+  const embedded=muscleView.frameLocator('iframe');
+  await embedded.locator('#models figure[data-model=neutral-female] [aria-label*="pectoralis_major"][aria-label*="primary"]').first().waitFor({state:'attached'});
+  assert.equal(await embedded.locator('#model').inputValue(),'neutral-female');
+  await page.locator('#training-insights summary').filter({hasText:'Exercise performance history'}).click();await page.getByRole('link',{name:'View exercise anatomy',exact:true}).first().click();assert.equal(await page.locator('#return-link').getAttribute('href'),'/independent-workouts.html?from=fitness-home');await page.locator('#return-link').click();assert.equal(await page.locator('#return-link').getAttribute('href'),'/fitness.html');await page.locator('#return-link').click();await homeReady();
   for(const [from,destination]of [['rugby','/rugby-player.html'],['community','/community-hub.html'],['fitness','/dashboard.html'],['pocketpt','/workout.html'],['//evil.example','/dashboard.html'],['constructor','/dashboard.html'],['__proto__','/dashboard.html']]){await page.goto(base+'/independent-workouts.html?from='+encodeURIComponent(from));assert.equal(await page.locator('#return-link').getAttribute('href'),destination);}
   await page.goto(base+'/fitness.html');await homeReady();
  });

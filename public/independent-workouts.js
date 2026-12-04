@@ -56,7 +56,16 @@
     if (!draft.length) root.append(el("p", "No exercises yet. Paste your workout or add one above."));
     draft.forEach((exercise, index) => {
       const card = el("section", undefined, { class: "exercise" });
-      card.append(el("h3", `Exercise ${index + 1}`), field("Exercise name", exercise.name, value => { exercise.name = value; }, { maxlength: "160" }));
+      const visuals = el("div");
+      const showVisual = () => {
+        const visual = window.MileleWorkoutVisuals?.renderMovement({ name: exercise.name });
+        visuals.replaceChildren(...(visual ? [visual] : []));
+      };
+      showVisual();
+      card.append(el("h3", `Exercise ${index + 1}`), visuals, field("Exercise name", exercise.name, value => {
+        exercise.name = value;
+        showVisual();
+      }, { maxlength: "160" }));
       exercise.sets.forEach((set, setIndex) => {
         card.append(el("p", `Set ${setIndex + 1}`, { class: "set-label" }));
         const row = el("div", undefined, { class: "set-fields" });
@@ -232,6 +241,8 @@
   $("ai-confirm").addEventListener("change", () => { aiConfirmed = $("ai-confirm").checked; refreshControls(); });
   function renderAnalysis(root, analysis) {
     root.replaceChildren(); if (!analysis) return;
+    const anatomy = window.MileleWorkoutVisuals?.renderExposure(analysis.muscleExposure);
+    if (anatomy) root.append(anatomy);
     root.append(el("p", analysis.limitation));
     root.append(el("p", `${analysis.coverage.muscleMappedExercises} of ${analysis.coverage.totalExercises} exercise entries have recorded muscle-group metadata. ${analysis.coverage.unknownExercises.length} entries have no reviewed mapping.`));
     const patterns = el("ul"); analysis.movementPatterns.forEach(row => patterns.append(el("li", `${row.pattern.replaceAll("_", " ")}: ${row.sets} recorded sets`))); root.append(el("h3", "Movement patterns"), patterns);
