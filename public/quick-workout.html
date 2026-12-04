@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Get a workout | Milele Fit</title>
+  <link rel="stylesheet" href="/fitness-home.css?v=1">
+  <link rel="stylesheet" href="/quick-workout.css?v=1">
+  <script defer src="/runtime-config.js"></script>
+  <script defer src="/api-client.js"></script>
+  <script defer src="/auth-state-runtime.js"></script>
+  <script defer src="/quick-workout.js?v=1"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to workout</a>
+<header><a class="brand" href="/fitness.html">MILELE FIT</a><a href="/fitness.html">Back to My Fitness</a></header>
+<main id="main">
+  <section class="intro"><h1>Get a workout</h1><p>Build a session for the time, space, and equipment you have today.</p></section>
+  <p id="quick-status" role="status" aria-live="polite">Checking your sign-in…</p>
+  <a id="quick-access" class="button secondary" href="/login.html?returnTo=%2Fquick-workout.html" hidden>Sign in to continue</a>
+  <form id="quick-form" class="panel" hidden>
+    <fieldset class="quick-grid" id="quick-questions">
+      <legend>Today’s workout</legend>
+      <label for="quick-age">Age range
+        <select id="quick-age" name="ageBand" required>
+          <option value="">Select age range</option><option value="18_64">18–64</option><option value="65_plus">65+</option>
+        </select>
+      </label>
+      <label for="quick-time">Time available
+        <select id="quick-time" name="minutes" required>
+          <option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20" selected>20 minutes</option><option value="25">25 minutes</option><option value="30">30 minutes</option>
+        </select>
+      </label>
+      <label for="quick-focus">What do you want to work on?
+        <select id="quick-focus" name="focus" required>
+          <option value="">Select a focus</option><option value="legs_balance">Legs and balance</option><option value="full_body">Full body</option><option value="upper_body">Upper body</option><option value="cardio">Easy cardio</option>
+        </select>
+      </label>
+      <fieldset class="quick-wide">
+        <legend>Where are you training?</legend>
+        <label for="quick-location">Training location
+          <select id="quick-location" name="location" required>
+            <option value="">Select a location</option><option value="home">Home</option><option value="gym">Gym</option><option value="other">Somewhere else</option>
+          </select>
+        </label>
+        <details>
+          <summary>Equipment available today (optional)</summary>
+          <p>Leave these blank for a session without gym equipment. Some exercises use a wall or a fixed support.</p>
+          <label class="quick-check"><input name="equipment" type="checkbox" value="chair"> Stable chair</label>
+          <label class="quick-check"><input name="equipment" type="checkbox" value="dumbbells_and_bench"> Dumbbells and a fixed bench</label>
+          <label class="quick-check"><input name="equipment" type="checkbox" value="leg_press"> Leg press</label>
+          <label class="quick-check"><input name="equipment" type="checkbox" value="cable_row"> Low-pulley row</label>
+          <label class="quick-check"><input name="equipment" type="checkbox" value="stationary_bike"> Stationary bike</label>
+        </details>
+      </fieldset>
+      <fieldset class="quick-wide quick-grid">
+        <legend>How ready are you today?</legend>
+        <label for="quick-experience">Exercise experience
+          <select id="quick-experience" name="experience" required>
+            <option value="">Select experience</option><option value="starting">Starting or returning (including zero days a week)</option><option value="regular">I exercise regularly</option>
+          </select>
+        </label>
+        <label for="quick-readiness">Anything that affects today’s exercise?
+          <select id="quick-readiness" name="readiness" required>
+            <option value="">Select an answer</option><option value="ready">Nothing to flag today</option><option value="review">Pain, recent falls, or an exercise restriction</option><option value="unsure">I’m unsure whether to exercise today</option><option value="urgent">Chest pain or another emergency symptom now</option>
+          </select>
+        </label>
+        <p id="quick-urgent" class="quick-wide" role="alert" hidden>Stop exercising and contact local emergency services now.</p>
+      </fieldset>
+      <div class="actions quick-wide"><button type="submit">Build my workout</button><a href="/retention-journey-start.html?source=community-hub">Open full Journey Intake</a></div>
+    </fieldset>
+  </form>
+  <section id="quick-result" class="panel" aria-label="Workout result" tabindex="-1" hidden></section>
+</main>
+</body>
+</html>

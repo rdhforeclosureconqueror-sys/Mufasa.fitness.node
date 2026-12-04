@@ -1,0 +1,18 @@
+.quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+#quick-form fieldset { border: 1px solid var(--line); border-radius: .7rem; margin: 0; min-width: 0; padding: 1rem; }
+#quick-form legend { padding: 0 .35rem; }
+#quick-form details { margin-top: .8rem; }
+#quick-form summary { cursor: pointer; padding: .4rem 0; }
+.quick-wide { grid-column: 1 / -1; }
+#quick-form label, #quick-result label { display: block; }
+#quick-form .quick-check { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+#quick-form .quick-check input { width: 1.25rem; height: 1.25rem; min-height: 0; }
+#quick-form select, #quick-result input {
+  display: block; width: 100%; min-height: 44px; margin-top: .4rem; padding: .5rem;
+  border: 1px solid var(--line); border-radius: .45rem; background: var(--bg); color: var(--text); font: inherit;
+}
+#quick-result input { width: min(100%, 9rem); }
+.quick-exercises h3 { margin: .25rem 0; }
+.quick-exercises .actions { margin: .75rem 0; }
+#quick-result:focus { outline: 2px solid var(--gold); outline-offset: 4px; }
+@media (max-width: 590px) { .quick-grid { grid-template-columns: minmax(0, 1fr); } }
