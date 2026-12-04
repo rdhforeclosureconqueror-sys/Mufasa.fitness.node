@@ -247,6 +247,41 @@ Each table gives five jobs per phase. The order is a coaching starting point. Us
 | Defence | Complete the last-line tackle | Tracks, completes the finish and recovers as play continues. | [Tackle in space and reload][tackle_sequence] |
 | Defence | Rebalance coverage after the ball moves across | Moves on the team cue and restores connection between the backfield and edge. | [Defensive alignment and communication][defence_connection] |
 
+## Assessment inventory and capture audit
+
+All 13 mapped assessments have a guide and a framework candidate in the repo. They use the shared observation workflow once an admin registers a local procedure against that exact candidate. A candidate in **Relevant framework assessment** is the template. A registered item in **Test** is what the athlete record saves against. Git source can establish registration support. It cannot establish which procedures are registered in the live account's catalog.
+
+In **Assessments and combines**, select the athlete and relevant framework assessment. Check the count of registered local procedures. If the coach has defined the local method and no match exists, an admin can enter its name, conditions and review note and select **Register procedure for capture**. Select the registered procedure in **Test**, save a trial with **Save assessment and verify readback**, and check the saved results. The system saves the athlete, assessor, date, trial, procedure snapshot, development state, setup, role, conditions and separate notes for behavior, decision, execution and outcome. Contact candidates also capture supervision and prerequisites. The current capture uses one structured development state and descriptive fields. It does not calculate per-criterion scores or grant participation authorization.
+
+| Existing guide | Actual procedure and evidence to record |
+| --- | --- |
+| [Role-specific scrum competence][scrum_role] | Qualified coach observes the specific prop, hooker, lock or back-row assignment at the appropriate Scrum Ready stage. Record the exact stage, body and bind control, and whether the player maintained the assigned unit connection. Record own or opposition feed if relevant to the question. |
+| [Assigned lineout jump/lift role][lineout_role] | Use a called lineout rep and identify the player's assignment. Observe how the jumper responds and secures or delivers the ball, how the lifter coordinates support and return, or how the receiver handles delivery. Record role, call, timing, coordination and outcome separately, using the appropriate coached progression. |
+| [Hooker throwing accuracy][lineout_throw] | Set target windows and a throw count. Record accurate throws out of attempts by target and timing. Keep unopposed and pressured trials distinguishable. Counts are currently descriptive capture. |
+| [Number 8 base control][scrum_base_control] | Observe an assigned scrum-base situation, initially unopposed. Record ball control, coordination with 9 and the pick or pass decision. |
+| [Scrum-half service and tempo][scrum_half_service] | Pass from ground ball to fixed targets both ways. Record accuracy, footwork, communication, and delivery time where supported. Add decision cues after the baseline. |
+| [Role-specific kicking][kick_role] | Use the assigned kick type, target and pressure. Record whether the decision fit the picture and what happened to the kick, with foot and conditions. |
+| [Attack and support decisions][attack_decision] | Use a 2v1 or 3v2 with documented defender responses. Observe scan, depth, timing, support line, choice and result. Verify the selected scenario actually presents the job being reviewed. |
+| [Carry and ball continuity][carry_continuity] | Use a defined starting picture and controlled pressure. Observe footwork, carry or pass decision, ball protection, and whether a usable ball or offload followed. |
+| [Ruck arrival and decision][breakdown_decision] | Begin with a walkthrough of the defined breakdown picture. Observe approach, body control, entry and the choice to support, contest or reload. Document permitted contact. |
+| [Defensive alignment and communication][defence_connection] | Start from the team's defensive picture. Watch spacing, communication, choice to press, drift or hold, and the reset after the phase changes. |
+| [Attacker-led tracking/evasion][reactive_tracking] | Start without contact in a marked lane with unpredictable left and right cues. Record first movement, choice, false steps and whether the player tracks the assigned runner or closes the lane. |
+| [Tackle in space and reload][tackle_sequence] | Observe tracking, preparation, connection, acceleration, finish and reload separately through the existing supervised progression. Record which stages were observed and in what conditions. |
+| [Aerial skill and backfield decisions][aerial_backfield] | Define kick type, space and pressure, beginning uncontested. Observe who covers the ball, communication, arrival, control, landing and next action. |
+
+## Proposed procedures for the uncovered jobs
+
+The eight uncovered position-job entries represent four jobs. These proposed procedures answer those jobs through three shared assessment setups. Review them against existing local registrations and the team's calls before defining a new candidate or a local variant.
+
+| Uncovered job | Proposed setup | What to capture |
+| --- | --- | --- |
+| **Maul support after the catch, attack (4 and 5)** | Maul role walkthrough from a called lineout delivery. Assign each lock a specific job and have the coach define the expected unit outcome. Use qualified supervision and the applicable team progression for contact. | Whether the player recognises the call, joins in the assigned role, stays connected, and contributes to keeping the ball available. Capture the individual action and unit outcome separately. |
+| **Response to an opposition maul, defence (4 and 5)** | Use the same maul assessment family with a distinct defending procedure and a coach-defined opposition picture. | Whether the player sees the maul develop, takes the assigned legal role, stays connected, and follows the team cue. Record the unit result separately. Review against [World Rugby maul guidance](https://passport.world.rugby/injury-prevention-and-risk-management/rugby-ready/the-maul/) and applicable rules. |
+| **Own-kick chase (11 and 14)** | A shared non-contact chase scenario with defined starting spacing, kick type, support lanes and a controlled receiver response. Use the wing's assigned side and the team cue. | First movement on the cue, assigned lane, connection with the chase line, and which receiver option they covered. Record time only if consistently measured. Kicking accuracy belongs to the kicker record. |
+| **Opposition kick or behind-line cover (9 and 10)** | Extend the backfield observation setup only after checking local coverage. Start the halfback in their assigned sweep or cover position. Present a kick and a continuation cue so the role involves a real choice. | Whether they recognise the kick, communicate the coverage handoff, get to the right space, and perform the next assigned action. Record the starting responsibility and whether possession was secured if it was their ball. |
+
+These designs can use the existing record model after the relevant candidate or local procedure is available. Maul and own-kick chase need a confirmed equivalent candidate or a new candidate definition. The halfback cover proposal should first test an aerial/backfield variant and review its position-menu eligibility. Keeping each trial's observations in descriptive fields fits current capture. Separate structured marks, counts or summaries would require a product change. An initial software check should register a procedure, save an observation, reload it for the same athlete and verify it is absent from another athlete's records.
+
 ## Guide and capture sequence
 
 1. Review the job lists against the team’s attack and defence system. Use the current [position guides](../../public/rugby-learning.html) as the entry point for a later screen update.
