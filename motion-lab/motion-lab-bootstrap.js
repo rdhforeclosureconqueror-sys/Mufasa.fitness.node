@@ -68,6 +68,7 @@
       await loadDependency("thriller_motion_catalog","/dev/motion-lab-assets/thriller-motion-catalog.js");
       await loadDependency("push_up_fixture","/dev/motion-lab-assets/avaturn-push-up-fixture.js");
       await loadDependency("push_up_motion_spec","/dev/motion-lab-assets/push-up-motion-spec.js");
+      await loadDependency("supported_mini_squat","/dev/motion-lab-assets/supported-mini-squat-clip.js");
       await loadDependency("squat_motion_spec","/dev/motion-lab-assets/squat-motion-spec.js");
       await loadDependency("lunge_motion_spec","/dev/motion-lab-assets/lunge-motion-spec.js");
       await loadDependency("avatar_motion_intelligence_core","/dev/motion-lab-assets/avatar-motion-intelligence-core.js");

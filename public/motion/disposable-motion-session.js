@@ -232,19 +232,44 @@
       this.thrillerDiagnostics = { ...base, ...inventory, boundaries: Object.freeze(boundaries), playbackState: "ready", firstFailingBoundary: "THRILLER_VISIBLE_PLAYBACK_NOT_CONFIRMED" };
       return Object.freeze({ status: "ready", diagnostics: Object.freeze({ ...this.thrillerDiagnostics }) });
     }
-    loadEmbeddedReviewClip(profileId, clipName) {
-      if (!this.avatar || !this.mixer || !this.avatarAsset) return this.failure("avatar_required");
-      if (this.avatarProfile?.avatarId !== profileId || !this.avatarProfile.developmentOnly) return this.failure("review_clip_incompatible_profile");
-      const clip = this.avatarAsset.animations?.find(candidate => candidate.name === clipName);
-      if (!clip || !clip.tracks.length || !(clip.duration > 0)) return this.failure("animation_missing");
-      this.unloadMotion();
-      const binding = this.inspectClipBindings(clip);
-      if (binding.unboundTrackCount) return this.failure("review_clip_unbound");
-      this.sessionClip = clip;
-      this.action = this.mixer.clipAction(clip, this.avatar);
-      this.setLoop(this.loop);
-      return Object.freeze({ status:"ready", diagnostics:Object.freeze({
-        clipName:clip.name, duration:clip.duration, trackCount:clip.tracks.length, ...binding
+    loadSupportedMiniSquat(compiler) {
+      if (this.avatarProfile?.avatarId !== "avaturn-personalized-candidate" || this.avatarProfile?.skeletonProfile !== "avaturn-native-v1") {
+        return this.failure("coach_avatar_required");
+      }
+      const out = this.loadMotionSpec(compiler?.spec, compiler);
+      if (out.status !== "ready") return out;
+      const binding = this.inspectClipBindings(this.sessionClip);
+      if (binding.unboundTrackCount) {
+        this.unloadMotion();
+        return this.failure("coach_squat_binding_failed");
+      }
+
+      const { halfWidth, y, z, floor } = out.diagnostics.rail;
+      const { Group, Mesh, BoxGeometry, MeshStandardMaterial, Vector3 } = this.THREE;
+      const support = new Group();
+      support.name = "Supported mini squat rail";
+      const material = new MeshStandardMaterial({ color: 0x889c96, roughness: .56 });
+      const bar = new Mesh(new BoxGeometry(2 * halfWidth, .04, .044), material);
+      bar.position.set(0, y, z);
+      support.add(bar);
+      const postGeometry = new BoxGeometry(.045, y - floor, .045);
+      for (const x of [-halfWidth + .04, halfWidth - .04]) {
+        const post = new Mesh(postGeometry, material);
+        post.position.set(x, (y + floor) / 2, z);
+        support.add(post);
+      }
+      this.motionSupport = support;
+      this.scene.add(support);
+
+      if (this.camera) {
+        this.motionCamera = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone() };
+        const focus = new Vector3(0, (y + floor) * .74, z * .25);
+        const distance = this.camera.position.distanceTo(focus);
+        this.camera.position.copy(focus).addScaledVector(new Vector3(.77, .08, .64).normalize(), distance);
+        this.camera.lookAt(focus);
+      }
+      return Object.freeze({ status: "ready", diagnostics: Object.freeze({
+        ...out.diagnostics, ...binding, avatarProfileId: this.avatarProfile.avatarId, bindingMode: "COACH AVATURN NATIVE"
       }) });
     }
     loadNativeAnimation(mode = "full") {
@@ -280,7 +305,18 @@
       this.motionSpec = spec; this.motionDiagnostics = built.diagnostics; this.sessionClip = built.clip; this.action = this.mixer.clipAction(built.clip, this.avatar); this.setLoop(this.loop);
       return Object.freeze({ status: "ready", diagnostics: Object.freeze({ ...built.diagnostics, clipName: built.clip.name, clipDuration: built.clip.duration }) });
     }
-    unloadMotion() { this.stop(); if (this.action && this.mixer && this.sessionClip) this.mixer.uncacheAction?.(this.sessionClip, this.avatar); this.action = null; this.animationFixture = null; this.nativeSourceClip = null; this.sessionClip = null; this.motionSpec = null; this.motionDiagnostics = null; this.thrillerDiagnostics = null; this.thrillerBoneSnapshot = null; return { status: "ready" }; }
+    unloadMotion() {
+      if (this.motionSupport) {
+        this.scene?.remove(this.motionSupport);
+        this.disposeObjectResources(this.motionSupport);
+        this.motionSupport = null;
+      }
+      if (this.motionCamera && this.camera) {
+        this.camera.position.copy(this.motionCamera.position);
+        this.camera.quaternion.copy(this.motionCamera.quaternion);
+      }
+      this.motionCamera = null;
+      this.stop(); if (this.action && this.mixer && this.sessionClip) this.mixer.uncacheAction?.(this.sessionClip, this.avatar); this.action = null; this.animationFixture = null; this.nativeSourceClip = null; this.sessionClip = null; this.motionSpec = null; this.motionDiagnostics = null; this.thrillerDiagnostics = null; this.thrillerBoneSnapshot = null; return { status: "ready" }; }
     currentMotionPhase() { if (!this.motionSpec || !this.action) return null; const duration = this.motionSpec.durationSeconds, normalized = duration > 0 ? Math.max(0, Math.min(1, Number(this.action.time || 0) / duration)) : 0; return this.motionSpec.phases.slice().reverse().find(phase => normalized >= phase.normalizedTime)?.id || this.motionSpec.phases[0]?.id || null; }
     unloadAvatar() { this.avatarLoadVersion++; this.unloadMotion(); if (this.avatar) { this.scene?.remove?.(this.avatar); this.disposeObjectResources(this.avatar); } this.avatar = this.avatarAsset = this.avatarProfile = this.mixer = this.clock = null; if (this.mesh) this.mesh.visible = true; return { status: "ready" }; }
     play() {
