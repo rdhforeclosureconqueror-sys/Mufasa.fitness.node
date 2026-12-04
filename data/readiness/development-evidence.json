@@ -10321,6 +10321,81 @@
       "prNumber": 1545,
       "commitSha": "0cf8fbab1decea6afab0002d0b63d848c51f664e",
       "timestamp": "2026-12-03T23:52:50.701Z"
+    },
+    {
+      "operationId": "9b203f39-ae93-4854-a87f-6bcb6f110614",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-feedback",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Share a verified coach follow-up for the exact saved basic check-in",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T00:44:14.475Z"
+    },
+    {
+      "operationId": "be627549-981c-40a2-ba44-59dad8be1b2d",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-date",
+      "sourceType": "owner_report",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_R2_COACH_CHECKIN_DATE.md",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": null,
+      "evidence": "Rashad clarified owner phone PASS: the correct athlete’s check-in was visible and a different athlete’s profile did not show it.",
+      "prNumber": 1545,
+      "commitSha": "0cf8fbab1decea6afab0002d0b63d848c51f664e",
+      "timestamp": "2026-12-04T00:46:37.121Z"
+    },
+    {
+      "operationId": "78366b9c-e965-4990-91eb-3ee9e884e7f6",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-feedback",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_R2_CHECKIN_FEEDBACK.md",
+        "src/rugby/checkinFeedback.js",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/rugby/RUGBY_R2_COACH_CHECKIN_DATE.md",
+        "public/rugby-athlete-review.html",
+        "public/rugby-athlete-review.js",
+        "public/rugby-checkin.js",
+        "public/rugby-player.html",
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        "src/routes/rugbyAthleteReviewRoutes.js",
+        "src/routes/rugbyProfileRoutes.js",
+        "src/rugby/athleteReviewService.js",
+        "test/rugby-athlete-review.test.js",
+        "test/rugby-review-journal-http.test.js",
+        "world-bridge-server.js"
+      ],
+      "automated": "PASS",
+      "evidence": "39 local authenticated HTTP, UI, and readiness checks passed. Browser CI and new phone acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T00:46:37.434Z"
+    },
+    {
+      "operationId": "9d5d2a40-7a5a-4944-b2c1-4235646ddd66",
+      "board": "launch",
+      "cardId": "launch-development-rugby-r2-coach-checkin-feedback",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/acceptance-browser-rugby-same-athlete.js",
+        "public/rugby-athlete-review.js",
+        "public/rugby-checkin.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Both local Chromium acceptance scripts passed. The expanded scenario checked the coach save/reload and verified the saved feedback appears on the intended player’s My Rugby HQ page and is absent for a second signed-in player. New owner phone acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-04T00:50:06.417Z"
     }
   ]
 }

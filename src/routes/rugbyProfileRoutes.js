@@ -6,12 +6,15 @@ const {randomUUID}=require('node:crypto');
 const {validateCheckin}=require('../rugby/checkinValidation');
 const {makePlan}=require('../rugby/inSeasonPlan');
 const {evaluateStoredReadiness}=require('../rugby/storedReadiness');
+const {feedbackForCheckin}=require('../rugby/checkinFeedback');
 function installRugbyProfileRoutes({app,requireAuth,userStore,now=()=>new Date().toISOString()}) {
  app.get('/api/me/rugby/profile-readiness',requireAuth,(req,res)=>{
   res.set('Cache-Control','private, no-store');
   const athleteId=req.auth.userId;
-  const readiness=evaluateStoredReadiness(userStore.loadUser(athleteId),athleteId,now().slice(0,10));
-  return res.json({ok:true,data:{status:readiness.status,reason:readiness.reason,date:readiness.date||null}});
+  const user=userStore.loadUser(athleteId);
+  const readiness=evaluateStoredReadiness(user,athleteId,now().slice(0,10));
+  const {notes}=feedbackForCheckin(user,athleteId,readiness);
+  return res.json({ok:true,data:{status:readiness.status,reason:readiness.reason,date:readiness.date||null,...(notes.length?{feedback:notes}:{})}});
  });
  app.get('/api/me/rugby/checkins',requireAuth,(req,res)=>{
   res.set('Cache-Control','private, no-store');

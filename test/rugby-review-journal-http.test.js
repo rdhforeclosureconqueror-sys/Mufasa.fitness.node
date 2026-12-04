@@ -104,12 +104,32 @@ test('baseline, authorized review and priority survive workout logging, correcti
  assert.deepEqual(data(await request(playerReadiness+'?athleteId='+athlete.user.id,other.token)),{status:'HOLD',reason:'missing_history',date:null});
  assert.equal((await request(reviewPath,other.token)).status,403);
 
+ const feedbackPath=reviewPath.split('?')[0]+'/checkin-feedback';
+ const reviewWithCheckin=data(await request(reviewPath,admin));
+ const feedbackInput={checkinKey:reviewWithCheckin.checkinFeedback.checkinKey,requestId:crypto.randomUUID(),note:'Please follow up with your coach about this check-in.'};
+ assert.equal((await request(feedbackPath,athlete.token,feedbackInput)).status,403);
+ assert.equal((await request(feedbackPath,null,feedbackInput)).status,401);
+ assert.equal((await request(feedbackPath,admin,{...feedbackInput,approved:true})).status,400);
+ const note=data(await request(feedbackPath,admin,feedbackInput));
+ assert.equal(data(await request(feedbackPath,admin,feedbackInput)).id,note.id);
+ assert.equal((await request(feedbackPath,admin,{...feedbackInput,note:'Different feedback from the original submission.'})).status,409);
+ assert.deepEqual(data(await request(reviewPath,admin)).checkinFeedback.notes,[note]);
+ assert.deepEqual(data(await request(playerReadiness,athlete.token)).feedback,[note]);
+ assert.equal(data(await request(playerReadiness,other.token)).feedback,undefined);
+ data(await request('/api/me/rugby/checkins',other.token,{date:checkinDate,readiness:'normal',week:1}),201);
+ const otherPath='/api/admin/rugby/athlete-reviews/'+other.user.id+'/checkin-feedback';
+ assert.equal((await request(otherPath,admin,feedbackInput)).status,409);
+
  await new Promise(resolve=>server.close(resolve));await start();
  const after=data(await request(priorityPath,admin));
  assert.equal(after.evidence[0].id,correction.id);assert.equal(after.priorities[0].id,saved.id);
  assert.equal(after.priorities[0].currentReviewState,'needs_re_review');assert.equal(after.trainingAuthorized,false);
  assert.equal(data(await request(journal,athlete.token)).items[0].workoutId,workoutId);
  assert.equal(data(await request(reviewPath,admin)).assignedStage,null);
- assert.deepEqual(data(await request(playerReadiness,athlete.token)),playerCheckin);
+ assert.deepEqual(data(await request(playerReadiness,athlete.token)),{...playerCheckin,feedback:[note]});
+ data(await request('/api/me/rugby/checkins',athlete.token,{date:checkinDate,readiness:'fatigued',week:1}),201);
+ assert.equal((await request(feedbackPath,admin,feedbackInput)).status,409);
+ assert.equal(data(await request(playerReadiness,athlete.token)).feedback,undefined);
+ assert.deepEqual(data(await request(reviewPath,admin)).checkinFeedback.notes,[]);
  assert.equal(data(await request(reviewPath,admin)).readiness.date,checkinDate);
 });

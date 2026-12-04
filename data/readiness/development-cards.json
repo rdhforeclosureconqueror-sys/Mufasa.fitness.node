@@ -1580,6 +1580,20 @@
       "createdAt": "2026-12-03T23:27:44.416Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-r2-coach-checkin-feedback",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby R2 coach check-in feedback",
+      "category": "DEVELOPMENT",
+      "description": "Share a verified coach follow-up for the exact saved basic check-in",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-04T00:44:14.475Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

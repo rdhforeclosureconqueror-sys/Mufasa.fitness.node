@@ -4,6 +4,17 @@ function init(){
  const form=document.getElementById('rugby-checkin'),status=document.getElementById('checkin-status'),guidance=document.getElementById('checkin-guidance');
  if(!form||!global.MaatApiClient?.request)return;
  const summary=document.getElementById('profile-readiness');
+ const feedbackPanel=document.getElementById('profile-checkin-feedback');
+ const feedbackList=document.getElementById('profile-checkin-feedback-items');
+ function showFeedback(notes){
+  if(!feedbackPanel||!feedbackList)return;
+  feedbackList.replaceChildren(...notes.map(entry=>{
+   const item=document.createElement('li');
+   item.textContent=entry.note;
+   return item;
+  }));
+  feedbackPanel.hidden=!notes.length;
+ }
  const labels={HOLD:'Hold',REFER:'Review needed for reported pain or injury',REVIEW_REQUIRED:'Coach review needed'};
  const details={
   missing_history:'There is no saved check-in.',
@@ -18,6 +29,7 @@ function init(){
  global.addEventListener('auth:changed',()=>{
   accountChanged=true;
   version++;
+  showFeedback([]);
   if(summary)summary.textContent='Reload to see the check-in status for your account.';
  });
  async function refreshSummary(){
@@ -29,8 +41,9 @@ function init(){
    if(requestVersion!==version)return;
    const review=result.payload?.data;
    if(!result.ok||!Object.hasOwn(labels,review?.status))throw Error('Status unavailable');
+   showFeedback(review.feedback||[]);
    summary.textContent=[labels[review.status],Object.hasOwn(details,review.reason)?details[review.reason]:'',review.date?'Check-in date: '+review.date:''].filter(Boolean).join(' · ');
-  }catch{if(requestVersion===version)summary.textContent=unavailable;}
+  }catch{if(requestVersion===version){showFeedback([]);summary.textContent=unavailable;}}
  }
  refreshSummary();
  form.addEventListener('submit',async event=>{

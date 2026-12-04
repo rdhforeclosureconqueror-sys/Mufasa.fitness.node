@@ -1,16 +1,19 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);let revision=0,identityRevision=0,spoken='';
- let athletes=[];
+ let athletes=[],activeFeedback,pendingFeedback;
  function rememberAthlete(){const url=new URL(location.href);if($('athlete').value)url.searchParams.set('athleteId',$('athlete').value);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);}
  const nav=document.createElement('p'),priorityLink=document.createElement('a'),checklistLink=document.createElement('a');
  priorityLink.href='/rugby-development-review.html';priorityLink.textContent='Review development priorities';checklistLink.href='/rugby-acceptance-checklist.html';checklistLink.textContent='Your testing checklist';nav.append(priorityLink,document.createTextNode(' · '),checklistLink);document.querySelector('main').prepend(nav);
- async function request(path){
+ async function request(path,options){
+  const startingIdentity=identityRevision;
   await window.RugbyWorkspaceSession.require();
+  if(options&&startingIdentity!==identityRevision)throw Error('Account changed. Reload to verify this review.');
   const token=window.AuthStateRuntime?.getAuthToken?.(),identity=identityRevision;
-  const response=await window.MaatApiClient.request(path);
+  const response=await window.MaatApiClient.request(path,options);
   if(identity!==identityRevision||token!==window.AuthStateRuntime?.getAuthToken?.())throw Error('Account changed. Reload to verify this review.');
   const status=response.response?.status??response.status;
+  if(!response.ok&&[400,409].includes(status))throw Error(response.payload?.error?.message||'Could not save feedback.');
   if(!response.ok||response.payload?.ok!==true)throw Error(status===403?'Verified admin access is required.':status===401?'Please sign in to review athletes.':'Could not load saved athlete records. Please retry.');
   return response.payload.data;
  }
@@ -53,16 +56,59 @@
   }
   $('source-trace-section').hidden=!target.children.length;return spoken;
  }
- function clear(){revision++;$('result').hidden=true;$('readiness').textContent='';$('assessment-source-traces').replaceChildren();$('source-trace-section').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
+ function renderFeedback(notes){
+  list('checkin-feedback-items',notes.map(entry=>entry.note));
+ }
+ function clearFeedback(){
+  activeFeedback=undefined;pendingFeedback=undefined;
+  $('checkin-feedback').hidden=true;
+  $('checkin-feedback-note').value='';
+  $('checkin-feedback-save').disabled=false;
+  $('checkin-feedback-status').textContent='';
+  renderFeedback([]);
+ }
+ $('checkin-feedback-form').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const selected=activeFeedback,button=$('checkin-feedback-save');
+  if(!selected||button.disabled)return;
+  const note=$('checkin-feedback-note').value.trim();
+  if(note.length<5){$('checkin-feedback-status').textContent='Enter at least five characters.';return;}
+  if(pendingFeedback?.note!==note)pendingFeedback={note,requestId:crypto.randomUUID()};
+  button.disabled=true;
+  $('checkin-feedback-status').textContent='Saving feedback…';
+  try{
+   const saved=await request(selected.path+'/checkin-feedback',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({...pendingFeedback,checkinKey:selected.checkinKey})
+   });
+   if(activeFeedback!==selected)return;
+   const current=await request(selected.path+selected.query);
+   if(activeFeedback!==selected)return;
+   if(!current.checkinFeedback?.notes.some(entry=>entry.id===saved.id))throw Error('Feedback could not be read back. Reload the review before retrying.');
+   renderFeedback(current.checkinFeedback.notes);
+   pendingFeedback=undefined;
+   $('checkin-feedback-note').value='';
+   $('checkin-feedback-status').textContent='Feedback saved for the athlete.';
+  }catch(error){if(activeFeedback===selected)$('checkin-feedback-status').textContent=error.message;}
+  finally{if(activeFeedback===selected)button.disabled=false;}
+ });
+ function clear(){revision++;clearFeedback();$('result').hidden=true;$('readiness').textContent='';$('assessment-source-traces').replaceChildren();$('source-trace-section').hidden=true;spoken='';priorityLink.href='/rugby-development-review.html'+($('athlete').value?'?athleteId='+encodeURIComponent($('athlete').value):'');window.speechSynthesis?.cancel();}
  $('selection').addEventListener('change',()=>{clear();rememberAthlete();});
  $('selection').addEventListener('submit',async event=>{
   event.preventDefault();clear();if(!athletes.some(a=>a.athleteId===$('athlete').value)){$('status').textContent='Choose an available athlete to review. No other account was selected.';return;}rememberAthlete();const selected=revision;$('review').disabled=true;$('status').textContent='Loading saved evidence…';
   try{
-   const data=await request('/api/admin/rugby/athlete-reviews/'+encodeURIComponent($('athlete').value)+'?stageId='+encodeURIComponent($('stage').value));
+   const path='/api/admin/rugby/athlete-reviews/'+encodeURIComponent($('athlete').value);
+   const query='?stageId='+encodeURIComponent($('stage').value);
+   const data=await request(path+query);
    if(selected!==revision)return;
    const positionLine=data.positions?.primary?'Assessment menu positions: primary '+data.positions.primary+(data.positions.secondary?', secondary '+data.positions.secondary:'')+'.':'';
    $('athlete-name').textContent=data.athlete.name;$('summary').textContent=data.summary+(positionLine?' '+positionLine:'');
    const readiness=readinessSummary(data.readiness);$('readiness').textContent=readiness;
+   if(data.checkinFeedback?.checkinKey){
+    activeFeedback={path,query,checkinKey:data.checkinFeedback.checkinKey};
+    renderFeedback(data.checkinFeedback.notes);
+    $('checkin-feedback').hidden=false;
+   }
    const assessments=data.assessments.map(item=>item.measurement?words(item.measurement.type)+': '+item.measurement.value+' '+item.measurement.unit+', '+item.measurement.date+'. Coach review: '+words(item.review)+'.':'A linked measurement is unavailable and cannot be used.');
    for(const item of data.developmentAssessments||[]){
     const result=item.protocol.category==='physical'?item.value+' '+item.unit:Object.entries(item.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
