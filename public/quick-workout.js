@@ -74,6 +74,10 @@
       element("p", setting + ". " + plan.guidance),
       element("p", "Warm-up · " + time(plan.warmup.durationSeconds) + ". " + plan.warmup.cue)
     );
+    if (!started) {
+      const map = window.MileleWorkoutVisuals?.renderPlan(plan.exercises);
+      if (map) result.append(map);
+    }
     const list = element("ol", null, { class: "quick-exercises" });
     const actual = [];
     plan.exercises.forEach((move, index) => {
