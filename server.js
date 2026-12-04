@@ -1477,6 +1477,10 @@ function createApp(options = {}) {
   });
 
   app.get("/dev/motion-lab-avatar-assets/:filename", motionLabGate, (req, res, next) => {
+    if (req.params.filename === "supported-mini-squat-v1.glb") {
+      res.set(SHELL_NO_STORE_HEADERS);
+      return res.sendFile(path.join(rootDir, "motion-lab", "assets", req.params.filename));
+    }
     if (!new Set(["avaturn-push-up-source.glb", "avaturn-push-up-animation.glb"]).has(req.params.filename)) return next();
     res.set(SHELL_NO_STORE_HEADERS);
     const file = req.params.filename === "avaturn-push-up-source.glb"

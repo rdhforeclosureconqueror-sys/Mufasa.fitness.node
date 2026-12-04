@@ -1636,6 +1636,34 @@
       "createdAt": "2026-12-04T19:44:42.312Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-motion-mini-squat-anatomy",
+      "board": "launch",
+      "canonical": false,
+      "title": "Motion Lab supported mini squat candidate",
+      "category": "FITNESS DELIVERY",
+      "description": "Original neutral rig and supported exercise clip for gated Motion Lab review. Validate contacts, clip binding, technical and human review before any member demo release.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-04T23:23:46.077Z",
+      "source": "readiness:update",
+      "taskId": null
+    },
+    {
+      "id": "avatar-development-supported-mini-squat-rig",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Supported mini squat anatomy rig",
+      "category": "Motion Lab",
+      "description": "Original neutral, branded skinned review rig with attachment and playback checks for the supported mini squat.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-04T23:29:13.299Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

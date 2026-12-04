@@ -232,6 +232,21 @@
       this.thrillerDiagnostics = { ...base, ...inventory, boundaries: Object.freeze(boundaries), playbackState: "ready", firstFailingBoundary: "THRILLER_VISIBLE_PLAYBACK_NOT_CONFIRMED" };
       return Object.freeze({ status: "ready", diagnostics: Object.freeze({ ...this.thrillerDiagnostics }) });
     }
+    loadEmbeddedReviewClip(profileId, clipName) {
+      if (!this.avatar || !this.mixer || !this.avatarAsset) return this.failure("avatar_required");
+      if (this.avatarProfile?.avatarId !== profileId || !this.avatarProfile.developmentOnly) return this.failure("review_clip_incompatible_profile");
+      const clip = this.avatarAsset.animations?.find(candidate => candidate.name === clipName);
+      if (!clip || !clip.tracks.length || !(clip.duration > 0)) return this.failure("animation_missing");
+      this.unloadMotion();
+      const binding = this.inspectClipBindings(clip);
+      if (binding.unboundTrackCount) return this.failure("review_clip_unbound");
+      this.sessionClip = clip;
+      this.action = this.mixer.clipAction(clip, this.avatar);
+      this.setLoop(this.loop);
+      return Object.freeze({ status:"ready", diagnostics:Object.freeze({
+        clipName:clip.name, duration:clip.duration, trackCount:clip.tracks.length, ...binding
+      }) });
+    }
     loadNativeAnimation(mode = "full") {
       if (!this.avatar || !this.mixer || !this.avatarAsset) return this.failure("avatar_required");
       if (this.avatarProfile?.avatarId !== "avaturn-personalized-candidate") return this.failure("native_animation_incompatible_profile");
