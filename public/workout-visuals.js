@@ -23,33 +23,55 @@
     stationary_bike: ["Bicycling, Stationary", "stationary-bike", ["quadriceps"], ["calves", "glutes", "hamstrings"]]
   };
 
-  function anatomy(primary, secondary, title) {
+  function anatomy(primary, secondary, title, overview = false) {
     if (!primary.length && !secondary.length) return null;
     const details = document.createElement("details");
     details.className = "workout-anatomy-panel";
     const summary = document.createElement("summary");
-    summary.textContent = "View muscles · male or female";
+    summary.textContent = overview ? "Muscles in this workout" : "View muscles · male or female";
     details.append(summary);
-    details.addEventListener("toggle", () => {
+    function loadViewer() {
       if (!details.open || details.querySelector("iframe")) return;
       const frame = document.createElement("iframe");
       frame.title = title;
       frame.addEventListener("load", () => {
         frame.contentWindow.postMessage({ type: "milele-workout-muscle-groups", primary, secondary }, location.origin);
       });
-      frame.src = "/anatomy-engine/premium-preview.html?mode=exercise&embed=workout";
+      const view = overview ? "&model=neutral-male&view=anterior" : "";
+      frame.src = "/anatomy-engine/premium-preview.html?mode=exercise&embed=workout" + view;
       details.append(frame);
-    });
+    }
+    details.open = overview;
+    if (overview) loadViewer();
+    details.addEventListener("toggle", loadViewer);
     return details;
   }
 
-  function renderMovement({ id, name }) {
+  function movementReference({ id, name }) {
     const key = Object.hasOwn(supported, id) || Object.hasOwn(catalog, id)
       ? id
       : [...Object.entries(supported), ...Object.entries(catalog)].find(([, row]) => row[0].toLowerCase() === name?.trim().toLowerCase())?.[0];
-    if (!key) return null;
-    const illustration = supported[key];
-    const [label, path, primary, secondary = [], note] = illustration || catalog[key];
+    return key ? supported[key] || catalog[key] : null;
+  }
+
+  const groupLabel = group => group.replaceAll("_", " ");
+
+  function renderPlan(exercises) {
+    const groups = exercises.map(movementReference).filter(Boolean);
+    const primary = [...new Set(groups.flatMap(row => row[2]))];
+    const secondary = [...new Set(groups.flatMap(row => row[3] || []))].filter(group => !primary.includes(group));
+    const panel = anatomy(primary, secondary, "Planned workout muscle groups", true);
+    if (!panel) return null;
+    const labels = document.createElement("p");
+    labels.textContent = "Main groups · " + primary.map(groupLabel).join(", ");
+    panel.children[0].after(labels);
+    return panel;
+  }
+
+  function renderMovement(movement) {
+    const reference = movementReference(movement);
+    if (!reference) return null;
+    const [label, path, primary, secondary = [], note] = reference;
     const block = document.createElement("div");
     block.className = "workout-visual";
     const image = document.createElement("img");
@@ -64,6 +86,11 @@
       caption.textContent = note;
       block.append(caption);
     }
+    if (primary.length) {
+      const targeted = document.createElement("p");
+      targeted.textContent = "Main muscles · " + primary.map(groupLabel).join(", ");
+      block.append(targeted);
+    }
     const map = anatomy(primary, secondary, label + " muscle reference");
     if (map) block.append(map);
     return block;
@@ -77,5 +104,5 @@
     );
   }
 
-  window.MileleWorkoutVisuals = { renderMovement, renderExposure };
+  window.MileleWorkoutVisuals = { renderMovement, renderExposure, renderPlan };
 })();

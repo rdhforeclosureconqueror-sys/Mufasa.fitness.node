@@ -85,6 +85,12 @@ async function main() {
     await area.getByRole("heading", { name: "Legs and balance quick workout" }).waitFor();
     assert.match(await area.innerText(), /Chair sit-to-stand/);
     assert.match(await area.innerText(), /Supported side-to-side weight shift/);
+    const overview = area.locator(":scope > .workout-anatomy-panel");
+    assert.equal(await overview.getAttribute("open"), "");
+    const overviewMap = overview.frameLocator("iframe");
+    await overviewMap.locator("#models figure[data-model=neutral-male][data-view=anterior] [data-region-id][aria-label*='primary']").first().waitFor({state:"attached"});
+    assert.equal(await overviewMap.locator("#model").inputValue(), "neutral-male");
+    assert.match(await overview.innerText(), /quadriceps/);
     const firstCard = area.locator("li").first();
     const photo = firstCard.locator(".workout-visual img");
     await photo.waitFor();

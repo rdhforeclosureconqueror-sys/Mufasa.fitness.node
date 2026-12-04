@@ -36,7 +36,7 @@ if (embeddedWorkout) {
   if (!option.value.startsWith("neutral-")) option.remove();
   else option.textContent = option.value === "neutral-female" ? "Female" : "Male";
  }
- model.value = "neutral-female";
+ model.value = params.get("model") === "neutral-male" ? "neutral-male" : "neutral-female";
  const key = document.createElement("p");
  key.id = "workout-anatomy-key";
  key.textContent = "Muscle-group reference · Gold: primary · Emerald: secondary";

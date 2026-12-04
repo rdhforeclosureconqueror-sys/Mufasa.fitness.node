@@ -39,3 +39,9 @@ Phase 1 phone evidence shows the workout opened, started and carried performed q
 This follow-up adds age- and race-neutral exercise illustrations and the existing neutral male and female front/back anatomy models within the workout and Journal. The Journal summary shows muscle-group exposure derived from recorded sets. Highlighted exercise groups are approximate references. The pictures show positions alongside the original written cues.
 
 On iPhone, build a legs-and-balance session, check all three pictures, open View muscles, switch model and view, then swap one exercise and check its picture changes. Start and review the actual sets in the Journal. Open the muscle groups section for saved training and verify its model uses the recorded groups. Review all illustrated positions before recording phone acceptance. The visual change has no storage migration. Revert the visual follow-up to roll back.
+
+### Workout muscle overview and Motion Lab demo
+
+Owner phone evidence confirms the December 4 workout saved and matched in Journal and My Fitness (one workout, three sets, 12 reps, six seconds). The muscle overview now opens with the workout preview. It uses the existing neutral anatomy models and recomputes the reference groups from the planned exercises after a swap.
+
+The animated demonstration pilot is Supported mini squat. Use the neutral muscle-model appearance and a modest graphite/emerald Milele Fit kit, with a visible fixed support. Keep selected muscle highlights attached to anatomical regions through each phase and label them as target groups. The shipped 2D anatomy views and the legacy full-body muscle GLB do not supply a skinned animation rig. The Motion Lab preview, safe movement/rig review and exact-ID clip publishing must pass before any demonstration replaces member-facing images. A separately rendered storyboard is illustrative draft evidence only.
