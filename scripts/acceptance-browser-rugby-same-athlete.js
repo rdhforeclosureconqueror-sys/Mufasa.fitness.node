@@ -14,7 +14,7 @@ async function login(page,email,password,destination){activePage=page;await page
  server=createWorldBridgeApp({dataDir:dir}).listen(0,'127.0.0.1');await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject);});base='http://127.0.0.1:'+server.address().port;
  global.fetch=(url,options)=>{if(new URL(String(url)).origin!==base)throw Error('External requests disabled in isolated acceptance');return originalFetch(url,options);};
  const password=crypto.randomBytes(18).toString('hex');
- async function athlete(name,value){const a=await api('/api/auth/register',null,{name,email:crypto.randomBytes(8).toString('hex')+'@example.invalid',password});const record=(await api('/api/me/rugby/assessment-records',a.token,{requestId:crypto.randomUUID(),protocolId:'sprint_10m',date:new Date().toISOString().slice(0,10),trial:1,value,pain:false,setupNotes:'Isolated fixture: standing start, dry grass, stopwatch.'})).data;return {...a,record};}
+ async function athlete(name,value){const email=crypto.randomBytes(8).toString('hex')+'@example.invalid';const a=await api('/api/auth/register',null,{name,email,password});const record=(await api('/api/me/rugby/assessment-records',a.token,{requestId:crypto.randomUUID(),protocolId:'sprint_10m',date:new Date().toISOString().slice(0,10),trial:1,value,pain:false,setupNotes:'Isolated fixture: standing start, dry grass, stopwatch.'})).data;return {...a,record,email};}
  const a=await athlete('R1 Athlete Alpha',2.1),b=await athlete('R1 Athlete Beta',2.8);
  browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{})});
  const adminContext=await context();page=await adminContext.newPage();
@@ -104,6 +104,18 @@ async function login(page,email,password,destination){activePage=page;await page
   await page.waitForFunction(()=>document.querySelector('#checkin-feedback-status').textContent==='Feedback saved for the athlete.');
   assert.deepEqual((await api('/api/me/rugby/profile-readiness',a.token)).data.feedback.map(entry=>entry.note),[feedback]);
   assert.equal((await api('/api/me/rugby/profile-readiness',b.token)).data.feedback,undefined);
+  for(const [player,expected] of [[a,true],[b,false]]){
+   const playerContext=await context();
+   const playerPage=await playerContext.newPage();
+   await login(playerPage,player.email,password,'/rugby-player.html');
+   await playerPage.locator('#dashboard').waitFor({state:'visible'});
+   await playerPage.waitForFunction(()=>!document.querySelector('#profile-readiness').textContent.includes('Loading'));
+   const panel=playerPage.locator('#profile-checkin-feedback');
+   assert.equal(await panel.isVisible(),expected);
+   if(expected)assert.equal(await playerPage.locator('#profile-checkin-feedback-items').innerText(),feedback);
+   await playerContext.close();
+  }
+  activePage=page;
   await page.reload();
   await page.locator('#result').waitFor({state:'visible'});
   assert.equal(await page.locator('#checkin-feedback-items').innerText(),feedback);
