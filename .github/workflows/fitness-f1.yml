@@ -10,6 +10,7 @@ on:
       - 'public/workout-visuals.*'
       - 'public/workout-visuals/**'
       - 'public/anatomy-engine/premium-preview*'
+      - 'test/exercise-motion-draft.test.js'
       - 'test/quick-workout-http.test.js'
       - 'motion-lab/**'
       - 'public/motion/disposable-motion-session.js'
@@ -50,6 +51,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node --test test/quick-workout-http.test.js test/fitness-f1-http.test.js test/independent-workout-api.test.js test/independent-workout-journal.test.js test/independent-workout-insights.test.js test/rugby-review-journal-http.test.js test/auth-navigation.test.js
+      - run: node --test test/exercise-motion-draft.test.js
       - run: node --test test/motion-lab-supported-mini-squat.test.js
       - run: node --test --test-name-pattern="Motion Lab flag fails closed|launch bridge rejects|authorized launch creates|workout demo publication" test/motion-lab.test.js
       - run: npm run readiness:validate -- --base origin/main
