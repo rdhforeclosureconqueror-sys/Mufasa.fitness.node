@@ -1678,6 +1678,20 @@
       "createdAt": "2026-12-05T00:11:50.571Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-motion-envelope-camera",
+      "board": "avatar",
+      "canonical": false,
+      "title": "ML-01C adaptive Motion Lab camera",
+      "category": "Motion Lab",
+      "description": "Frame the same active Coach Avatar across standing, seated, and floor clips with stable playback and touch inspection. Owner verifies floor framing and completes ML-01B review before dependent workout publication.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T07:50:35.565Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

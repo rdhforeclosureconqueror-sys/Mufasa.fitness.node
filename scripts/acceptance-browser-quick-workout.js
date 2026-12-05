@@ -210,6 +210,56 @@ async function main() {
     assert.equal(await lab.locator("#playAnimation").isDisabled(), false);
     await lab.locator("#playAnimation").click();
     await lab.waitForFunction(() => window.PocketPTMotionLabPoseEditor.getActiveSession()?.action?.time > 0);
+    const cameraFit = await lab.evaluate(async () => {
+      const session = window.PocketPTMotionLabPoseEditor.getActiveSession();
+      const { action, avatar, camera, mixer, sessionClip, THREE } = session;
+      const initial = camera.position.toArray();
+      let maxScreenOffset = 0;
+      const initialTime = action.time;
+      action.paused = true;
+      for (let index = 0; index <= 12; index++) {
+        action.time = Math.min(sessionClip.duration - .001, index * sessionClip.duration / 12);
+        mixer.update(0);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        avatar.updateMatrixWorld(true);
+        camera.updateMatrixWorld(true);
+        const { min, max } = new THREE.Box3().setFromObject(avatar, true);
+        for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+          const point = new THREE.Vector3(x, y, z).project(camera);
+          maxScreenOffset = Math.max(maxScreenOffset, Math.abs(point.x), Math.abs(point.y));
+        }
+      }
+      action.time = initialTime;
+      action.paused = false;
+      return { initial, stable: camera.position.toArray().every((value, index) => value === initial[index]), maxScreenOffset };
+    });
+    assert.equal(cameraFit.stable, true);
+    assert.ok(cameraFit.maxScreenOffset < 1, "Glute Bridge fits the mobile viewport");
+    const cameraPosition = () => lab.evaluate(() => window.PocketPTMotionLabPoseEditor.getActiveSession().camera.position.toArray());
+    await lab.locator("#viewZoomIn").tap();
+    assert.notDeepEqual(await cameraPosition(), cameraFit.initial);
+    const devtools = await lab.context().newCDPSession(lab);
+    const viewer = lab.locator("#viewer");
+    await viewer.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await viewer.boundingBox();
+    async function dragViewer() {
+      const start = { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: start.x + 45, y: start.y + 30 }] });
+      await devtools.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    const zoomed = await cameraPosition();
+    await dragViewer();
+    assert.notDeepEqual(await cameraPosition(), zoomed, "Touch drag orbits");
+    await lab.locator("#viewPan").click();
+    assert.equal(await lab.locator("#viewPan").getAttribute("aria-pressed"), "true");
+    const orbited = await cameraPosition();
+    await dragViewer();
+    assert.notDeepEqual(await cameraPosition(), orbited, "Touch drag pans with Pan enabled");
+    await lab.locator("#viewReset").click();
+    assert.deepEqual(await cameraPosition(), cameraFit.initial);
+    await devtools.detach();
+    console.log("PASS Glute Bridge fits a stable mobile viewport with touch orbit, pan, zoom and reset");
     await lab.waitForFunction(() => !document.getElementById("poseEditorPhase").disabled && document.getElementById("poseEditorPhase").options.length > 0);
     await lab.locator("#poseEditorPhase").selectOption("target");
     await lab.locator("#poseEditorLoadPhase").click();

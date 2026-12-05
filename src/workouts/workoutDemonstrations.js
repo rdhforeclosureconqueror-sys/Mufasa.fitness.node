@@ -12,6 +12,14 @@ const { generateExerciseDraft } = require("./exerciseMotionDraft");
 const types = { mp4: "video/mp4", webm: "video/webm" };
 const maxBytes = 8 * 1024 * 1024;
 const movements = new Map(quickWorkoutMovements.map(item => [item.id, item]));
+const motionSources = new Map([
+  ["mini_squat", { approvedPreset: "coach-mini-squat" }],
+  ["glute_bridge", { draftExerciseId: "glute_bridge" }]
+]);
+const reviewMovements = [
+  ...quickWorkoutMovements.map(move => ({ ...move, ...motionSources.get(move.id) })),
+  { id: "glute_bridge", name: "Glute Bridge", ...motionSources.get("glute_bridge") }
+];
 const revisionPattern = /^[a-f0-9]{64}\.(mp4|webm)$/;
 
 function mediaType(bytes) {
@@ -76,7 +84,7 @@ function installWorkoutDemonstrations({ app, dataDir, requireLabSession }) {
   }));
 
   app.get("/api/dev/motion-lab/workout-demonstrations", requireLabSession, (_req, res) => {
-    res.set("Cache-Control", "private, no-store").json({ movements: quickWorkoutMovements });
+    res.set("Cache-Control", "private, no-store").json({ movements: reviewMovements });
   });
 
   app.get("/api/dev/motion-lab/exercise-draft/:id", requireLabSession, (req, res) => {
@@ -89,6 +97,9 @@ function installWorkoutDemonstrations({ app, dataDir, requireLabSession }) {
   const rawVideo = express.raw({ type: Object.values(types), limit: maxBytes });
   app.put("/api/dev/motion-lab/workout-demonstrations/:id", requireLabSession, sameOrigin, rawVideo, asyncHandler(async (req, res) => {
     const id = req.params.id;
+    if (motionSources.get(id)?.draftExerciseId) {
+      return res.status(422).json({ message: "This metadata motion is available for review only." });
+    }
     if (!movements.has(id)) return res.status(404).json({ message: "Choose an exact Quick Workout movement." });
     const extension = mediaType(req.body);
     if (!extension || req.get("content-type") !== types[extension]) {

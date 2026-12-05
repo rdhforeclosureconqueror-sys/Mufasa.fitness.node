@@ -56,6 +56,19 @@ Owner phone evidence confirms the December 4 workout saved and matched in Journa
 1. As an admin, build or swap to the workout you want to review. Choose **Review workout in Motion Lab**. The handoff carries exact movement IDs only. You can also open Motion Lab from Admin Home and select any Quick Workout movement.
 2. Initialize the runtime and start a session. Pick a movement under **Workout demonstrations**. Use **Load matching motion** where available, or load or author the matching motion using the existing Lab controls. Play it in the viewer to review the movement.
 3. Choose **Record motion preview** to record a clip up to 15 seconds. Play the recording, confirm the movement and publication approval, then choose **Publish demo**. A new publish replaces the active video for that exact exercise ID. The next Quick Workout or Journal open loads the published media.
-4. A technique review is required for each movement you publish. The publishing workflow covers the Quick Workout catalog. Movements with no matching Lab preset still need an authored or loaded motion.
+4. A technique review is required for each movement you publish. Motion Lab reads the available motion sources from the authenticated workout demonstration catalog. The supported mini squat has a recording preset. Glute Bridge is a metadata draft and its publication endpoint rejects uploads even with a Lab session. Movements without an approved recording preset still need a published demonstration.
+
+#### ML-01C camera and workout handoff
+
+Motion Lab samples the loaded clip on the mounted Coach Avatar and frames the resulting motion envelope once. Playback keeps that framing. Drag to orbit, toggle **Pan** to drag the view horizontally and vertically, and use **+**, **−**, or **Reset View** next to the viewer. The same camera logic runs when a different motion or adjusted clip loads.
+
+Phone acceptance for Rashad:
+
+1. Load and play **Supported Mini Squat · Coach Avatar**, then select **Glute Bridge (metadata draft)** and choose **Load matching motion → Play**. Check that both motions stay in frame and the camera holds steady through the repetitions.
+2. Drag to orbit, turn on **Pan** and drag diagonally, zoom in and out, then tap **Reset View**. Check that the full bridge is back in view.
+3. Load the **Target** phase. Select **Torso / Spine → Rotate → Tiny**, press **+**, then save and reload the draft. Verify the edit is retained and publishing is blocked.
+4. Verify that Quick Workout and Journal still offer the approved supported mini squat recording for the supported variation.
+
+The next dependent increment is to make the first owner-approved floor motion available to workouts through the exact exercise ID. The current Glute Bridge draft stays in Motion Lab pending review. Roll back ML-01C by reverting its release commit and redeploying the site and backend. The camera stores no data, and the release adds no media-store migration. Keep the published-video data disk in place.
 
 Automated acceptance covers admin workout handoff, recording and playback, review confirmation, exact-ID attachment, member readback, range support, and denied anonymous and cross-origin writes. Published videos are stored on the backend data disk. Revert the release to return to the original visual renderer. Preserve the data directory during rollback so reviewed recordings remain recoverable.

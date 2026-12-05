@@ -62,10 +62,14 @@ test("workout demo publication needs the Lab session and explicit same-origin re
   assert.equal((await put("mini_squat", { ...review, origin: "https://example.invalid" })).status, 403);
   assert.equal((await put("mini_squat", { cookie, origin: base })).status, 403);
   assert.equal((await put("unrecognized_movement", review)).status, 404);
+  assert.equal((await put("glute_bridge", review)).status, 422);
   assert.equal((await put("mini_squat", review, Buffer.alloc(32))).status, 415);
   assert.deepEqual((await (await fetch(base + publicCatalog)).json()).demos, {});
   const directory = await (await fetch(base + admin, { headers: { cookie } })).json();
   assert.ok(directory.movements.some(item => item.id === "weight_shift"));
+  assert.equal(directory.movements.find(item => item.id === "mini_squat").approvedPreset, "coach-mini-squat");
+  assert.deepEqual(directory.movements.find(item => item.id === "glute_bridge"),
+    { id: "glute_bridge", name: "Glute Bridge", draftExerciseId: "glute_bridge" });
 
   const result = await put("weight_shift", review);
   assert.equal(result.status, 201);
