@@ -13,11 +13,11 @@ function generateExerciseDraft(id){
  const description={...template,exerciseId:id,displayName:exercise.displayName,source:{domain:"exercise-catalog",exerciseId:id,contentVersion:exercise.contentVersion},catalogMetadata:{classification:exercise.classification,jointActions:exercise.jointActions,coaching:exercise.coaching}};
  const generated = generator.generate({requestType:"motion-description-to-draft",exerciseId:id,displayName:exercise.displayName,description},{...plan,exerciseId:id});
  if(generated.status!=="ready")return generated;
- // Third bounded geometry correction: incline the torso toward the anchored shoulders.
+ // Fourth bounded geometry correction: incline the torso toward the anchored shoulders.
  // Keep the original contact and surface validation unchanged.
  const phases=generated.spec.phases.map(phase=>{
    if(!["target","hold"].includes(phase.id))return phase;
-   return {...phase,root:{...phase.root,rotationOffsetEulerDegrees:[-128,0,0]},boneTargets:phase.boneTargets.map(target=>target.bone==="Spine"||target.bone==="Spine1"?{...target,rotationOffsetEulerDegrees:[0,0,0]}:target)};
+   return {...phase,root:{...phase.root,rotationOffsetEulerDegrees:[-128,0,0]},boneTargets:phase.boneTargets.map(target=>target.bone==="Spine"||target.bone==="Spine1"?{...target,rotationOffsetEulerDegrees:[0,0,0]}:target.bone==="Spine2"?{...target,rotationOffsetEulerDegrees:[25,0,0]}:target)};
  });
  const spec={...generated.spec,phases};
  return {...generated,spec,contract:{...generated.contract,spec}};
