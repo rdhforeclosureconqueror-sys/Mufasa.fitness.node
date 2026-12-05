@@ -1720,6 +1720,20 @@
       "createdAt": "2026-12-05T17:09:06.413Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-movenet-workout-capture",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Capture a first editable workout motion with MoveNet",
+      "category": "Motion Lab",
+      "description": "Reuse MoveNet camera tracking and the live avatar solver for a local exercise draft that can be replayed, adjusted, saved and reviewed before publishing.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T17:33:08.552Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

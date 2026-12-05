@@ -60,7 +60,8 @@
     const transitionPlan = directionAuthoring()?.exportPlan?.() || null;
     const hasPoseEdits = Array.isArray(adjustment?.edits) && adjustment.edits.length > 0;
     const hasDirectedTransitions = Array.isArray(transitionPlan?.transitions) && transitionPlan.transitions.length > 0;
-    if (!hasPoseEdits && !hasDirectedTransitions) {
+    const captured = active.motionSpec?.generationMetadata?.cameraCapture === true;
+    if (!hasPoseEdits && !hasDirectedTransitions && !captured) {
       status('Make at least one pose or directed-transition adjustment before saving.', 'failed');
       publish({ status: 'failed', motionId: id, firstFailingBoundary: 'authoring_edits_available' });
       return { status: 'failed', code: 'authoring_edits_required' };
@@ -68,7 +69,7 @@
 
     const built = hasDirectedTransitions
       ? directionAuthoring()?.buildPreview?.({ play: false, refreshPose: true })
-      : api.playAdjustedPreview?.();
+      : hasPoseEdits ? api.playAdjustedPreview?.() : { status: "ready" };
     if (built?.status !== 'ready') {
       status(`Could not build the adjusted motion (${built?.code || 'preview_failed'}).`, 'failed');
       publish({ status: 'failed', motionId: id, firstFailingBoundary: hasDirectedTransitions ? 'directed_preview_build' : 'adjusted_preview_build' });

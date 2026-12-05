@@ -24,6 +24,7 @@
     if (!session?.action || !session.sessionClip || !spec?.motionId ||
         session.avatarProfile?.assetUrl !== window.PocketPTAvatarProfiles?.profiles?.workoutCoach?.assetUrl ||
         session.motionDiagnostics?.motionId !== spec.motionId) return false;
+    if (spec.generationMetadata?.cameraCapture === true) return Boolean(move) && spec.exerciseId === id;
     if (move?.draftExerciseId) {
       return spec.exerciseId === move.draftExerciseId && spec.generationMetadata?.generatedDraft === true;
     }
@@ -156,6 +157,8 @@
     select.value = id;
     select.dispatchEvent(new Event("change"));
   });
+
+  window.addEventListener("motion-lab:camera-draft-loaded", () => { clearDraft(); update(); });
 
   select.addEventListener("change", () => {
     clearDraft();

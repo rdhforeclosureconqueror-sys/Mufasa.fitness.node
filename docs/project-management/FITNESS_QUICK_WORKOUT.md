@@ -90,3 +90,11 @@ The generic standing base is an authoring starting point. It adds no equipment o
 Open Motion Lab from Admin Home. The protected launch exchanges a short-lived pass on the backend. The link also works in the current tab when the browser blocks a pop-up. If access fails, the browser shows a recovery message. The existing Yoga launcher retains its original handshake.
 
 Load Supported Mini Squat, Glute Bridge, Bodyweight Squat, or an authoring base. Workout motions use the same outfit asset as Rugby HQ. The shorter arm reach uses a higher, closer squat rail. Recording and publishing still require motion review, and an earlier recording can be replaced by recording and approving it again. Verify the launch and confirm the outfit live on iPhone. Revert this release and redeploy the frontend and backend to roll back. Preserve the workout demonstration disk.
+
+#### ML-01G capture a workout motion with MoveNet
+
+Open Motion Lab, initialize the runtime, and start a session. Select the exact exercise under **Workout demonstrations → Capture my movement → Start camera**. Stand facing the camera with both arms and legs in view. Hold still for calibration, press **Start take**, perform one repetition, and choose **Use take as draft**. The take ends automatically after eight seconds. Try a movement that is clearly visible from the front first.
+
+The camera view and avatar follow run through the existing MoveNet pose runtime and Avaturn solver. The take stores timed avatar transforms, including Hips, and opens Start, First quarter, Middle, Last quarter, and Finish for editing. Save with **Save Adjusted Motion**. Use **Load saved camera draft** under the same exercise to reopen it later. The camera track stops after use, cancellation, backgrounding, or changing exercises. Camera footage is neither saved nor uploaded. Only the reviewed avatar recording is eligible for publication through the existing approval controls.
+
+This uses landmarks from one camera. Depth, hand details, physical contact, and movements with obscured limbs require manual checks. Verify calibration, pose follow, capture, replay, editing and camera shutdown on the owner's iPhone. Roll back by reverting this change and redeploying. Preserve the existing demonstration disk and browser draft data.
