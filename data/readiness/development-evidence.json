@@ -11046,6 +11046,21 @@
       "prNumber": 1563,
       "commitSha": "bdd7b58597ef0914eac6af9365c28328fae868f7",
       "timestamp": "2026-12-05T03:18:04.952Z"
+    },
+    {
+      "operationId": "5ad1e21d-83f9-4e66-9b56-156400000001",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/workout-demo-publishing.js"
+      ],
+      "automated": null,
+      "evidence": "ML-01B review-only catalog draft loading; adapter regression passed on prior head; final compilation and browser acceptance pending.",
+      "prNumber": 1564,
+      "commitSha": "ec9fef13cf487846f931165ea03fb0080932f36e",
+      "timestamp": "2026-12-05T03:38:54.582Z"
     }
   ]
 }
