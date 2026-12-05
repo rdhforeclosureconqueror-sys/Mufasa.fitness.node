@@ -7,6 +7,8 @@ const { createHash, randomUUID } = require("node:crypto");
 const { asyncHandler } = require("../middleware/requestContext");
 const { quickWorkoutMovements } = require("./quickWorkout");
 
+const { generateExerciseDraft } = require("./exerciseMotionDraft");
+
 const types = { mp4: "video/mp4", webm: "video/webm" };
 const maxBytes = 8 * 1024 * 1024;
 const movements = new Map(quickWorkoutMovements.map(item => [item.id, item]));
@@ -75,6 +77,13 @@ function installWorkoutDemonstrations({ app, dataDir, requireLabSession }) {
 
   app.get("/api/dev/motion-lab/workout-demonstrations", requireLabSession, (_req, res) => {
     res.set("Cache-Control", "private, no-store").json({ movements: quickWorkoutMovements });
+  });
+
+  app.get("/api/dev/motion-lab/exercise-draft/:id", requireLabSession, (req, res) => {
+    const result = generateExerciseDraft(req.params.id);
+    res.set("Cache-Control", "private, no-store");
+    if (result.status !== "ready") return res.status(422).json(result);
+    return res.json({ status: result.status, spec: result.spec, diagnostics: result.diagnostics });
   });
 
   const rawVideo = express.raw({ type: Object.values(types), limit: maxBytes });
