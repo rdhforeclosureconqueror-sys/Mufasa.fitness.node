@@ -333,6 +333,8 @@ function createApp(options = {}) {
   // not enable (and is not enabled by) the member-facing avatar flag.
   const motionLabEnabled = String(env.ENABLE_MOTION_LAB || "").toLowerCase() === "true";
   const motionLabSessions = new Map();
+  const motionLabTickets = new Map();
+  const motionLabTicketTtlMs = options.motionLabTicketTtlMs || 60_000;
   const motionLabSessionTtlMs = options.motionLabSessionTtlMs || 10 * 60 * 1000;
   const motionLabCookieName = "PocketPTMotionLabSession";
   const pilotBypassRuntimeAllowed = process.env.NODE_ENV === "test" || process.env.NODE_ENV === "development";
@@ -1478,23 +1480,27 @@ function createApp(options = {}) {
   });
 
   app.get("/dev/motion-lab-avatar-assets/:filename", motionLabGate, (req, res, next) => {
-    if (!new Set(["avaturn-push-up-source.glb", "avaturn-push-up-animation.glb"]).has(req.params.filename)) return next();
+    const files = {
+      "avaturn-push-up-source.glb": path.join(rootDir, "exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb"),
+      "avaturn-push-up-animation.glb": path.join(PUBLIC_DIR, "motion/assets/exercises/push-up/avaturn-push-up-animation.glb"),
+      "rashad_rugby_kit.glb": path.join(rootDir, "godot/rugby-hq-web/assets/characters/rashad/rashad_rugby_kit.glb")
+    };
+    if (!Object.hasOwn(files, req.params.filename)) return next();
     res.set(SHELL_NO_STORE_HEADERS);
-    const file = req.params.filename === "avaturn-push-up-source.glb"
-      ? path.join(rootDir, "exercise-generation", "source-assets", "avaturn", req.params.filename)
-      : path.join(PUBLIC_DIR, "motion", "assets", "exercises", "push-up", req.params.filename);
+    const file = files[req.params.filename];
     return res.sendFile(file);
   });
-  app.post("/api/dev/motion-lab/session", (req, res, next) => {
+  const requireLabIssuer = (req, res, next) => {
     if (!motionLabEnabled) return res.status(404).type("text").send("Not Found");
     return diagnosticGuard(req, res, next);
-  }, (req, res) => {
+  };
+  function issueLabSession(req, res, { userId, tokenId }) {
     const sessionId = crypto.randomBytes(32).toString("base64url");
-    motionLabSessions.set(sessionId, { userId: req.auth.userId, tokenId: req.auth.jti || null, expiresAt: Date.now() + motionLabSessionTtlMs });
+    motionLabSessions.set(sessionId, { userId, tokenId, expiresAt: Date.now() + motionLabSessionTtlMs });
     const cookieOptions = motionLabCookieOptions();
     res.cookie(motionLabCookieName, sessionId, { ...cookieOptions, maxAge: motionLabSessionTtlMs });
     motionLabDiagnosticLog({
-      event: "session_created", requestId: req.requestId, userId: req.auth.userId,
+      event: "session_created", requestId: req.requestId, userId,
       sessionCreated: motionLabSessions.has(sessionId), sessionIdPrefix: sessionId.slice(0, 8),
       cookieName: motionLabCookieName, secure: cookieOptions.secure, sameSite: cookieOptions.sameSite,
       path: cookieOptions.path, nodeEnv: env.NODE_ENV || null,
@@ -1502,6 +1508,28 @@ function createApp(options = {}) {
     });
     res.set("Cache-Control", "private, no-store");
     return ok(res, req.requestId, { navigateTo: "/dev/motion-lab", expiresInSeconds: Math.floor(motionLabSessionTtlMs / 1000) }, 201);
+  }
+  app.post("/api/dev/motion-lab/session", requireLabIssuer, (req, res) =>
+    issueLabSession(req, res, { userId: req.auth.userId, tokenId: req.auth.jti || null }));
+  app.post("/api/dev/motion-lab/ticket", requireLabIssuer, (req, res) => {
+    const now = Date.now();
+    for (const [key, entry] of motionLabTickets) if (entry.expiresAt <= now || entry.userId === req.auth.userId) motionLabTickets.delete(key);
+    const ticket = crypto.randomBytes(32).toString("base64url");
+    motionLabTickets.set(ticket, { userId: req.auth.userId, tokenId: req.auth.jti || null, expiresAt: now + motionLabTicketTtlMs });
+    res.set("Cache-Control", "private, no-store");
+    return ok(res, req.requestId, { ticket }, 201);
+  });
+  app.post("/api/dev/motion-lab/ticket/redeem", (req, res) => {
+    if (!motionLabEnabled) return res.sendStatus(404);
+    res.set("Cache-Control", "private, no-store");
+    if (req.get("sec-fetch-site") === "cross-site") return res.sendStatus(403);
+    const ticket = req.body?.ticket;
+    const entry = typeof ticket === "string" && /^[A-Za-z0-9_-]{43}$/.test(ticket) ? motionLabTickets.get(ticket) : null;
+    if (entry) motionLabTickets.delete(ticket);
+    if (!entry || entry.expiresAt <= Date.now()) {
+      return fail(res, req.requestId, { code: "motion_lab_ticket_invalid", message: "Reopen Motion Lab from Admin Home." }, 401);
+    }
+    return issueLabSession(req, res, entry);
   });
   app.get("/api/dev/motion-lab/readiness", (req, res) => {
     if (!motionLabEnabled) return res.status(404).type("text").send("Not Found");
@@ -2301,7 +2329,10 @@ function createApp(options = {}) {
 
   app.post("/api/auth/logout", requireAuth, asyncHandler(async (req, res) => {
     if (req.auth?.jti && Number.isFinite(req.auth?.expiresAt)) tokenDenylist.revoke({ jti: req.auth.jti, expiresAt: req.auth.expiresAt, reason: "user_logout" });
-    if (req.auth?.userId) for (const [sessionId, session] of motionLabSessions) if (session.userId === req.auth.userId) motionLabSessions.delete(sessionId);
+    if (req.auth?.userId) {
+      for (const [sessionId, session] of motionLabSessions) if (session.userId === req.auth.userId) motionLabSessions.delete(sessionId);
+      for (const [ticket, entry] of motionLabTickets) if (entry.userId === req.auth.userId) motionLabTickets.delete(ticket);
+    }
     const browserSession = readMotionLabSession(req);
     if (browserSession) motionLabSessions.delete(browserSession.sessionId);
     res.clearCookie(motionLabCookieName, motionLabCookieOptions());

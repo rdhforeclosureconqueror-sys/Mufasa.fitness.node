@@ -8,7 +8,7 @@
     status.textContent = message;
   }
 
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     const link = event.target.closest?.("[data-motion-lab-launch]");
     if (!link) return;
     event.preventDefault();
@@ -21,57 +21,47 @@
     }
 
     const backendOrigin = window.MaatApiClient.origin();
-    // The backend needs a first-party window to establish its HttpOnly session.
     const handoff = new URL("/dev/motion-lab-launch", backendOrigin);
     if (link.dataset.workoutMovements) handoff.searchParams.set("workoutMovements", link.dataset.workoutMovements);
-    const popup = window.open(handoff, "_blank");
-    if (!popup) {
-      report("Allow pop-ups for Milele Fit, then choose Motion Lab again.");
-      return;
+    const popup = window.open("about:blank", "_blank");
+    if (popup) {
+      popup.opener = null;
+      popup.document.body.textContent = "Opening Motion Lab…";
     }
 
     report("Opening Motion Lab…");
     link.setAttribute("aria-disabled", "true");
-
-    let authSent = false;
-    const finish = message => {
-      window.clearTimeout(timeout);
-      window.removeEventListener("message", onMessage);
-      link.removeAttribute("aria-disabled");
-      report(message);
-    };
-    const timeout = window.setTimeout(() => {
-      finish("Motion Lab did not respond. Try opening it again.");
-      popup.close();
-    }, 10000);
-
-    function onMessage(message) {
-      if (message.origin !== backendOrigin || message.source !== popup) return;
-
-      switch (message.data?.type) {
-        case "pocketpt:motion-lab-ready":
-          if (authSent) break;
-          if (window.AuthStateRuntime.getAuthToken() !== token) {
-            finish("Your sign-in changed. Choose Motion Lab again.");
-            popup.close();
-            break;
-          }
-          authSent = true;
-          popup.postMessage({ type: "pocketpt:motion-lab-auth", token }, backendOrigin);
-          break;
-        case "pocketpt:motion-lab-launched":
-          if (authSent) finish("Motion Lab opened in a new tab.");
-          break;
-        case "pocketpt:motion-lab-error": {
-          const code = message.data.code;
-          const detail = typeof code === "string" && /^[a-z][a-z0-9_]{0,79}$/.test(code) ? ` (${code})` : "";
-          finish(`Motion Lab could not verify access${detail}. Try opening it again.`);
-          popup.close();
-          break;
-        }
+    try {
+      const response = await fetch(backendOrigin + "/api/dev/motion-lab/ticket", {
+        method: "POST",
+        credentials: "omit",
+        headers: { Authorization: "Bearer " + token },
+        signal: AbortSignal.timeout(30000)
+      });
+      if (!response.ok) {
+        throw Error(response.status === 401 ? "Sign in again to open Motion Lab."
+          : response.status === 403 ? "This account does not have Motion Lab access."
+          : "Motion Lab is unavailable. Try opening it again.");
       }
-    }
+      const { data } = await response.json();
+      if (!/^[A-Za-z0-9_-]{43}$/.test(data?.ticket)) throw Error("Motion Lab did not provide a launch pass.");
+      if (window.AuthStateRuntime.getAuthToken() !== token) throw Error("Your sign-in changed. Choose Motion Lab again.");
 
-    window.addEventListener("message", onMessage);
+      // Only the one-time pass travels in the fragment. It is exchanged on the
+      // backend origin, where Safari can set the session as a first-party cookie.
+      handoff.hash = new URLSearchParams({ ticket: data.ticket });
+      if (popup && !popup.closed) {
+        popup.location.replace(handoff.href);
+        report("Motion Lab opened in a new tab.");
+      } else {
+        window.location.assign(handoff.href);
+      }
+    } catch (error) {
+      popup?.close();
+      report(error instanceof TypeError || error.name === "TimeoutError"
+        ? "Motion Lab could not connect. Try opening it again." : error.message);
+    } finally {
+      link.removeAttribute("aria-disabled");
+    }
   });
 })();

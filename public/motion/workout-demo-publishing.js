@@ -22,7 +22,7 @@
     const move = movements.get(id);
     const spec = session?.motionSpec;
     if (!session?.action || !session.sessionClip || !spec?.motionId ||
-        session.avatarProfile?.avatarId !== "avaturn-personalized-candidate" ||
+        session.avatarProfile?.assetUrl !== window.PocketPTAvatarProfiles?.profiles?.workoutCoach?.assetUrl ||
         session.motionDiagnostics?.motionId !== spec.motionId) return false;
     if (move?.draftExerciseId) {
       return spec.exerciseId === move.draftExerciseId && spec.generationMetadata?.generatedDraft === true;
@@ -176,9 +176,12 @@
     const exerciseId = move?.draftExerciseId;
     if (exerciseId) {
       const session = activeSession();
-      if (!session?.avatar || session.avatarProfile?.avatarId !== "avaturn-personalized-candidate") { status.textContent = "Start a session and load your Coach Avatar first."; return; }
+      if (session?.state !== "running") { status.textContent = "Initialize Runtime and start a session first."; return; }
       busy = true; clearDraft(); update();
       try {
+        const avatar = await window.MotionLabRuntime.loadWorkoutCoach();
+        if (avatar?.status !== "ready") throw Error(avatar?.code || "Coach Avatar could not load");
+        if (activeSession() !== session) throw Error("Session changed");
         session.unloadMotion();
         const authoring = move.draftSource === "authoring";
         const mode = authoring ? "?mode=authoring" : "";

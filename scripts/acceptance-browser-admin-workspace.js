@@ -55,6 +55,13 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    const cookie=(await split.cookies(backend)).find(cookie=>cookie.name==='PocketPTMotionLabSession');
    assert.equal(cookie?.httpOnly,true);
    assert.equal(directory.url(),frontend+'/admin-home.html');
+   assert.equal(await popup.evaluate(() => window.opener), null);
+   await popup.close();
+   await split.clearCookies();
+   await directory.evaluate(() => { window.open = () => null; });
+   await entry.click();
+   await directory.waitForURL(backend+'/dev/motion-lab');
+   await directory.getByRole('button',{name:'Initialize Runtime'}).waitFor();
   }finally{await split.close();}
  });
  await step('unavailable-catalog-clears-and-explicit-retry-recovers',async()=>{await page.route('**/api/admin/workspace',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false})}));await page.goto(base+'/admin-home.html');await page.locator('#workspace-retry').waitFor();assert.equal(await page.locator('#admin-directory').isVisible(),false);assert.equal(await page.locator('.admin-tool-card').count(),0);await page.unroute('**/api/admin/workspace');await page.locator('#workspace-retry').click();await page.locator('#admin-directory').waitFor();});

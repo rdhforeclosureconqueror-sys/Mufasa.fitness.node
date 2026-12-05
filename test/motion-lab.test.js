@@ -19,9 +19,10 @@ test("Admin Motion Lab launcher uses a trusted first-party session handoff", () 
     assert.doesNotMatch(html, /href="\/dev\/motion-lab"/);
   }
   assert.match(launcher, /new URL\("\/dev\/motion-lab-launch", backendOrigin\)/);
-  assert.match(launcher, /window\.open\(handoff, "_blank"\)/);
-  assert.match(launcher, /message\.origin !== backendOrigin \|\| message\.source !== popup/);
-  assert.match(launcher, /popup\.postMessage\([^;]+backendOrigin\)/);
+  assert.match(launcher, /window\.open\("about:blank", "_blank"\)/);
+  assert.match(launcher, /window\.location\.assign\(handoff\.href\)/);
+  assert.match(launcher, /handoff\.hash = new URLSearchParams\(\{ ticket: data.ticket \}\)/);
+  assert.match(handoff, /history\.replaceState/);
   assert.match(handoff, /"https:\/\/milelefit\.com"/);
   assert.match(handoff, /ALLOWED_OPENER_ORIGINS\.has\(event\.origin\)/);
   assert.doesNotMatch(handoff, /postMessage\([^;]+, "\*"\)/);
@@ -32,6 +33,28 @@ test("Admin Motion Lab launcher uses a trusted first-party session handoff", () 
   assert.ok(session >= 0 && readiness > session);
   assert.ok(handoff.indexOf('report("readiness_check_pass")') < handoff.indexOf("window.location.replace"));
   assert.doesNotMatch(handoff, /location\.(?:href|replace).*token/);
+});
+
+test("Motion Lab launch passes are authorized, single-use and first-party", async t => {
+  const base = await server(t, { ENABLE_MOTION_LAB: "true", NODE_ENV: "test", AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS: "lab_admin" });
+  const auth = createAuthTokenLib({ secret: process.env.AUTH_TOKEN_SECRET || "dev-only-secret-change-me" });
+  const token = auth.issueUserToken({ userId: "lab_admin" }).token;
+  const issue = headers => fetch(base + "/api/dev/motion-lab/ticket", { method: "POST", headers });
+  const redeem = (ticket, headers = {}) => fetch(base + "/api/dev/motion-lab/ticket/redeem", {
+    method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ ticket })
+  });
+  assert.equal((await issue({})).status, 401);
+  const response = await issue(bearer(token));
+  assert.equal(response.status, 201);
+  assert.equal(response.headers.get("set-cookie"), null);
+  const { data: { ticket } } = await response.json();
+  assert.equal((await redeem(ticket, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+  const session = await redeem(ticket);
+  assert.equal(session.status, 201);
+  const cookie = session.headers.get("set-cookie").split(";")[0];
+  assert.equal((await redeem(ticket)).status, 401);
+  assert.equal((await fetch(base + "/dev/motion-lab-avatar-assets/rashad_rugby_kit.glb", { headers: { cookie }, method: "HEAD" })).status, 200);
+  assert.equal((await fetch(base + "/dev/motion-lab-avatar-assets/rashad_rugby_kit.glb", { method: "HEAD" })).status, 401);
 });
 
 test("readiness returns bounded diagnostics for every session state",async t=>{const logs=[],logger={info:(label,details)=>logs.push({label,details}),warn(){},error(){},log(){}},base=await server(t,{ENABLE_MOTION_LAB:"true",NODE_ENV:"test",AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:"lab_admin"},{motionLabSessionTtlMs:30,logger}),auth=createAuthTokenLib({secret:process.env.AUTH_TOKEN_SECRET||"dev-only-secret-change-me"}),admin=auth.issueUserToken({userId:"lab_admin"}).token,read=async cookie=>{const response=await fetch(base+"/api/dev/motion-lab/readiness",cookie?{headers:{cookie}}:{});return{status:response.status,body:await response.json()};};let result=await read();assert.equal(result.status,401);assert.equal(result.body.error.code,"cookie_missing");result=await read("PocketPTMotionLabSession=short");assert.equal(result.body.error.code,"cookie_malformed");result=await read(`PocketPTMotionLabSession=${"a".repeat(43)}`);assert.equal(result.body.error.code,"session_not_found");const launch=await fetch(base+"/api/dev/motion-lab/session",{method:"POST",headers:bearer(admin)}),cookie=launch.headers.get("set-cookie").split(";")[0];result=await read(cookie);assert.equal(result.status,200);assert.equal(result.body.data.ready,true);await new Promise(resolve=>setTimeout(resolve,40));result=await read(cookie);assert.equal(result.body.error.code,"session_expired");const diagnostics=logs.filter(entry=>entry.label==="[motion-lab-auth]").map(entry=>entry.details);assert.deepEqual(diagnostics.filter(entry=>entry.event==="readiness_checked").map(entry=>entry.state),["cookie_missing","cookie_malformed","session_not_found","valid_session","session_expired"]);const creation=diagnostics.find(entry=>entry.event==="session_created");assert.equal(creation.sessionCreated,true);assert.equal(creation.cookieName,"PocketPTMotionLabSession");assert.ok(creation.sessionIdPrefix.length<=8);assert.equal(creation.expirationSeconds,0);assert.equal(Object.hasOwn(creation,"sessionId"),false);});
