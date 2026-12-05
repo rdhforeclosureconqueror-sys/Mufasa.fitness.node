@@ -44,3 +44,5 @@ body.workout-anatomy > details { display: none; }
 }
 .workout-visual :is(img, button)[hidden] { display: none; }
 .workout-play-demo { margin-block: .45rem; }
+
+.workout-visual .movement-sequence img { width: 100%; aspect-ratio: 630 / 183; }

@@ -146,7 +146,9 @@
     const block = document.createElement("div");
     block.className = "workout-visual";
     const key = movementKey(movement);
-    const image = path ? document.createElement("img") : null;
+    const sequence = window.MileleExerciseSequenceView?.workout(key, label);
+    if (sequence) block.append(sequence);
+    const image = !sequence && path ? document.createElement("img") : null;
     if (image) {
       image.alt = note || label + " demonstration";
       image.loading = "lazy";
@@ -156,7 +158,7 @@
       block.append(image);
     }
     offerPlayback(block, image, label, key);
-    if (note) {
+    if (note && !sequence) {
       const caption = document.createElement("p");
       caption.textContent = note;
       block.append(caption);
