@@ -104,3 +104,27 @@ This uses landmarks from one camera. Depth, hand details, physical contact, and 
 MoveNet capture uses the existing pose stabilizer before driving the workout avatar. It dampens frame-to-frame noise and can extrapolate at most two briefly obscured limb joints for up to 180 milliseconds. Shoulders and hips must stay visible to use prediction. Calibration uses observed joints. Long tracking gaps require a retake. Estimated joints stay in the avatar presentation path and cannot become detector evidence. Motion Lab reports when a take contains estimates.
 
 On iPhone, check that a steady pose stays steady, a deliberate rep keeps its timing, a briefly obscured wrist recovers, and a longer loss asks for a retake. Review the resulting avatar take before publishing. Rolling back this release requires reverting it and redeploying. Saved takes keep the existing format.
+
+### Exercise presentation rollout
+
+Rashad tested the camera feature and chose to prioritize instructional pictures while motion capture is refined. The still sequence is the first member deliverable. The sequence must show setup, the defining movement position or transition, and the return or next step. For repeated movements the starting pose can serve as the return illustration. Keep written cues visible, retain existing approved demos, and review by exact exercise variant and equipment.
+
+| Phase | Scope and order | Release check |
+| --- | --- | --- |
+| 1. Quick Workout still sequences | All 17 options get original three-panel guides in Quick Workout and the Journal, including the supported and closer-stance variants. | Check all 17 assets and captions, swap and Journal readback, and mobile fit. Owner reviews form and equipment position before marking visual acceptance. |
+| 2. Full catalog still coverage | Show 867 distinct-file photo pairs in Intentional Movement and Exercise Hub with position labels. The new Glute Bridge strip fills one of 11 gaps. Six entries with duplicate photos show one position reference. Author the 10 missing sets and close the six incomplete sequences below. | Count only IDs with images on disk. Check exact equipment and view, that each pair shows distinct positions, written instruction alignment, and readable setup and return. Add a third reference frame only where the paired positions and cues leave the return or transition unclear. |
+| 3. Animated previews | After still review, make short loops, starting with the 17 Quick Workout variants and then the most-used movements by workout usage. Use an approved motion as the source of each loop. | Verify the full cycle, pace, equipment, playback on mobile, and accessible still fallback. Keep videos opt-in and avoid autoplay for motion-sensitive members. |
+| 4. Avatar demonstrations | Use Motion Lab and reviewed camera or authored drafts for exercises that benefit from adjustable angles or cues. Prioritize exercises where a real demo would clarify a difficult phase. | Review exact exercise ID, contacts, body alignment, camera framing, and start-to-finish playback before publishing. Preserve the same still reference. |
+
+The 10 missing still sets are ordered by family so matching views and equipment can be reviewed together.
+
+| Batch | Exact exercise IDs |
+| --- | --- |
+| Barbell lower body | `back_squat`, `front_squat` |
+| Push | `push_up`, `bench_press`, `machine_chest_press` |
+| Pull | `band_row`, `barbell_row`, `one_arm_row`, `prone_snow_angel` |
+| Hinge | `dumbbell_rdl` |
+
+Six entries need a distinct second position: `brachialis_smr`, `one_arm_against_wall`, `reverse_grip_bent_over_rows`, `seated_floor_hamstring_stretch`, `standing_hamstring_and_calf_stretch`, and `the_straddle`. A held stretch may need a setup photo alongside its held position.
+
+This baseline covers 868 of 884 canonical exercises with multi-position visual assets once deployed. Six more have single-position references. Catalog pairs still require individual technique review. Present coverage separately from approved GIF and avatar coverage. Roll back by reverting this visual release and rebuilding the site. Keep saved workouts and the existing demonstration disk.

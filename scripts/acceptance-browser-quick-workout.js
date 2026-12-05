@@ -74,6 +74,23 @@ async function main() {
       await page.selectOption("#quick-experience", "starting");
       await page.selectOption("#quick-readiness", "ready");
     }
+    const catalog = path.join(dir, "test-anatomy-index.json");
+    require("node:child_process").execFileSync(process.execPath, [path.join(__dirname, "build-anatomy-exercise-index.mjs"), catalog]);
+    await context.route("**/anatomy-engine/exercise-index.json", route => route.fulfill({
+      contentType: "application/json", body: fs.readFileSync(catalog, "utf8")
+    }));
+    const catalogPage = await context.newPage();
+    for (const [id, count] of [["leg_press", 2], ["glute_bridge", 1], ["the_straddle", 1], ["band_row", 0]]) {
+      await catalogPage.goto(base + "/anatomy-engine/exercise-preview.html?exercise=" + id);
+      const sequence = catalogPage.locator("#exercise-visual-sequence");
+      await catalogPage.locator("#selector").waitFor();
+      assert.equal(await sequence.locator("img").count(), count);
+      if (count) await sequence.locator("img").first().evaluate(image => image.decode());
+      else await sequence.getByText("Movement pictures are pending for this exercise.").waitFor();
+    }
+    await catalogPage.close();
+    console.log("PASS Intentional Movement shows catalog photo pairs, the Glute Bridge strip and an honest missing state");
+
     await page.goto(base + "/fitness.html");
     await page.locator("#access-link").click();
     await page.locator("#email").fill(mae.email);
@@ -103,6 +120,18 @@ async function main() {
     await photo.waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll("#quick-result .workout-visual img")].every(img => img.complete && img.naturalWidth > 0));
     assert.equal(await area.locator(".workout-visual img").count(), 3);
+    assert.equal(await firstCard.locator(".movement-sequence-strip li").count(), 3);
+    const movementIds = require("../src/workouts/quickWorkout").quickWorkoutMovements.map(move => move.id);
+    const visuals = await page.evaluate(async ids => Promise.all(ids.map(async id => {
+      const sequence = window.MileleExerciseSequenceView.workout(id, id);
+      const image = sequence.querySelector("img");
+      image.loading = "eager";
+      await image.decode();
+      return { id, url: image.getAttribute("src"), width: image.naturalWidth, stages: sequence.querySelectorAll("li").length };
+    })), movementIds);
+    assert.equal(new Set(visuals.map(item => item.url)).size, movementIds.length);
+    assert.ok(visuals.every(item => item.stages === 3 && item.width === 630));
+    console.log("PASS All 17 exact-workout instructional strips load with three stages");
     await firstCard.locator("summary").click();
     const map = firstCard.frameLocator("iframe");
     await map.locator("#models figure[data-model=neutral-female] [data-region-id][aria-label*='primary']").first().waitFor({ state: "attached" });
@@ -112,7 +141,7 @@ async function main() {
     await map.locator("#models[data-model=neutral-male][data-view=posterior] figure[data-model=neutral-male][data-view=posterior]").waitFor();
     console.log("PASS Three movement illustrations and the embedded female and male front/back anatomy viewer");
     await page.getByRole("button", { name: "Swap Chair sit-to-stand" }).click();
-    assert.match(await photo.getAttribute("src"), /mini-squat-coach-v1\.webp$/);
+    assert.match(await photo.getAttribute("src"), /phases\/mini_squat\.webp$/);
     assert.match(await area.innerText(), /Supported mini squat/);
     assert.equal(await page.getByRole("button", { name: "Review workout in Motion Lab" }).count(), 0);
     const demo = firstCard.getByRole("button", { name: "Play Supported mini squat demo" });
@@ -141,7 +170,7 @@ async function main() {
     await page.waitForURL("**/independent-workouts.html?from=fitness-home&draft=quick-workout");
     await page.getByText("Your completed sets are ready to review.").waitFor();
     assert.equal(await page.locator("#exercise-editor .exercise").count(), 1);
-    assert.match(await page.locator("#exercise-editor .workout-visual img").getAttribute("src"), /mini-squat-coach-v1\.webp$/);
+    assert.match(await page.locator("#exercise-editor .workout-visual img").getAttribute("src"), /phases\/mini_squat\.webp$/);
     assert.equal(await page.getByLabel("Reps, exercise 1, set 1", { exact: true }).inputValue(), "4");
     await page.locator("#review").click();
     await page.locator("#review-panel").waitFor();

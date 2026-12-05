@@ -1,0 +1,28 @@
+.movement-sequence { margin: .5rem 0 1rem; }
+.movement-sequence figure { margin: 0; min-width: 0; }
+.movement-sequence img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: .5rem;
+}
+.movement-sequence-strip { max-width: 39.375rem; }
+.movement-sequence-strip ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .55rem;
+  padding: 0;
+  margin: .35rem 0 0;
+  list-style: none;
+  font-size: .85rem;
+  line-height: 1.35;
+}
+.movement-sequence-reference {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  max-width: 43rem;
+}
+.movement-sequence-reference img { aspect-ratio: 4 / 3; background: #fff; }
+.movement-sequence-reference figcaption { margin-top: .3rem; }
