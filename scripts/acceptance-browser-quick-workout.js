@@ -196,6 +196,13 @@ async function main() {
     await lab.locator("#startSession").click();
     await lab.locator("#loadCoachMiniSquat").click();
     await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();
+    await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
+    assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
+    assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
+    await lab.getByText("No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.").waitFor();
+    await lab.locator("#workoutDemoMovement").selectOption("mini_squat");
+    await lab.locator("#loadCoachMiniSquat").click();
+    await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();
     await lab.locator("#recordWorkoutDemo").click();
     await lab.getByText("Play the recording and confirm that it shows the selected movement.").waitFor();
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
