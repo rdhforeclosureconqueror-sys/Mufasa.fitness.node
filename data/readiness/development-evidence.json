@@ -11076,6 +11076,21 @@
       "prNumber": 1564,
       "commitSha": "a8240bd98665f039e28d612cba37caea64550a19",
       "timestamp": "2026-12-05T04:46:15.127Z"
+    },
+    {
+      "operationId": "5ad1e21d-83f9-4e66-9b56-156400000003",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/motion-lab-pose-editor.js"
+      ],
+      "automated": null,
+      "evidence": "CI 47481195082 identified authoring_bone_unresolved; normalize Mixamo prefix for native Coach skeleton; final browser regression pending.",
+      "prNumber": 1564,
+      "commitSha": "43c8b260c13abff1dc458257e5f7f25ef236e75e",
+      "timestamp": "2026-12-05T05:05:00.973Z"
     }
   ]
 }
