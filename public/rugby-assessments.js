@@ -8,7 +8,11 @@
   await window.RugbyWorkspaceSession.require();
   const response=await window.MaatApiClient.request(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
   const status=response.response?.status??response.status;
-  if(!response.ok||response.payload?.ok!==true)throw Error(response.payload?.error?.message||(status===401?'Please sign in first.':'Could not access assessment records.'));
+  if(!response.ok||response.payload?.ok!==true){
+   const error=Error(response.payload?.error?.message||(status===401?'Please sign in first.':'Could not access assessment records.'));
+   error.status=status;
+   throw error;
+  }
   return response.payload.data;
  }
  function syncAthleteLinks(){
@@ -145,7 +149,7 @@
   try{await history();$('status').textContent='Saved results reloaded from the athlete record. Your form entries are unchanged.';}catch(error){$('baseline-status').textContent='Saved results could not be checked. Please retry. ';$('status').textContent=error.message;}finally{button.disabled=false;}
  });
  $('capture-combine').addEventListener('change',renderProtocols);$('capture-protocol').addEventListener('change',()=>{clearMethod();renderProtocol();});
- $('capture-athlete').addEventListener('change',()=>{guidedCandidateId=null;rememberAthlete();clearMethod();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
+ $('capture-athlete').addEventListener('change',()=>{const saveStatus=$('capture-save-status');if(saveStatus)saveStatus.textContent='';guidedCandidateId=null;rememberAthlete();clearMethod();savedRecords=[];pendingSubmission=null;$('capture-primary').value='';$('capture-secondary').value='';$('capture-value').value='';$('capture-notes').value='';$('capture-pain').value='unknown';$('capture-trial').value='1';renderPositionMenu();history().catch(error=>{$('status').textContent=error.message;});loadPositions().catch(error=>{$('position-status').textContent=error.message;});});
  $('capture-correction').addEventListener('change',()=>{
   const record=savedRecords.find(record=>record.id===$('capture-correction').value);if(!record)return;
   $('capture-combine').value=record.combine?.id||'';renderProtocols();$('capture-protocol').value=record.protocol.id;renderProtocol();$('capture-correction').value=record.id;$('capture-session').value=record.combine?.sessionName||'';
@@ -164,6 +168,9 @@
  });
  $('capture-form').addEventListener('submit',async event=>{
   event.preventDefault();$('save-capture').disabled=true;$('capture-athlete').disabled=true;
+  const saveStatus=$('capture-save-status')||$('status');
+  saveStatus.textContent='Saving assessment…';
+  let saveReturned=false;
   try{
    const protocol=catalog.protocols.find(item=>item.id===$('capture-protocol').value);
    const body={protocolId:protocol.id,date:$('capture-date').value,trial:Number($('capture-trial').value),pain:$('capture-pain').value==='unknown'?null:$('capture-pain').value==='yes',setupNotes:$('capture-notes').value};
@@ -176,10 +183,23 @@
    const fingerprint=endpoint()+JSON.stringify(body);
    if(pendingSubmission?.fingerprint!==fingerprint)pendingSubmission={fingerprint,requestId:crypto.randomUUID()};
    body.requestId=pendingSubmission.requestId;
-   const saved=await api(endpoint(),body);const records=await history();if(!records.some(record=>record.id===saved.id))throw Error('Save returned but assessment readback could not be verified.');
+   const saved=await api(endpoint(),body);
+   saveReturned=true;
+   saveStatus.textContent='Checking the saved result…';
+   const records=await history();
+   if(!records.some(record=>record.id===saved.id))throw Error('The result did not appear in saved results.');
    pendingSubmission=null;
-   $('status').textContent='Assessment saved and read back from the athlete record. It is available in the admin athlete review.';
-  }catch(error){$('status').textContent=error.message;$('baseline-status').textContent='The save could not be confirmed. Reload saved results or retry the unchanged submission.';}finally{$('save-capture').disabled=false;$('capture-athlete').disabled=false;}
+   saveStatus.textContent=$('status').textContent='Assessment saved and read back from the athlete record. It is available in the admin athlete review.';
+  }catch(error){
+   $('status').textContent=error.message;
+   if(!saveReturned&&[400,401,403,404,409,429].includes(error.status)){
+    saveStatus.textContent='Assessment not saved. '+error.message;
+   }else{
+    const retry='Reload saved results or retry the unchanged submission.';
+    $('baseline-status').textContent='The save could not be confirmed. '+retry;
+    saveStatus.textContent=(saveReturned?'The server accepted the save, but readback failed. ':'The save could not be confirmed. ')+error.message+' '+retry;
+   }
+  }finally{$('save-capture').disabled=false;$('capture-athlete').disabled=false;}
  });
  async function saveConfig(form,body){
   const button=form.querySelector('button');button.disabled=true;
