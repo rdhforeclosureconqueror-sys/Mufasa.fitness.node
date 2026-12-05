@@ -11,6 +11,15 @@ function generateExerciseDraft(id){
  const plan=plans.plans.find(x=>x.exerciseId==="bridge");
  if(!template||!plan)return {status:"failed",code:"EXERCISE_TEMPLATE_MISSING"};
  const description={...template,exerciseId:id,displayName:exercise.displayName,source:{domain:"exercise-catalog",exerciseId:id,contentVersion:exercise.contentVersion},catalogMetadata:{classification:exercise.classification,jointActions:exercise.jointActions,coaching:exercise.coaching}};
- return generator.generate({requestType:"motion-description-to-draft",exerciseId:id,displayName:exercise.displayName,description},{...plan,exerciseId:id});
+ const generated = generator.generate({requestType:"motion-description-to-draft",exerciseId:id,displayName:exercise.displayName,description},{...plan,exerciseId:id});
+ if(generated.status!=="ready")return generated;
+ // First bounded geometry correction: incline the torso toward the anchored shoulders.
+ // Keep the original contact and surface validation unchanged.
+ const phases=generated.spec.phases.map(phase=>{
+   if(!["target","hold"].includes(phase.id))return phase;
+   return {...phase,root:{...phase.root,rotationOffsetEulerDegrees:[-115,0,0]},boneTargets:phase.boneTargets.map(target=>target.bone==="Spine"||target.bone==="Spine1"?{...target,rotationOffsetEulerDegrees:[0,0,0]}:target)};
+ });
+ const spec={...generated.spec,phases};
+ return {...generated,spec,contract:{...generated.contract,spec}};
 }
 module.exports={generateExerciseDraft};
