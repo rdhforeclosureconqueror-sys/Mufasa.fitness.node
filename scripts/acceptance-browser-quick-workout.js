@@ -211,7 +211,15 @@ async function main() {
     await lab.locator("#playAnimation").click();
     await lab.waitForFunction(() => window.PocketPTMotionLabPoseEditor.getActiveSession()?.action?.time > 0);
     await lab.waitForFunction(() => !document.getElementById("poseEditorPhase").disabled && document.getElementById("poseEditorPhase").options.length > 0);
-    console.log("PASS Catalog glute bridge compiles, plays, exposes authoring phases and cannot be published");
+    await lab.locator("#poseEditorPhase").selectOption("target");
+    await lab.locator("#poseEditorLoadPhase").click();
+    await lab.locator("#poseEditorPlus").click();
+    await lab.waitForFunction(() => Number(document.getElementById("poseEditorEditCount").textContent) > 0);
+    await lab.locator("#poseEditorSaveDraft").click();
+    await lab.waitForFunction(() => !document.getElementById("poseEditorLoadDraft").disabled);
+    await lab.locator("#poseEditorLoadDraft").click();
+    await lab.waitForFunction(() => Number(document.getElementById("poseEditorEditCount").textContent) > 0);
+    console.log("PASS Catalog glute bridge compiles, plays, supports pose edits and local draft reload, and cannot be published");
     await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
     assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
