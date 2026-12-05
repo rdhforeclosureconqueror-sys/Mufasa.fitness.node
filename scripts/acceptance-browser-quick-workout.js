@@ -198,7 +198,8 @@ async function main() {
     await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();
     await lab.locator("#workoutDemoMovement").selectOption("glute_bridge");
     await lab.locator("#loadWorkoutDemoPreset").click();
-    await lab.getByText("Glute Bridge metadata draft loaded. Review in the viewer; publishing remains blocked.").waitFor();
+    await lab.waitForFunction(() => /Glute Bridge metadata draft loaded|Metadata draft failed/.test(document.getElementById("workoutDemoStatus").textContent));
+    assert.match(await lab.locator("#workoutDemoStatus").innerText(), /^Glute Bridge metadata draft loaded/, "Metadata compilation status");
     assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.evaluate(() => {
