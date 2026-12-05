@@ -211,6 +211,15 @@ async function main() {
 
     await page.goto(base + "/quick-workout.html");
     await answer("home");
+    const previewRoute = "**/api/me/quick-workout/preview";
+    const oldBackend = route => Object.hasOwn(route.request().postDataJSON(), "variation")
+      ? route.fulfill({ status: 400, json: { ok: false, error: { code: "VALIDATION_ERROR", message: "Use the workout form to enter today's answers." } } })
+      : route.continue();
+    await context.route(previewRoute, oldBackend);
+    await build.click();
+    await start.waitFor();
+    assert.equal(await page.getByRole("button", { name: "Try another workout" }).count(), 0);
+    await context.unroute(previewRoute, oldBackend);
     await page.selectOption("#quick-age", "18_64");
     await page.selectOption("#quick-focus", "upper_body");
     await page.selectOption("#quick-experience", "regular");

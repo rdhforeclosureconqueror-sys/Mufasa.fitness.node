@@ -81,7 +81,7 @@
     }
     location.assign("/independent-workouts.html?from=fitness-home&draft=quick-workout");
   }
-  function renderWorkout(plan, started = false) {
+  function renderWorkout(plan, started = false, canRotate = true) {
     result.replaceChildren();
     const setting = { home: "At home", gym: "At the gym", other: "In your available space" }[plan.location];
     result.append(
@@ -127,7 +127,7 @@
           const { focus, alternatives, sets, reps, durationSeconds, setSeconds, restSeconds, ...previous } = move;
           const [replacement, ...rest] = alternatives;
           plan.exercises[index] = { ...replacement, focus, sets, reps, durationSeconds, setSeconds, restSeconds, alternatives: [...rest, previous] };
-          renderWorkout(plan);
+          renderWorkout(plan, false, canRotate);
           result.querySelectorAll("li h3")[index].focus();
           status.textContent = "Swapped to " + replacement.name + ".";
         }, { class: "secondary", "aria-label": "Swap " + move.name }));
@@ -161,7 +161,7 @@
         renderWorkout(plan, true);
         result.focus();
       }));
-      if (plan.exercises.some(move => move.alternatives.length)) {
+      if (canRotate && plan.exercises.some(move => move.alternatives.length)) {
         actions.append(button("Try another workout", () => form.requestSubmit(), { class: "secondary" }));
       }
       result.append(actions);
@@ -181,8 +181,18 @@
     questions.disabled = true;
     status.textContent = "Building your workout…";
     try {
-      const { ok, response, payload } = await window.MaatApiClient.request("/api/me/quick-workout/preview", { method: "POST", body, cache: "no-store" });
+      const preview = answers => window.MaatApiClient.request("/api/me/quick-workout/preview", { method: "POST", body: answers, cache: "no-store" });
+      let reply = await preview(body);
       if (current !== revision || owner !== currentOwner()) return;
+      // Frontend and backend deploy separately. The preceding API rejects new fields.
+      const canRotate = reply.response?.status !== 400 || reply.payload?.error?.message !== "Use the workout form to enter today's answers.";
+      if (!canRotate) {
+        const { variation, ...answers } = body;
+        answers.equipment = answers.equipment.filter(item => item !== "treadmill");
+        reply = await preview(answers);
+        if (current !== revision || owner !== currentOwner()) return;
+      }
+      const { ok, response, payload } = reply;
       if (!ok || payload?.ok !== true) {
         const trial = response?.status === 402, login = response?.status === 401;
         access.hidden = !(trial || login);
@@ -195,8 +205,8 @@
       status.textContent = "";
       const { status: decision, plan, message } = payload.data;
       if (decision === "ready") {
-        rememberVariation(rotationKey, body.variation);
-        renderWorkout(plan);
+        if (canRotate) rememberVariation(rotationKey, body.variation);
+        renderWorkout(plan, false, canRotate);
       } else {
         result.append(element("h2", decision === "urgent" ? "Get urgent help" : "Review before exercise"), element("p", message));
         result.hidden = false;
