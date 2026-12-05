@@ -125,7 +125,7 @@
     if (session?.action && !matches(session, select.value)) {
       const unload = get("unloadAnimation");
       if (unload && !unload.disabled) unload.click();
-      else session.stop?.();
+      else session.unloadMotion?.();
     }
     status.textContent = Object.hasOwn(presets, select.value)
       ? "Load matching motion before recording."
