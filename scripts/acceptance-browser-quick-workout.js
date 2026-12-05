@@ -207,7 +207,11 @@ async function main() {
       const session = window.PocketPTMotionLabPoseEditor.getActiveSession();
       return session.motionSpec?.exerciseId === "glute_bridge" && !!session.action && session.sessionClip?.tracks.length > 0;
     }), true);
-    console.log("PASS Catalog glute bridge compiles on Coach Avatar and cannot be published");
+    assert.equal(await lab.locator("#playAnimation").isDisabled(), false);
+    await lab.locator("#playAnimation").click();
+    await lab.waitForFunction(() => window.PocketPTMotionLabPoseEditor.getActiveSession()?.action?.time > 0);
+    await lab.waitForFunction(() => !document.getElementById("poseEditorPhase").disabled && document.getElementById("poseEditorPhase").options.length > 0);
+    console.log("PASS Catalog glute bridge compiles, plays, exposes authoring phases and cannot be published");
     await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
     assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
