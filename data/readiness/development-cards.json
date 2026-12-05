@@ -1706,6 +1706,20 @@
       "createdAt": "2026-12-05T08:37:09.385Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-lab-launch-rugby-outfit",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Restore Motion Lab entry and use the Rugby HQ workout outfit",
+      "category": "Motion Lab",
+      "description": "Remove the browser opener dependency from admin launch, then use the existing Rugby HQ Coach Avatar outfit for workout motion review and recording.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T17:09:06.413Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

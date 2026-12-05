@@ -205,7 +205,7 @@ async function main() {
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.evaluate(() => {
       const session = window.PocketPTMotionLabPoseEditor.getActiveSession();
-      return session.motionSpec?.exerciseId === "glute_bridge" && !!session.action && session.sessionClip?.tracks.length > 0;
+      return session.avatarProfile?.assetUrl.endsWith("/rashad_rugby_kit.glb") && session.motionSpec?.exerciseId === "glute_bridge" && !!session.action && session.sessionClip?.tracks.length > 0;
     }), true);
     assert.equal(await lab.locator("#playAnimation").isDisabled(), false);
     await lab.locator("#playAnimation").click();

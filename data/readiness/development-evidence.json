@@ -11360,6 +11360,49 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T08:39:47.847Z"
+    },
+    {
+      "operationId": "f466d419-975a-488e-8fde-3cf007a34415",
+      "board": "avatar",
+      "cardId": "avatar-development-lab-launch-rugby-outfit",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Remove the browser opener dependency from admin launch, then use the existing Rugby HQ Coach Avatar outfit for workout motion review and recording.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T17:09:06.413Z"
+    },
+    {
+      "operationId": "1a1b4f8f-3357-4f3e-ae74-be83d057f6fc",
+      "board": "avatar",
+      "cardId": "avatar-development-lab-launch-rugby-outfit",
+      "sourceType": "implementation",
+      "taskId": "ML-01F",
+      "files": [
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md",
+        "motion-lab/motion-lab-launch.html",
+        "motion-lab/motion-lab-launch.js",
+        "motion-lab/motion-lab-runtime.js",
+        "public/admin-home.html",
+        "public/admin-motion-lab-launch.js",
+        "public/dashboard.html",
+        "public/motion/avatar-profiles.js",
+        "public/motion/supported-mini-squat-clip.js",
+        "public/motion/workout-demo-publishing.js",
+        "public/quick-workout.html",
+        "scripts/acceptance-browser-admin-workspace.js",
+        "scripts/acceptance-browser-quick-workout.js",
+        "server.js",
+        "test/motion-lab-supported-mini-squat.test.js",
+        "test/motion-lab.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "22 targeted automated tests, 11 Admin browser scenarios and 12 Quick Workout browser scenarios passed. Tested launch on the split production origins using an isolated fixture, including when pop-up opening is blocked, and successful workout publication with the existing Rugby HQ model. Mini squat held foot and hand contact on both rigs. Actual owner phone launch, outfit appearance and new demo approval remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T17:12:42.127Z"
     }
   ]
 }

@@ -36,13 +36,23 @@
     const hipRotation = rotation(hips);
     const anchors = limbs.map(({ nodes: [upper, lower, end], isArm }) => {
       const target = position(end);
-      if (isArm) target.set(position(upper).x * 1.35, hipPosition.y + .17, hipPosition.z + .35);
+      const shoulder = position(upper);
+      const upperLength = shoulder.distanceTo(position(lower));
+      const lowerLength = position(lower).distanceTo(target);
+      if (isArm) {
+        target.set(shoulder.x * 1.35, hipPosition.y + .17, hipPosition.z + .35);
+        // Shorter arm rigs need a closer, higher rail to stay reachable during the squat.
+        if (target.distanceTo(shoulder) > .96 * (upperLength + lowerLength)) {
+          target.y += .06;
+          target.z -= .06;
+        }
+      }
       const endRotation = rotation(end);
       if (isArm) {
         const handDirection = position(end).sub(position(lower)).normalize();
         endRotation.premultiply(new THREE.Quaternion().setFromUnitVectors(handDirection, vector(0, -.25, 1).normalize()));
       }
-      return { target, endRotation, upperLength: position(upper).distanceTo(position(lower)), lowerLength: position(lower).distanceTo(position(end)) };
+      return { target, endRotation, upperLength, lowerLength };
     });
 
     function restore() {

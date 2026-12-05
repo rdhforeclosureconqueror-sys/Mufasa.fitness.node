@@ -113,15 +113,19 @@
     render();return out;
   }
   function loadPushUp(){return loadMotionSpec(env.PocketPTPushUpMotionSpec);}
+  async function loadWorkoutCoach(){
+    if(session?.state!=="running"||state.avatarLoading)return {status:"failed",code:"session_not_ready"};
+    var profile=env.PocketPTAvatarProfiles?.profiles?.workoutCoach;
+    if(!profile)return incompatible("The Rugby HQ Coach Avatar outfit is unavailable.");
+    if(session.avatar&&session.avatarProfile?.assetUrl===profile.assetUrl)return {status:"ready"};
+    return loadAvatar(profile);
+  }
   async function loadCoachMiniSquat(){
     if(session?.state!=="running"||state.avatarLoading)return {status:"failed",code:"session_not_ready"};
-    var profile=env.PocketPTAvatarProfiles?.profiles?.personalized;
     var compiler=env.PocketPTSupportedMiniSquatClip;
-    if(!profile||!compiler)return incompatible("The Coach Avatar or supported mini squat motion is unavailable.");
-    if(state.avatar?.avatarProfileId!==profile.avatarId){
-      var avatar=await loadAvatar(profile);
-      if(avatar.status!=="ready")return avatar;
-    }
+    if(!compiler)return incompatible("The supported mini squat motion is unavailable.");
+    var avatar=await loadWorkoutCoach();
+    if(avatar.status!=="ready")return avatar;
     var out=session.loadSupportedMiniSquat(compiler);
     state.motion=out.status==="ready"?{...out.diagnostics,animationSource:"coach-supported-mini-squat"}:null;
     state.playback=out.status==="ready"?"ready":"stopped";
@@ -153,5 +157,5 @@
     ["disposeRuntime","startSession","stressTest","loadAvatar","loadPersonalizedAvatar"].forEach(function(id){var button=env.document?.getElementById(id);if(button)button.disabled=true;});
     env.document?.querySelectorAll("[data-failure]").forEach(function(button){button.disabled=true;});
   }
-  return Object.freeze({STATUS:STATUS,STAGES:Object.freeze(STAGES.slice()),result:result,mount:mount,initialize:initialize,start:start,stop:stop,loadAvatar:loadAvatar,unloadAvatar:unloadAvatar,personalizedAvatarState:personalizedAvatarState,gymCompatibilityState:personalizedAvatarState,loadAnimation:loadAnimation,loadNativeAnimation:loadNativeAnimation,loadExtractedAnimation:loadExtractedAnimation,selectThrillerMotion:selectThrillerMotion,unloadAnimation:unloadAnimation,loadPushUp:loadPushUp,loadSynthesizedSquat:loadSynthesizedSquat,loadMotionSpec:loadMotionSpec,failure:failure,stress:stress,reset:reset,dispose:dispose,summary:summary,snapshot:function(){return{stages:state?.stages,resources:counts(),stress:state?.stress,avatar:state?.avatar,motion:state?.motion,playback:state?.playback,events:events.slice()};}});
+  return Object.freeze({STATUS:STATUS,STAGES:Object.freeze(STAGES.slice()),result:result,mount:mount,initialize:initialize,start:start,stop:stop,loadAvatar:loadAvatar,loadWorkoutCoach:loadWorkoutCoach,unloadAvatar:unloadAvatar,personalizedAvatarState:personalizedAvatarState,gymCompatibilityState:personalizedAvatarState,loadAnimation:loadAnimation,loadNativeAnimation:loadNativeAnimation,loadExtractedAnimation:loadExtractedAnimation,selectThrillerMotion:selectThrillerMotion,unloadAnimation:unloadAnimation,loadPushUp:loadPushUp,loadSynthesizedSquat:loadSynthesizedSquat,loadMotionSpec:loadMotionSpec,failure:failure,stress:stress,reset:reset,dispose:dispose,summary:summary,snapshot:function(){return{stages:state?.stages,resources:counts(),stress:state?.stress,avatar:state?.avatar,motion:state?.motion,playback:state?.playback,events:events.slice()};}});
 });

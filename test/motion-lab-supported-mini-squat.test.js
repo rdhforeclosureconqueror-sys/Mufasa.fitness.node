@@ -8,13 +8,14 @@ const { createMotionSession } = require("../public/motion/disposable-motion-sess
 const { profiles } = require("../public/motion/avatar-profiles");
 const compiler = require("../public/motion/supported-mini-squat-clip");
 
-test("supported mini squat animates the existing Coach GLB and holds the foot and hand contacts", async () => {
+for (const profile of [profiles.personalized, profiles.workoutCoach]) test(
+  "supported mini squat holds foot and hand contacts on " + profile.displayName, async () => {
   const THREE = await import("three");
   const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
   // The Node test checks the original GLB's transforms and skin bindings without decoding textures.
   globalThis.self = globalThis;
   globalThis.createImageBitmap = async () => ({ width: 1, height: 1, close() {} });
-  const bytes = fs.readFileSync(path.join(__dirname, "..", profiles.personalized.source));
+  const bytes = fs.readFileSync(path.join(__dirname, "..", profile.source));
   const asset = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "");
   const session = createMotionSession();
   session.THREE = THREE;
@@ -26,11 +27,11 @@ test("supported mini squat animates the existing Coach GLB and holds the foot an
   session.avatarProfile = profiles.reference;
   assert.equal(session.loadSupportedMiniSquat(compiler).code, "coach_avatar_required");
 
-  session.avatarProfile = profiles.personalized;
+  session.avatarProfile = profile;
   const result = session.loadSupportedMiniSquat(compiler);
   assert.equal(result.status, "ready");
   assert.equal(result.diagnostics.unboundTrackCount, 0);
-  assert.equal(result.diagnostics.avatarProfileId, profiles.personalized.avatarId);
+  assert.equal(result.diagnostics.avatarProfileId, profile.avatarId);
   assert.equal(session.avatar, asset.scene);
   assert.equal(session.mixer.getRoot(), asset.scene);
   assert.equal(session.scene.children.length, 2);

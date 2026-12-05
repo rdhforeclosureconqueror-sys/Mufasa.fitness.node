@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   const PRODUCTION_FRONTEND_ORIGIN = "https://mufasafitsite.onrender.com";
-  const BUILD = "2026-12-04-admin-launch-v1";
+  const BUILD = "2026-12-05-admin-launch-v2";
   const status = document.getElementById("status");
   const configuredOrigins = Array.isArray(window.PocketPTMotionLabLaunchConfig?.allowedOrigins)
     ? window.PocketPTMotionLabLaunchConfig.allowedOrigins.filter((value) => typeof value === "string" && value)
@@ -18,6 +18,7 @@
   let readyTimer = null;
   const safeFailures = new Set([
     "failure_opener_missing",
+    "failure_launch_pass",
     "failure_message_origin_invalid",
     "failure_auth_token_missing",
     "failure_session_post_network",
@@ -55,6 +56,7 @@
     const safeCode = safeFailures.has(code) ? code : "failure_unknown";
     console.error(`[motion-lab-handoff] FAILED: ${safeCode}`);
     report(safeCode);
+    document.getElementById("launchRecovery").hidden = false;
     postToOpener({ type: "pocketpt:motion-lab-error", code: safeCode, build: BUILD });
   }
 
@@ -112,8 +114,11 @@
       return fail("failure_session_post_rejected");
     }
 
-    report("session_post_200");
+    await finishLaunch(response);
+  });
 
+  async function finishLaunch(response) {
+    report("session_post_200");
     const body = await response.json().catch(() => null);
     if (!body?.data?.navigateTo || body.data.navigateTo !== "/dev/motion-lab") {
       console.error("[motion-lab-handoff] Session response invalid:", body);
@@ -157,7 +162,31 @@
     report("navigation_started");
     postToOpener({ type: "pocketpt:motion-lab-launched", build: BUILD });
     window.location.replace(destinationWithAllowedContext(body.data.navigateTo));
-  });
+  }
+
+  async function redeemTicket(ticket) {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) return fail("failure_launch_pass");
+    try {
+      const response = await fetch("/api/dev/motion-lab/ticket/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket }),
+        cache: "no-store",
+        credentials: "include"
+      });
+      if (!response.ok) return fail("failure_launch_pass");
+      await finishLaunch(response);
+    } catch (_) {
+      fail("failure_launch_pass");
+    }
+  }
+
+  const ticket = new URLSearchParams(window.location.hash.slice(1)).get("ticket");
+  if (ticket !== null) {
+    redeemTicket(ticket);
+    return;
+  }
 
   if (!window.opener) return fail("failure_opener_missing");
 
