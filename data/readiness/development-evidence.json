@@ -11453,6 +11453,39 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T17:37:12.602Z"
+    },
+    {
+      "operationId": "beccb369-0f0e-45f8-9f23-0b3b905b2c10",
+      "board": "avatar",
+      "cardId": "avatar-development-movenet-capture-stability",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Apply the existing pose stabilizer to avatar capture only, estimate short joint dropouts, and require a retake for sustained tracking loss.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T18:14:59.611Z"
+    },
+    {
+      "operationId": "43c4ac57-ec46-453c-9e60-998b476663e5",
+      "board": "avatar",
+      "cardId": "avatar-development-movenet-capture-stability",
+      "sourceType": "implementation",
+      "taskId": "ML-01H",
+      "files": [
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md",
+        "public/motion/motion-lab-camera-capture.js",
+        "public/motion/motion-lab-camera-draft.js",
+        "public/motion/normalized-pose.js",
+        "scripts/acceptance-browser-quick-workout.js",
+        "test/motion-lab-camera-draft.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "38 targeted tests passed. Tests verify jitter attenuation, continued intentional motion, briefly missing wrist estimation for at most 180 ms, observed evidence provenance and longer-loss retake. The local mobile-width simulated-browser journey completed stabilization, recording with a brief wrist dropout, draft review, edit, save/reload and existing demo playback. Physical iPhone motion quality remains pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T18:18:29.501Z"
     }
   ]
 }

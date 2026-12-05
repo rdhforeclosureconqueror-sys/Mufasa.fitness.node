@@ -49,6 +49,7 @@
           await loadScript("/dev/motion-lab-assets/normalized-pose.js");
         }
         if (!window.PocketPTAvaturnLivePoseSolver) await loadScript("/dev/motion-lab-assets/avaturn-live-pose-solver.js");
+        if (!window.PocketPTPoseStability) await loadScript("/pose-stability-engine.js");
         if (!draftApi()) await loadScript("/dev/motion-lab-assets/motion-lab-camera-draft.js");
       })().catch(error => { dependencies = null; throw error; });
     }
@@ -86,7 +87,9 @@
       const clip = current.capture.finish();
       close(current);
       await loadDraft(current.movement, clip);
-      note("Camera draft loaded. Press Play to review it or use the Pose Editor to adjust and save it.");
+      const estimated = current.capture.predictedSamples;
+      note(estimated ? "Camera draft loaded with brief tracking estimates. Review the take and adjust it in the Pose Editor."
+        : "Camera draft loaded. Press Play to review it or use the Pose Editor to adjust and save it.");
     } catch (error) {
       close(current);
       note(error.message);
@@ -111,6 +114,7 @@
       return;
     }
     if (result === "tracking_lost") note("Keep both arms and legs in view. Step back or improve the lighting.");
+    else if (result === "coasting") note("Estimating a brief tracking gap. Keep moving naturally.");
     else if (result === "calibrating") note("Stand facing the camera and hold still to calibrate.");
     else if (result === "ready") note("Ready. Start the take and perform one repetition.");
     else note("Recording your movement…");
