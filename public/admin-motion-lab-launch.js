@@ -22,7 +22,9 @@
 
     const backendOrigin = window.MaatApiClient.origin();
     // The backend needs a first-party window to establish its HttpOnly session.
-    const popup = window.open(new URL("/dev/motion-lab-launch", backendOrigin), "_blank");
+    const handoff = new URL("/dev/motion-lab-launch", backendOrigin);
+    if (link.dataset.workoutMovements) handoff.searchParams.set("workoutMovements", link.dataset.workoutMovements);
+    const popup = window.open(handoff, "_blank");
     if (!popup) {
       report("Allow pop-ups for Milele Fit, then choose Motion Lab again.");
       return;

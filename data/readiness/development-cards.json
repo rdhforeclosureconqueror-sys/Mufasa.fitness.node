@@ -1664,6 +1664,20 @@
       "createdAt": "2026-12-04T23:29:13.299Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-workout-demo-publishing",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Publish reviewed workout demonstrations from Motion Lab",
+      "category": "Motion Lab",
+      "description": "Send exercise IDs from Quick Workout, review a recorded motion, and publish a member video for the exact movement variant.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T00:11:50.571Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

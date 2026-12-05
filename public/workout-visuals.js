@@ -47,10 +47,14 @@
     return details;
   }
 
-  function movementReference({ id, name }) {
-    const key = Object.hasOwn(supported, id) || Object.hasOwn(catalog, id)
+  function movementKey({ id, name }) {
+    return Object.hasOwn(supported, id) || Object.hasOwn(catalog, id)
       ? id
       : [...Object.entries(supported), ...Object.entries(catalog)].find(([, row]) => row[0].toLowerCase() === name?.trim().toLowerCase())?.[0];
+  }
+
+  function movementReference(movement) {
+    const key = movementKey(movement);
     return key ? supported[key] || catalog[key] : null;
   }
 
@@ -68,6 +72,71 @@
     return panel;
   }
 
+  const savedDemos = new Map();
+  let demoLookup;
+  function publishedDemos() {
+    if (!demoLookup) {
+      const origin = window.MaatApiClient?.origin?.() || location.origin;
+      demoLookup = fetch(origin + "/api/workout-demonstrations", { cache: "no-cache", signal: AbortSignal.timeout(2500) })
+        .then(response => response.ok ? response.json() : {})
+        .then(({ demos }) => {
+          for (const [id, url] of Object.entries(demos || {})) {
+            if (!Object.hasOwn(supported, id) && !Object.hasOwn(catalog, id)) continue;
+            const prefix = "/api/workout-demonstrations/" + id + "/";
+            if (typeof url !== "string" || !url.startsWith(prefix) || !/^[a-f0-9]{64}\.(mp4|webm)$/.test(url.slice(prefix.length))) continue;
+            savedDemos.set(id, origin + url);
+          }
+        })
+        .catch(() => {});
+    }
+    return demoLookup;
+  }
+
+  function offerPlayback(block, image, label, key) {
+    const fallback = key === "mini_squat" ? "/workout-visuals/mini-squat-coach-v1.mp4" : null;
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "workout-play-demo";
+    play.textContent = "Play demo";
+    play.setAttribute("aria-label", "Play " + label + " demo");
+    if (fallback) image.after(play);
+    publishedDemos().then(() => {
+      if (!fallback && savedDemos.has(key) && block.isConnected) image.after(play);
+    });
+    play.addEventListener("click", async () => {
+      play.disabled = true;
+      await publishedDemos();
+      play.disabled = false;
+      if (!block.isConnected) return;
+      const video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.muted = true;
+      video.poster = image.src;
+      video.setAttribute("aria-label", label + " demonstration");
+      video.src = savedDemos.get(key) || fallback;
+      video.addEventListener("error", () => {
+        video.remove();
+        image.hidden = false;
+        play.hidden = false;
+        let message = block.querySelector(".workout-video-error");
+        if (!message) {
+          message = document.createElement("p");
+          message.className = "workout-video-error";
+          message.setAttribute("role", "status");
+          play.after(message);
+        }
+        message.textContent = "The demo could not load. Use the picture and written instructions.";
+      }, { once: true });
+      image.hidden = true;
+      play.hidden = true;
+      block.querySelector(".workout-video-error")?.remove();
+      play.after(video);
+      video.focus();
+      video.play().catch(() => {});
+    });
+  }
+
   function renderMovement(movement) {
     const reference = movementReference(movement);
     if (!reference) return null;
@@ -79,8 +148,10 @@
     image.loading = "lazy";
     image.decoding = "async";
     image.addEventListener("error", () => image.remove(), { once: true });
-    image.src = "/workout-visuals/" + path + ".webp";
+    const key = movementKey(movement);
+    image.src = "/workout-visuals/" + (key === "mini_squat" ? "mini-squat-coach-v1" : path) + ".webp";
     block.append(image);
+    offerPlayback(block, image, label, key);
     if (note) {
       const caption = document.createElement("p");
       caption.textContent = note;

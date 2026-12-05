@@ -7,7 +7,11 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-Object.assign(process.env, { NODE_ENV: "test", MEMBERSHIP_GATE_TEST_ENFORCED: "true", AUTH_TOKEN_SECRET: "quick-workout-browser-test-only-secret", RESEND_API_KEY: "" });
+const adminFixture = { email: "quick-workout-admin@example.invalid", password: "quick-workout-isolated-admin-password" };
+Object.assign(process.env, {
+  NODE_ENV: "test", MEMBERSHIP_GATE_TEST_ENFORCED: "true", AUTH_TOKEN_SECRET: "quick-workout-browser-test-only-secret", RESEND_API_KEY: "",
+  ENABLE_MOTION_LAB: "true", AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS: "pilot_admin", LOGIN_SEED_EMAIL: adminFixture.email, PILOT_LOGIN_PASSWORD: adminFixture.password
+});
 const { createWorldBridgeApp } = require("../world-bridge-server");
 
 async function main() {
@@ -38,7 +42,10 @@ async function main() {
       return { ...account, ...result };
     }
     const mae = await register("Mae Scenario"), jordan = await register("Jordan Scenario");
-    browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+    browser = await chromium.launch({
+      headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    });
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
       locale: "en-US", timezoneId: "America/Chicago", serviceWorkers: "block"
@@ -105,8 +112,19 @@ async function main() {
     await map.locator("#models[data-model=neutral-male][data-view=posterior] figure[data-model=neutral-male][data-view=posterior]").waitFor();
     console.log("PASS Three movement illustrations and the embedded female and male front/back anatomy viewer");
     await page.getByRole("button", { name: "Swap Chair sit-to-stand" }).click();
-    assert.match(await photo.getAttribute("src"), /mini-squat\.webp$/);
+    assert.match(await photo.getAttribute("src"), /mini-squat-coach-v1\.webp$/);
     assert.match(await area.innerText(), /Supported mini squat/);
+    assert.equal(await page.getByRole("button", { name: "Review workout in Motion Lab" }).count(), 0);
+    const demo = firstCard.getByRole("button", { name: "Play Supported mini squat demo" });
+    await demo.waitFor();
+    assert.equal(await firstCard.locator("video").count(), 0);
+    await demo.click();
+    const player = firstCard.locator("video");
+    await player.waitFor();
+    assert.match(await player.getAttribute("src"), /mini-squat-coach-v1\.mp4$/);
+    await page.waitForFunction(() => document.querySelector("#quick-result video")?.readyState >= 2);
+    await player.evaluate(video => video.pause());
+
     for (const width of [320, 390]) {
       await page.setViewportSize({ width, height: 844 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -123,7 +141,7 @@ async function main() {
     await page.waitForURL("**/independent-workouts.html?from=fitness-home&draft=quick-workout");
     await page.getByText("Your completed sets are ready to review.").waitFor();
     assert.equal(await page.locator("#exercise-editor .exercise").count(), 1);
-    assert.match(await page.locator("#exercise-editor .workout-visual img").getAttribute("src"), /mini-squat\.webp$/);
+    assert.match(await page.locator("#exercise-editor .workout-visual img").getAttribute("src"), /mini-squat-coach-v1\.webp$/);
     assert.equal(await page.getByLabel("Reps, exercise 1, set 1", { exact: true }).inputValue(), "4");
     await page.locator("#review").click();
     await page.locator("#review-panel").waitFor();
@@ -161,6 +179,45 @@ async function main() {
     assert.equal((await api(journal, jordan.token)).data.total, 0);
     assert.equal((await api(journal, mae.token)).data.total, 1);
     console.log("PASS Account switch clears the review and preserves isolated journals");
+
+    const admin = await api("/api/auth/login", null, adminFixture);
+    await api("/api/me/trial-access/accept", admin.token, { accepted: true });
+    await page.evaluate(({ token, user }) => window.AuthStateRuntime.setCanonicalAuthState({ token, user }), admin);
+    await page.goto(base + "/quick-workout.html");
+    await build.waitFor();
+    await answer("home");
+    await build.click();
+    const send = page.getByRole("button", { name: "Review workout in Motion Lab" });
+    const [lab] = await Promise.all([page.waitForEvent("popup"), send.click()]);
+    await lab.waitForURL("**/dev/motion-lab?workoutMovements=*");
+    assert.deepEqual(new URL(lab.url()).searchParams.get("workoutMovements").split(","), ["mini_squat", "weight_shift", "heel_raise"]);
+    assert.equal(await lab.locator("#workoutDemoMovement").inputValue(), "mini_squat");
+    await lab.locator("#initializeRuntime").click();
+    await lab.locator("#startSession").click();
+    await lab.locator("#loadCoachMiniSquat").click();
+    await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();
+    await lab.locator("#recordWorkoutDemo").click();
+    await lab.getByText("Play the recording and confirm that it shows the selected movement.").waitFor();
+    assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
+    await lab.locator("#confirmWorkoutDemo").check();
+    await lab.locator("#publishWorkoutDemo").click();
+    await lab.getByText("Supported mini squat demo published to Quick Workout.").waitFor();
+    await lab.close();
+    const published = (await api("/api/workout-demonstrations")).demos;
+    assert.deepEqual(Object.keys(published), ["mini_squat"]);
+    await page.evaluate(({ token, user }) => window.AuthStateRuntime.setCanonicalAuthState({ token, user }), jordan);
+    await page.goto(base + "/quick-workout.html");
+    await build.waitFor();
+    await answer("home");
+    await build.click();
+    const approved = page.getByRole("button", { name: "Play Supported mini squat demo" });
+    await approved.waitFor();
+    await page.waitForFunction(async () => (await (await fetch("/api/workout-demonstrations")).json()).demos.mini_squat);
+    await approved.click();
+    await page.waitForFunction(url => document.querySelector("#quick-result video")?.getAttribute("src")?.endsWith(url), published.mini_squat);
+    await page.waitForFunction(() => document.querySelector("#quick-result video")?.readyState >= 2);
+    assert.equal(await send.count(), 0);
+    console.log("PASS Admin sends workout to Motion Lab, records and publishes one exact exercise, and member plays the published recording");
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));

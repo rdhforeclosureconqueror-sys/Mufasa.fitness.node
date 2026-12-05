@@ -18,7 +18,8 @@ test("Admin Motion Lab launcher uses a trusted first-party session handoff", () 
     assert.match(html, /src="\/admin-motion-lab-launch\.js\?/);
     assert.doesNotMatch(html, /href="\/dev\/motion-lab"/);
   }
-  assert.match(launcher, /window\.open\(new URL\("\/dev\/motion-lab-launch", backendOrigin\)/);
+  assert.match(launcher, /new URL\("\/dev\/motion-lab-launch", backendOrigin\)/);
+  assert.match(launcher, /window\.open\(handoff, "_blank"\)/);
   assert.match(launcher, /message\.origin !== backendOrigin \|\| message\.source !== popup/);
   assert.match(launcher, /popup\.postMessage\([^;]+backendOrigin\)/);
   assert.match(handoff, /"https:\/\/milelefit\.com"/);
@@ -39,3 +40,40 @@ test("launch failures and diagnostics are bounded and contain no credentials",()
 test("static shell does not load Three or create a renderer",()=>{const html=fs.readFileSync(path.join(__dirname,"../motion-lab/index.html"),"utf8");assert.match(html,/Initialize Runtime/);assert.doesNotMatch(html,/three\.module|disposable-motion-session|WebGLRenderer/);assert.match(html,/Avatar|Skeleton|Animation|Anatomy|Muscle Metadata/i);});
 test("lab is one-way isolated and has controlled failures only",()=>{const core=["public/index.html","public/dashboard.js","public/exercise-library.js"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8")).join("\n");assert.doesNotMatch(core,/MotionLabRuntime|motion-lab-bootstrap|motion-lab-runtime|phase-e-assets/);const runtime=fs.readFileSync(path.join(__dirname,"../motion-lab/motion-lab-runtime.js"),"utf8");for(const hook of ["dependency","webgl","renderer_init","runtime","context_loss","timeout","abort"])assert.match(runtime,new RegExp(hook));assert.doesNotMatch(runtime,/FBXLoader|Ch18|Silly Dancing/i);assert.match(runtime,/loadAvatar/);assert.match(runtime,/loadAnimation/);});
 test("diagnostic contract has bounded safe statuses",()=>{const lab=require("../motion-lab/motion-lab-runtime");assert.deepEqual(Object.keys(lab.STATUS),["not_run","running","pass","fail","unavailable","aborted"]);assert.deepEqual(lab.result("avatar_asset","fail",4,"Bearer secret"),{stage:"avatar_asset",status:"fail",elapsedMs:4,code:"Bearer [redacted]"});});
+
+test("workout demo publication needs the Lab session and explicit same-origin review", async t => {
+  const base = await server(t, {
+    ENABLE_MOTION_LAB: "true", NODE_ENV: "test", AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS: "lab_admin"
+  });
+  const auth = createAuthTokenLib({ secret: process.env.AUTH_TOKEN_SECRET || "dev-only-secret-change-me" });
+  const token = auth.issueUserToken({ userId: "lab_admin" }).token;
+  const launch = await fetch(base + "/api/dev/motion-lab/session", { method: "POST", headers: bearer(token) });
+  assert.equal(launch.status, 201);
+  const cookie = launch.headers.get("set-cookie").split(";")[0];
+  const admin = "/api/dev/motion-lab/workout-demonstrations";
+  const publicCatalog = "/api/workout-demonstrations";
+  const video = fs.readFileSync(path.join(__dirname, "../public/workout-visuals/mini-squat-coach-v1.mp4"));
+  const put = (id, headers, bytes = video) => fetch(base + admin + "/" + id, {
+    method: "PUT", headers: { "content-type": "video/mp4", ...headers }, body: bytes
+  });
+  const review = { cookie, origin: base, "x-milele-demo-review": "confirmed" };
+
+  assert.equal((await put("mini_squat", {})).status, 401);
+  assert.equal((await put("mini_squat", { ...review, origin: "https://example.invalid" })).status, 403);
+  assert.equal((await put("mini_squat", { cookie, origin: base })).status, 403);
+  assert.equal((await put("unrecognized_movement", review)).status, 404);
+  assert.equal((await put("mini_squat", review, Buffer.alloc(32))).status, 415);
+  assert.deepEqual((await (await fetch(base + publicCatalog)).json()).demos, {});
+  const directory = await (await fetch(base + admin, { headers: { cookie } })).json();
+  assert.ok(directory.movements.some(item => item.id === "weight_shift"));
+
+  const result = await put("weight_shift", review);
+  assert.equal(result.status, 201);
+  const item = await result.json();
+  assert.deepEqual((await (await fetch(base + publicCatalog)).json()).demos, { weight_shift: item.url });
+  const media = await fetch(base + item.url, { headers: { range: "bytes=0-31" } });
+  assert.equal(media.status, 206);
+  assert.equal(media.headers.get("content-type"), "video/mp4");
+  assert.deepEqual(Buffer.from(await media.arrayBuffer()), video.subarray(0, 32));
+  assert.equal((await fetch(base + item.url.replace("weight_shift", "mini_squat"))).status, 404);
+});
