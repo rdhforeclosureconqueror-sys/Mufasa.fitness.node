@@ -11403,6 +11403,56 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T17:12:42.127Z"
+    },
+    {
+      "operationId": "d4478588-c547-4396-a954-80604b49962f",
+      "board": "avatar",
+      "cardId": "avatar-development-movenet-workout-capture",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Reuse MoveNet camera tracking and the live avatar solver for a local exercise draft that can be replayed, adjusted, saved and reviewed before publishing.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T17:33:08.552Z"
+    },
+    {
+      "operationId": "f8595c60-1b7a-456d-9ee6-37865a173946",
+      "board": "avatar",
+      "cardId": "avatar-development-lab-launch-rugby-outfit",
+      "sourceType": "owner_report",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Rashad confirmed Motion Lab opens and the Rugby HQ avatar is present on iPhone.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T17:33:08.786Z"
+    },
+    {
+      "operationId": "356ee136-5110-4343-aa13-43b8e0759a9f",
+      "board": "avatar",
+      "cardId": "avatar-development-movenet-workout-capture",
+      "sourceType": "implementation",
+      "taskId": "ML-01G",
+      "files": [
+        ".github/workflows/fitness-f1.yml",
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md",
+        "motion-lab/index.html",
+        "motion-lab/motion-lab-runtime.js",
+        "public/motion/motion-lab-authoring-draft-store.js",
+        "public/motion/motion-lab-camera-capture.js",
+        "public/motion/motion-lab-camera-draft.js",
+        "public/motion/workout-demo-publishing.js",
+        "scripts/acceptance-browser-quick-workout.js",
+        "test/motion-lab-camera-draft.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "28 focused tests passed, including a MoveNet-format sequence solved on the actual Rugby HQ rig. Authenticated mobile-width Chromium passed 13 scenarios. A simulated MoveNet take navigated camera start, motion, take, closed stream, save, reload, pose edit, and reviewed preview. Real MoveNet inference on the owner's iPhone and visual feedback remain unverified.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T17:37:12.602Z"
     }
   ]
 }

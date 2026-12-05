@@ -44,7 +44,7 @@ async function main() {
     const mae = await register("Mae Scenario"), jordan = await register("Jordan Scenario");
     browser = await chromium.launch({
       headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+      args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
     });
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
@@ -315,6 +315,58 @@ async function main() {
     await lab.getByText("Play the recording and confirm that it shows the selected movement.").waitFor({ timeout: 20000 });
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
     console.log("PASS Workout queue, metadata-generated squat, and self-service authoring through recorded review");
+
+    await lab.route("**/pose-runtime.js", route => route.fulfill({
+      contentType: "application/javascript",
+      body: `window.PoseRuntime = {
+        async initMoveNetDetector() { return { dispose() {} }; },
+        startPoseLoop({ onPoseFrame }) {
+          let frame = 0;
+          const handle = setInterval(() => {
+            const recording = !document.getElementById("cameraCaptureFinish").disabled;
+            const raise = recording ? Math.min(60, ++frame * 3) : 0;
+            const keypoints = [];
+            for (const [side, sign] of [["left", 1], ["right", -1]]) {
+              for (const [joint, x, y] of [
+                ["shoulder", 40, 90], ["elbow", 55, 130 - raise], ["wrist", 65, 170 - 2 * raise],
+                ["hip", 25, 170], ["knee", 28, 220], ["ankle", 30, 280]
+              ]) keypoints.push({ name: side + "_" + joint, x: 200 + x * sign, y, score: .95 });
+            }
+            onPoseFrame({ posePacket: { at: Date.now(), video: { width: 400, height: 320 }, pose: { keypoints }, keypoints } });
+          }, 70);
+          return { stop() { clearInterval(handle); } };
+        }
+      };`
+    }));
+    await lab.getByText("Capture my movement", { exact: true }).click();
+    await lab.locator("#cameraCaptureStart").click();
+    await lab.getByText(/^Ready\. Start the take/).waitFor({ timeout: 20000 });
+    await lab.evaluate(() => { window.cameraTestTrack = document.getElementById("cameraCaptureVideo").srcObject.getVideoTracks()[0]; });
+    await lab.locator("#cameraCaptureRecord").click();
+    await lab.waitForTimeout(2300);
+    await lab.locator("#cameraCaptureFinish").click();
+    await lab.getByText(/^Camera draft loaded/).waitFor();
+    assert.equal(await lab.evaluate(() => window.cameraTestTrack.readyState), "ended");
+    await lab.locator("#poseEditorSaveDraft").click();
+    await lab.getByText(/^Saved authored motion draft for capture/).waitFor();
+    await lab.locator("#workoutDemoMovement").selectOption("heel_raise");
+    await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
+    await lab.locator("#cameraCaptureRestore").click();
+    await lab.getByText(/^Saved camera draft loaded/).waitFor();
+    await lab.locator("#playAnimation").click();
+    await lab.waitForFunction(() => window.PocketPTMotionLabPoseEditor.getActiveSession()?.action?.time > 0);
+    await lab.locator("#poseEditorPhase").selectOption("middle");
+    await lab.locator("#poseEditorLoadPhase").click();
+    await lab.locator("#poseEditorTarget").selectOption("spine");
+    await lab.locator("#poseEditorMode").selectOption("rotate");
+    await lab.locator("#poseEditorPlus").click();
+    assert.ok(Number(await lab.locator("#poseEditorEditCount").innerText()) > 0);
+    await lab.locator("#poseEditorSaveDraft").click();
+    await lab.getByText(/^Saved authored motion draft for capture/).waitFor();
+    await lab.locator("#recordWorkoutDemo").click();
+    await lab.getByText("Play the recording and confirm that it shows the selected movement.").waitFor({ timeout: 20000 });
+    assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
+    console.log("PASS Camera draft with a simulated MoveNet take saves, reloads, edits and records for explicit review");
 
     await lab.locator("#workoutDemoMovement").selectOption("mini_squat");
     await lab.locator("#loadCoachMiniSquat").click();

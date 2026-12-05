@@ -31,6 +31,19 @@
       <button id="loadWorkoutDemoPreset" type="button" hidden>Load matching motion</button>
     <button id="recordWorkoutDemo" type="button" disabled>Record motion preview</button>
     </div>
+    <details>
+      <summary>Capture my movement</summary>
+      <p>Face the camera with both arms and legs visible. Hold still until ready, then record one repetition. Your draft uses visible movement in the camera plane and stays in this browser until you publish a reviewed avatar recording.</p>
+      <div class="controls">
+        <button id="cameraCaptureStart" type="button" disabled>Start camera</button>
+        <button id="cameraCaptureRecord" type="button" disabled>Start take</button>
+        <button id="cameraCaptureFinish" type="button" disabled>Use take as draft</button>
+        <button id="cameraCaptureCancel" type="button" disabled>Stop camera</button>
+        <button id="cameraCaptureRestore" type="button" disabled>Load saved camera draft</button>
+      </div>
+      <video id="cameraCaptureVideo" autoplay playsinline muted hidden style="max-width:100%;max-height:220px;transform:scaleX(-1)"></video>
+      <p id="cameraCaptureStatus" role="status" aria-live="polite"></p>
+    </details>
     <video id="workoutDemoPreview" controls playsinline preload="metadata" hidden style="max-width:100%;max-height:360px"></video>
     <p><label><input id="confirmWorkoutDemo" type="checkbox" disabled> I reviewed this recording and approve it for members under this movement.</label></p>
     <button id="publishWorkoutDemo" type="button" disabled>Publish demo</button>
@@ -105,4 +118,4 @@
     </div>
   </section>
   <section><h2>Bounded event history</h2><ol id="history"></ol></section>
-</main><script src="/dev/motion-lab-assets/workout-demo-publishing.js" defer></script><script src="/dev/motion-lab-assets/motion-support-operator-policy.js" defer></script><script src="/dev/motion-lab-assets/motion-description-to-spec-generator.js" defer></script><script src="/dev/motion-lab-assets/yoga-motion-description-intake.js" defer></script><script src="/dev/motion-lab-assets/generator-operator-observability-gate.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-pose-editor-preview-guard.js" defer></script><script src="/dev/motion-lab-bootstrap.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-gym-compatibility-entry.js" defer></script><script src="/dev/motion-lab-assets/yoga-motion-runtime-gate.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-authoring-draft-store.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-motion-direction-authoring.js" defer></script></body></html>
+</main><script src="/dev/motion-lab-assets/workout-demo-publishing.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-camera-capture.js" defer></script><script src="/dev/motion-lab-assets/motion-support-operator-policy.js" defer></script><script src="/dev/motion-lab-assets/motion-description-to-spec-generator.js" defer></script><script src="/dev/motion-lab-assets/yoga-motion-description-intake.js" defer></script><script src="/dev/motion-lab-assets/generator-operator-observability-gate.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-pose-editor-preview-guard.js" defer></script><script src="/dev/motion-lab-bootstrap.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-gym-compatibility-entry.js" defer></script><script src="/dev/motion-lab-assets/yoga-motion-runtime-gate.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-authoring-draft-store.js" defer></script><script src="/dev/motion-lab-assets/motion-lab-motion-direction-authoring.js" defer></script></body></html>

@@ -92,7 +92,7 @@
     var referenceCompatible=avatarId==="phase-e-reference"&&!coachTarget;
     var coachCompatible=avatarId==="avaturn-personalized-candidate"&&coachTarget===avatarId&&contract?.spec?.skeleton?.targetSkeletonProfile==="avaturn-native-v1";
     if(session?.state!=="running"||state.avatarLoading||(!referenceCompatible&&!coachCompatible))return incompatible("Development Motion Spec requires either the Phase E reference avatar or an explicitly validated Coach-retargeted contract for the personalized Avaturn avatar.");
-    var t=now(),compiler=env.PocketPTMotionSpecClip,check;
+    var t=now(),compiler=contract?.spec?.generationMetadata?.cameraCapture===true?contract.compiler:env.PocketPTMotionSpecClip,check;
     try{check=contract?.validate?.(contract.spec);}catch(_){check=null;}
     if(!check?.valid||contract?.spec?.status!=="development-test-only"){
       var invalid={status:"failed",code:"motion_spec_invalid"};set("animation_clip","fail",t,invalid.code,check?.errors?.join(", "));viewerStatus("Motion could not be loaded (motion_spec_invalid).");return invalid;
