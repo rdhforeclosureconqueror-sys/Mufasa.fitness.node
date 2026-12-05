@@ -46,3 +46,28 @@ Use a designated test athlete and label the assessment and priority **TEST ONLY*
 5. **Pass:** Barbell Deadlift appears as a catalog reference and workload and match dates show as unknown. Uncheck Barbell and review again. Barbell Deadlift should no longer appear. If testing account separation, switch athletes and verify the previous preview clears.
 
 Rollback is a reviewed squash revert of the feature and redeploy of both services. No migration or stored athlete data changes.
+
+## Lower-body strength procedure and source review
+
+**Decision for the available evidence:** The simulated 40 kg entry passed the owner’s phone preview checks. Its notes state that no lift was performed. It establishes software behavior only. A real local procedure, observed baseline, and qualified reviewer decision are still open. The preview presents exercise references and requires separate dose approval before R4 assignment. See the [phone acceptance evidence](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1549).
+
+### Source findings
+
+| Source | Applicability to the local test |
+| --- | --- |
+| [World Rugby Rugby Ready physical conditioning](https://passport.world.rugby/injury-prevention-and-risk-management/rugby-ready/physical-conditioning/) | Supports standardized physical assessment, context such as training and injury history, and individualized programme design. It provides general guidance. The exact local lift, repetition target, technique criteria, and interpretation still need a decision. |
+| [Grgic et al., test–retest reliability of 1RM strength assessment](https://doi.org/10.1186/s40798-020-00260-z) | Provides context about repeatability for 1RM tests. A fixed-repetition, technique-limited local test has a different outcome and needs its own method review. |
+
+### Proposed scope for the first qualified review
+
+Use one familiar lower-body lift with a fixed repetition target and a repeatable setup under qualified supervision. Keep the result as external load in kilograms for the declared lift and completed repetitions. Record any actual or estimated 1RM distinctly. Interpret the result as a local baseline for that procedure. Eligibility, individual change thresholds, rugby performance transfer, and training dose require their own evidence.
+
+| Decision area | Reviewer records |
+| --- | --- |
+| Actual method | Exact lift and variant, target and completed reps, accepted range and technique, equipment and load convention, warm-up, rest, valid-trial and stop rules, and supervision. A different lift or repetition target needs a distinct procedure definition. |
+| Athlete and conditions | Intended population and training experience, test date, readiness and pain response, actual conditions, and the assessor's observations. Use a current readiness check-in for the authorization review. |
+| Retest | What setup and execution must match, how to report trials, and what differences or missing evidence prevent comparison. |
+| Decision | Reviewer, role and relevant qualification, decision date, local definition and version, sources, rationale, and decision `accept for descriptive use`, `revise`, or `insufficient evidence`. |
+| Subsequent coaching decision | If the real assessment supports a strength priority, review current readiness, available equipment, workload and match schedule. Record the chosen exercise and variant, sets, reps, load or effort target, and coach approval against that same athlete and current evidence before using an R4 assignment flow. |
+
+The current preview always requires procedure and source review. This worksheet records the evidence and decision still needed for one real procedure. It adds no approval record, runtime dose calculation, or assignment.
