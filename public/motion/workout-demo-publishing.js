@@ -145,8 +145,10 @@
         const result = await response.json();
         if (!response.ok || result.spec?.exerciseId !== "glute_bridge") throw Error(result.code || "Draft identity mismatch");
         if (activeSession() !== session) throw Error("Session changed");
-        const compiled = session.loadMotionSpec(result.spec, window.PocketPTMotionSpecClip);
+        const contract = {spec: result.spec, validate(candidate) { const valid = candidate?.exerciseId === "glute_bridge" && candidate?.skeleton?.targetSkeletonProfile === "avaturn-native-v1" && Array.isArray(candidate?.phases) && candidate.phases.length >= 2 && !!candidate?.groundingPolicy?.anchorPhaseId && !!candidate?.surfaceSupportPolicy?.anchorPhaseId; return {valid, errors: valid ? [] : ["Invalid catalog motion contract"]}; }};
+        const compiled = await window.MotionLabRuntime.loadMotionSpec(contract);
         if (compiled?.status !== "ready") throw Error((compiled?.code || "Compilation failed") + (compiled?.diagnostics ? " " + JSON.stringify({phaseId:compiled.diagnostics.phaseId,boundary:compiled.diagnostics.firstFailingBoundary}) : ""));
+        if (get("playAnimation").disabled) throw Error("Playback controls not enabled");
         status.textContent = "Glute Bridge metadata draft loaded. Review in the viewer; publishing remains blocked.";
       } catch (error) { session.unloadMotion(); status.textContent = "Metadata draft failed: " + error.message; }
       finally { busy = false; update(); }
