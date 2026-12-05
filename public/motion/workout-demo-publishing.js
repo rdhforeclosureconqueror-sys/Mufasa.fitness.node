@@ -146,7 +146,7 @@
         if (!response.ok || result.spec?.exerciseId !== "glute_bridge") throw Error(result.code || "Draft identity mismatch");
         if (activeSession() !== session) throw Error("Session changed");
         const compiled = session.loadMotionSpec(result.spec, window.PocketPTMotionSpecClip);
-        if (compiled?.status !== "ready") throw Error(compiled?.code || "Compilation failed");
+        if (compiled?.status !== "ready") throw Error((compiled?.code || "Compilation failed") + (compiled?.diagnostics ? " " + JSON.stringify({phaseId:compiled.diagnostics.phaseId,boundary:compiled.diagnostics.firstFailingBoundary}) : ""));
         status.textContent = "Glute Bridge metadata draft loaded. Review in the viewer; publishing remains blocked.";
       } catch (error) { session.unloadMotion(); status.textContent = "Metadata draft failed: " + error.message; }
       finally { busy = false; update(); }
