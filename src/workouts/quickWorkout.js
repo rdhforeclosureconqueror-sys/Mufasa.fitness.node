@@ -26,7 +26,8 @@ const moves = {
     movement("leg_press", "Leg Press", "Use a familiar machine at a light load. Keep your back on the pad and avoid locking your knees.", ["leg_press"], "leg_press"),
     movement("chair_stand", "Chair sit-to-stand", "Use a stable, non-rolling chair against a wall. Stand with control, then sit back down slowly.", ["chair"]),
     movement("mini_squat", "Supported mini squat", "Hold a fixed counter or rail. Bend your knees a little, then stand tall again."),
-    movement("bodyweight_squat", "Bodyweight Squat", "Keep your feet planted and use a depth you can control.", [], "bodyweight_squat")
+    movement("bodyweight_squat", "Bodyweight Squat", "Keep your feet planted and use a depth you can control.", [], "bodyweight_squat"),
+    movement("glute_bridge", "Glute Bridge", "Keep your feet planted and lift your hips with control.", [], "glute_bridge")
   ],
   balance: [
     movement("weight_shift", "Supported side-to-side weight shift", "With both hands on a fixed counter or rail, shift slowly from one foot to the other. Keep both feet down."),
@@ -51,7 +52,7 @@ const moves = {
     movement("easy_walk", "Easy walk", "Use a clear, level route at a pace where you can talk comfortably.")
   ]
 };
-const familiarOnly = new Set(["leg_press", "bodyweight_squat", "cable_row", "bench_row", "stationary_bike"]);
+const familiarOnly = new Set(["leg_press", "bodyweight_squat", "cable_row", "bench_row", "stationary_bike", "glute_bridge"]);
 
 function validate(input) {
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !fields.includes(key))) {

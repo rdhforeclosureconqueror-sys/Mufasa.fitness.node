@@ -24,6 +24,8 @@ test("75-year-old beginner, home fallback, and familiar gym with confirmed equip
   assert.equal(regular.exercises[0].exerciseId, "leg_press");
   assert.equal(regular.exercises[0].sets, 2);
   assert.ok(regular.exercises[0].alternatives.some(move => move.id === "mini_squat"));
+  assert.ok(regular.exercises[0].alternatives.some(move => move.id === "glute_bridge" && move.exerciseId === "glute_bridge"));
+  assert.ok(home.exercises[0].alternatives.every(move => move.id !== "glute_bridge"));
   assert.equal(buildQuickWorkout({ ...starter, ageBand: "18_64", experience: "regular", equipment: [] }).plan.exercises[0].exerciseId, null);
 });
 

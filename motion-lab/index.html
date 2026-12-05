@@ -24,10 +24,12 @@
     <label for="workoutDemoMovement">Quick Workout movement</label>
     <select id="workoutDemoMovement" disabled></select>
     <p id="workoutDemoInstructions">Initialize Runtime and start a session to load or author a motion. Review it in the viewer, then record it for the selected exercise.</p>
-    <button id="loadWorkoutDemoPreset" type="button" hidden>Load matching motion</button>
+    <div class="controls">
+      <button id="loadWorkoutDemoPreset" type="button" hidden>Load matching motion</button>
     <button id="recordWorkoutDemo" type="button" disabled>Record motion preview</button>
+    </div>
     <video id="workoutDemoPreview" controls playsinline preload="metadata" hidden style="max-width:100%;max-height:360px"></video>
-    <label><input id="confirmWorkoutDemo" type="checkbox" disabled> I reviewed this recording and approve it for members under this movement.</label>
+    <p><label><input id="confirmWorkoutDemo" type="checkbox" disabled> I reviewed this recording and approve it for members under this movement.</label></p>
     <button id="publishWorkoutDemo" type="button" disabled>Publish demo</button>
     <p id="workoutDemoStatus" role="status" aria-live="polite"></p>
   </section>
