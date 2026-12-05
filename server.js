@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const os = require("os");
+const { installWorkoutDemonstrations } = require("./src/workouts/workoutDemonstrations");
 
 const { requestContext, asyncHandler } = require("./src/middleware/requestContext");
 const { createTrailResponseDiagnostics, logTrailResponseException } = require("./src/middleware/trailResponseDiagnostics");
@@ -1509,6 +1510,15 @@ function createApp(options = {}) {
     if (!result.session) return fail(res, req.requestId, { code: result.state, message: "Motion Lab session is not ready", details: null }, 401);
     res.set("Cache-Control", "private, no-store");
     return ok(res, req.requestId, { ready: true });
+  });
+  installWorkoutDemonstrations({
+    app,
+    dataDir: DATA_DIR,
+    requireLabSession(req, res, next) {
+      if (!motionLabEnabled) return res.sendStatus(404);
+      if (!readMotionLabSession(req)) return res.sendStatus(401);
+      return next();
+    }
   });
   const runClubDiagnosticsService = createRunClubDiagnosticsService({ rootDir, routeContract:routeAuthorizationContract });
   const frontendManifest = () => { try { return readJSON(path.join(PUBLIC_DIR, "__frontend-version.json")); } catch { return {}; } };

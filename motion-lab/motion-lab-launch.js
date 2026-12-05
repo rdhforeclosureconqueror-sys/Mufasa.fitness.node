@@ -60,6 +60,12 @@
 
   function destinationWithAllowedContext(navigateTo) {
     const launchParams = new URLSearchParams(window.location.search);
+    const movements = launchParams.get("workoutMovements") || "";
+    if (/^[a-z0-9_]{1,40}(,[a-z0-9_]{1,40}){0,15}$/.test(movements)) {
+      const destination = new URL(navigateTo, window.location.origin);
+      destination.searchParams.set("workoutMovements", movements);
+      return destination.pathname + destination.search;
+    }
     if (launchParams.get("motionSource") !== "yoga") return navigateTo;
     const session = launchParams.get("session") || "";
     const pose = launchParams.get("pose") || "";

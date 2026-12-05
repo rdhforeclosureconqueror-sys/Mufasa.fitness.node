@@ -77,6 +77,15 @@
     if (!started) {
       const map = window.MileleWorkoutVisuals?.renderPlan(plan.exercises);
       if (map) result.append(map);
+      const user = window.AuthStateRuntime.getCanonicalAuthState()?.user;
+      if ([user?.role, ...(user?.roles || [])].some(role => role === "admin" || role === "super_admin")) {
+        const review = element("button", "Review workout in Motion Lab", {
+          type: "button", "data-motion-lab-launch": "",
+          "data-workout-movements": plan.exercises.map(move => move.id).join(",")
+        });
+        result.append(review, element("p", "", { id: "motionLabLaunchStatus", role: "status", hidden: "" }));
+      }
+
     }
     const list = element("ol", null, { class: "quick-exercises" });
     const actual = [];

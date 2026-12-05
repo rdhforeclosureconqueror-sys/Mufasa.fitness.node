@@ -33,3 +33,14 @@ body.workout-anatomy > details { display: none; }
 .workout-anatomy select { font-size: .9rem; margin: .2rem; padding: .35rem; }
 .workout-anatomy #models figure svg { height: auto; max-height: 285px; }
 .workout-anatomy #workout-anatomy-key { display: block; margin-block: .35rem; font-size: .85rem; }
+.workout-visual video {
+  display: block;
+  width: min(100%, 28rem);
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #0b1a17;
+  border: 1px solid #49665a;
+  border-radius: .75rem;
+}
+.workout-visual :is(img, button)[hidden] { display: none; }
+.workout-play-demo { margin-block: .45rem; }
