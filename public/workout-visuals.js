@@ -16,6 +16,7 @@
     easy_walk: ["Easy walk", "easy-walk", []]
   };
   const catalog = {
+    glute_bridge: ["Glute Bridge", null, ["glutes"], ["hamstrings"]],
     leg_press: ["Leg Press", "leg-press", ["quadriceps"], ["calves", "glutes", "hamstrings"]],
     bodyweight_squat: ["Bodyweight Squat", "bodyweight-squat", ["quadriceps"], ["glutes", "hamstrings"]],
     cable_row: ["Seated Cable Rows", "cable-row", ["middle_back"], ["biceps", "lats", "shoulders"]],
@@ -99,9 +100,10 @@
     play.className = "workout-play-demo";
     play.textContent = "Play demo";
     play.setAttribute("aria-label", "Play " + label + " demo");
-    if (fallback) image.after(play);
+    const showPlay = () => image?.isConnected ? image.after(play) : block.prepend(play);
+    if (fallback) showPlay();
     publishedDemos().then(() => {
-      if (!fallback && savedDemos.has(key) && block.isConnected) image.after(play);
+      if (!fallback && savedDemos.has(key) && block.isConnected) showPlay();
     });
     play.addEventListener("click", async () => {
       play.disabled = true;
@@ -112,12 +114,12 @@
       video.controls = true;
       video.playsInline = true;
       video.muted = true;
-      video.poster = image.src;
+      if (image) video.poster = image.src;
       video.setAttribute("aria-label", label + " demonstration");
       video.src = savedDemos.get(key) || fallback;
       video.addEventListener("error", () => {
         video.remove();
-        image.hidden = false;
+        if (image) image.hidden = false;
         play.hidden = false;
         let message = block.querySelector(".workout-video-error");
         if (!message) {
@@ -126,9 +128,9 @@
           message.setAttribute("role", "status");
           play.after(message);
         }
-        message.textContent = "The demo could not load. Use the picture and written instructions.";
+        message.textContent = "The demo could not load. Use the written instructions.";
       }, { once: true });
-      image.hidden = true;
+      if (image) image.hidden = true;
       play.hidden = true;
       block.querySelector(".workout-video-error")?.remove();
       play.after(video);
@@ -143,14 +145,16 @@
     const [label, path, primary, secondary = [], note] = reference;
     const block = document.createElement("div");
     block.className = "workout-visual";
-    const image = document.createElement("img");
-    image.alt = note || label + " demonstration";
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.addEventListener("error", () => image.remove(), { once: true });
     const key = movementKey(movement);
-    image.src = "/workout-visuals/" + (key === "mini_squat" ? "mini-squat-coach-v1" : path) + ".webp";
-    block.append(image);
+    const image = path ? document.createElement("img") : null;
+    if (image) {
+      image.alt = note || label + " demonstration";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.addEventListener("error", () => image.remove(), { once: true });
+      image.src = "/workout-visuals/" + (key === "mini_squat" ? "mini-squat-coach-v1" : path) + ".webp";
+      block.append(image);
+    }
     offerPlayback(block, image, label, key);
     if (note) {
       const caption = document.createElement("p");

@@ -115,8 +115,8 @@
       publish({ status: 'failed', motionId: id, firstFailingBoundary: 'saved_draft_available' });
       return { status: 'failed', code: 'saved_draft_missing' };
     }
-    const THREE = active.THREE;
-    if (!THREE?.AnimationClip?.parse || !active.motionSpec) {
+    const { THREE, motionSpec } = active;
+    if (!THREE?.AnimationClip?.parse || !motionSpec) {
       status('Motion runtime cannot restore the saved draft.', 'failed');
       publish({ status: 'failed', motionId: id, firstFailingBoundary: 'clip_parse_available' });
       return { status: 'failed', code: 'clip_parse_unavailable' };
@@ -128,12 +128,14 @@
       publish({ status: 'failed', motionId: id, firstFailingBoundary: 'saved_clip_parse' });
       return { status: 'failed', code: 'saved_clip_parse_failed', cause: String(error?.message || error) };
     }
-    clip.name = `${active.motionSpec.motionId} [SAVED AUTHORING DRAFT]`;
+    clip.name = `${motionSpec.motionId} [SAVED AUTHORING DRAFT]`;
     const compiler = Object.freeze({
       compile() {
         return Object.freeze({
           status: 'ready', clip,
           diagnostics: Object.freeze({
+            motionId: id,
+            exerciseId: motionSpec.exerciseId,
             authoredDraft: true,
             authoredDraftSavedAt: record.savedAt,
             authoredDraftStoreVersion: record.storeVersion || null,
@@ -144,7 +146,7 @@
       }
     });
     active.stop?.();
-    const out = active.loadMotionSpec(active.motionSpec, compiler);
+    const out = active.loadMotionSpec(motionSpec, compiler);
     if (out?.status !== 'ready') {
       status(`Saved draft could not be loaded (${out?.code || 'load_failed'}).`, 'failed');
       publish({ status: 'failed', motionId: id, firstFailingBoundary: 'saved_draft_load' });

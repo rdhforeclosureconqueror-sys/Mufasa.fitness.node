@@ -16,7 +16,15 @@
   const presetFor = move => Object.hasOwn(presets, move?.approvedPreset) ? presets[move.approvedPreset] : null;
   const activeSession = () => window.PocketPTMotionLabPoseEditor?.getActiveSession?.();
   function matches(session, id) {
-    return !!presetFor(movements.get(id)) && session?.avatarProfile?.avatarId === "avaturn-personalized-candidate" && !!session.action && !!session.sessionClip && session.motionSpec?.motionId === id && session.motionDiagnostics?.motionId === id;
+    const move = movements.get(id);
+    const spec = session?.motionSpec;
+    if (!session?.action || !session.sessionClip || !spec?.motionId ||
+        session.avatarProfile?.avatarId !== "avaturn-personalized-candidate" ||
+        session.motionDiagnostics?.motionId !== spec.motionId) return false;
+    if (move?.draftExerciseId) {
+      return spec.exerciseId === move.draftExerciseId && spec.generationMetadata?.generatedDraft === true;
+    }
+    return !!presetFor(move) && spec.motionId === id;
   }
   const selected = new Set((new URLSearchParams(location.search).get("workoutMovements") || "").split(",").filter(Boolean));
   let draft = null;
@@ -25,7 +33,7 @@
 
   function update() {
     select.disabled = busy || !select.options.length;
-    record.disabled = busy || !presetFor(currentMovement());
+    record.disabled = busy || !(presetFor(currentMovement()) || currentMovement()?.draftExerciseId);
     confirm.disabled = busy || !draft;
     publish.disabled = busy || !draft || !confirm.checked;
     preset.hidden = !presetFor(currentMovement()) && !currentMovement()?.draftExerciseId;
@@ -131,7 +139,7 @@
       if (unload && !unload.disabled) unload.click();
       else session.unloadMotion?.();
     }
-    status.textContent = currentMovement()?.draftExerciseId ? "Load matching motion to generate a review-only metadata draft." : presetFor(currentMovement())
+    status.textContent = currentMovement()?.draftExerciseId ? "Load matching motion to generate a draft you can review and record." : presetFor(currentMovement())
       ? "Load matching motion before recording."
       : "No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.";
     update();
@@ -154,7 +162,7 @@
         const compiled = await window.MotionLabRuntime.loadMotionSpec(contract);
         if (compiled?.status !== "ready") throw Error((compiled?.code || "Compilation failed") + (compiled?.diagnostics ? " " + JSON.stringify({phaseId:compiled.diagnostics.phaseId,boundary:compiled.diagnostics.firstFailingBoundary}) : ""));
         if (get("playAnimation").disabled) throw Error("Playback controls not enabled");
-        status.textContent = move.name + " metadata draft loaded. Review in the viewer. Publishing requires approval.";
+        status.textContent = move.name + " metadata draft loaded. Play it in the viewer, then record a preview for approval.";
       } catch (error) { session.unloadMotion(); status.textContent = "Metadata draft failed: " + error.message; }
       finally { busy = false; update(); }
       return;
@@ -206,7 +214,7 @@
         body: draft.video
       });
       if (!response.ok) throw Error(response.status === 401 ? "Reopen Motion Lab to renew your session before publishing." : "The demo could not be published. Try again.");
-      status.textContent = select.selectedOptions[0].textContent + " demo published to Quick Workout.";
+      status.textContent = currentMovement().name + " demo published to Quick Workout.";
       confirm.checked = false;
     } catch (error) {
       status.textContent = error.message;
