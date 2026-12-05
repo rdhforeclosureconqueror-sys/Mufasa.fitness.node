@@ -10,10 +10,13 @@
   const preset = get("loadWorkoutDemoPreset");
   const status = get("workoutDemoStatus");
   const endpoint = "/api/dev/motion-lab/workout-demonstrations";
-  const presets = { mini_squat: "loadCoachMiniSquat" };
+  const presets = { "coach-mini-squat": "loadCoachMiniSquat" };
+  const movements = new Map();
+  const currentMovement = () => movements.get(select.value);
+  const presetFor = move => Object.hasOwn(presets, move?.approvedPreset) ? presets[move.approvedPreset] : null;
   const activeSession = () => window.PocketPTMotionLabPoseEditor?.getActiveSession?.();
   function matches(session, id) {
-    return id === "mini_squat" && !!session?.action && !!session.sessionClip && session.motionSpec?.motionId === id && session.motionDiagnostics?.motionId === id;
+    return !!presetFor(movements.get(id)) && session?.avatarProfile?.avatarId === "avaturn-personalized-candidate" && !!session.action && !!session.sessionClip && session.motionSpec?.motionId === id && session.motionDiagnostics?.motionId === id;
   }
   const selected = new Set((new URLSearchParams(location.search).get("workoutMovements") || "").split(",").filter(Boolean));
   let draft = null;
@@ -22,10 +25,10 @@
 
   function update() {
     select.disabled = busy || !select.options.length;
-    record.disabled = busy || !Object.hasOwn(presets, select.value);
+    record.disabled = busy || !presetFor(currentMovement());
     confirm.disabled = busy || !draft;
     publish.disabled = busy || !draft || !confirm.checked;
-    preset.hidden = !Object.hasOwn(presets, select.value) && select.value !== "glute_bridge";
+    preset.hidden = !presetFor(currentMovement()) && !currentMovement()?.draftExerciseId;
     preset.disabled = busy;
   }
 
@@ -41,15 +44,15 @@
   async function initialize() {
     const result = await fetch(endpoint, { cache: "no-store" });
     if (!result.ok) throw Error("Reopen Motion Lab from Admin Home to verify publishing access.");
-    const { movements } = await result.json();
-    const fromWorkout = movements.filter(move => selected.has(move.id));
-    const other = movements.filter(move => !selected.has(move.id));
-    other.push({id:"glute_bridge",name:"Glute Bridge (metadata draft)"});
-    for (const [label, choices] of [["From this workout", fromWorkout], ["Quick Workout catalog", other]]) {
+    const { movements: choices } = await result.json();
+    for (const choice of choices) movements.set(choice.id, choice);
+    const fromWorkout = choices.filter(move => selected.has(move.id));
+    const other = choices.filter(move => !selected.has(move.id));
+    for (const [label, choices] of [["From this workout", fromWorkout], ["Other movements", other]]) {
       if (!choices.length) continue;
       const group = document.createElement("optgroup");
       group.label = label;
-      for (const choice of choices) group.append(new Option(choice.name, choice.id));
+      for (const choice of choices) group.append(new Option(choice.draftExerciseId ? choice.name + " (metadata draft)" : choice.name, choice.id));
       select.append(group);
     }
     update();
@@ -128,33 +131,35 @@
       if (unload && !unload.disabled) unload.click();
       else session.unloadMotion?.();
     }
-    status.textContent = select.value === "glute_bridge" ? "Load matching motion to generate a review-only metadata draft." : Object.hasOwn(presets, select.value)
+    status.textContent = currentMovement()?.draftExerciseId ? "Load matching motion to generate a review-only metadata draft." : presetFor(currentMovement())
       ? "Load matching motion before recording."
       : "No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.";
     update();
   });
   confirm.addEventListener("change", update);
   preset.addEventListener("click", async () => {
-    if (select.value === "glute_bridge") {
+    const move = currentMovement();
+    const exerciseId = move?.draftExerciseId;
+    if (exerciseId) {
       const session = activeSession();
       if (!session?.avatar || session.avatarProfile?.avatarId !== "avaturn-personalized-candidate") { status.textContent = "Start a session and load your Coach Avatar first."; return; }
       busy = true; clearDraft(); update();
       try {
         session.unloadMotion();
-        const response = await fetch("/api/dev/motion-lab/exercise-draft/glute_bridge", {cache:"no-store"});
+        const response = await fetch("/api/dev/motion-lab/exercise-draft/" + encodeURIComponent(exerciseId), {cache:"no-store"});
         const result = await response.json();
-        if (!response.ok || result.spec?.exerciseId !== "glute_bridge") throw Error(result.code || "Draft identity mismatch");
+        if (!response.ok || result.spec?.exerciseId !== exerciseId) throw Error(result.code || "Draft identity mismatch");
         if (activeSession() !== session) throw Error("Session changed");
-        const contract = {spec: result.spec, validate(candidate) { const valid = candidate?.exerciseId === "glute_bridge" && candidate?.skeleton?.targetSkeletonProfile === "avaturn-native-v1" && Array.isArray(candidate?.phases) && candidate.phases.length >= 2 && !!candidate?.groundingPolicy?.anchorPhaseId && !!candidate?.surfaceSupportPolicy?.anchorPhaseId; return {valid, errors: valid ? [] : ["Invalid catalog motion contract"]}; }};
+        const contract = {spec: result.spec, validate(candidate) { const valid = candidate?.exerciseId === exerciseId && candidate?.skeleton?.targetSkeletonProfile === "avaturn-native-v1" && Array.isArray(candidate?.phases) && candidate.phases.length >= 2 && !!candidate?.groundingPolicy?.anchorPhaseId && !!candidate?.surfaceSupportPolicy?.anchorPhaseId; return {valid, errors: valid ? [] : ["Invalid catalog motion contract"]}; }};
         const compiled = await window.MotionLabRuntime.loadMotionSpec(contract);
         if (compiled?.status !== "ready") throw Error((compiled?.code || "Compilation failed") + (compiled?.diagnostics ? " " + JSON.stringify({phaseId:compiled.diagnostics.phaseId,boundary:compiled.diagnostics.firstFailingBoundary}) : ""));
         if (get("playAnimation").disabled) throw Error("Playback controls not enabled");
-        status.textContent = "Glute Bridge metadata draft loaded. Review in the viewer; publishing remains blocked.";
+        status.textContent = move.name + " metadata draft loaded. Review in the viewer. Publishing requires approval.";
       } catch (error) { session.unloadMotion(); status.textContent = "Metadata draft failed: " + error.message; }
       finally { busy = false; update(); }
       return;
     }
-    const button = get(presets[select.value]);
+    const button = get(presetFor(move));
     if (!button || button.disabled) status.textContent = "Initialize Runtime and start a session first.";
     else button.click();
   });

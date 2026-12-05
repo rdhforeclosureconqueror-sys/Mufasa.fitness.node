@@ -55,9 +55,11 @@
     const host = el('poseEditorLiveViewer');
     const viewer = el('viewer');
     const viewerStatus = el('viewerStatus');
+    const cameraControls = el('viewerCameraControls');
     if (!host || !viewer) return false;
     if (viewerStatus && viewerStatus.parentElement !== host) host.appendChild(viewerStatus);
     if (viewer.parentElement !== host) host.appendChild(viewer);
+    if (cameraControls && cameraControls.parentElement !== host) host.appendChild(cameraControls);
     const oldSection = el('motionViewerSection');
     if (oldSection) oldSection.hidden = true;
     return true;

@@ -11134,6 +11134,71 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T06:29:52.596Z"
+    },
+    {
+      "operationId": "cb678e5c-b650-4db3-8116-b88c5141ce22",
+      "board": "avatar",
+      "cardId": "avatar-development-motion-envelope-camera",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Frame the same active Coach Avatar across standing, seated, and floor clips with stable playback and touch inspection. Owner verifies floor framing and completes ML-01B review before dependent workout publication.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T07:50:35.565Z"
+    },
+    {
+      "operationId": "7857ae1b-ed5b-4774-994e-fb3735c52994",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "owner_report",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "ML-01B attributed owner report: PASS runtime initialization, existing Coach Avatar, Workout Demonstrations placement, exercise selection, metadata motion generation and correct Glute Bridge playback. FAIL camera framing. Manual phase editing, pose adjustments, draft persistence and publication protection NOT VERIFIED. Human readiness approval remains open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T07:50:35.799Z"
+    },
+    {
+      "operationId": "c5a068cd-6824-4c9a-9d16-52a67b5fa75e",
+      "board": "avatar",
+      "cardId": "avatar-development-motion-envelope-camera",
+      "sourceType": "implementation",
+      "taskId": "ML-01C",
+      "files": [
+        "motion-lab/index.html",
+        "motion-lab/motion-lab.css",
+        "public/motion/motion-lab-inspection-controls.js",
+        "public/motion/motion-lab-pose-editor.js",
+        "scripts/acceptance-browser-quick-workout.js",
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Local Chromium at phone width verified full Glute Bridge clip framing at thirteen poses, stable camera, touch orbit and pan, zoom and reset. The same Coach Avatar played Glute Bridge and supported mini squat. Physical iPhone appearance and owner acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T07:55:11.339Z"
+    },
+    {
+      "operationId": "50cac888-9ddf-40b2-9f06-bdbf39761af4",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": "ML-01C",
+      "files": [
+        "public/motion/workout-demo-publishing.js",
+        "src/workouts/workoutDemonstrations.js",
+        "test/motion-lab.test.js",
+        "scripts/acceptance-browser-quick-workout.js",
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Authenticated motion catalog declares approved recording and review-only draft sources. HTTP tests preserve reviewed exact-ID publication and reject metadata draft uploads. Local mobile-width browser verified Glute Bridge phase edit/save/load and publication protection, and exact-ID supported mini squat publication and member playback. Owner device acceptance remains pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T07:55:11.596Z"
     }
   ]
 }
