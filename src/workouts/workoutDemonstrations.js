@@ -7,16 +7,16 @@ const { createHash, randomUUID } = require("node:crypto");
 const { asyncHandler } = require("../middleware/requestContext");
 const { quickWorkoutMovements } = require("./quickWorkout");
 
-const { generateExerciseDraft } = require("./exerciseMotionDraft");
+const { generateExerciseDraft, draftSource } = require("./exerciseMotionDraft");
 
 const types = { mp4: "video/mp4", webm: "video/webm" };
 const maxBytes = 8 * 1024 * 1024;
 const movements = new Map(quickWorkoutMovements.map(item => [item.id, item]));
-const motionSources = new Map([
-  ["mini_squat", { approvedPreset: "coach-mini-squat" }],
-  ["glute_bridge", { draftExerciseId: "glute_bridge" }]
-]);
-const reviewMovements = quickWorkoutMovements.map(move => ({ ...move, ...motionSources.get(move.id) }));
+const reviewMovements = quickWorkoutMovements.map(({ id, name, cue, exerciseId, equipment }) => {
+  const move = { id, name, cue, exerciseId, equipment };
+  if (id === "mini_squat") return { ...move, approvedPreset: "coach-mini-squat" };
+  return { ...move, draftExerciseId: id, draftSource: draftSource(move) };
+});
 const revisionPattern = /^[a-f0-9]{64}\.(mp4|webm)$/;
 
 function mediaType(bytes) {
@@ -80,12 +80,13 @@ function installWorkoutDemonstrations({ app, dataDir, requireLabSession }) {
     return res.sendFile(path.join(folder(id), revision));
   }));
 
-  app.get("/api/dev/motion-lab/workout-demonstrations", requireLabSession, (_req, res) => {
-    res.set("Cache-Control", "private, no-store").json({ movements: reviewMovements });
-  });
+  app.get("/api/dev/motion-lab/workout-demonstrations", requireLabSession, asyncHandler(async (_req, res) => {
+    const items = await Promise.all(reviewMovements.map(async move => ({ ...move, published: Boolean(await current(move.id)) })));
+    res.set("Cache-Control", "private, no-store").json({ movements: items });
+  }));
 
   app.get("/api/dev/motion-lab/exercise-draft/:id", requireLabSession, (req, res) => {
-    const result = generateExerciseDraft(req.params.id);
+    const result = generateExerciseDraft(req.params.id, req.query.mode);
     res.set("Cache-Control", "private, no-store");
     if (result.status !== "ready") return res.status(422).json(result);
     return res.json({ status: result.status, spec: result.spec, diagnostics: result.diagnostics });

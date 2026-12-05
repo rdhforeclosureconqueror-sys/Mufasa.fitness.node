@@ -69,12 +69,19 @@ test("workout demo publication needs the Lab session and explicit same-origin re
   const directory = await (await fetch(base + admin, { headers: { cookie } })).json();
   assert.ok(directory.movements.some(item => item.id === "weight_shift"));
   assert.equal(directory.movements.find(item => item.id === "mini_squat").approvedPreset, "coach-mini-squat");
-  assert.deepEqual(directory.movements.find(item => item.id === "glute_bridge"),
-    { id: "glute_bridge", name: "Glute Bridge", draftExerciseId: "glute_bridge" });
+  const bridge = directory.movements.find(item => item.id === "glute_bridge");
+  assert.equal(bridge.draftExerciseId, "glute_bridge");
+  assert.equal(bridge.draftSource, "metadata");
+  assert.equal(bridge.published, false);
+  const authoring = await fetch(base + "/api/dev/motion-lab/exercise-draft/weight_shift?mode=authoring", { headers: { cookie } });
+  assert.equal(authoring.status, 200);
+  assert.equal((await authoring.json()).spec.exerciseId, "weight_shift");
 
   const result = await put("weight_shift", review);
   assert.equal(result.status, 201);
   const item = await result.json();
+  const updated = await (await fetch(base + admin, { headers: { cookie } })).json();
+  assert.equal(updated.movements.find(move => move.id === "weight_shift").published, true);
   assert.deepEqual((await (await fetch(base + publicCatalog)).json()).demos, { weight_shift: item.url });
   const media = await fetch(base + item.url, { headers: { range: "bytes=0-31" } });
   assert.equal(media.status, 206);
