@@ -196,6 +196,16 @@ async function main() {
     await lab.locator("#startSession").click();
     await lab.locator("#loadCoachMiniSquat").click();
     await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();
+    await lab.locator("#workoutDemoMovement").selectOption("glute_bridge");
+    await lab.locator("#loadWorkoutDemoPreset").click();
+    await lab.getByText("Glute Bridge metadata draft loaded. Review in the viewer; publishing remains blocked.").waitFor();
+    assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
+    assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
+    assert.equal(await lab.evaluate(() => {
+      const session = window.PocketPTMotionLabPoseEditor.getActiveSession();
+      return session.motionSpec?.exerciseId === "glute_bridge" && !!session.action && session.sessionClip?.tracks.length > 0;
+    }), true);
+    console.log("PASS Catalog glute bridge compiles on Coach Avatar and cannot be published");
     await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
     assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
