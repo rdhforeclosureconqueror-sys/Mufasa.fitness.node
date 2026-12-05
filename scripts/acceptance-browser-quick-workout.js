@@ -213,8 +213,11 @@ async function main() {
     await lab.waitForFunction(() => !document.getElementById("poseEditorPhase").disabled && document.getElementById("poseEditorPhase").options.length > 0);
     await lab.locator("#poseEditorPhase").selectOption("target");
     await lab.locator("#poseEditorLoadPhase").click();
+    await lab.locator("#poseEditorTarget").selectOption("spine");
+    await lab.locator("#poseEditorMode").selectOption("rotate");
+    await lab.locator("#poseEditorStep").selectOption("tiny");
     await lab.locator("#poseEditorPlus").click();
-    await lab.waitForFunction(() => Number(document.getElementById("poseEditorEditCount").textContent) > 0);
+    assert.ok(Number(await lab.locator("#poseEditorEditCount").innerText()) > 0, await lab.locator("#poseEditorStatus").innerText());
     await lab.locator("#poseEditorSaveDraft").click();
     await lab.waitForFunction(() => !document.getElementById("poseEditorLoadDraft").disabled);
     await lab.locator("#poseEditorLoadDraft").click();
