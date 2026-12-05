@@ -115,3 +115,8 @@ Phone acceptance: open Assessments, tap **Backs → Wing 11 → Recover a kick b
 ## My Fitness quick workout
 
 Rashad requested phased self-service workout selection with simulated member scenarios before visual acceptance. The [fitness quick-workout roadmap](FITNESS_QUICK_WORKOUT.md) sets the SDLC gates, four releases and owner checklist. Active Fitness work is tracked on Launch as `launch-development-fitness-quick-workout-p1`. It connects My Fitness to a single-session builder and the existing Journal. Reusable plans and custom assembly, AI Coach, and branch-level gym equipment follow in order. Rugby acceptance stays on its existing cards.
+
+
+## Affiliate program — independent planning increment (December 5)
+
+Owner completed eight questionnaire sections. [AFP-01 requirements baseline](../affiliate/AFP-01-REQUIREMENTS.md) records approved policy, source conflicts, outstanding decisions and AFP-01–13 sequence. Planning only; no commercial activation. Complete source reconciliation and canonical readiness validation before AFP-02 implementation. Existing fitness/Rugby priorities and human gates remain unchanged.
