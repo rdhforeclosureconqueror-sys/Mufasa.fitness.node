@@ -98,3 +98,9 @@ Open Motion Lab, initialize the runtime, and start a session. Select the exact e
 The camera view and avatar follow run through the existing MoveNet pose runtime and Avaturn solver. The take stores timed avatar transforms, including Hips, and opens Start, First quarter, Middle, Last quarter, and Finish for editing. Save with **Save Adjusted Motion**. Use **Load saved camera draft** under the same exercise to reopen it later. The camera track stops after use, cancellation, backgrounding, or changing exercises. Camera footage is neither saved nor uploaded. Only the reviewed avatar recording is eligible for publication through the existing approval controls.
 
 This uses landmarks from one camera. Depth, hand details, physical contact, and movements with obscured limbs require manual checks. Verify calibration, pose follow, capture, replay, editing and camera shutdown on the owner's iPhone. Roll back by reverting this change and redeploying. Preserve the existing demonstration disk and browser draft data.
+
+#### ML-01H smooth camera takes and handle brief tracking loss
+
+MoveNet capture uses the existing pose stabilizer before driving the workout avatar. It dampens frame-to-frame noise and can extrapolate at most two briefly obscured limb joints for up to 180 milliseconds. Shoulders and hips must stay visible to use prediction. Calibration uses observed joints. Long tracking gaps require a retake. Estimated joints stay in the avatar presentation path and cannot become detector evidence. Motion Lab reports when a take contains estimates.
+
+On iPhone, check that a steady pose stays steady, a deliberate rep keeps its timing, a briefly obscured wrist recovers, and a longer loss asks for a retake. Review the resulting avatar take before publishing. Rolling back this release requires reverting it and redeploying. Saved takes keep the existing format.

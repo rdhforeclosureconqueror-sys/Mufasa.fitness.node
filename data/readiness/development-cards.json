@@ -1734,6 +1734,20 @@
       "createdAt": "2026-12-05T17:33:08.552Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-movenet-capture-stability",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Smooth MoveNet workout drafts and bridge brief occlusions",
+      "category": "Motion Lab",
+      "description": "Apply the existing pose stabilizer to avatar capture only, estimate short joint dropouts, and require a retake for sustained tracking loss.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T18:14:59.611Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

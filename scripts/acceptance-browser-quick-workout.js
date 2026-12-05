@@ -325,12 +325,13 @@ async function main() {
           const handle = setInterval(() => {
             const recording = !document.getElementById("cameraCaptureFinish").disabled;
             const raise = recording ? Math.min(60, ++frame * 3) : 0;
+            window.cameraTestFrame = frame;
             const keypoints = [];
             for (const [side, sign] of [["left", 1], ["right", -1]]) {
               for (const [joint, x, y] of [
                 ["shoulder", 40, 90], ["elbow", 55, 130 - raise], ["wrist", 65, 170 - 2 * raise],
                 ["hip", 25, 170], ["knee", 28, 220], ["ankle", 30, 280]
-              ]) keypoints.push({ name: side + "_" + joint, x: 200 + x * sign, y, score: .95 });
+              ]) keypoints.push({ name: side + "_" + joint, x: 200 + x * sign, y, score: recording && (frame === 13 || frame === 14) && side === "right" && joint === "wrist" ? .05 : .95 });
             }
             onPoseFrame({ posePacket: { at: Date.now(), video: { width: 400, height: 320 }, pose: { keypoints }, keypoints } });
           }, 70);
@@ -343,9 +344,11 @@ async function main() {
     await lab.getByText(/^Ready\. Start the take/).waitFor({ timeout: 20000 });
     await lab.evaluate(() => { window.cameraTestTrack = document.getElementById("cameraCaptureVideo").srcObject.getVideoTracks()[0]; });
     await lab.locator("#cameraCaptureRecord").click();
-    await lab.waitForTimeout(2300);
+    await lab.waitForFunction(() => window.cameraTestFrame >= 32).catch(async error => {
+      throw new Error(await lab.locator("#cameraCaptureStatus").innerText(), { cause: error });
+    });
     await lab.locator("#cameraCaptureFinish").click();
-    await lab.getByText(/^Camera draft loaded/).waitFor();
+    await lab.getByText(/^Camera draft loaded with brief tracking estimates/).waitFor();
     assert.equal(await lab.evaluate(() => window.cameraTestTrack.readyState), "ended");
     await lab.locator("#poseEditorSaveDraft").click();
     await lab.getByText(/^Saved authored motion draft for capture/).waitFor();
