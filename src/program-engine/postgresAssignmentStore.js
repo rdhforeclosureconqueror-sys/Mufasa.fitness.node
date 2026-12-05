@@ -26,6 +26,7 @@ function createPostgresAssignmentStore(pool){
  // Internal recovery only: new identity prevents stale tokens from a previous assignment lifetime.
  async function restorePrevious(userId,expected,historyId,reason,evidence=null){
   if(!expected?.assignmentId||!Number.isSafeInteger(expected.version)||expected.version<1||typeof historyId!=='string'||!/^\d{1,19}$/.test(historyId)||typeof reason!=='string'||!reason.trim()||reason.length>2000)throw Error('Explicit restoration details required');
+  if(!evidence||evidence.historyId!==historyId||!['currentFingerprint','historicalFingerprint'].every(k=>typeof evidence[k]==='string'&&/^[a-f0-9]{64}$/.test(evidence[k])))throw Error('Exact restoration evidence required');
   const {rows}=await pool.query('SELECT assignment FROM rugby_intelligence.program_assignment_history WHERE user_id=$1 AND history_id=$2',[userId,historyId]);
   const previous=rows[0]?.assignment;
   if(!previous||previous.userId!==userId)throw Error('Historical assignment not found');
