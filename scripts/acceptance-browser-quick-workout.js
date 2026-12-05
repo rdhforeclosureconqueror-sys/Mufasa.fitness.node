@@ -196,6 +196,7 @@ async function main() {
     await lab.locator("#startSession").click();
     await lab.locator("#loadCoachMiniSquat").click();
     await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();
+    assert.equal(await lab.evaluate(() => { const panel=document.getElementById("workoutDemoPublishing"); return panel.previousElementSibling?.querySelector("#motionDiagnostics") !== null && panel.nextElementSibling?.id === "poseEditorPanel"; }), true, "Workout selector sits between Loaded Motion and Pose Editor");
     await lab.locator("#workoutDemoMovement").selectOption("glute_bridge");
     await lab.locator("#loadWorkoutDemoPreset").click();
     await lab.waitForFunction(() => /Glute Bridge metadata draft loaded|Metadata draft failed/.test(document.getElementById("workoutDemoStatus").textContent));
