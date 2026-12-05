@@ -11199,6 +11199,50 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T07:55:11.596Z"
+    },
+    {
+      "operationId": "2994baa3-1fe7-4613-89fb-35b754384f9e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T08:16:49.876Z"
+    },
+    {
+      "operationId": "11e25142-cbf0-403d-92f6-4a0e9d40d7d1",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T08:16:50.076Z"
+    },
+    {
+      "operationId": "eecd4c01-65aa-4a7e-9370-9dbf81897783",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-assessments.js",
+        "public/rugby-assessments.html",
+        "test/rugby-assessment-capture-ui.test.js",
+        "docs/rugby/RUGBY_R3_RESISTANCE_REVIEW.md"
+      ],
+      "automated": "PASS",
+      "evidence": "38 capture and navigation tests passed. Admin can prefill an editable first strength draft and register through existing capture flow; exact local setup and qualified review still needed. iPhone acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T08:17:25.357Z"
     }
   ]
 }
