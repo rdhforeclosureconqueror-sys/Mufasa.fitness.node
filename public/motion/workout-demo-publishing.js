@@ -25,7 +25,7 @@
     record.disabled = busy || !Object.hasOwn(presets, select.value);
     confirm.disabled = busy || !draft;
     publish.disabled = busy || !draft || !confirm.checked;
-    preset.hidden = !Object.hasOwn(presets, select.value);
+    preset.hidden = !Object.hasOwn(presets, select.value) && select.value !== "glute_bridge";
     preset.disabled = busy;
   }
 
@@ -44,6 +44,7 @@
     const { movements } = await result.json();
     const fromWorkout = movements.filter(move => selected.has(move.id));
     const other = movements.filter(move => !selected.has(move.id));
+    other.push({id:"glute_bridge",name:"Glute Bridge (metadata draft)"});
     for (const [label, choices] of [["From this workout", fromWorkout], ["Quick Workout catalog", other]]) {
       if (!choices.length) continue;
       const group = document.createElement("optgroup");
@@ -127,13 +128,30 @@
       if (unload && !unload.disabled) unload.click();
       else session.unloadMotion?.();
     }
-    status.textContent = Object.hasOwn(presets, select.value)
+    status.textContent = select.value === "glute_bridge" ? "Load matching motion to generate a review-only metadata draft." : Object.hasOwn(presets, select.value)
       ? "Load matching motion before recording."
       : "No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.";
     update();
   });
   confirm.addEventListener("change", update);
-  preset.addEventListener("click", () => {
+  preset.addEventListener("click", async () => {
+    if (select.value === "glute_bridge") {
+      const session = activeSession();
+      if (!session?.avatar || session.avatarProfile?.avatarId !== "avaturn-personalized-candidate") { status.textContent = "Start a session and load your Coach Avatar first."; return; }
+      busy = true; clearDraft(); update();
+      try {
+        session.unloadMotion();
+        const response = await fetch("/api/dev/motion-lab/exercise-draft/glute_bridge", {cache:"no-store"});
+        const result = await response.json();
+        if (!response.ok || result.spec?.exerciseId !== "glute_bridge") throw Error(result.code || "Draft identity mismatch");
+        if (activeSession() !== session) throw Error("Session changed");
+        const compiled = session.loadMotionSpec(result.spec, window.PocketPTMotionSpecClip);
+        if (compiled?.status !== "ready") throw Error(compiled?.code || "Compilation failed");
+        status.textContent = "Glute Bridge metadata draft loaded. Review in the viewer; publishing remains blocked.";
+      } catch (error) { session.unloadMotion(); status.textContent = "Metadata draft failed: " + error.message; }
+      finally { busy = false; update(); }
+      return;
+    }
     const button = get(presets[select.value]);
     if (!button || button.disabled) status.textContent = "Initialize Runtime and start a session first.";
     else button.click();
