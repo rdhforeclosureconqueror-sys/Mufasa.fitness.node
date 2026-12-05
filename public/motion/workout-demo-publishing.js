@@ -10,7 +10,11 @@
   const preset = get("loadWorkoutDemoPreset");
   const status = get("workoutDemoStatus");
   const endpoint = "/api/dev/motion-lab/workout-demonstrations";
-  const presets = { mini_squat: "loadCoachMiniSquat", bodyweight_squat: "loadSynthesizedSquat" };
+  const presets = { mini_squat: "loadCoachMiniSquat" };
+  const activeSession = () => window.PocketPTMotionLabPoseEditor?.getActiveSession?.();
+  function matches(session, id) {
+    return id === "mini_squat" && !!session?.action && !!session.sessionClip && session.motionSpec?.motionId === id && session.motionDiagnostics?.motionId === id;
+  }
   const selected = new Set((new URLSearchParams(location.search).get("workoutMovements") || "").split(",").filter(Boolean));
   let draft = null;
   let previewUrl = null;
@@ -18,7 +22,7 @@
 
   function update() {
     select.disabled = busy || !select.options.length;
-    record.disabled = busy || !select.value;
+    record.disabled = busy || !Object.hasOwn(presets, select.value);
     confirm.disabled = busy || !draft;
     publish.disabled = busy || !draft || !confirm.checked;
     preset.hidden = !Object.hasOwn(presets, select.value);
@@ -115,7 +119,19 @@
     }
   }
 
-  select.addEventListener("change", () => { clearDraft(); status.textContent = ""; update(); });
+  select.addEventListener("change", () => {
+    clearDraft();
+    const session = activeSession();
+    if (session?.action && !matches(session, select.value)) {
+      const unload = get("unloadAnimation");
+      if (unload && !unload.disabled) unload.click();
+      else session.unloadMotion?.();
+    }
+    status.textContent = Object.hasOwn(presets, select.value)
+      ? "Load matching motion before recording."
+      : "No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.";
+    update();
+  });
   confirm.addEventListener("change", update);
   preset.addEventListener("click", () => {
     const button = get(presets[select.value]);
@@ -123,7 +139,13 @@
     else button.click();
   });
   record.addEventListener("click", async () => {
-    const session = window.PocketPTMotionLabPoseEditor?.getActiveSession?.();
+    const session = activeSession();
+    if (!matches(session, select.value)) {
+      clearDraft();
+      status.textContent = "No verified matching Coach Avatar motion is loaded. Recording is blocked.";
+      update();
+      return;
+    }
     if (!session?.action || !session.renderer || !session.sessionClip) {
       status.textContent = "Load a motion and play it in the viewer before recording.";
       return;
@@ -134,6 +156,7 @@
     status.textContent = "Recording " + session.sessionClip.name + "…";
     try {
       const video = await capture(session);
+      if (!matches(session, select.value)) throw Error("Motion identity changed during recording.");
       draft = { id: select.value, video };
       previewUrl = URL.createObjectURL(video);
       preview.src = previewUrl;

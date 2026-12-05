@@ -11031,6 +11031,21 @@
       "prNumber": 1562,
       "commitSha": "c996f0f",
       "timestamp": "2026-12-05T00:21:09.537Z"
+    },
+    {
+      "operationId": "5ad1e21d-83f9-4e66-9b56-156300000001",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/workout-demo-publishing.js"
+      ],
+      "automated": null,
+      "evidence": "ML-01A implementation: reject unmapped recording identities and unload stale animation. Initial API tests passed; final regression and owner acceptance pending.",
+      "prNumber": 1563,
+      "commitSha": "bdd7b58597ef0914eac6af9365c28328fae868f7",
+      "timestamp": "2026-12-05T03:18:04.952Z"
     }
   ]
 }
