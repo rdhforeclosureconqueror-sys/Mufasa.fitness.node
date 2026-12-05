@@ -285,10 +285,37 @@ async function main() {
     await lab.locator("#publishWorkoutDemo").click();
     await lab.getByText("Glute Bridge demo published to Quick Workout.").waitFor();
     console.log("PASS Glute Bridge compiles, recovers a saved pose edit, and publishes only after reviewing the recorded preview");
+    await lab.locator("#nextWorkoutDemo").click();
+    assert.notEqual(await lab.locator("#workoutDemoMovement").inputValue(), "glute_bridge");
+    assert.match(await lab.locator("#workoutDemoProgress").innerText(), /^1 of /);
+    await lab.locator("#workoutDemoMovement").selectOption("bodyweight_squat");
+    await lab.locator("#loadWorkoutDemoPreset").click();
+    await lab.getByText(/^Bodyweight Squat metadata draft loaded/).waitFor();
+    await lab.locator("#playAnimation").click();
+    await lab.waitForFunction(() => {
+      const session = window.PocketPTMotionLabPoseEditor.getActiveSession();
+      return session.motionDiagnostics?.exerciseId === "bodyweight_squat" && session.action?.time > 0;
+    });
+
     await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
-    assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
+    await lab.getByRole("button", { name: "Start authoring", exact: true }).click();
+    await lab.getByText(/^Authoring base loaded/).waitFor();
+    await lab.locator("#recordWorkoutDemo").click();
+    await lab.getByText(/^Add movement in the Pose Editor/).waitFor();
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
-    await lab.getByText("No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.").waitFor();
+    await lab.locator("#poseEditorPhase").selectOption("target");
+    await lab.locator("#poseEditorLoadPhase").click();
+    await lab.locator("#poseEditorTarget").selectOption("hips");
+    await lab.locator("#poseEditorMode").selectOption("move");
+    await lab.locator("#poseEditorPlus").click();
+    await lab.locator("#poseEditorSaveDraft").click();
+    await lab.locator("#poseEditorLoadDraft").click();
+    await lab.getByText(/^Loaded saved authored motion from/).waitFor();
+    await lab.locator("#recordWorkoutDemo").click();
+    await lab.getByText("Play the recording and confirm that it shows the selected movement.").waitFor({ timeout: 20000 });
+    assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
+    console.log("PASS Workout queue, metadata-generated squat, and self-service authoring through recorded review");
+
     await lab.locator("#workoutDemoMovement").selectOption("mini_squat");
     await lab.locator("#loadCoachMiniSquat").click();
     await lab.getByText("Supported mini squat loaded on your Coach Avatar. Press Play.").first().waitFor();

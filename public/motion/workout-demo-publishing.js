@@ -9,6 +9,9 @@
   const preview = get("workoutDemoPreview");
   const preset = get("loadWorkoutDemoPreset");
   const status = get("workoutDemoStatus");
+  const next = get("nextWorkoutDemo");
+  const progress = get("workoutDemoProgress");
+  const metadata = get("workoutDemoMetadata");
   const endpoint = "/api/dev/motion-lab/workout-demonstrations";
   const presets = { "coach-mini-squat": "loadCoachMiniSquat" };
   const movements = new Map();
@@ -31,7 +34,23 @@
   let previewUrl = null;
   let busy = false;
 
+  function nextUnpublished() {
+    const ids = Array.from(select.options, option => option.value);
+    const index = ids.indexOf(select.value);
+    return [...ids.slice(index + 1), ...ids.slice(0, index)].find(id => !movements.get(id)?.published);
+  }
+
   function update() {
+    const move = currentMovement();
+    const published = [...movements.values()].filter(item => item.published).length;
+    progress.textContent = movements.size ? published + " of " + movements.size + " recordings published through Motion Lab" : "";
+    metadata.textContent = move ? [move.cue, move.equipment?.length && "Equipment: " + move.equipment.map(item => item.replaceAll("_", " ")).join(", ")].filter(Boolean).join(" ") : "";
+    next.disabled = busy || !nextUnpublished();
+    preset.textContent = move?.draftSource === "authoring" ? "Start authoring" : "Load matching motion";
+    for (const option of select.options) {
+      const item = movements.get(option.value);
+      if (item) option.textContent = item.name + (item.published ? " (published)" : "");
+    }
     select.disabled = busy || !select.options.length;
     record.disabled = busy || !(presetFor(currentMovement()) || currentMovement()?.draftExerciseId);
     confirm.disabled = busy || !draft;
@@ -60,7 +79,7 @@
       if (!choices.length) continue;
       const group = document.createElement("optgroup");
       group.label = label;
-      for (const choice of choices) group.append(new Option(choice.draftExerciseId ? choice.name + " (metadata draft)" : choice.name, choice.id));
+      for (const choice of choices) group.append(new Option(choice.name + (choice.published ? " (published)" : ""), choice.id));
       select.append(group);
     }
     update();
@@ -131,6 +150,13 @@
     }
   }
 
+  next.addEventListener("click", () => {
+    const id = nextUnpublished();
+    if (!id) return;
+    select.value = id;
+    select.dispatchEvent(new Event("change"));
+  });
+
   select.addEventListener("change", () => {
     clearDraft();
     const session = activeSession();
@@ -139,7 +165,7 @@
       if (unload && !unload.disabled) unload.click();
       else session.unloadMotion?.();
     }
-    status.textContent = currentMovement()?.draftExerciseId ? "Load matching motion to generate a draft you can review and record." : presetFor(currentMovement())
+    status.textContent = currentMovement()?.draftSource === "authoring" ? "Start with editable poses for this exercise, then use the Pose Editor to create the movement." : currentMovement()?.draftExerciseId ? "Load matching motion to generate a draft you can review and record." : presetFor(currentMovement())
       ? "Load matching motion before recording."
       : "No verified Coach Avatar motion is mapped to this exercise yet. Recording is blocked.";
     update();
@@ -154,15 +180,19 @@
       busy = true; clearDraft(); update();
       try {
         session.unloadMotion();
-        const response = await fetch("/api/dev/motion-lab/exercise-draft/" + encodeURIComponent(exerciseId), {cache:"no-store"});
+        const authoring = move.draftSource === "authoring";
+        const mode = authoring ? "?mode=authoring" : "";
+        const response = await fetch("/api/dev/motion-lab/exercise-draft/" + encodeURIComponent(exerciseId) + mode, {cache:"no-store"});
         const result = await response.json();
         if (!response.ok || result.spec?.exerciseId !== exerciseId) throw Error(result.code || "Draft identity mismatch");
         if (activeSession() !== session) throw Error("Session changed");
-        const contract = {spec: result.spec, validate(candidate) { const valid = candidate?.exerciseId === exerciseId && candidate?.skeleton?.targetSkeletonProfile === "avaturn-native-v1" && Array.isArray(candidate?.phases) && candidate.phases.length >= 2 && !!candidate?.groundingPolicy?.anchorPhaseId && !!candidate?.surfaceSupportPolicy?.anchorPhaseId; return {valid, errors: valid ? [] : ["Invalid catalog motion contract"]}; }};
+        const contract = {spec: result.spec, validate(candidate) { const valid = candidate?.exerciseId === exerciseId && candidate?.skeleton?.targetSkeletonProfile === "avaturn-native-v1" && Array.isArray(candidate?.phases) && candidate.phases.length >= 2 && (!candidate?.groundingPolicy?.enforceContactAnchors || !!candidate.groundingPolicy.anchorPhaseId) && (!candidate?.surfaceSupportPolicy?.constraints?.length || !!candidate.surfaceSupportPolicy.anchorPhaseId); return {valid, errors: valid ? [] : ["Invalid catalog motion contract"]}; }};
         const compiled = await window.MotionLabRuntime.loadMotionSpec(contract);
         if (compiled?.status !== "ready") throw Error((compiled?.code || "Compilation failed") + (compiled?.diagnostics ? " " + JSON.stringify({phaseId:compiled.diagnostics.phaseId,boundary:compiled.diagnostics.firstFailingBoundary}) : ""));
         if (get("playAnimation").disabled) throw Error("Playback controls not enabled");
-        status.textContent = move.name + " metadata draft loaded. Play it in the viewer, then record a preview for approval.";
+        status.textContent = authoring
+          ? "Authoring base loaded. Edit phases in the Pose Editor and play or reload your adjusted motion before recording."
+          : move.name + " metadata draft loaded. Play it in the viewer, then record a preview for approval.";
       } catch (error) { session.unloadMotion(); status.textContent = "Metadata draft failed: " + error.message; }
       finally { busy = false; update(); }
       return;
@@ -181,6 +211,15 @@
     }
     if (!session?.action || !session.renderer || !session.sessionClip) {
       status.textContent = "Load a motion and play it in the viewer before recording.";
+      return;
+    }
+    if (session.motionSpec?.generationMetadata?.authoringBase && !session.sessionClip.tracks.some(track => {
+      const width = track.getValueSize();
+      return track.values.some((value, index) => index >= width && Math.abs(value - track.values[index % width]) > 1e-5);
+    })) {
+      clearDraft();
+      status.textContent = "Add movement in the Pose Editor and choose Play Adjusted Preview before recording.";
+      update();
       return;
     }
     clearDraft();
@@ -214,6 +253,7 @@
         body: draft.video
       });
       if (!response.ok) throw Error(response.status === 401 ? "Reopen Motion Lab to renew your session before publishing." : "The demo could not be published. Try again.");
+      currentMovement().published = true;
       status.textContent = currentMovement().name + " demo published to Quick Workout.";
       confirm.checked = false;
     } catch (error) {

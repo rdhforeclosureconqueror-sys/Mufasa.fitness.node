@@ -1692,6 +1692,20 @@
       "createdAt": "2026-12-05T07:50:35.565Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-workout-motion-self-service",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Self-service workout motion authoring",
+      "category": "Motion Lab",
+      "description": "Use exact workout exercise metadata to generate mapped drafts or author a new movement in the Lab, then iterate, record, review, and publish while moving through the workout list.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T08:37:09.385Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

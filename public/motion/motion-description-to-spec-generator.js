@@ -7,7 +7,7 @@
   const VERSION="2.2.0-description-operator-observability";
   const OPERATOR_TRANSLATOR_VERSION="1.1.0-structured-description-classifier";
   const BONES=Object.freeze({hips:"Hips",spine:"Spine",spine1:"Spine1",spine2:"Spine2",neck:"Neck",head:"Head",lEye:"LeftEye",rEye:"RightEye",lShoulder:"LeftShoulder",rShoulder:"RightShoulder",lArm:"LeftArm",lFore:"LeftForeArm",lHand:"LeftHand",lMiddle:"LeftHandMiddle1",lIndex:"LeftHandIndex1",lPinky:"LeftHandPinky1",rArm:"RightArm",rFore:"RightForeArm",rHand:"RightHand",rMiddle:"RightHandMiddle1",rIndex:"RightHandIndex1",rPinky:"RightHandPinky1",lThigh:"LeftUpLeg",lLeg:"LeftLeg",lFoot:"LeftFoot",lToe:"LeftToeBase",rThigh:"RightUpLeg",rLeg:"RightLeg",rFoot:"RightFoot",rToe:"RightToeBase"});
-  const CLASSIFICATION_ARCHETYPES=Object.freeze({"bilateral-squat":"bilateral-squat-overhead-hold","standing-split-stance":"wide-split-stance-lateral-reach","standing-asymmetric-wide-lunge":"wide-split-stance-lateral-reach","four-point-inverted-hip-hinge":"inverted-v-four-point","prone-spinal-extension":"prone-spinal-extension","supine-hip-extension":"supine-hip-extension","neutral-standing":"neutral-standing-hold"});
+  const CLASSIFICATION_ARCHETYPES=Object.freeze({"bilateral-squat":"bilateral-squat-overhead-hold","standing-split-stance":"wide-split-stance-lateral-reach","standing-asymmetric-wide-lunge":"wide-split-stance-lateral-reach","four-point-inverted-hip-hinge":"inverted-v-four-point","prone-spinal-extension":"prone-spinal-extension","supine-hip-extension":"supine-hip-extension","neutral-standing":"neutral-standing-hold","bodyweight-squat":"bodyweight-squat"});
   const v=x=>Object.freeze(x.slice());
   const target=(bone,e)=>Object.freeze({bone,rotationOffsetEulerDegrees:v(e)});
   function phase(id,t,root,targets,contacts=[]){return Object.freeze({id,kind:"generated",normalizedTime:t,interpolation:"quaternion_slerp",root:Object.freeze({positionOffset:v(root.pos||[0,0,0]),positionUnit:"avatar_height",rotationOffsetEulerDegrees:v(root.rot||[0,0,0])}),boneTargets:Object.freeze(targets),contacts:Object.freeze(contacts.slice())});}
@@ -18,8 +18,18 @@
   function threePhase(plan,targetTargets,targetRoot={pos:[0,0,0],rot:[0,0,0]},base=baseTargets()){const x=timing(plan);return {duration:x.duration,phases:[phase("start",0,{pos:[0,0,0],rot:[0,0,0]},base),phase("target",x.targetTime,targetRoot,targetTargets),phase("hold",x.holdTime,targetRoot,targetTargets),phase("finish",1,{pos:[0,0,0],rot:[0,0,0]},base)]};}
   function chairPhases(plan){const x=timing(plan),stand=neutralStandingTargets(),mid=replace(stand,{[BONES.spine]:[4,0,0],[BONES.spine1]:[2,0,0],[BONES.lThigh]:[42,0,2],[BONES.rThigh]:[42,0,-2],[BONES.lLeg]:[-55,0,0],[BONES.rLeg]:[-55,0,0],[BONES.lFoot]:[18,0,0],[BONES.rFoot]:[18,0,0]}),bottom=replace(stand,{[BONES.spine]:[12,0,0],[BONES.spine1]:[5,0,0],[BONES.lThigh]:[78,0,2],[BONES.rThigh]:[78,0,-2],[BONES.lLeg]:[-95,0,0],[BONES.rLeg]:[-95,0,0],[BONES.lFoot]:[28,0,0],[BONES.rFoot]:[28,0,0]}),descentTime=Math.max(.08,x.targetTime*.5),ascentTime=x.holdTime+(1-x.holdTime)*.5;return {duration:x.duration,phases:[phase("start",0,{pos:[0,0,0],rot:[0,0,0]},stand),phase("descent",descentTime,{pos:[0,-.11,-.04],rot:[5,0,0]},mid),phase("target",x.targetTime,{pos:[0,-.22,-.05],rot:[10,0,0]},bottom),phase("hold",x.holdTime,{pos:[0,-.22,-.05],rot:[10,0,0]},bottom),phase("ascent",ascentTime,{pos:[0,-.11,-.04],rot:[5,0,0]},mid),phase("finish",1,{pos:[0,0,0],rot:[0,0,0]},stand)]};}
   function floorPhase(plan,setupTargets,setupRoot,targetTargets,targetRoot){const x=timing(plan);return {duration:x.duration,phases:[phase("start",0,setupRoot,setupTargets),phase("target",x.targetTime,targetRoot,targetTargets),phase("hold",x.holdTime,targetRoot,targetTargets),phase("finish",1,setupRoot,setupTargets)]};}
+  function standingAuthoringPhases(plan) {
+    const editable = replace(neutralStandingTargets(), {
+      [BONES.head]: [0, 0, 0],
+      [BONES.lHand]: [0, 0, 0],
+      [BONES.rHand]: [0, 0, 0]
+    });
+    return threePhase(plan, editable, { pos: [0, 0, 0], rot: [0, 0, 0] }, editable);
+  }
   const ARCHETYPES=Object.freeze({
     "neutral-standing-hold":plan=>threePhase(plan,baseTargets()),
+    "standing-authoring-base": standingAuthoringPhases,
+    "bodyweight-squat": chairPhases,
     "bilateral-squat-overhead-hold":plan=>chairPhases(plan),
     "wide-split-stance-lateral-reach":plan=>{const stand=neutralStandingTargets();return threePhase(plan,stand,{pos:[0,0,0],rot:[0,0,0]},stand);},
     "inverted-v-four-point":plan=>{const base=baseTargets(),t=replace(base,{[BONES.spine]:[20,0,0],[BONES.spine1]:[10,0,0],[BONES.lThigh]:[-55,0,0],[BONES.rThigh]:[-55,0,0],[BONES.lLeg]:[18,0,0],[BONES.rLeg]:[18,0,0]});return threePhase(plan,t,{pos:[0,-.55,0],rot:[65,0,0]},base);},

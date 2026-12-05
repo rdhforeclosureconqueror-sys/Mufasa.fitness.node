@@ -18,7 +18,7 @@
     upper_arms:Object.freeze({id:"upper_arms_surface",bones:Object.freeze(["LeftArm","RightArm"]),mode:"support_plane_y"}),
     upper_back:Object.freeze({id:"upper_back_surface",bones:Object.freeze(["Spine2"]),mode:"support_plane_y"})
   });
-  const START_ANCHORED=new Set(["neutral-standing-hold","bilateral-squat-overhead-hold","prone-spinal-extension","supine-hip-extension"]);
+  const START_ANCHORED=new Set(["neutral-standing-hold","bodyweight-squat","bilateral-squat-overhead-hold","prone-spinal-extension","supine-hip-extension"]);
   function classify(supports){
     const endpoint=[],surface=[],unsupported=[];
     for(const support of supports||[]){if(ENDPOINTS[support])endpoint.push(support);else if(SURFACES[support])surface.push(support);else unsupported.push(support);}

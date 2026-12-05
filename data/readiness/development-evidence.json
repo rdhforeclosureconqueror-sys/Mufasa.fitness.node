@@ -11308,6 +11308,58 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T08:17:25.357Z"
+    },
+    {
+      "operationId": "fc6758ea-421b-4f28-8da3-952ec4ad7253",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-motion-self-service",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Use exact workout exercise metadata to generate mapped drafts or author a new movement in the Lab, then iterate, record, review, and publish while moving through the workout list.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T08:37:09.385Z"
+    },
+    {
+      "operationId": "ca903f76-6ebc-4d5e-9ba8-759171d2dcd0",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "owner_report",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Rashad reported successful Glute Bridge save to Quick Workout. The production catalog returned the active glute_bridge video revision.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T08:37:09.607Z"
+    },
+    {
+      "operationId": "990ec8a2-6e93-40f0-b23f-d65d78e48349",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-motion-self-service",
+      "sourceType": "implementation",
+      "taskId": "ML-01E",
+      "files": [
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md",
+        "motion-lab/index.html",
+        "public/motion/motion-description-to-spec-generator.js",
+        "public/motion/motion-support-operator-policy.js",
+        "public/motion/workout-demo-publishing.js",
+        "scripts/acceptance-browser-quick-workout.js",
+        "src/workouts/exerciseMotionDraft.js",
+        "src/workouts/quickWorkout.js",
+        "src/workouts/workoutDemonstrations.js",
+        "test/exercise-motion-draft.test.js",
+        "test/motion-description-to-spec-generator.test.js",
+        "test/motion-lab.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "34 unit and HTTP tests passed. Mobile-width authenticated Chromium passed 12 scenarios including next unpublished, metadata squat playback, blocking a stationary authoring base, saved manual draft reload and recording, and existing exact-ID Glute Bridge and mini squat publication and member playback. Exact-ID routes cover all 17 current workout movements. Owner iPhone acceptance and technique approval for new demos remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T08:39:47.847Z"
     }
   ]
 }

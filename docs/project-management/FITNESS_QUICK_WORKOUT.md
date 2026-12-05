@@ -76,3 +76,11 @@ Rashad reported that the camera worked on iPhone and that Glute Bridge was stuck
 Revert this release and redeploy the site and backend to roll back. Preserve the published-video data disk. The prior release will stop offering Glute Bridge playback, and the recorded file remains recoverable.
 
 Automated acceptance covers admin workout handoff, recording and playback, review confirmation, exact-ID attachment, member readback, range support, and denied anonymous and cross-origin writes. Published videos are stored on the backend data disk. Revert the release to return to the original visual renderer. Preserve the data directory during rollback so reviewed recordings remain recoverable.
+
+#### ML-01E work through the exercise list in Motion Lab
+
+Rashad confirmed that he recorded and published Glute Bridge from Motion Lab. The public catalog served the approved exercise recording.
+
+Use **Next unpublished movement** or the exercise selector to work through the Quick Workout list. Motion Lab shows the exercise cue, equipment and publication status. Choose **Load matching motion** for the supported mini squat preset or the Glute Bridge and Bodyweight Squat motion recipes. For the other entries, **Start authoring** opens editable standing phases for that exact exercise. Use the Pose Editor to shape the Start, Target, Hold and Finish poses. Press **Play Adjusted Preview** and keep refining the movement, or save and reload your draft. Record once the movement looks right, then review and confirm publication.
+
+The generic standing base is an authoring starting point. It adds no equipment or exercise-specific contact constraints. The recorder rejects a stationary base. Owner phone acceptance covers moving to the next unpublished exercise, generating and reviewing the squat, and recording a saved manual draft before explicit approval. Revert the release and redeploy the backend to roll it back. Preserve the demonstration disk and the browser's existing draft data.

@@ -117,5 +117,5 @@ function buildQuickWorkout(raw, member = {}) {
     }
   };
 }
-const quickWorkoutMovements = Object.freeze(Object.values(moves).flat().map(({ id, name }) => Object.freeze({ id, name })));
+const quickWorkoutMovements = Object.freeze(Object.values(moves).flat().map(({ id, name, cue, equipment, exerciseId }) => Object.freeze({ id, name, cue, equipment, exerciseId })));
 module.exports = { buildQuickWorkout, quickWorkoutMovements };
