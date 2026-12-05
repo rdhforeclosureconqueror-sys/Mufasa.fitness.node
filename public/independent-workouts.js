@@ -58,12 +58,22 @@
       const card = el("section", undefined, { class: "exercise" });
       const visuals = el("div");
       const showVisual = () => {
-        const visual = window.MileleWorkoutVisuals?.renderMovement({ name: exercise.name });
+        const name = exercise.name, exerciseId = exercise.exerciseId;
+        const renderer = window.MileleWorkoutVisuals;
+        const visual = renderer?.renderMovement({ name, exerciseId });
         visuals.replaceChildren(...(visual ? [visual] : []));
+        if (!visual && exerciseId) {
+          renderer?.renderSavedMovement({ name, exerciseId }).then(content => {
+            if (content && visuals.isConnected && exercise.exerciseId === exerciseId && exercise.name === name) {
+              visuals.replaceChildren(content);
+            }
+          }).catch(() => {});
+        }
       };
       showVisual();
       card.append(el("h3", `Exercise ${index + 1}`), visuals, field("Exercise name", exercise.name, value => {
         exercise.name = value;
+        delete exercise.exerciseId;
         showVisual();
       }, { maxlength: "160" }));
       exercise.sets.forEach((set, setIndex) => {
@@ -131,6 +141,24 @@
     } catch (error) { if (generation === epoch) { announce(error.message); showAccess(error); } }
     finally { if (generation === epoch) { busy = false; refreshControls(); } }
   }
+  function addStoredVisual(container, before, exercise) {
+    const visual = el("div");
+    before.after(visual);
+    async function load() {
+      if (!container.open) return;
+      container.removeEventListener("toggle", load);
+      try {
+        const content = await window.MileleWorkoutVisuals?.renderSavedMovement(exercise);
+        if (content) visual.replaceWith(content);
+        else visual.remove();
+      } catch (_) {
+        visual.textContent = "Exercise pictures are temporarily unavailable.";
+        container.addEventListener("toggle", load);
+      }
+    }
+    container.addEventListener("toggle", load);
+  }
+
   async function history() {
     if (!owner) return;
     const generation = epoch, version = ++historyVersion; $("history-status").textContent = "Loading saved workouts…";
@@ -141,7 +169,9 @@
         const item = el("details", undefined, { class: "saved" });
         item.append(el("summary", `${workout.title} · ${new Date(workout.ts).toLocaleDateString()}`), el("p", totalsText(workout.measuredTotals)));
         (workout.exercises || []).forEach(exercise => {
-          item.append(el("h3", exercise.name + (exercise.classification === "custom" ? " · Custom" : "")));
+          const heading = el("h3", exercise.name + (exercise.classification === "custom" ? " · Custom" : ""));
+          item.append(heading);
+          addStoredVisual(item, heading, exercise);
           const list = el("ol"); exercise.sets.forEach(set => list.append(el("li", Object.entries(set).map(([key, value]) => `${value} ${{ reps: "reps", loadKg: "kg", durationSeconds: "seconds", distanceMeters: "meters" }[key] || key}`).join(" · ")))); item.append(list);
           if(exercise.components?.length)item.append(el("p","Reviewed components: "+exercise.components.map(c=>c.name+(c.repsPerCycle?` (${c.repsPerCycle} per cycle)`:" (dose unspecified)")).join(", ")));
         }); item.append(button("Use workout as a new draft", () => reuse(workout.exercises, workout.title))); $("history").append(item);
@@ -275,14 +305,24 @@
   }
   function reuse(exercises, title) {
     if(!owner || busy || pending || saved) return;
-    reset(); draft=exercises.map(row=>({name:row.name,sets:structuredClone(row.sets),...(row.components?.length?{components:structuredClone(row.components)}:{})}));
+    reset(); draft=exercises.map(row=>({name:row.name,exerciseId:row.exerciseId,sets:structuredClone(row.sets),...(row.components?.length?{components:structuredClone(row.components)}:{})}));
     if(title) $("workout-title").value=title;
     invalidate();renderEditor();announce("Loaded a new draft from your own saved training. Check today’s sets, review matches and save only after completing it.");$("exercise-editor").scrollIntoView({block:"start"});
   }
   async function loadLibrary() {
     if(!owner)return;const generation=epoch,version=++libraryVersion;$("library-status").textContent="Loading your exercises…";
     try {const data=await request(endpoint+"/library");if(generation!==epoch||version!==libraryVersion)return;const root=$("personal-library");root.replaceChildren();
-      data.exercises.forEach(row=>{const item=el("details");item.append(el("summary",row.name+(row.classification==="custom"?" · Custom":"")),button("Use exercise as a new draft",()=>reuse([row],"My workout")));root.append(item);});$("library-status").textContent=data.exercises.length?`Showing ${data.exercises.length} remembered exercises (up to ${data.limit}).`:"Save a workout to start your personal exercise library.";refreshControls();
+      for (const row of data.exercises) {
+        const item = el("details");
+        const summary = el("summary", row.name + (row.classification === "custom" ? " · Custom" : ""));
+        item.append(summary, button("Use exercise as a new draft", () => reuse([row], "My workout")));
+        addStoredVisual(item, summary, row);
+        root.append(item);
+      }
+      $("library-status").textContent = data.exercises.length
+        ? `Showing ${data.exercises.length} remembered exercises (up to ${data.limit}).`
+        : "Save a workout to start your personal exercise library.";
+      refreshControls();
     }catch(error){if(generation===epoch&&version===libraryVersion){$("library-status").textContent=error.message;showAccess(error);}}
   }
   function stopVoice() { voiceGeneration++; const active=recognition;recognition=null;try{active?.abort();}catch(_){}$("voice-status").textContent=(window.SpeechRecognition||window.webkitSpeechRecognition)?"Dictation stopped. Check the transcript before interpreting.":"Browser dictation is unavailable here. Use keyboard dictation or type your workout."; }

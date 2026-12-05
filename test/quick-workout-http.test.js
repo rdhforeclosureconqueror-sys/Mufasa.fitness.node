@@ -29,6 +29,27 @@ test("75-year-old beginner, home fallback, and familiar gym with confirmed equip
   assert.equal(buildQuickWorkout({ ...starter, ageBand: "18_64", experience: "regular", equipment: [] }).plan.exercises[0].exerciseId, null);
 });
 
+test("rotation uses compatible illustrated catalog candidates and preserves supported eligibility", () => {
+  const regular = { ...starter, ageBand: "18_64", experience: "regular", focus: "full_body", equipment: [] };
+  const build = (input, variation) => buildQuickWorkout({ ...input, variation }).plan.exercises;
+  const ids = rows => rows.map(row => row.id);
+  assert.notDeepEqual(ids(build(regular, 0)), ids(build(regular, 1)));
+  const home = build(regular, 2);
+  assert.ok(home.some(move => move.id === "pushups" && move.illustrations.length === 2));
+  assert.ok(home.flatMap(move => [move, ...move.alternatives]).every(move => move.equipment.length === 0));
+  const gym = build({ ...regular, equipment: ["dumbbells_and_bench", "cable_row"] }, 3);
+  assert.ok(gym.flatMap(move => [move, ...move.alternatives]).some(move => move.id === "dumbbell_bench_press"));
+  assert.ok(gym.flatMap(move => [move, ...move.alternatives]).every(move => !move.equipment.includes("leg_press")));
+  for (const profile of [{ ...regular, experience: "starting" }, { ...regular, ageBand: "65_plus" }]) {
+    assert.ok(build(profile, 2).flatMap(move => [move, ...move.alternatives]).every(move => !move.illustrations));
+  }
+  const cardio = { ...regular, focus: "cardio", equipment: ["treadmill"] };
+  assert.equal(build(cardio, 1)[0].id, "walking_treadmill");
+  assert.equal(build(cardio, 2)[0].id, "easy_walk");
+  assert.throws(() => build(regular, -1), /workout variation/);
+  assert.throws(() => build(regular, 1.1), /workout variation/);
+});
+
 test("all displayed focus, time, age and experience combinations respect the selected budget", () => {
   for (const minutes of [10, 15, 20, 25, 30]) {
     for (const focus of ["legs_balance", "full_body", "upper_body", "cardio"]) {

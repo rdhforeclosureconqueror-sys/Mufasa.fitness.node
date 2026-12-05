@@ -8,6 +8,21 @@
   const access = get("quick-access");
   const loginUrl = access.getAttribute("href");
   let owner = "", revision = 0;
+  let cursor = {};
+
+  function readCursor() {
+    try {
+      const stored = JSON.parse(localStorage.getItem("milele.quick-workout.rotation." + owner));
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+    }
+    catch (_) { return null; }
+  }
+
+  function rememberVariation(focus, variation) {
+    cursor[focus] = variation;
+    try { localStorage.setItem("milele.quick-workout.rotation." + owner, JSON.stringify(cursor)); }
+    catch (_) { /* Rotation is still available during this visit. */ }
+  }
 
   function element(tag, text, attrs = {}) {
     const node = document.createElement(tag);
@@ -32,6 +47,7 @@
     const next = currentOwner();
     if (!force && next === owner) return;
     owner = next;
+    cursor = owner ? readCursor() || {} : {};
     revision++;
     form.reset();
     form.hidden = !owner;
@@ -49,8 +65,8 @@
   }
   function sendToJournal(plan, actual, message) {
     for (const row of actual) for (const input of row.inputs) if (!input.reportValidity()) return;
-    const exercises = actual.map(({ name, key, inputs }) => ({
-      name, sets: inputs.filter(input => input.value !== "").map(input => ({ [key]: input.valueAsNumber }))
+    const exercises = actual.map(({ name, exerciseId, key, inputs }) => ({
+      name, exerciseId, sets: inputs.filter(input => input.value !== "").map(input => ({ [key]: input.valueAsNumber }))
     })).filter(exercise => exercise.sets.length);
     if (!exercises.length) {
       message.textContent = "Enter at least one completed set to review in the Journal.";
@@ -78,10 +94,11 @@
       const map = window.MileleWorkoutVisuals?.renderPlan(plan.exercises);
       if (map) result.append(map);
       const user = window.AuthStateRuntime.getCanonicalAuthState()?.user;
-      if ([user?.role, ...(user?.roles || [])].some(role => role === "admin" || role === "super_admin")) {
+      const labMoves = plan.exercises.filter(move => window.MileleWorkoutVisuals?.hasStudioDemo(move.id));
+      if (labMoves.length && [user?.role, ...(user?.roles || [])].some(role => role === "admin" || role === "super_admin")) {
         const review = element("button", "Review workout in Motion Lab", {
           type: "button", "data-motion-lab-launch": "",
-          "data-workout-movements": plan.exercises.map(move => move.id).join(",")
+          "data-workout-movements": labMoves.map(move => move.id).join(",")
         });
         result.append(review, element("p", "", { id: "motionLabLaunchStatus", role: "status", hidden: "" }));
       }
@@ -107,12 +124,12 @@
       }
       if (!started && move.alternatives.length) {
         actions.append(button("Swap exercise", () => {
-          const { id, name, exerciseId, cue, equipment } = move;
-          const [replacement, ...rest] = move.alternatives;
-          Object.assign(move, replacement, { alternatives: [...rest, { id, name, exerciseId, cue, equipment }] });
+          const { focus, alternatives, sets, reps, durationSeconds, setSeconds, restSeconds, ...previous } = move;
+          const [replacement, ...rest] = alternatives;
+          plan.exercises[index] = { ...replacement, focus, sets, reps, durationSeconds, setSeconds, restSeconds, alternatives: [...rest, previous] };
           renderWorkout(plan);
           result.querySelectorAll("li h3")[index].focus();
-          status.textContent = "Swapped to " + move.name + ".";
+          status.textContent = "Swapped to " + replacement.name + ".";
         }, { class: "secondary", "aria-label": "Swap " + move.name }));
       }
       if (actions.childElementCount) item.append(actions);
@@ -126,7 +143,7 @@
           item.append(label);
           return input;
         });
-        actual.push({ name: move.name, key: timed ? "durationSeconds" : "reps", inputs });
+        actual.push({ name: move.name, exerciseId: move.exerciseId, key: timed ? "durationSeconds" : "reps", inputs });
       }
       list.append(item);
     });
@@ -138,11 +155,16 @@
       const message = element("p", "Enter only the sets you completed. Leave skipped sets blank.", { role: "status" });
       result.append(message, button("Review in Workout Journal", () => sendToJournal(plan, actual, message)));
     } else {
-      result.append(button("Start workout", () => {
+      const actions = element("div", null, { class: "actions" });
+      actions.append(button("Start workout", () => {
         form.hidden = true;
         renderWorkout(plan, true);
         result.focus();
       }));
+      if (plan.exercises.some(move => move.alternatives.length)) {
+        actions.append(button("Try another workout", () => form.requestSubmit(), { class: "secondary" }));
+      }
+      result.append(actions);
     }
     result.hidden = false;
   }
@@ -152,6 +174,9 @@
     const current = ++revision;
     const fields = new FormData(form);
     const body = { ...Object.fromEntries(fields), minutes: Number(fields.get("minutes")), equipment: fields.getAll("equipment") };
+    const rotationKey = [body.ageBand, body.experience, body.focus, body.equipment.sort().join(",")].join("|");
+    const previous = cursor[rotationKey];
+    body.variation = Number.isSafeInteger(previous) && previous >= 0 && previous < 1000000 ? previous + 1 : 0;
     clearResult();
     questions.disabled = true;
     status.textContent = "Building your workout…";
@@ -169,8 +194,10 @@
       access.hidden = true;
       status.textContent = "";
       const { status: decision, plan, message } = payload.data;
-      if (decision === "ready") renderWorkout(plan);
-      else {
+      if (decision === "ready") {
+        rememberVariation(rotationKey, body.variation);
+        renderWorkout(plan);
+      } else {
         result.append(element("h2", decision === "urgent" ? "Get urgent help" : "Review before exercise"), element("p", message));
         result.hidden = false;
       }

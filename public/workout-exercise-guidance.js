@@ -15,7 +15,6 @@
       #${PANEL_ID} h3,#${PANEL_ID} h4,#${PANEL_ID} p{margin:0}
       #${PANEL_ID} .weg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
       #${PANEL_ID} .weg-badge{font-size:.72rem;padding:4px 8px;border:1px solid rgba(34,197,94,.55);border-radius:999px;color:#bbf7d0}
-      #${PANEL_ID} .weg-media{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
       #${PANEL_ID} figure{margin:0;display:grid;gap:6px}
       #${PANEL_ID} img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:10px;background:#020617;border:1px solid rgba(148,163,184,.25)}
       #${PANEL_ID} figcaption{font-size:.76rem;color:#94a3b8}
@@ -23,7 +22,7 @@
       #${PANEL_ID} .weg-card{padding:10px;border-radius:10px;background:rgba(2,6,23,.72);border:1px solid rgba(148,163,184,.2);display:grid;gap:6px}
       #${PANEL_ID} ul,#${PANEL_ID} ol{margin:0;padding-left:20px;display:grid;gap:5px}
       #${PANEL_ID} a{color:#fde68a}
-      @media(max-width:640px){#${PANEL_ID} .weg-media,#${PANEL_ID} .weg-grid{grid-template-columns:1fr}}
+      @media(max-width:640px){#${PANEL_ID} .weg-grid{grid-template-columns:1fr}}
     `;
     document.head.appendChild(style);
   }
@@ -72,15 +71,10 @@
   function addMedia(panel,exercise){
     const images=[...(exercise?.media?.illustrations||[])];
     if(!images.length&&exercise?.media?.thumbnail)images.push(exercise.media.thumbnail);
-    if(!images.length)return;
-    const media=document.createElement('div');media.className='weg-media';
-    images.slice(0,2).forEach((src,index)=>{
-      const figure=document.createElement('figure');
-      const img=document.createElement('img');img.src=src;img.alt=`${exercise.name||exercise.displayName||'Exercise'} ${index===0?'start':'finish'} position`;img.loading='eager';img.addEventListener('error',()=>figure.remove(),{once:true});
-      figure.append(img,text('figcaption',index===0?'Start / setup position':'Finish / return position'));
-      media.append(figure);
-    });
-    panel.append(media);
+    const name=exercise.name||exercise.displayName||'Exercise';
+    const view=global.MileleExerciseSequenceView;
+    const sequence=view?.workout(exercise.exerciseId,name)||view?.references(images,name);
+    if(sequence)panel.append(sequence);
   }
 
   function addSection(grid,title,content,ordered=false){

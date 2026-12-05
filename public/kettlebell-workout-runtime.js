@@ -3,7 +3,7 @@
     if(global.__WORKOUT_EXERCISE_GUIDANCE__||document.getElementById("workoutExerciseGuidanceRuntimeScript"))return;
     const script=document.createElement("script");
     script.id="workoutExerciseGuidanceRuntimeScript";
-    script.src="/workout-exercise-guidance.js?v=20260907-exercise-guidance-v1";
+    script.src="/workout-exercise-guidance.js?v=exercise-sequences-v1";
     script.async=false;
     script.onerror=()=>console.warn("[WORKOUT_EXERCISE_GUIDANCE] shared guidance runtime failed to load");
     document.head.appendChild(script);
