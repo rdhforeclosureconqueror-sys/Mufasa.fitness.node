@@ -121,7 +121,7 @@
      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
     });
     if(!panel.isConnected||expectedInputVersion!==inputVersion)return;
-    status.textContent='Coach review only · '+words(result.decision)+' · '+words(result.reason);
+    status.textContent=reviewSummary(result);
     const calendar=result.matchProximity;
     const matchText=!result.calendarKnown?'Match calendar unknown.':
      ['Match calendar provided.',calendar.daysToMatch===null?'':'Next match in '+calendar.daysToMatch+' day(s).',calendar.daysSinceMatch===null?'':'Last match '+calendar.daysSinceMatch+' day(s) ago.'].filter(Boolean).join(' ');
@@ -139,11 +139,78 @@
   });
   return panel;
  }
+ function reviewSummary(review){
+  if(review.decision==='REFER')return 'Pause training. Follow up on the reported pain or injury.';
+  switch(review.reason){
+   case 'readiness_stale_checkin':return 'On hold. Ask the athlete to complete a fresh readiness check-in.';
+   case 'readiness_missing_history':
+   case 'readiness_missing_checkin':return 'On hold. Ask the athlete to complete a readiness check-in.';
+   case 'readiness_invalid_history':return 'On hold. Review the athlete’s check-in history.';
+   case 'readiness_reported_fatigue_or_team_load':return 'On hold. Review reported fatigue or team workload.';
+   case 'domain_evidence_required':return 'On hold. Link current assessment evidence for this priority.';
+   case 'unknown_safety':return 'On hold. Review the athlete’s readiness and safety information.';
+   default:return review.decision==='HOLD'?'On hold. See the review details.':'Coach review required before assigning training.';
+  }
+ }
+ function priorityCard(priority,athleteId){
+  const section=document.createElement('section');
+  const domain=words(priority.domain);
+  const title=domain.charAt(0).toUpperCase()+domain.slice(1);
+  const intelligence=priority.exerciseIntelligence;
+  section.append(element('h3',title+(priority.currentReviewState==='needs_re_review'?' · Review needed':'')),element('p',priority.finding));
+  const [firstAssessment,...otherAssessments]=priority.evidenceSnapshots;
+  if(firstAssessment){
+   const measured=firstAssessment.protocol.category==='physical'?' · '+firstAssessment.value+' '+firstAssessment.unit:'';
+   const additional=otherAssessments.length?' · '+otherAssessments.length+' more':'';
+   section.append(element('p',firstAssessment.protocol.name+measured+additional));
+  }
+  if(!priority.evidenceCurrent) section.append(element('p','The supporting assessment has changed. Review the current result.'));
+  else if(priority.sourceContextReview?.state==='context_unavailable') section.append(element('p','The assessment is linked. Its procedure and source still need review.'));
+  else if(priority.currentReviewState==='needs_re_review') section.append(element('p','Review the saved assessment source details.'));
+  if(intelligence) section.append(element('p',reviewSummary(intelligence)));
+
+  if(priority.domain==='strength'&&priority.priorityType==='physical_capacity')section.append(resistanceReviewForm(priority,athleteId));
+
+  const details=element('details','');
+  details.className='priority-review-details';
+  details.append(element('summary','Coaching notes and assessment details'));
+  for(const [label,value] of [['Reasoning',priority.rationale],['Other explanation',priority.alternative],['Retest plan',priority.retestPlan]]){
+   details.append(element('h4',label),element('p',value));
+  }
+  details.append(element('h4','Supporting assessments'));
+  const assessments=element('ul','');
+  for(const record of priority.evidenceSnapshots)assessments.append(element('li',evidenceLabel(record)));
+  details.append(assessments,sourceContextDetail(priority));
+  if(priority.exerciseOptions.length)details.append(element('p','Saved exercise options · '+priority.exerciseOptions.map(option=>option.displayName).join(', ')));
+
+  if(intelligence){
+   details.append(element('h4','Review requirements'),element('p',intelligence.decision+' · '+words(intelligence.reason)),
+    element('p',intelligence.evidenceSupportsDomain?'The assessment matches the priority domain. Coach interpretation is required.':'The assessment evidence is insufficient or unrelated to the priority.'));
+   const requirements=element('ul','');
+   for(const requirement of intelligence.reviewRequirements)requirements.append(element('li',requirement));
+   details.append(requirements,element('h4','How to repeat the assessment'));
+   const retest=element('ul','');
+   for(const requirement of intelligence.retest.requirements)retest.append(element('li',requirement));
+   details.append(retest);
+   for(const candidate of intelligence.candidates){
+    details.append(element('p',candidate.displayName+' · '+candidate.decision+' · '+words(candidate.reason)+(candidate.catalogReviewRequired?' · Catalog reference requires review.':'')));
+    if(candidate.referenceUrl){
+     const link=element('a','View '+candidate.displayName+' in Intentional Movement');
+     link.href=candidate.referenceUrl;
+     details.append(link);
+    }
+   }
+   details.append(element('p','Training authorization is required.'));
+  }
+  details.append(element('p','Recorded by '+priority.recordedBy+' on '+priority.recordedAt));
+  section.append(details);
+  return section;
+ }
  function render(result){renderComparison(result);data=result;$('workspace').hidden=false;$('capture').href='/rugby-assessments.html?athleteId='+encodeURIComponent(result.athlete.athleteId);$('gates').replaceChildren(...result.reasons.map(reason=>element('li',reason)));
   $('evidence').replaceChildren(...result.evidence.map(record=>checkbox(record.id,evidenceLabel(record))));
   if(!result.evidence.length)$('evidence').append(element('p','No current captured assessments. Record evidence before saving a priority.'));
   $('domain').replaceChildren(...result.domains.map(link=>{const option=element('option',words(link.domain));option.value=link.domain;return option;}));domain();
-  $('history').replaceChildren(...result.priorities.map(priority=>{const section=document.createElement('section');section.append(element('h3',words(priority.currentReviewState)+' · '+words(priority.domain)),element('p',priority.finding),element('p','Reasoning: '+priority.rationale),element('p','Alternative: '+priority.alternative),element('p','Retest: '+priority.retestPlan),element('p','Recorded by '+priority.recordedBy+' on '+priority.recordedAt),element('p','Supporting records: '+priority.evidenceSnapshots.map(evidenceLabel).join('; ')),element('p','Exercise options: '+(priority.exerciseOptions.map(option=>option.displayName).join(', ')||'None selected.')),element('p',priority.evidenceCurrent?'Supporting records are still current.':'Supporting evidence has been corrected. Re-review this priority before using it.'));section.append(sourceContextDetail(priority));const intelligence=priority.exerciseIntelligence;if(intelligence){section.append(element('p','Exercise review: '+intelligence.decision+' · '+words(intelligence.reason)),element('p','Domain evidence: '+(intelligence.evidenceSupportsDomain?'Matched; coaching interpretation remains required.':'Insufficient or unrelated; no exercise justification.')),element('p','Comparable retest: '+intelligence.retest.requirements.join('; ')),element('p','Review required: '+intelligence.reviewRequirements.join('; ')));for(const candidate of intelligence.candidates){section.append(element('p',candidate.displayName+' · '+candidate.decision+' · '+words(candidate.reason)+(candidate.catalogReviewRequired?' · Catalog reference requires review.':'')));if(candidate.referenceUrl){const link=element('a','View '+candidate.displayName+' in Intentional Movement');link.href=candidate.referenceUrl;section.append(link);}}section.append(element('p','Reference options only. Training is not authorized.'));}if(priority.domain==='strength'&&priority.priorityType==='physical_capacity')section.append(resistanceReviewForm(priority,result.athlete.athleteId));return section;}));
+  $('history').replaceChildren(...result.priorities.map(priority=>priorityCard(priority,result.athlete.athleteId)));
   if(!result.priorities.length)$('history').append(element('p','No working priorities saved yet.'));$('save').disabled=!result.evidence.length;
  }
  async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(endpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
