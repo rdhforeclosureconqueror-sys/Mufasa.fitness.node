@@ -135,3 +135,23 @@ test('selected position and candidate link to their own educational guides',asyn
  e['capture-secondary'].value='15';e['capture-secondary'].handlers.change();assert.equal(e['secondary-guide'].hidden,false);assert.equal(e['secondary-guide'].href,'/rugby-positions/15.html');
  e['framework-candidate'].value='cod_505_left';e['framework-candidate'].handlers.change();assert.equal(e['candidate-guide'].href,'/rugby-assessment-guides/cod_505_left.html');
 });
+
+test('admin loads the first strength procedure draft and registers it through the existing capture workflow',async()=>{
+ const p=page();await tick();const e=p.elements;
+ assert.equal(e['strength-procedure-draft'].hidden,true);
+ e['framework-candidate'].value='lower_strength';e['framework-candidate'].handlers.change();
+ assert.equal(e['strength-procedure-draft'].hidden,false);
+ const before=p.requests.length;
+ e['load-strength-procedure-draft'].handlers.click();
+ assert.equal(p.requests.length,before);
+ assert.match(e['binding-name'].value,/Goblet box squat/);
+ assert.match(e['binding-setup'].value,/5 valid reps/);
+ e['binding-setup'].value+=' Local fixture: box height and trial rules recorded.';
+ await p.submit('binding-form');
+ const definition=p.service.catalog(p.actor).protocols.find(protocol=>protocol.name===e['binding-name'].value);
+ assert.equal(definition.candidateId,'lower_strength');
+ assert.equal(definition.unit,'kg');
+ assert.equal(definition.captureOnly,true);
+ assert.equal(definition.criteriaApproved,false);
+ assert.ok(e['capture-protocol'].children.some(option=>option.value===definition.id));
+});

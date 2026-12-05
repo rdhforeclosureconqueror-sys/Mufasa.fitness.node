@@ -3,6 +3,10 @@
  const $=id=>document.getElementById(id);let catalog,revision=0,pendingSubmission=null,positionRevision=0,contextInputs={},savedRecords=[],bindingCandidateId=null;
  let guidedCandidateId = null;
  const jobs = window.RugbyPositionJobs && window.createRugbyJobBrowser?.($('rugby-job-browser'), openJobCapture);
+ const strengthProcedureDraft={
+  name:'Goblet box squat · 5 controlled reps · v1',
+  setup:'Proposed local test for adults familiar with the goblet squat, under qualified coaching supervision. Use one dumbbell held at the chest and a stable box of recorded height. Count a rep when the athlete lowers under control, lightly touches the box without sitting or bouncing, then returns to standing without assistance. Record the actual dumbbell mass in kg and the number of valid reps. A completed result requires 5 valid reps at a coach-selected submaximal load. Stop for pain, injury concern, or loss of control. For a comparable retest, match box height, stance, footwear, equipment, warm-up, rest and trial rules. Record the exact local setup and trial rules before use.'
+ };
  const words=value=>String(value).replaceAll('_',' ');
  async function api(path,body){
   await window.RugbyWorkspaceSession.require();
@@ -52,14 +56,16 @@
  }
  function renderCandidate(){
   const candidate=(catalog.candidateAssessments||[]).find(item=>item.id===$('framework-candidate').value);if(!candidate)return;
-  if(bindingCandidateId!==candidate.id){$('binding-setup').value='';bindingCandidateId=candidate.id;}
+  if(bindingCandidateId!==candidate.id){$('binding-name').value=candidate.name;$('binding-setup').value='';bindingCandidateId=candidate.id;}
   $('candidate-guide').href='/rugby-assessment-guides/'+encodeURIComponent(candidate.id)+'.html';
   $('candidate-procedure').textContent=candidate.name+'. '+candidate.procedure;
   $('candidate-validity').replaceChildren(...candidate.validityCriteria.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
   $('candidate-stop').textContent=candidate.stopRule;
   const bindings=catalog.protocols.filter(item=>item.candidateId===candidate.id);
   $('candidate-bindings').textContent=bindings.length?bindings.length+' local capture procedure(s) registered. Select one in the test dropdown below.':'No exact local procedure registered. Existing similarly named tests do not establish procedure equivalence.';
-  $('binding-name').value=candidate.name;$('binding-form').hidden=!catalog.canConfigure;
+  $('binding-form').hidden=!catalog.canConfigure;
+  const draft=$('strength-procedure-draft');
+  if(draft)draft.hidden=!catalog.canConfigure||candidate.id!=='lower_strength';
  }
  function renderPositionMenu(){
   const primary=$('capture-primary').value,secondary=$('capture-secondary').value;
@@ -161,6 +167,11 @@
  });
  for(const id of ['capture-primary','capture-secondary'])$(id).addEventListener('change',()=>{guidedCandidateId=null;renderPositionMenu();});
  $('framework-candidate').addEventListener('change',renderCandidate);
+ $('load-strength-procedure-draft')?.addEventListener('click',()=>{
+  if(!catalog?.canConfigure||$('framework-candidate').value!=='lower_strength')return;
+  $('binding-name').value=strengthProcedureDraft.name;
+  $('binding-setup').value=strengthProcedureDraft.setup;
+ });
  $('position-form').addEventListener('submit',async event=>{
   event.preventDefault();const path=positionEndpoint(),target=$('capture-athlete').value,button=event.currentTarget.querySelector('button');button.disabled=true;
   try{const value={primary:Number($('capture-primary').value),secondary:$('capture-secondary').value?Number($('capture-secondary').value):null};await api(path,value);const saved=await api(path);if(saved.primary!==value.primary||saved.secondary!==value.secondary)throw Error('Position readback failed');if(target===$('capture-athlete').value)$('position-status').textContent='Position preferences saved and read back. No participation or stage assigned.';}

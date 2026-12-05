@@ -71,3 +71,9 @@ Use one familiar lower-body lift with a fixed repetition target and a repeatable
 | Subsequent coaching decision | If the real assessment supports a strength priority, review current readiness, available equipment, workload and match schedule. Record the chosen exercise and variant, sets, reps, load or effort target, and coach approval against that same athlete and current evidence before using an R4 assignment flow. |
 
 The current preview always requires procedure and source review. This worksheet records the evidence and decision still needed for one real procedure. It adds no approval record, runtime dose calculation, or assignment.
+
+### First local procedure draft in Assessments
+
+Open [Assessments and combines](https://milelefit.com/rugby-assessments.html?candidateId=lower_strength) as a verified admin. In the position assessment menu, choose **Familiar lower-body strength test**, then **Load 5-rep goblet box squat draft**. The button fills the existing registration form with **Goblet box squat · 5 controlled reps · v1**. For the actual local procedure, confirm the lift is familiar to the adult athlete and have the qualified reviewer specify the box height, equipment, warm-up, rest, and trial rules. After **Register procedure for capture**, choose the named procedure under **Test** and enter an observed result with the actual setup and valid repetitions in the notes.
+
+The draft uses the existing `lower_strength` candidate and kilogram metric. Loading it changes only the form. Registration pins the local definition for descriptive capture and is separate from qualified procedure approval, a real baseline, an approved training dose, and R4 assignment.
