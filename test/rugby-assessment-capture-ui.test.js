@@ -64,8 +64,22 @@ test('admin configures a new physical test and combine and sees them in capture 
 });
 test('readback failures are not presented as successful saves; retry does not duplicate the persisted record',async()=>{
  const p=page({failReadback:true});await tick();p.elements['capture-value'].value='2';p.elements['capture-notes'].value='Standing start, dry grass.';
- await p.submit('capture-form');assert.match(p.elements.status.textContent,/Readback unavailable/);
+ await p.submit('capture-form');assert.match(p.elements['capture-save-status'].textContent,/server accepted the save, but readback failed. Readback unavailable/);
  await p.submit('capture-form');assert.equal(p.users.owner.rugbyAssessmentRecords.length,1);assert.equal(p.elements['save-capture'].disabled,false);
+});
+test('a rejected assessment displays the server reason by the save button and preserves the form',async()=>{
+ const p=page();await tick();const e=p.elements;
+ e['capture-value'].value='40';e['capture-notes'].value='test';
+ await p.submit('capture-form');
+ assert.match(e['capture-save-status'].textContent,/Assessment not saved. Valid test date, setup notes, pain response and trial are required/);
+ assert.match(e['baseline-status'].textContent,/No structured assessments/);
+ assert.equal(e['capture-value'].value,'40');
+ assert.equal(e['capture-notes'].value,'test');
+ assert.equal(p.users.owner.rugbyAssessmentRecords,undefined);
+ e['capture-notes'].value='Repeatable setup and range.';
+ await p.submit('capture-form');
+ assert.match(e['capture-save-status'].textContent,/saved and read back/);
+ assert.equal(p.users.owner.rugbyAssessmentRecords.length,1);
 });
 test('denied access keeps the workspace hidden and renders an actionable error',async()=>{
  const p=page({denied:true});await tick();assert.equal(p.elements.workspace.hidden,true);assert.match(p.elements.status.textContent,/Verified sign-in required/);

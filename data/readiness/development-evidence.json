@@ -10910,6 +10910,49 @@
       "timestamp": "2026-12-05T00:11:50.571Z"
     },
     {
+      "operationId": "3203adbe-a036-4955-8afe-9ab34973ca7c",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T00:13:14.920Z"
+    },
+    {
+      "operationId": "b1d3dabb-d760-4bf7-abd8-abd40ab6f793",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T00:13:15.201Z"
+    },
+    {
+      "operationId": "0fc59cb1-80ff-4108-bcc8-8b321c57e654",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "browser_qa",
+      "taskId": null,
+      "files": [
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "test/rugby-assessment-capture-ui.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "37 capture/UI/navigation tests passed. Rejected and unconfirmed saves show specific feedback alongside the save button; retry remains idempotent. Exact production rejection and phone acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T00:13:57.517Z"
+    },
+    {
       "operationId": "66b72275-fc64-419d-8eff-96bdde53a7ff",
       "board": "avatar",
       "cardId": "avatar-development-workout-demo-publishing",
