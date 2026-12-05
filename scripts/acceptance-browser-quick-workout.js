@@ -201,7 +201,7 @@ async function main() {
     await lab.locator("#loadWorkoutDemoPreset").click();
     await lab.waitForFunction(() => /Glute Bridge metadata draft loaded|Metadata draft failed/.test(document.getElementById("workoutDemoStatus").textContent));
     assert.match(await lab.locator("#workoutDemoStatus").innerText(), /^Glute Bridge metadata draft loaded/, "Metadata compilation status");
-    assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
+    assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), false);
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.evaluate(() => {
       const session = window.PocketPTMotionLabPoseEditor.getActiveSession();
@@ -271,8 +271,20 @@ async function main() {
     await lab.locator("#poseEditorSaveDraft").click();
     await lab.waitForFunction(() => !document.getElementById("poseEditorLoadDraft").disabled);
     await lab.locator("#poseEditorLoadDraft").click();
+    await lab.getByText(/^Loaded saved authored motion from/).waitFor();
     await lab.waitForFunction(() => Number(document.getElementById("poseEditorEditCount").textContent) > 0);
-    console.log("PASS Catalog glute bridge compiles, plays, supports pose edits and local draft reload, and cannot be published");
+    assert.equal(await lab.locator("#confirmWorkoutDemo").isDisabled(), true);
+    await lab.locator("#recordWorkoutDemo").click();
+    await lab.getByText("Play the recording and confirm that it shows the selected movement.").waitFor({ timeout: 20000 }).catch(async error => {
+      throw new Error(await lab.locator("#workoutDemoStatus").innerText(), { cause: error });
+    });
+    await lab.waitForFunction(() => document.getElementById("workoutDemoPreview").readyState >= 2);
+    assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
+    assert.equal((await api("/api/workout-demonstrations")).demos.glute_bridge, undefined);
+    await lab.locator("#confirmWorkoutDemo").check();
+    await lab.locator("#publishWorkoutDemo").click();
+    await lab.getByText("Glute Bridge demo published to Quick Workout.").waitFor();
+    console.log("PASS Glute Bridge compiles, recovers a saved pose edit, and publishes only after reviewing the recorded preview");
     await lab.locator("#workoutDemoMovement").selectOption("weight_shift");
     assert.equal(await lab.locator("#recordWorkoutDemo").isDisabled(), true);
     assert.equal(await lab.locator("#publishWorkoutDemo").isDisabled(), true);
@@ -288,7 +300,7 @@ async function main() {
     await lab.getByText("Supported mini squat demo published to Quick Workout.").waitFor();
     await lab.close();
     const published = (await api("/api/workout-demonstrations")).demos;
-    assert.deepEqual(Object.keys(published), ["mini_squat"]);
+    assert.deepEqual(Object.keys(published).sort(), ["glute_bridge", "mini_squat"]);
     await page.evaluate(({ token, user }) => window.AuthStateRuntime.setCanonicalAuthState({ token, user }), jordan);
     await page.goto(base + "/quick-workout.html");
     await build.waitFor();
@@ -301,7 +313,31 @@ async function main() {
     await page.waitForFunction(url => document.querySelector("#quick-result video")?.getAttribute("src")?.endsWith(url), published.mini_squat);
     await page.waitForFunction(() => document.querySelector("#quick-result video")?.readyState >= 2);
     assert.equal(await send.count(), 0);
-    console.log("PASS Admin sends workout to Motion Lab, records and publishes one exact exercise, and member plays the published recording");
+    console.log("PASS Member plays the published Supported Mini Squat recording");
+    await page.reload();
+    await build.waitFor();
+    await answer("home");
+    await page.selectOption("#quick-age", "18_64");
+    await page.selectOption("#quick-experience", "regular");
+    await build.click();
+    for (const name of ["Supported mini squat", "Bodyweight Squat"]) {
+      await page.getByRole("button", { name: "Swap " + name, exact: true }).click();
+    }
+    await page.getByRole("button", { name: "Play Glute Bridge demo" }).click();
+    await page.waitForFunction(url => {
+      const video = document.querySelector('#quick-result video[aria-label="Glute Bridge demonstration"]');
+      return video?.getAttribute("src")?.endsWith(url) && video.readyState >= 2;
+    }, published.glute_bridge);
+    console.log("PASS Member swaps to Glute Bridge and plays the approved exact-exercise recording");
+    await page.goto(base + "/independent-workouts.html?from=fitness-home");
+    await page.locator("#add-exercise").click();
+    await page.getByRole("textbox", { name: "Exercise name" }).fill("Glute Bridge");
+    await page.getByRole("button", { name: "Play Glute Bridge demo" }).click();
+    await page.waitForFunction(url => {
+      const video = document.querySelector('#exercise-editor video[aria-label="Glute Bridge demonstration"]');
+      return video?.getAttribute("src")?.endsWith(url) && video.readyState >= 2;
+    }, published.glute_bridge);
+    console.log("PASS Journal plays the same approved Glute Bridge recording");
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));
