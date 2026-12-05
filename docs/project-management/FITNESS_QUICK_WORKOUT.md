@@ -128,3 +128,16 @@ The 10 missing still sets are ordered by family so matching views and equipment 
 Six entries need a distinct second position: `brachialis_smr`, `one_arm_against_wall`, `reverse_grip_bent_over_rows`, `seated_floor_hamstring_stretch`, `standing_hamstring_and_calf_stretch`, and `the_straddle`. A held stretch may need a setup photo alongside its held position.
 
 This baseline covers 868 of 884 canonical exercises with multi-position visual assets once deployed. Six more have single-position references. Catalog pairs still require individual technique review. Present coverage separately from approved GIF and avatar coverage. Roll back by reverting this visual release and rebuilding the site. Keep saved workouts and the existing demonstration disk.
+
+
+### Catalog access and Quick Workout rotation
+
+The Exercise Hub exposes all 884 catalog entries through search and pagination. My Fitness, Quick Workout, and the Journal link to it. Quick Workout, saved workouts, the personal exercise library, and the active workout technique panel reuse the available movement pictures. Canonical records are matched by exercise ID. Existing supported variants keep their exact workout strips.
+
+| Batch | Selection and delivery | Acceptance |
+| --- | --- | --- |
+| First planner expansion | Add 24 illustrated exercises for adults who report exercising regularly and are ready today. The pool is 41 movement options across all supported focuses and equipment choices. Each preview rotates through the compatible subset. | Try another workout with the same answers. Confirm the exercises change, devices are only selected when checked, and no workout is recorded until saved in the Journal. |
+| Additional planner batches | Prioritize frequently used exercises by focus and equipment. Add exact equipment requirements, usable reference positions, and cues for each variant before making it eligible. Advance starting and older-adult choices in their own review batch. | Verify each focus and duration, the supported and readiness paths, and mobile legibility. |
+| Remaining stills and optional motion | Close the missing/incomplete images above. Review existing still pairs, then produce short animated demos in small groups starting with frequently used exercises. | Review the complete movement path and its equipment. Keep the stills available alongside approved animation. |
+
+Rotation is stored per account in the current browser. It advances on a successful preview and persists across visits with the same selection criteria. Users can also swap one exercise. Existing readiness and eligibility rules still apply. Revert the release to remove the new selection and presentation paths without changing saved workouts or approved demo assets.

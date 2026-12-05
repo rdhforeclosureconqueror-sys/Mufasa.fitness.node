@@ -2,6 +2,7 @@
 
 const { ApiError } = require("../lib/apiResponse");
 const { getExercise } = require("../exercise-intelligence/exerciseCatalog");
+const { resolveMedia } = require("../exercise-intelligence/exerciseMedia");
 
 const focuses = {
   legs_balance: ["Legs and balance", ["legs", "balance", "calves"]],
@@ -9,7 +10,7 @@ const focuses = {
   upper_body: ["Upper body", ["push", "pull"]],
   cardio: ["Easy cardio", ["cardio"]]
 };
-const equipmentOptions = ["chair", "leg_press", "cable_row", "dumbbells_and_bench", "stationary_bike"];
+const equipmentOptions = ["chair", "leg_press", "cable_row", "dumbbells_and_bench", "stationary_bike", "treadmill"];
 const choiceFields = {
   ageBand: ["18_64", "65_plus"],
   focus: Object.keys(focuses),
@@ -17,7 +18,7 @@ const choiceFields = {
   experience: ["starting", "regular"],
   readiness: ["ready", "review", "unsure", "urgent"]
 };
-const fields = [...Object.keys(choiceFields), "minutes", "equipment"];
+const fields = [...Object.keys(choiceFields), "minutes", "equipment", "variation"];
 function movement(id, name, cue, equipment = [], exerciseId = null) {
   return { id, name: exerciseId ? getExercise(exerciseId)?.displayName || name : name, cue, equipment, exerciseId: exerciseId && getExercise(exerciseId) ? exerciseId : null };
 }
@@ -54,6 +55,41 @@ const moves = {
 };
 const familiarOnly = new Set(["leg_press", "bodyweight_squat", "cable_row", "bench_row", "stationary_bike", "glute_bridge"]);
 
+// Planner eligibility is explicit because catalog equipment categories are broad.
+const catalogSlots = {
+  legs: [
+    [[], ["bodyweight_walking_lunge"]],
+    [["dumbbells_and_bench"], ["dumbbell_squat", "dumbbell_squat_to_a_bench", "plie_dumbbell_squat"]],
+    [["leg_press"], ["narrow_stance_leg_press"]]
+  ],
+  calves: [
+    [["dumbbells_and_bench"], ["standing_dumbbell_calf_raise", "dumbbell_seated_one_leg_calf_raise"]]
+  ],
+  push: [
+    [[], ["pushups", "push_up_wide", "push_ups_close_triceps_position"]],
+    [["dumbbells_and_bench"], ["incline_push_up", "dumbbell_bench_press", "dumbbell_bench_press_with_neutral_grip",
+      "dumbbell_floor_press", "close_grip_dumbbell_press", "one_arm_dumbbell_bench_press",
+      "seated_dumbbell_press", "standing_dumbbell_press", "standing_palms_in_dumbbell_press"]]
+  ],
+  pull: [
+    [["dumbbells_and_bench"], ["bent_over_two_dumbbell_row", "bent_over_two_dumbbell_row_with_palms_in", "reverse_flyes"]],
+    [["cable_row"], ["seated_one_arm_cable_pulley_rows"]]
+  ],
+  cardio: [[["treadmill"], ["walking_treadmill"]]]
+};
+
+const catalogMoves = Object.fromEntries(Object.entries(catalogSlots).map(([focus, groups]) => [
+  focus, groups.flatMap(([equipment, ids]) => ids.flatMap(id => {
+    const exercise = getExercise(id);
+    const illustrations = resolveMedia(id).illustrations;
+    const cue = id === "walking_treadmill" ? "Walk at a comfortable pace on a treadmill whose controls you know."
+      : exercise?.coaching.execution[0];
+    if (!exercise || exercise.deprecation.deprecated || illustrations.length < 2 || !cue) return [];
+    const { primaryMuscles, secondaryMuscles } = exercise.classification;
+    return [{ id, exerciseId: id, name: exercise.displayName, cue, equipment, illustrations, primaryMuscles, secondaryMuscles }];
+  }))
+]));
+
 function validate(input) {
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !fields.includes(key))) {
     throw new ApiError("VALIDATION_ERROR", "Use the workout form to enter today's answers.", 400);
@@ -68,7 +104,11 @@ function validate(input) {
   if (!Array.isArray(equipment) || equipment.length > equipmentOptions.length || equipment.some(item => !equipmentOptions.includes(item))) {
     throw new ApiError("VALIDATION_ERROR", "Choose equipment from the available options.", 400, { field: "equipment" });
   }
-  return { ...input, equipment: new Set(equipment) };
+  const variation = input.variation ?? 0;
+  if (!Number.isSafeInteger(variation) || variation < 0 || variation > 1000000 || input.variation === null) {
+    throw new ApiError("VALIDATION_ERROR", "Choose a valid workout variation.", 400, { field: "variation" });
+  }
+  return { ...input, variation, equipment: new Set(equipment) };
 }
 
 function buildQuickWorkout(raw, member = {}) {
@@ -93,7 +133,10 @@ function buildQuickWorkout(raw, member = {}) {
     const candidates = moves[focus].filter(move => (!supported || !familiarOnly.has(move.id)) &&
       move.equipment.every(item => input.equipment.has(item)));
     if (focus === "balance" && !supported) candidates.reverse();
-    const [selected, ...alternatives] = candidates;
+    if (!supported) candidates.push(...(catalogMoves[focus] || []).filter(move =>
+      move.equipment.every(item => input.equipment.has(item))));
+    const offset = input.variation % candidates.length;
+    const [selected, ...alternatives] = [...candidates.slice(offset), ...candidates.slice(0, offset)];
     const cardio = focus === "cardio";
     const cardioBudget = budget - warmupSeconds - cooldownSeconds - transitionSeconds * 2;
     const setSeconds = cardio ? Math.min(cardioBudget, starting ? 600 : cardioBudget) : focus === "balance" ? 20 : 45;

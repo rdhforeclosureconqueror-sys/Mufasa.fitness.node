@@ -1762,6 +1762,20 @@
       "createdAt": "2026-12-05T19:16:57.054Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-quick-workout-catalog-variety",
+      "board": "launch",
+      "canonical": false,
+      "title": "Quick Workout catalog variety and reusable visuals",
+      "category": "Fitness",
+      "description": "Rotate compatible exercises from the canonical catalog and show progression pictures in workout surfaces.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-05T21:20:55.038Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

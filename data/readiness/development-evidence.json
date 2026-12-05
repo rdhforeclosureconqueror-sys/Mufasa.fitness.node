@@ -11558,6 +11558,46 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T19:22:07.599Z"
+    },
+    {
+      "operationId": "05cba341-f5ea-4d2f-9a14-4e0c0d64780e",
+      "board": "launch",
+      "cardId": "launch-development-quick-workout-catalog-variety",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Rotate compatible exercises from the canonical catalog and show progression pictures in workout surfaces.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T21:20:55.038Z"
+    },
+    {
+      "operationId": "07ae9438-e4c9-4c4f-a164-32c29731441b",
+      "board": "launch",
+      "cardId": "launch-development-quick-workout-catalog-variety",
+      "sourceType": "implementation",
+      "taskId": "quick-workout-catalog-variety",
+      "files": [
+        "docs/project-management/FITNESS_QUICK_WORKOUT.md",
+        "public/fitness.html",
+        "public/independent-workouts.html",
+        "public/independent-workouts.js",
+        "public/kettlebell-workout-runtime.js",
+        "public/quick-workout.html",
+        "public/quick-workout.js",
+        "public/workout-exercise-guidance.js",
+        "public/workout-visuals.js",
+        "public/workout.html",
+        "scripts/acceptance-browser-quick-workout.js",
+        "src/workouts/quickWorkout.js",
+        "test/quick-workout-http.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "36 Node regressions pass. Simulated mobile browser verifies rotation across visits, catalog image reuse, saved workout and personal library previews, and all 884 catalog entries are paginated. Static frontend build succeeds. Owner acceptance and production verification tracked separately.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-05T21:25:01.155Z"
     }
   ]
 }

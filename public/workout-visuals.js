@@ -48,15 +48,28 @@
     return details;
   }
 
-  function movementKey({ id, name }) {
-    return Object.hasOwn(supported, id) || Object.hasOwn(catalog, id)
-      ? id
-      : [...Object.entries(supported), ...Object.entries(catalog)].find(([, row]) => row[0].toLowerCase() === name?.trim().toLowerCase())?.[0];
+  const studioIdsByExercise = {
+    leg_press: "leg_press",
+    bodyweight_squat: "bodyweight_squat",
+    glute_bridge: "glute_bridge",
+    seated_cable_rows: "cable_row",
+    one_arm_dumbbell_row: "bench_row",
+    bicycling_stationary: "stationary_bike"
+  };
+  const hasStudioDemo = id => Object.hasOwn(supported, id) || Object.hasOwn(catalog, id);
+
+  function movementKey({ id, name, exerciseId }) {
+    if (hasStudioDemo(id)) return id;
+    if (exerciseId) return Object.hasOwn(studioIdsByExercise, exerciseId) ? studioIdsByExercise[exerciseId] : null;
+    return [...Object.entries(supported), ...Object.entries(catalog)].find(([, row]) => row[0].toLowerCase() === name?.trim().toLowerCase())?.[0];
   }
 
   function movementReference(movement) {
     const key = movementKey(movement);
-    return key ? supported[key] || catalog[key] : null;
+    if (key) return supported[key] || catalog[key];
+    return movement.illustrations?.length
+      ? [movement.name, null, movement.primaryMuscles || [], movement.secondaryMuscles || []]
+      : null;
   }
 
   const groupLabel = group => group.replaceAll("_", " ");
@@ -146,7 +159,8 @@
     const block = document.createElement("div");
     block.className = "workout-visual";
     const key = movementKey(movement);
-    const sequence = window.MileleExerciseSequenceView?.workout(key, label);
+    const view = window.MileleExerciseSequenceView;
+    const sequence = key ? view?.workout(key, label) : view?.references(movement.illustrations, label);
     if (sequence) block.append(sequence);
     const image = !sequence && path ? document.createElement("img") : null;
     if (image) {
@@ -157,7 +171,7 @@
       image.src = "/workout-visuals/" + (key === "mini_squat" ? "mini-squat-coach-v1" : path) + ".webp";
       block.append(image);
     }
-    offerPlayback(block, image, label, key);
+    if (key) offerPlayback(block, image, label, key);
     if (note && !sequence) {
       const caption = document.createElement("p");
       caption.textContent = note;
@@ -181,5 +195,29 @@
     );
   }
 
-  window.MileleWorkoutVisuals = { renderMovement, renderExposure, renderPlan };
+  let catalogIndex;
+  function loadCatalogIndex() {
+    catalogIndex ??= fetch("/anatomy-engine/exercise-index.json")
+      .then(response => {
+        if (!response.ok) throw Error("Exercise pictures are unavailable.");
+        return response.json();
+      })
+      .then(({ rows }) => new Map(rows.map(row => [row.id, row])))
+      .catch(error => {
+        catalogIndex = undefined;
+        throw error;
+      });
+    return catalogIndex;
+  }
+
+  // Saved records resolve only by canonical ID, except for the named studio variants.
+  async function renderSavedMovement(movement) {
+    if (movementKey(movement)) return renderMovement(movement);
+    if (!movement.exerciseId) return null;
+    const reference = (await loadCatalogIndex()).get(movement.exerciseId);
+    if (!reference) return null;
+    return renderMovement({ ...reference, exerciseId: reference.id });
+  }
+
+  window.MileleWorkoutVisuals = { hasStudioDemo, renderMovement, renderSavedMovement, renderExposure, renderPlan };
 })();
