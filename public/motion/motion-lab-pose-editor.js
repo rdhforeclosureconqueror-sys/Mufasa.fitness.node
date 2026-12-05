@@ -36,7 +36,7 @@
     const node = el('poseEditorStatus');
     if (node) { node.textContent = message; node.dataset.status = kind; }
   }
-  function normalizedBoneKey(name) { return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function normalizedBoneKey(name) { return String(name || '').toLowerCase().replace(/^mixamorig[:_]?/, '').replace(/[^a-z0-9]/g, ''); }
 
   function traverseByName(name) {
     let exact = null;

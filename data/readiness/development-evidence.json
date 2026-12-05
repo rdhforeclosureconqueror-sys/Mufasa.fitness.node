@@ -11046,6 +11046,51 @@
       "prNumber": 1563,
       "commitSha": "bdd7b58597ef0914eac6af9365c28328fae868f7",
       "timestamp": "2026-12-05T03:18:04.952Z"
+    },
+    {
+      "operationId": "5ad1e21d-83f9-4e66-9b56-156400000001",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/workout-demo-publishing.js"
+      ],
+      "automated": null,
+      "evidence": "ML-01B review-only catalog draft loading; adapter regression passed on prior head; final compilation and browser acceptance pending.",
+      "prNumber": 1564,
+      "commitSha": "ec9fef13cf487846f931165ea03fb0080932f36e",
+      "timestamp": "2026-12-05T03:38:54.582Z"
+    },
+    {
+      "operationId": "5ad1e21d-83f9-4e66-9b56-156400000002",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/workout-demo-publishing.js"
+      ],
+      "automated": null,
+      "evidence": "Prior browser CI 47479943421 passed layout and compilation; shared runtime integration requires final playback and authoring regression.",
+      "prNumber": 1564,
+      "commitSha": "a8240bd98665f039e28d612cba37caea64550a19",
+      "timestamp": "2026-12-05T04:46:15.127Z"
+    },
+    {
+      "operationId": "5ad1e21d-83f9-4e66-9b56-156400000003",
+      "board": "avatar",
+      "cardId": "avatar-development-workout-demo-publishing",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/motion/motion-lab-pose-editor.js"
+      ],
+      "automated": null,
+      "evidence": "CI 47481195082 identified authoring_bone_unresolved; normalize Mixamo prefix for native Coach skeleton; final browser regression pending.",
+      "prNumber": 1564,
+      "commitSha": "43c8b260c13abff1dc458257e5f7f25ef236e75e",
+      "timestamp": "2026-12-05T05:05:00.973Z"
     }
   ]
 }
