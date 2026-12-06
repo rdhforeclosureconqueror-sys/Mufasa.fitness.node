@@ -23,3 +23,6 @@ Phase 1 filenames:
 - `easy_walk.gif`
 
 This directory is staging only. Upload does not activate media. A subsequent integration must map exact movement IDs (including catalog aliases), preserve existing approved demonstrations and fallbacks, and verify mobile playback, technique, and all connected surfaces before release.
+
+## Incremental release policy
+For future uploads use an exercise-ID-specific subfolder within the phase/group folder; original phone filename is accepted. Create the folder before delivering the GIF. Reconcile existing random filenames by visual inspection, never by alphabetical order or assumed upload order. Record verified asset path, exercise ID, technique approval, integration and deployment evidence in the production manifest. Integrate and release each verified upload or small batch without waiting for the phase to finish. Verify Exercise Hub, Quick Workout, saved workouts, journal/library and active technique panel where applicable; preserve fallback and rollback. Unidentified or incorrect assets must not be activated.
