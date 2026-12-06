@@ -21,12 +21,25 @@ test('each of the 21 ordered days pairs catalog-backed ladder and cone work', ()
 });
 
 test('the two checks share a protocol and technique days and solo alternatives are present', () => {
+  assert.deepEqual(days[0].warmup, days[20].warmup);
   assert.deepEqual(days[0].ladder, days[20].ladder);
   assert.deepEqual(days[0].cone, days[20].cone);
   assert.equal(days[0].effort, 'Check-in');
   assert.equal(days[20].effort, 'Check-in');
   assert(saqWeeks.every(week => week.some(day => day.effort === 'Easy')));
   for (const day of [17, 19]) assert.match(days[day - 1].cone.cue, /Solo option/);
+});
+
+test('each day offers dynamic and Warrior warm-ups with an easy transition to field work', () => {
+  for (const day of days) {
+    const { dynamic, warrior, bridge } = day.warmup;
+    assert.match(dynamic[0], /walking or marching/);
+    assert.match(dynamic.join(' '), /calf raises/);
+    assert.equal(dynamic.some(cue => /pogo hops/.test(cue)), day.effort === 'Practice');
+    assert.match(warrior[0], /walking or marching/);
+    assert.match(warrior.join(' '), /Warrior I .*Warrior II/);
+    assert.match(bridge, /ladder pattern and the first cone route/);
+  }
 });
 
 test('the page renders ordered daily cards with links from both Rugby HQ entrances', () => {
@@ -41,7 +54,11 @@ test('the page renders ordered daily cards with links from both Rugby HQ entranc
     assert.equal(card.id, `saq-day-${i + 1}`);
     assert.equal(card.tag, 'details');
     assert.match(card.children[0].textContent, new RegExp(`^Day ${i + 1} ·`));
-    assert.deepEqual(card.children[2].children.map(node => node.tag), ['dt', 'dd', 'dt', 'dd']);
+    const warmup = card.children[2];
+    assert.equal(warmup.children[0].textContent, 'Warm-up');
+    assert.deepEqual(warmup.children.map(node => node.tag), ['h3', 'p', 'ol', 'details', 'p']);
+    assert.equal(warmup.children[3].children[0].textContent, 'Warrior flow option');
+    assert.deepEqual(card.children[3].children.map(node => node.tag), ['dt', 'dd', 'dt', 'dd']);
   });
 
   const shell = publicPage('rugby-saq.html');

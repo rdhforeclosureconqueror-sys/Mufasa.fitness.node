@@ -44,6 +44,8 @@ See [World Rugby’s tackle tracking guidance](https://passport.world.rugby/inju
 
 The [SAQ section](../../public/rugby-saq.html) is accessible from Rugby HQ and the signed-in player dashboard. It gives each day one ladder pattern and one cone drill, grouped into foot control and braking, acceleration and planned cuts, and application and retest. Technique and easy days fit around match and practice loads. Partner-cue days have a planned solo alternative. Day 1 and Day 21 use the same check for clean ladder rungs and controlled cone exits on both sides. The challenge is educational and uses references in the existing field drill catalog.
 
+Each day starts with dynamic lower-body preparation or a moving Warrior I and Warrior II flow. Both start with easy movement and finish by rehearsing the first ladder pattern and cone route. Practice days offer low pogo hops for athletes already comfortable with them. Easy, technique, and check-in days use low-impact mobility. Repeat the same warm-up option on Days 1 and 21. The sequencing follows [World Rugby’s warm-up guidance](https://passport.world.rugby/conditioning-for-rugby/conditioning-for-female-rugby-players/movement-skills-warm-ups-and-screening-tools/warm-ups/).
+
 Verify both entry links, all 21 daily cards, keyboard and mobile layout, and the comparison instructions before release. Readiness card `launch-development-rugby-saq-challenge`. Revert the SAQ increment to remove the section and its entry links. The page has no athlete records or assignment writes.
 
 ## Delivery and acceptance

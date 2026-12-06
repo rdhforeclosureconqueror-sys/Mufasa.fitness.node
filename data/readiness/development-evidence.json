@@ -11728,6 +11728,51 @@
       "prNumber": 1580,
       "commitSha": null,
       "timestamp": "2026-12-06T08:31:37.475Z"
+    },
+    {
+      "operationId": "ab20d1a2-52b3-4015-8e0f-d7eb412fbb3b",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:44:21.566Z"
+    },
+    {
+      "operationId": "90f5b539-85b6-4473-bc1e-775cb6650be6",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:44:21.835Z"
+    },
+    {
+      "operationId": "35d75718-65d3-4bbc-8273-9a33f97a701e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-saq.html",
+        "public/rugby-saq.js",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/rugby-saq.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "83 focused tests, frontend build, built warm-up data readback and diff checks passed. AI-assisted technical review checked daily warm-up order, dynamic and Warrior alternatives, optional Practice-day hops, identical Day 1 and 21 warm-up, keyboard accordion selector scope and no change to training assignment. Browser acceptance for the new warm-up and owner review remain pending.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:45:40.344Z"
     }
   ]
 }

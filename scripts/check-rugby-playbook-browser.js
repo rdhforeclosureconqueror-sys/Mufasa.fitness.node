@@ -107,9 +107,16 @@ async function run(){
   assert.equal(await page.locator('details.session').count(),21);
   const lastDay=page.locator('#saq-day-21');
   assert.equal(await lastDay.evaluate(el=>el.open),false);
-  await lastDay.locator('summary').focus();
+  await lastDay.locator(':scope > summary').focus();
   await page.keyboard.press('Enter');
   assert.equal(await lastDay.evaluate(el=>el.open),true);
+  const warriorOption=lastDay.locator('.warrior-option');
+  assert.ok(await lastDay.getByRole('heading',{name:'Warm-up'}).isVisible());
+  assert.equal(await warriorOption.evaluate(el=>el.open),false);
+  await warriorOption.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await warriorOption.evaluate(el=>el.open),true);
+  assert.match(await warriorOption.locator('ol').textContent(),/Warrior I .*Warrior II/);
   assert.match(await lastDay.locator('dd').last().textContent(),/two controlled attempts each way/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   await page.getByRole('link',{name:'Return to Rugby HQ'}).click();

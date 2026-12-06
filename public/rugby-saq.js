@@ -6,12 +6,46 @@ const saqDrills = {
   cones: { id: 'cone_brake_cut_exit', name: 'Cone brake, cut and exit' },
   sprint: { id: 'field_sprint_mechanics', name: 'Cone-marked acceleration' }
 };
+const saqWarmupStart = 'Start with 60–90 seconds of easy walking or marching.';
+const saqCalfRaises = 'Do 8 slow calf raises. Use support for balance if needed.';
+const saqDynamicMobility = [
+  saqWarmupStart,
+  'Do 5 ankle rocks per side. Keep your heel down and move the knee forward within a comfortable range.',
+  'Do 4 reverse lunges per side. Add a small upper-body twist toward the front leg, return to center, then come back to standing.',
+  saqCalfRaises
+];
+const saqEasyMobility = [
+  saqWarmupStart,
+  'Do 5 ankle rocks per side and 4 shallow reverse lunges per side. Add a small twist if comfortable.',
+  saqCalfRaises
+];
+const saqWarriorFlow = [
+  saqWarmupStart,
+  'Step into Warrior I with a comfortable stance. Bend the front knee slightly and straighten it again as you breathe. Keep the back heel down if comfortable, or shorten your stance.',
+  'Step back to center and reposition your feet for Warrior II. Open your arms, soften the front knee, then straighten and return to standing.',
+  'Repeat on the other side. Flow through the sequence twice per side and finish with 8 slow calf raises.'
+];
+const saqWarmupBridge = 'Walk through the first ladder pattern and the first cone route before building pace. Keep both at a walk on easy days.';
+
+function saqWarmup(effort) {
+  const dynamic = effort === 'Easy' ? saqEasyMobility : saqDynamicMobility;
+  return {
+    dynamic: effort === 'Practice'
+      ? [...dynamic, 'If small two-foot pogo hops are already familiar and comfortable, add 5–8 light hops. If you skip the hops, finish with a brisk march.']
+      : dynamic,
+    warrior: saqWarriorFlow,
+    bridge: saqWarmupBridge
+  };
+}
+
 const saqCheck = {
+  warmup: saqWarmup('Check-in'),
   ladder: { ...saqDrills.ladder, cue: 'Use the same six rungs. Take two passes at a repeatable pace and record clean rungs and missed contacts.' },
   cone: { ...saqDrills.cones, cue: 'Use a 5 m approach and two 45-degree exits marked 3 m past the turn. Take two controlled attempts each way. Record clean exits per side and time only if the same timing method is available.' }
 };
 function saqDay(day, focus, effort, ladder, ladderCue, cone, coneCue) {
-  return { day, focus, effort, ladder: { ...saqDrills[ladder], cue: ladderCue }, cone: { ...saqDrills[cone], cue: coneCue } };
+  return { day, focus, effort, warmup: saqWarmup(effort),
+    ladder: { ...saqDrills[ladder], cue: ladderCue }, cone: { ...saqDrills[cone], cue: coneCue } };
 }
 const saqWeeks = [
   [
@@ -62,6 +96,34 @@ const saqWeeks = [
   ]
 ];
 
+function warmupSteps(doc, cues) {
+  const list = doc.createElement('ol');
+  for (const cue of cues) {
+    const step = doc.createElement('li');
+    step.textContent = cue;
+    list.append(step);
+  }
+  return list;
+}
+
+function renderWarmup(doc, warmup) {
+  const section = doc.createElement('div');
+  section.className = 'session-warmup';
+  const heading = doc.createElement('h3');
+  heading.textContent = 'Warm-up';
+  const label = doc.createElement('p');
+  label.textContent = 'Choose the dynamic warm-up below or open the Warrior flow.';
+  const yoga = doc.createElement('details');
+  yoga.className = 'warrior-option';
+  const summary = doc.createElement('summary');
+  summary.textContent = 'Warrior flow option';
+  yoga.append(summary, warmupSteps(doc, warmup.warrior));
+  const bridge = doc.createElement('p');
+  bridge.textContent = warmup.bridge;
+  section.append(heading, label, warmupSteps(doc, warmup.dynamic), yoga, bridge);
+  return section;
+}
+
 function renderSaqWeeks(doc, weeks = saqWeeks) {
   for (const [index, week] of weeks.entries()) {
     const list = doc.getElementById(`saq-week-${index + 1}`);
@@ -75,7 +137,7 @@ function renderSaqWeeks(doc, weeks = saqWeeks) {
       const effort = doc.createElement('p');
       effort.className = 'effort';
       effort.textContent = session.effort;
-      panel.append(title, effort);
+      panel.append(title, effort, renderWarmup(doc, session.warmup));
 
       const drills = doc.createElement('dl');
       for (const [label, drill] of [['Ladder', session.ladder], ['Cones', session.cone]]) {
