@@ -98,6 +98,12 @@ Rashad confirmed #1545 passed and the blank check-in belonged to a different ath
 
 On December 4, 2026, Rashad reported that all R2 phone tests passed. This closes the owner acceptance of #1547’s released check-in feedback flow: coach share and readback, athlete readback after refresh, and separation when switching athletes. Begin the R3 entry review for one domain against its relevant R2 evidence. Retain the deferred 10 m procedure and comparable recovery trends as separate open evidence work.
 
+## Rugby post-combine workouts take priority
+
+On December 6, 2026, Rashad paused exercise GIF production and upload discovery in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579). Keep its ranking, staging folders and review candidates. Resume after Rugby HQ has coach-reviewed workout templates, using the exercises and drills in those templates to order the next batch.
+
+The [post-combine template rules and acceptance plan](../rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md) advance R3 through the existing combine and workout review architecture. Prioritize the position job and coach-reviewed finding, then select the gym or field lane, starting level and season variant. The initial selector is internal. The connected athlete workflow still needs qualified source evidence and controlled activation.
+
 ## Rugby R3 resistance options review
 
 Start with the [lower-body strength review](../rugby/RUGBY_R3_RESISTANCE_REVIEW.md) under the existing Development Priorities workflow. This coach-facing reference preview maps to R41 and R47. It shows catalog options and reported scheduling constraints for the current local lower-body strength capture while qualified procedure and source review remain pending. Dosing, athlete assignment and the remaining domain acceptance stay tracked separately.

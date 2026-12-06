@@ -11598,6 +11598,40 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T21:25:01.155Z"
+    },
+    {
+      "operationId": "04775723-56bc-4caf-9e9b-c331d9a06aa8",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Route coach-reviewed combine gaps into role, level and season workout templates for gym and field review.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:34:25.417Z"
+    },
+    {
+      "operationId": "a0ac9d6c-a5e3-4cf0-87df-81c5fd3e2265",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "data/rugby/full-xv-assessments/post-combine-templates.v1.json",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-position-jobs.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-post-combine-template-review.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "74 focused tests and frontend build passed locally, including 10 template tests covering XV job mapping, in-season limit, readiness, field reaction, levels and catalog fallbacks. AI-assisted technical review checked versioned trusted inputs, job mapping, separate field/gym blocks, CI wiring, guards and existing browser data parity. Platform coach-flow connection, qualified procedure review, owner template acceptance, live runtime and assignment remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:39:09.382Z"
     }
   ]
 }

@@ -1,0 +1,438 @@
+{
+  "version": 1,
+  "status": "coach_review_draft",
+  "physicalTemplates": {
+    "acceleration": {
+      "backs": {
+        "field": "First steps into a support lane",
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "dumbbell_rdl"
+            ],
+            "intermediate": [
+              "dumbbell_rdl",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "dumbbell_rdl",
+              "bodyweight_squat"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "field": "Short first steps into a breakdown-support lane, without contact",
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "front_squat",
+              "barbell_deadlift"
+            ],
+            "intermediate": [
+              "front_squat",
+              "barbell_deadlift",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "front_squat",
+              "barbell_deadlift",
+              "bodyweight_squat"
+            ]
+          }
+        }
+      }
+    },
+    "speed": {
+      "backs": {
+        "field": "Straight-line chase or cover run",
+        "gym": {
+          "preparation": [
+            "single_leg_glute_bridge"
+          ],
+          "main": {
+            "beginner": [
+              "single_leg_glute_bridge",
+              "dumbbell_rdl"
+            ],
+            "intermediate": [
+              "dumbbell_rdl",
+              "single_leg_glute_bridge"
+            ],
+            "advanced": [
+              "dumbbell_rdl",
+              "single_leg_glute_bridge"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "field": "Straight-line support run after a restart",
+        "gym": {
+          "preparation": [
+            "single_leg_glute_bridge"
+          ],
+          "main": {
+            "beginner": [
+              "single_leg_glute_bridge",
+              "dumbbell_rdl"
+            ],
+            "intermediate": [
+              "dumbbell_rdl",
+              "single_leg_glute_bridge"
+            ],
+            "advanced": [
+              "dumbbell_rdl",
+              "single_leg_glute_bridge"
+            ]
+          }
+        }
+      }
+    },
+    "braking_cod": {
+      "backs": {
+        "field": "Decelerate and cut into a known cover lane",
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "dumbbell_squat_to_a_bench"
+            ],
+            "intermediate": [
+              "dumbbell_squat_to_a_bench",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "dumbbell_squat_to_a_bench",
+              "bodyweight_squat"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "field": "Decelerate into a known reload lane and reset",
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "dumbbell_squat"
+            ],
+            "intermediate": [
+              "dumbbell_squat",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "dumbbell_squat",
+              "bodyweight_squat"
+            ]
+          }
+        }
+      }
+    },
+    "power": {
+      "backs": {
+        "field": "Jump and land in a marked area before a support run",
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "dumbbell_squat"
+            ],
+            "intermediate": [
+              "dumbbell_squat",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "dumbbell_squat",
+              "bodyweight_squat"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "field": "Vertical jump and controlled landing, without a lift or contact",
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "front_squat"
+            ],
+            "intermediate": [
+              "front_squat",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "front_squat",
+              "bodyweight_squat"
+            ]
+          }
+        }
+      }
+    },
+    "lower_strength": {
+      "backs": {
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "dumbbell_squat_to_a_bench",
+              "dumbbell_rdl"
+            ],
+            "intermediate": [
+              "dumbbell_squat_to_a_bench",
+              "dumbbell_rdl",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "dumbbell_rdl",
+              "dumbbell_squat_to_a_bench",
+              "bodyweight_squat"
+            ]
+          },
+          "support": [
+            "dead_bug"
+          ]
+        }
+      },
+      "forwards": {
+        "gym": {
+          "preparation": [
+            "bodyweight_squat"
+          ],
+          "main": {
+            "beginner": [
+              "bodyweight_squat",
+              "dumbbell_squat_to_a_bench",
+              "barbell_deadlift"
+            ],
+            "intermediate": [
+              "dumbbell_squat_to_a_bench",
+              "barbell_deadlift",
+              "bodyweight_squat"
+            ],
+            "advanced": [
+              "barbell_deadlift",
+              "dumbbell_squat_to_a_bench",
+              "bodyweight_squat"
+            ]
+          },
+          "support": [
+            "dead_bug"
+          ]
+        }
+      }
+    },
+    "upper_push": {
+      "backs": {
+        "gym": {
+          "preparation": [
+            "dead_bug"
+          ],
+          "main": {
+            "beginner": [
+              "pushups",
+              "dumbbell_bench_press"
+            ],
+            "intermediate": [
+              "pushups",
+              "dumbbell_bench_press"
+            ],
+            "advanced": [
+              "dumbbell_bench_press",
+              "pushups"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "gym": {
+          "preparation": [
+            "dead_bug"
+          ],
+          "main": {
+            "beginner": [
+              "pushups",
+              "dumbbell_bench_press",
+              "bench_press"
+            ],
+            "intermediate": [
+              "pushups",
+              "dumbbell_bench_press",
+              "bench_press"
+            ],
+            "advanced": [
+              "bench_press",
+              "pushups",
+              "dumbbell_bench_press"
+            ]
+          }
+        }
+      }
+    },
+    "upper_pull": {
+      "backs": {
+        "gym": {
+          "preparation": [
+            "dead_bug"
+          ],
+          "main": {
+            "beginner": [
+              "band_row",
+              "seated_cable_rows"
+            ],
+            "intermediate": [
+              "band_row",
+              "seated_cable_rows"
+            ],
+            "advanced": [
+              "band_row",
+              "seated_cable_rows"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "gym": {
+          "preparation": [
+            "dead_bug"
+          ],
+          "main": {
+            "beginner": [
+              "band_row",
+              "seated_cable_rows"
+            ],
+            "intermediate": [
+              "band_row",
+              "seated_cable_rows"
+            ],
+            "advanced": [
+              "band_row",
+              "seated_cable_rows"
+            ]
+          }
+        }
+      }
+    },
+    "repeat_effort": {
+      "backs": {
+        "field": "Repeat a support or chase run with a defined reset"
+      },
+      "forwards": {
+        "field": "Repeat a short reload-and-support run, without contact"
+      }
+    },
+    "conditioning": {
+      "backs": {
+        "field": "Alternate support runs and recovery intervals"
+      },
+      "forwards": {
+        "field": "Alternate short support movements and recovery intervals"
+      }
+    },
+    "movement": {
+      "backs": {
+        "gym": {
+          "preparation": [
+            "dead_bug"
+          ],
+          "main": {
+            "beginner": [
+              "dead_bug",
+              "single_leg_glute_bridge",
+              "bodyweight_squat"
+            ],
+            "intermediate": [
+              "single_leg_glute_bridge",
+              "bodyweight_squat",
+              "dead_bug"
+            ],
+            "advanced": [
+              "single_leg_glute_bridge",
+              "bodyweight_squat",
+              "dead_bug"
+            ]
+          }
+        }
+      },
+      "forwards": {
+        "gym": {
+          "preparation": [
+            "dead_bug"
+          ],
+          "main": {
+            "beginner": [
+              "dead_bug",
+              "bodyweight_squat",
+              "dumbbell_squat_to_a_bench"
+            ],
+            "intermediate": [
+              "bodyweight_squat",
+              "dumbbell_squat_to_a_bench",
+              "dead_bug"
+            ],
+            "advanced": [
+              "bodyweight_squat",
+              "dumbbell_squat_to_a_bench",
+              "dead_bug"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "reactiveMiniGames": {
+    "backs": {
+      "name": "Cover two gates",
+      "setup": "Mark two possible exit gates. One runner chooses a gate and one defender mirrors the route without contact.",
+      "score": [
+        "Correct gate choice",
+        "Controlled movement through the chosen gate"
+      ]
+    },
+    "forwards": {
+      "name": "Reload to the open lane",
+      "setup": "Mark two support lanes. A coach or partner signals the live lane and the player reloads into it without contact.",
+      "score": [
+        "Correct lane choice",
+        "Arrived balanced and in position to support"
+      ]
+    }
+  },
+  "levels": {
+    "beginner": {
+      "gymFocus": "Supported or unloaded control and repeatable technique first.",
+      "fieldFocus": "Walk through the task with one predictable cue before adding pace."
+    },
+    "intermediate": {
+      "gymFocus": "Start with balance and stability. Add a familiar resistance exercise when control is consistent.",
+      "fieldFocus": "Rehearse the movement at controlled pace, then introduce one decision."
+    },
+    "advanced": {
+      "gymFocus": "Keep technique preparation and use a coach-selected challenge within verified competency and schedule.",
+      "fieldFocus": "Use a representative rugby cue and increase task complexity when execution is repeatable."
+    }
+  }
+}

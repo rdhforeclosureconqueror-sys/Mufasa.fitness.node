@@ -1,0 +1,33 @@
+# Rugby HQ post-combine workout templates
+
+The coach selects a position job and ranks the reviewed combine findings that matter for that job. Rugby HQ uses those findings to select prebuilt workout templates for the player’s unit, starting level and season. The first increment is a tested internal selector and template library. It belongs to R3 in the [Rugby integration plan](master-intelligence-v1/SDLC_INTEGRATION_CLOSEOUT.md).
+
+## Decision rules
+
+1. Select one job from the [XV position map](RUGBY_POSITION_JOB_ASSESSMENT_MAP.md). The position supplies the eligible assessment menu and the backs or forwards variation. The coach can select and order the assessments for the job without removing other tests from the combine.
+2. Use a current, qualified finding from the named protocol and version. Record whether the assessment is the job’s existing guide or additional evidence the coach linked to the job. Store the reason for the connection alongside the reviewed priority when wiring the coach flow. A time or weight alone does not identify which part of the job needs work.
+3. Select the lane from the finding. Speed, acceleration, braking and power can have a field block with an optional gym block for supporting physical capacity. A reactive finding uses a field mini-game and tracks the decision separately from the movement. Role skills such as scrum, lineout and tackle go through the appropriate supervised coach review. The starter templates use only non-contact activities.
+4. Set the starting level for each priority. Beginner emphasizes control and simple cues. Intermediate starts with balance or stability and adds familiar resistance or a decision when appropriate. Advanced can propose a more challenging task or lift after the coach verifies competency. The selector checks equipment, catalog difficulty and exclusions before proposing exercise blocks.
+5. In-season, take the first two compatible priorities in the coach’s order and show a two-working-set target for gym exercises. The coach can lower or defer the work for match timing, readiness and team load. Off-season, use the coach’s selected findings and leave volume for coach review. A field session combining speed and repeat-effort work puts the faster work ahead of the fatiguing block. Match-week placement and actual dose are separate coach decisions.
+6. Retest the same assessment under comparable conditions and observe the position job again. Preserve HOLD and REFER and defer stale, unreviewed or unrelated evidence. Keep progression, assignment and changes in load under coach control.
+
+| Finding | Example of what the draft contains |
+| --- | --- |
+| Wing chases in the correct lane but loses ground in straight-line running | A chase-run block for the field and an optional posterior-chain gym block. An eligible intermediate gym draft can include single-leg glute bridge preparation and dumbbell Romanian deadlift. |
+| Wing changes direction adequately in a planned task but reacts late to the runner | **Cover two gates**. The runner chooses an exit and the defender mirrors the route without contact. Score the choice and movement separately. A planned 505 result by itself cannot open this lane. |
+| Forward needs better braking before reloading | A planned stop-and-reload lane on the field, with a squat-pattern gym block if it fits the qualified finding and equipment. |
+| Forward has a documented lower-strength gap related to an assigned job | A beginner draft can use bodyweight squat and trunk control. An intermediate draft can propose a dumbbell squat to a bench. An advanced draft can propose a barbell deadlift with compatible equipment and a reviewed starting level. The same field job still needs observation. |
+
+The first template library covers acceleration, top speed, braking and planned change of direction, reactive agility, power, lower strength, upper push and pull, repeat effort, conditioning, and movement control. Jobs requiring other field skills return the relevant development menu for coach review. The bands reflect coach-selected task competency. The library can propose alternatives and exercise order, with no assigned load or field volume. The two-set target is the owner’s starting policy for the in-season template.
+
+References for the design are [World Rugby positional and conditioning demands](https://passport.world.rugby/conditioning-for-rugby/introduction-to-conditioning-adult/game-demands/game-demands/implications-for-conditioning-training/), [open and closed agility tasks](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/agility-sample-training-session/) and [speed programming and recovery](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/periodisation-and-programming-of-speed/).
+
+## Delivery and acceptance
+
+- Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.
+- Before coach-facing activation, compose it with current same-athlete priority evidence, qualified review decisions and stored readiness in the existing authorized coach flow. Pin actual match and workload context and have the coach review the template and dose. R4 governs assignment and its transactional controls. The qualified local resistance procedure and observed baseline are still pending. See [R3 resistance review](RUGBY_R3_RESISTANCE_REVIEW.md).
+- Accept the first release when a coach can select a real wing job and a forward job, review why the correct field and gym blocks were chosen, change season or starting level, and recover a comparable retest. Repeat hold, referral, changed evidence, athlete-switch isolation and approval checks in the connected flow.
+- GIF production and upload discovery are paused in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579). Resume after coach-reviewed post-combine workouts are available, using the approved exercise IDs and drill examples to advance the queue.
+- Rollback is a reviewed revert of this increment. The selector is internal and has no route, persistence or assignment writes. The browser still reads its position jobs through the existing global.
+
+Readiness card `launch-development-rugby-post-combine-templates`. Coach template quality and connected-flow acceptance require human review.

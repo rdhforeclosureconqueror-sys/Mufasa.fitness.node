@@ -1776,6 +1776,20 @@
       "createdAt": "2026-12-05T21:20:55.038Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-post-combine-templates",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby post-combine workout templates",
+      "category": "RUGBY HQ",
+      "description": "Route coach-reviewed combine gaps into role, level and season workout templates for gym and field review.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-06T06:34:25.417Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
