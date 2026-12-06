@@ -21,17 +21,8 @@
     easy_walk: ["Step forward and land under control.", "Shift your weight over that foot.", "Step through with the other foot."]
   });
 
-  const animatedMedia = Object.freeze({
-  "leg_press": "48B8F31B-C6D4-4CA5-A247-AAD7E9625FE7.gif",
-  "chair_stand": "batch-02/8071229E-D6F8-4825-83CF-DCFA49B489DC.gif",
-  "bodyweight_squat": "batch-02/BE7816C5-B4FD-419B-9386-A5ABE7FB975A.gif",
-  "glute_bridge": "batch-02/C9B7A85E-5E2A-437A-BF62-ECCC5FE56A8A.gif",
-  "wall_press": "phase-01/group-01/04DD6B99-3941-4276-BE5C-3ABEB4A29AEB.gif",
-  "wall_press_close": "phase-01/group-02/C84B1A57-CAA3-4FF1-842D-AA0B3670FE42.gif",
-  "cable_row": "phase-01/group-02/05410B4F-F842-44AF-91D6-BCA91426CFB0.gif",
-  "bench_row": "phase-01/group-02/7719DEF6-E7B7-42FC-B9C4-908D8E29C48A.gif",
-  "shoulder_blade_squeeze": "phase-01/group-02/CA93F802-7CEE-483D-B9E7-29769C2A62B2.gif"
-});
+  // Candidate GIFs are review-only until explicit technique approval and release.
+  const animatedMedia = Object.freeze({});
 
   function picture(src, alt) {
     const img = document.createElement("img");
