@@ -38,13 +38,30 @@ function saqWarmup(effort) {
   };
 }
 
+const saqBalance = {
+  hold: { name: 'Single-leg stand', cue: 'Stand on one leg with a soft knee and eyes up for up to 10 seconds, then switch. Use a light toe tap for support if needed. For a check-in, note how many times you touch down on each side.' },
+  reach: { name: 'Single-leg reach', cue: 'Stand on one leg and lightly tap the other foot forward, sideways and back. Reset in the middle and repeat on the other side. Shorten the reach if you lose balance.' },
+  squat: { name: 'Shallow single-leg squat', cue: 'On one leg, sit back a little and return to standing. Try 2 or 3 controlled reps per side. Use a kickstand toe touch if needed.' },
+  step: { name: 'Lateral step and stick', cue: 'Step sideways onto one foot and settle before stepping back. Repeat in both directions with a short step and a quiet landing.' },
+  hop: { name: 'Single-leg hop to balance', cue: 'If ready for hops, make a small forward hop, land on the same foot and pause until steady. Reset before the next hop and try both sides. Use a forward step and stick if needed.' },
+  bound: { name: 'Lateral bound to balance', cue: 'If small hops are controlled, make a short sideways bound onto the other foot and hold until steady. Reset before switching sides. Use a lateral step and stick if needed.' },
+  lunge: { name: 'Reverse lunge to balance', cue: 'Step into a shallow reverse lunge, then return to a brief single-leg stand before switching sides. Tap the free foot down for support if needed.' },
+  switch: { name: 'Split-lunge switch', cue: 'Start with a step-back lunge on each side. If your coach has already checked your jump-land control, try a small switch jump and land softly in a split lunge. Pause and reset before switching again.' }
+};
+const saqBalanceByDay = [
+  'hold', 'reach', 'step', 'lunge', 'squat', 'reach', 'hold',
+  'step', 'hop', 'squat', 'reach', 'bound', 'lunge', 'hold',
+  'step', 'switch', 'hop', 'reach', 'bound', 'hold', 'hold'
+].map(key => saqBalance[key]);
+
 const saqCheck = {
   warmup: saqWarmup('Check-in'),
+  balance: saqBalance.hold,
   ladder: { ...saqDrills.ladder, cue: 'Use the same six rungs. Take two passes at a repeatable pace and record clean rungs and missed contacts.' },
   cone: { ...saqDrills.cones, cue: 'Use a 5 m approach and two 45-degree exits marked 3 m past the turn. Take two controlled attempts each way. Record clean exits per side and time only if the same timing method is available.' }
 };
 function saqDay(day, focus, effort, ladder, ladderCue, cone, coneCue) {
-  return { day, focus, effort, warmup: saqWarmup(effort),
+  return { day, focus, effort, warmup: saqWarmup(effort), balance: saqBalanceByDay[day - 1],
     ladder: { ...saqDrills[ladder], cue: ladderCue }, cone: { ...saqDrills[cone], cue: coneCue } };
 }
 const saqWeeks = [
@@ -140,7 +157,7 @@ function renderSaqWeeks(doc, weeks = saqWeeks) {
       panel.append(title, effort, renderWarmup(doc, session.warmup));
 
       const drills = doc.createElement('dl');
-      for (const [label, drill] of [['Ladder', session.ladder], ['Cones', session.cone]]) {
+      for (const [label, drill] of [['Ladder', session.ladder], ['Balance', session.balance], ['Cones', session.cone]]) {
         const name = doc.createElement('dt');
         name.textContent = `${label} · ${drill.name}`;
         const cue = doc.createElement('dd');

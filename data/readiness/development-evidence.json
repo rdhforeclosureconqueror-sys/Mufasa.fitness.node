@@ -11773,6 +11773,51 @@
       "prNumber": 1580,
       "commitSha": null,
       "timestamp": "2026-12-06T08:45:40.344Z"
+    },
+    {
+      "operationId": "aa2a1eb4-64a2-4bdf-8465-6f3aeef4b6d9",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:49:49.448Z"
+    },
+    {
+      "operationId": "379a18fe-d25b-4247-be82-5c29b2031f5e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:49:49.694Z"
+    },
+    {
+      "operationId": "cfdabeaf-941b-43b9-99be-cf1c78803256",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-saq.html",
+        "public/rugby-saq.js",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/rugby-saq.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "84 local tests and frontend build passed. Separate AI-assisted technical review checked all 21 outdoor balance drills and sequence, grounded easy days, optional coach-checked switch lunge, matched Day 1/21 retest, 15-minute split and six team day numbers, coach-confirmed completion and rollback. Local browser binary unavailable; updated Chromium CI and post-deployment owner acceptance pending. No athlete records, assignments or reward payouts.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:51:00.233Z"
     }
   ]
 }

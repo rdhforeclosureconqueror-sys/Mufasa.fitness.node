@@ -22,6 +22,7 @@ test('each of the 21 ordered days pairs catalog-backed ladder and cone work', ()
 
 test('the two checks share a protocol and technique days and solo alternatives are present', () => {
   assert.deepEqual(days[0].warmup, days[20].warmup);
+  assert.deepEqual(days[0].balance, days[20].balance);
   assert.deepEqual(days[0].ladder, days[20].ladder);
   assert.deepEqual(days[0].cone, days[20].cone);
   assert.equal(days[0].effort, 'Check-in');
@@ -42,6 +43,15 @@ test('each day offers dynamic and Warrior warm-ups with an easy transition to fi
   }
 });
 
+test('all 21 days have an outdoor balance drill with grounded easy days', () => {
+  assert(days.every(day => day.balance.name && day.balance.cue));
+  assert(days.filter(day => day.effort === 'Easy').every(day => !/hop|bound|jump/i.test(day.balance.cue)));
+  assert.match(days[15].balance.cue, /coach has already checked your jump-land control/);
+  assert.match(days[16].balance.cue, /step and stick/);
+  assert.match(publicPage('rugby-saq.html'), /Tuesday and Thursday before practice/);
+  assert.match(publicPage('rugby-saq.html'), /finisher reward/);
+});
+
 test('the page renders ordered daily cards with links from both Rugby HQ entrances', () => {
   const element = tag => ({ tag, children: [], append(...children) { this.children.push(...children); } });
   const weeks = new Map(saqWeeks.map((_, index) => [`saq-week-${index + 1}`, element('div')]));
@@ -58,7 +68,8 @@ test('the page renders ordered daily cards with links from both Rugby HQ entranc
     assert.equal(warmup.children[0].textContent, 'Warm-up');
     assert.deepEqual(warmup.children.map(node => node.tag), ['h3', 'p', 'ol', 'details', 'p']);
     assert.equal(warmup.children[3].children[0].textContent, 'Warrior flow option');
-    assert.deepEqual(card.children[3].children.map(node => node.tag), ['dt', 'dd', 'dt', 'dd']);
+    assert.deepEqual(card.children[3].children.map(node => node.tag), ['dt', 'dd', 'dt', 'dd', 'dt', 'dd']);
+    assert.match(card.children[3].children[2].textContent, /^Balance · /);
   });
 
   const shell = publicPage('rugby-saq.html');

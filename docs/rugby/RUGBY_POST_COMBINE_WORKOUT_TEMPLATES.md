@@ -46,6 +46,10 @@ The [SAQ section](../../public/rugby-saq.html) is accessible from Rugby HQ and t
 
 Each day starts with dynamic lower-body preparation or a moving Warrior I and Warrior II flow. Both start with easy movement and finish by rehearsing the first ladder pattern and cone route. Practice days offer low pogo hops for athletes already comfortable with them. Easy, technique, and check-in days use low-impact mobility. Repeat the same warm-up option on Days 1 and 21. The sequencing follows [World Rugby’s warm-up guidance](https://passport.world.rugby/conditioning-for-rugby/conditioning-for-female-rugby-players/movement-skills-warm-ups-and-screening-tools/warm-ups/).
 
+Each session runs warm-up, ladder, ground-based single-leg balance, then cones. Progress from stands, reaches and step-and-stick toward hop-and-hold and lateral bounding when appropriate. Split-lunge switch jumps are an optional coach-checked progression from stepping lunges. Easy days remain grounded. Day 1 and Day 21 reuse the same single-leg check as well as the same warm-up and field setup.
+
+For a Tuesday start, the coached pre-practice sessions are Days 1 and 3, 8 and 10, and 15 and 17. The suggested 15-minute split is 5 warm-up, 3 ladder, 3 balance and 4 cones, with up to 5 extra minutes for feedback or rest. Other days can be done independently. Bring both check-ins and a completion record for coach confirmation. The coach will announce the reward.
+
 Verify both entry links, all 21 daily cards, keyboard and mobile layout, and the comparison instructions before release. Readiness card `launch-development-rugby-saq-challenge`. Revert the SAQ increment to remove the section and its entry links. The page has no athlete records or assignment writes.
 
 ## Delivery and acceptance
