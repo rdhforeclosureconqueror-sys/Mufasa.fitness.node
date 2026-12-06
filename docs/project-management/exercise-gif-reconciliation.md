@@ -1,0 +1,2 @@
+# Phase 01 upload reconciliation
+12 uploaded files observed. Nine candidate mappings in shared exercise sequence view (starting-frame identification and prior generation context; full playback review pending). Three rail assets held pending motion identification: 894279C1, AE09EDE1, F4CC9204. Apparent missing uploads: mini_squat and seated_heel_raise. No production release or full technique approval yet. Exercise Hub and Exercise Lab integration and regression remain open.

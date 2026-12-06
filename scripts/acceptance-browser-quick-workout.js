@@ -130,8 +130,8 @@ async function main() {
       return { id, url: image.getAttribute("src"), width: image.naturalWidth, stages: sequence.querySelectorAll("li").length };
     })), movementIds);
     assert.equal(new Set(visuals.map(item => item.url)).size, movementIds.length);
-    assert.ok(visuals.every(item => item.stages === 3 && item.width === 630));
-    console.log("PASS All 17 exact-workout instructional strips load with three stages");
+    assert.ok(visuals.every(item => item.stages === 3 && (item.url.startsWith('/exercise-demos/gifs/') && item.url.endsWith('.gif') ? item.width > 0 : item.width === 630 && item.url === `/workout-visuals/phases/${item.id}.webp`)));
+    console.log("PASS All 17 exact-workout GIFs or instructional strips load with three stages");
     await firstCard.locator("summary").click();
     const map = firstCard.frameLocator("iframe");
     await map.locator("#models figure[data-model=neutral-female] [data-region-id][aria-label*='primary']").first().waitFor({ state: "attached" });

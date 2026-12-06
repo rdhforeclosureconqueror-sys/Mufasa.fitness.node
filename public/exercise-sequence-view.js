@@ -21,6 +21,9 @@
     easy_walk: ["Step forward and land under control.", "Shift your weight over that foot.", "Step through with the other foot."]
   });
 
+  // Candidate GIFs are review-only until explicit technique approval and release.
+  const animatedMedia = Object.freeze({});
+
   function picture(src, alt) {
     const img = document.createElement("img");
     img.src = src;
@@ -34,7 +37,9 @@
     if (!Object.hasOwn(workoutSteps, id)) return null;
     const figure = document.createElement("figure");
     figure.className = "movement-sequence movement-sequence-strip";
-    const image = picture("/workout-visuals/phases/" + id + ".webp", name + " in three stages");
+    const fallback = "/workout-visuals/phases/" + id + ".webp";
+    const animated = Object.hasOwn(animatedMedia, id) ? "/exercise-demos/gifs/" + animatedMedia[id] : null;
+    const image = picture(animated || fallback, name + (animated ? " animated demonstration" : " in three stages"));
     const caption = document.createElement("figcaption");
     const steps = document.createElement("ol");
     for (const step of workoutSteps[id]) {
@@ -44,7 +49,10 @@
     }
     caption.append(steps);
     figure.append(image, caption);
-    image.addEventListener("error", () => { image.remove(); }, { once: true });
+    image.addEventListener("error", () => {
+      if (animated && image.getAttribute("src") !== fallback) { image.src = fallback; image.alt = name + " in three stages"; }
+      else image.remove();
+    });
     return figure;
   }
 
