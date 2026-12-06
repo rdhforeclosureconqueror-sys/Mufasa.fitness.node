@@ -11972,6 +11972,76 @@
       "prNumber": 1581,
       "commitSha": null,
       "timestamp": "2026-12-06T18:30:51.544Z"
+    },
+    {
+      "operationId": "a71a7950-13d9-4bb7-8db8-7c13c59b3257",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:41:22.853Z"
+    },
+    {
+      "operationId": "ce7a4018-2138-48d6-8f33-e899803fe171",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:41:23.084Z"
+    },
+    {
+      "operationId": "ef52781d-45ac-419a-9cd1-231ee80e9550",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-development-review.html",
+        "public/rugby-development-review.js",
+        "src/rugby/combineJobCoverage.js",
+        "src/rugby/developmentPriorityService.js",
+        "src/rugby/postCombineAcrossJobs.js",
+        "src/rugby/postCombineSessionDraft.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-development-ui.test.js",
+        "test/rugby-post-combine-across-jobs.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "103 targeted tests and the frontend build passed. Verified the 150 position jobs, 142 registered guides, eight field observations, shared wing coverage, conflicting ratings, and hold/referral. Ranked workout stays internal until trusted athlete job links and approved references are available. Browser, production and human acceptance remain pending.",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:46:26.264Z"
+    },
+    {
+      "operationId": "ba885d15-f533-4888-8ff7-e36cee496404",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-development-review.html",
+        "public/rugby-development-review.js",
+        "src/rugby/combineJobCoverage.js",
+        "src/rugby/developmentPriorityService.js",
+        "test/rugby-development-ui.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Development Priorities now shows the jobs, evidence links and shared guides. Automated UI regression covers clearing on athlete switch. Browser, production and human acceptance remain pending.",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:46:26.513Z"
     }
   ]
 }

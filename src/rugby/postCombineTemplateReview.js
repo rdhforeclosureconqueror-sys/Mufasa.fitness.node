@@ -6,7 +6,7 @@ const { profiles } = require('../../data/rugby/full-xv-assessments/position-prof
 const { links } = require('../../data/rugby/full-xv-assessments/development-links.v1.json');
 const { getExercise, listExercises } = require('../exercise-intelligence/exerciseCatalog');
 const { slug } = require('../exercise-intelligence/exerciseClassification');
-const positionJobs = require('../../public/rugby-position-jobs');
+const { listCombineJobs } = require('./combineJobCoverage');
 const { reviewFieldDrills, tackleStages } = require('./postCombineFieldDrills');
 const { assembleSessionDraft } = require('./postCombineSessionDraft');
 const { rateDevelopmentFinding } = require('./postCombineDevelopmentRating');
@@ -146,9 +146,7 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
 function reviewPostCombineTemplates({ position, job, season, readiness, findings, equipment, fieldResources = [], exclusions = [], developmentReferences = [] } = {}) {
   const profile = profiles.find(item => item.number === position);
   if (!profile || typeof job !== 'string') throw Error('A position and reviewed job are required');
-  const role = Object.entries(positionJobs[position]).flatMap(([phase, jobs]) =>
-    jobs.filter(option => option.job === job.trim()).map(option => ({ ...option, phase }))
-  )[0];
+  const role = listCombineJobs(position).find(option => option.job === job.trim());
   if (!role) throw Error('Choose a listed job for this position');
   if (!['in_season', 'off_season'].includes(season)) throw Error('Explicit season required');
   if (!Array.isArray(findings) || !Array.isArray(developmentReferences) || !allStrings(equipment) || !allStrings(fieldResources) || !allStrings(exclusions)) throw Error('Invalid review inputs');
@@ -156,7 +154,7 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
   const base = {
     version: library.version,
     position, unit: profile.unit, job: role.job, phase: role.phase,
-    observedJob: role.observe, jobAssessmentId: role.assessment, season,
+    observedJob: role.observe, jobAssessmentId: role.assessmentId, season,
     coachApprovalRequired: true, trainingAuthorized: false, assignmentAuthorized: false
   };
   if (readiness?.status !== 'REVIEW_REQUIRED') {
@@ -236,7 +234,7 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
     destination.push({
       ...(rating ? { developmentRating: rating } : {}),
       domain, assessmentId: assessment, protocolVersion: protocol.version,
-      assessmentRole: assessment === role.assessment ? 'job_guide' : 'coach_linked_supporting_evidence',
+      assessmentRole: assessment === role.assessmentId ? 'job_guide' : 'coach_linked_supporting_evidence',
       evidenceId: finding.evidenceId, level: finding.level, ...blocks,
       retest: menus.get(domain)?.retest || null
     });

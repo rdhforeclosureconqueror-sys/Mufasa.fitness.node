@@ -206,7 +206,42 @@
   section.append(details);
   return section;
  }
- function render(result){renderComparison(result);data=result;$('workspace').hidden=false;$('capture').href='/rugby-assessments.html?athleteId='+encodeURIComponent(result.athlete.athleteId);$('gates').replaceChildren(...result.reasons.map(reason=>element('li',reason)));
+ function renderJobCoverage(coverage){
+  const target=$('combine-job-coverage');
+  target.replaceChildren();
+  if(!coverage?.length){
+   target.append(element('p','Choose a position in Assessments and combines to see its job and assessment coverage.'));
+   return;
+  }
+  for(const position of coverage){
+   const details=element('details','');
+   const counts=position.jobs.filter(job=>job.evidence.some(record=>record.relationship==='direct_job_record')).length;
+   details.append(element('summary',position.name+' · '+counts+' of '+position.jobs.length+' jobs with a direct record'));
+   if(position.sharedGuides.length){
+    details.append(element('h3','Assessment guides shared across jobs'));
+    const list=element('ul','');
+    for(const group of position.sharedGuides)list.append(element('li',group.assessment+' · '+group.jobs.map(job=>job.job).join(', ')));
+    details.append(list);
+   }
+   for(const phase of ['Attack','Defence']){
+    details.append(element('h3',phase));
+    const list=element('ul','');
+    for(const job of position.jobs.filter(item=>item.phase===phase)){
+     const row=element('li','');
+     row.append(element('strong',job.job),element('p',job.observe),
+      element('p',job.assessment ? 'Assessment guide · '+job.assessment : 'Coach-defined field observation needed.'));
+     for(const record of job.evidence){
+      const relation=record.relationship==='direct_job_record'?'Direct job record':'Review connection before using';
+      row.append(element('p',relation+' · '+record.assessment+' · '+record.date));
+     }
+     list.append(row);
+    }
+    details.append(list);
+   }
+   target.append(details);
+  }
+ }
+ function render(result){renderComparison(result);renderJobCoverage(result.jobCoverage);data=result;$('workspace').hidden=false;$('capture').href='/rugby-assessments.html?athleteId='+encodeURIComponent(result.athlete.athleteId);$('gates').replaceChildren(...result.reasons.map(reason=>element('li',reason)));
   $('evidence').replaceChildren(...result.evidence.map(record=>checkbox(record.id,evidenceLabel(record))));
   if(!result.evidence.length)$('evidence').append(element('p','No current captured assessments. Record evidence before saving a priority.'));
   $('domain').replaceChildren(...result.domains.map(link=>{const option=element('option',words(link.domain));option.value=link.domain;return option;}));domain();
@@ -216,8 +251,8 @@
   $('history').replaceChildren(...result.priorities.map(priority=>priorityCard(priority,result.athlete.athleteId)));
   if(!result.priorities.length)$('history').append(element('p','No working priorities saved yet.'));$('save').disabled=!result.evidence.length;
  }
- async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(endpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
- window.addEventListener?.('auth:changed',()=>{if(!sessionInitialized)return;identityRevision++;revision++;clearComparison();data=undefined;pending=undefined;athletes=[];clearForm();$('workspace').hidden=true;$('sprint-comparison').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('evidence').replaceChildren();$('athlete').replaceChildren();$('athlete').disabled=true;$('status').textContent='Account changed. Reload this page to select an authorized athlete.';});
+ async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(endpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
+ window.addEventListener?.('auth:changed',()=>{if(!sessionInitialized)return;identityRevision++;revision++;clearComparison();data=undefined;pending=undefined;athletes=[];clearForm();$('workspace').hidden=true;$('sprint-comparison').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('evidence').replaceChildren();$('athlete').replaceChildren();$('athlete').disabled=true;$('status').textContent='Account changed. Reload this page to select an authorized athlete.';});
  function clearForm(){for(const id of ['finding','rationale','alternative','retest'])$(id).value='';$('kind').value='needs_more_evidence';}
  $('athlete').addEventListener('change',()=>{pending=undefined;clearForm();load();});$('domain').addEventListener('change',domain);
  const selected=id=>Array.from($(id).querySelectorAll('input:checked')).map(input=>input.value);

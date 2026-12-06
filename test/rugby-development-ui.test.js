@@ -58,3 +58,26 @@ test('coach sees a suggestion without writes and can accept it or edit the same 
  assert.equal(posted.length,1);
  assert.match(p.elements.suggestions.children[0].textContent,/No unsaved suggestion/);
 });
+
+test('position coverage shows guide groups and direct evidence, then clears on athlete switch',async()=>{
+ const result=snapshot();
+ result.jobCoverage=[{position:11,name:'Left wing',sharedGuides:[{assessment:'Attack decision',
+  jobs:[{job:'Finish wide'},{job:'Hold width'}]}],jobs:[
+  {phase:'Attack',job:'Finish wide',observe:'Choose a finishing line.',assessment:'Attack decision',
+   evidence:[{date:'2026-12-05',assessment:'Attack decision',relationship:'direct_job_record'}]},
+  {phase:'Attack',job:'Hold width',observe:'Stay available to support.',assessment:'Attack decision',
+   evidence:[{date:'2026-12-05',assessment:'Attack decision',relationship:'coach_link_required'}]}
+ ]}];
+ const p=page(async path=>ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'},{athleteId:'b',name:'B'}]:path.endsWith('/b/development-priorities')?snapshot('b'):result));
+ await tick();
+ const target=p.elements['combine-job-coverage'];
+ const text=node=>[node.textContent,...node.children.flatMap(child=>text(child))];
+ assert(text(target).some(line=>line.includes('1 of 2 jobs with a direct record')));
+ assert(text(target).some(line=>line.includes('Attack decision · Finish wide, Hold width')));
+ assert(text(target).some(line=>line.includes('Review connection before using')));
+ p.elements.athlete.value='b';
+ p.elements.athlete.handlers.change();
+ assert.equal(target.children.length,0);
+ await tick();
+ assert.match(target.children[0].textContent,/Choose a position/);
+});

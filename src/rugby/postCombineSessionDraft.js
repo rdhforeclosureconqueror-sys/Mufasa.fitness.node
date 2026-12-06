@@ -13,7 +13,7 @@ function assembleSessionDraft(priorities, fieldOrder) {
       const id = block.exercise.exerciseId;
       if (block.purpose === 'preparation') preparations.add(id);
       const prior = byExercise.get(id);
-      const assessmentIds = [...new Set([...(prior?.assessmentIds || []), priority.assessmentId])];
+      const assessmentIds = [...new Set([...(prior?.assessmentIds || []), ...(priority.assessmentIds || [priority.assessmentId])])];
       const keepPrior = prior && precedence[prior.purpose] <= precedence[block.purpose];
       byExercise.set(id, {
         ...(keepPrior ? prior : {
@@ -40,15 +40,17 @@ function assembleSessionDraft(priorities, fieldOrder) {
   }).sort((a, b) => order[a.purpose] - order[b.purpose]);
 
   const seenDrills = new Map();
-  const field = fieldOrder.map(assessmentId => {
-    const { field } = priorities.find(priority => priority.assessmentId === assessmentId);
+  const field = fieldOrder.map(key => {
+    const priority = priorities.find(item => (item.sessionKey || item.assessmentId) === key);
+    const { field, assessmentId, sessionKey } = priority;
+    const assessmentIds = priority.assessmentIds || [assessmentId];
     const { drillOptions = [], ...task } = field;
-    const entry = { ...task, assessmentId, drillOptions: [] };
+    const entry = { ...task, assessmentId, ...(sessionKey ? { sessionKey, assessmentIds } : {}), drillOptions: [] };
     for (const drill of drillOptions) {
       const prior = seenDrills.get(drill.id);
-      if (prior) prior.assessmentIds.push(assessmentId);
+      if (prior) prior.assessmentIds = [...new Set([...prior.assessmentIds, ...assessmentIds])];
       else {
-        const option = { ...drill, assessmentIds: [assessmentId] };
+        const option = { ...drill, assessmentIds: [...assessmentIds] };
         seenDrills.set(drill.id, option);
         entry.drillOptions.push(option);
       }
