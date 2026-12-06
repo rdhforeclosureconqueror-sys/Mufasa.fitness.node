@@ -20,3 +20,62 @@ test('routes install auth and rate limiting, no-store, and sanitize unexpected e
 
 test('unrelated evidence cannot save exercise justification, but can preserve an investigation question',t=>{const f=fixture(t);assert.throws(()=>f.service.save(admin,'athlete',{...f.input(),domain:'strength',exerciseIds:['bench_press']}),/selected development domain/);assert.equal(f.service.view(admin,'athlete').priorities.length,0);const saved=f.service.save(admin,'athlete',{...f.input(),domain:'strength',exerciseIds:[]});const review=f.service.view(admin,'athlete').priorities.find(p=>p.id===saved.id).exerciseIntelligence;assert.equal(review.evidenceSupportsDomain,false);assert.equal(review.decision,'HOLD');});
 test('current readiness is re-evaluated without mutating the saved trace',t=>{const f=fixture(t),saved=f.service.save(admin,'athlete',f.input());f.userStore.updateUser('athlete',user=>{user.rugbyCheckins=[{date:'2026-11-28',readiness:'pain',injuryConcern:false,teamHighLoad:false}];return user;});const p=f.service.view(admin,'athlete').priorities[0];assert.equal(p.exerciseIntelligence.decision,'REFER');assert.equal(p.exerciseIntelligence.candidates[0].decision,'REFER');assert.equal(saved.reviewSnapshot.readiness.status,'HOLD');assert.equal(f.userStore.loadUser('athlete').rugbyDevelopmentPriorities[0].exerciseIntelligence,undefined);});
+
+
+test('current numeric evidence suggests a baseline review and acceptance saves exactly one working priority',t=>{
+ const f=fixture(t),before=f.service.view(admin,'athlete');
+ assert.equal(before.priorities.length,0);
+ assert.equal(before.suggestions.length,1);
+ assert.equal(before.suggestions[0].input.domain,'acceleration');
+ assert.equal(before.suggestions[0].input.priorityType,'needs_more_evidence');
+ assert.match(before.suggestions[0].input.rationale,/2.1 seconds/);
+ assert.deepEqual(before.suggestions[0].input.exerciseIds,[]);
+ assert.deepEqual(f.service.view(admin,'other').suggestions,[]);
+ const input={...before.suggestions[0].input,requestId:randomUUID()};
+ const saved=f.service.save(admin,'athlete',input);
+ assert.equal(saved.trainingAuthorized,false);
+ assert.equal(f.service.save(admin,'athlete',input).id,saved.id);
+ assert.deepEqual(f.service.view(admin,'athlete').suggestions,[]);
+});
+
+test('observed movement faults yield a control suggestion and pain keeps it in review',t=>{
+ const f=fixture(t);
+ const record=f.capture.adminRecord(admin,'athlete',{requestId:randomUUID(),protocolId:'overhead_squat',date:'2026-11-28',trial:1,
+  pain:false,setupNotes:'Coach observed heel lift during the squat.',observations:{squat_depth:'not_assessed',arms_fall_forward:'not_observed',heels_lift:'observed',knees_collapse:'not_observed',torso_lean:'not_observed',hip_shift:'not_observed'}});
+ let move=f.service.view(admin,'athlete').suggestions.find(item=>item.input.domain==='movement');
+ assert.equal(move.input.priorityType,'movement_control');
+ assert.match(move.input.rationale,/heels lift/);
+ f.userStore.updateUser('athlete',user=>{user.rugbyAssessmentRecords.find(item=>item.id===record.id).pain=true;return user;});
+ move=f.service.view(admin,'athlete').suggestions.find(item=>item.input.domain==='movement');
+ assert.equal(move.input.priorityType,'needs_more_evidence');
+ assert.equal(move.needsSafetyReview,true);
+ assert.deepEqual(move.input.exerciseIds,[]);
+});
+
+test('a direct position-job finding wins a tie without relying on random record IDs',()=>{
+ const {suggestDevelopmentPriorities}=require('../src/rugby/developmentPrioritySuggestions');
+ const {protocols}=require('../data/rugby/full-xv-assessments/assessment-candidates.v1.json');
+ const record=(id,candidateId)=>{
+  const candidate=protocols.find(item=>item.id===candidateId);
+  return {id,date:'2026-12-05',trial:1,recordedAt:'2026-12-05T12:00:00Z',pain:false,
+   protocol:{name:candidate.name,category:'rugby_skill',candidateId,candidateVersion:candidate.version,candidateSnapshot:candidate},
+   context:{position:11,role:'Track and tackle a wide runner'},observations:{development_state:'assisted'}};
+ };
+ for(const ids of [['older-lexical','z-reaction'],['z-tackle','a-reaction']]){
+  const results=suggestDevelopmentPriorities([
+   record(ids[1],'reactive_tracking'),record(ids[0],'tackle_sequence')
+  ],[],{status:'REVIEW_REQUIRED'});
+  assert.deepEqual(results.map(item=>item.input.domain),['tackle','reactive_agility']);
+  assert.match(results[0].reason,/Direct assessment/);
+ }
+});
+
+test('latest capture wins for identical dates and trials of the same test',()=>{
+ const {suggestDevelopmentPriorities}=require('../src/rugby/developmentPrioritySuggestions');
+ const row={date:'2026-12-05',trial:1,pain:false,unit:'seconds',protocol:{id:'sprint_10m',name:'10 m sprint',category:'physical'}};
+ const older={...row,id:'z-old',value:2.1,recordedAt:'2026-12-05T12:00:00Z'};
+ const newer={...row,id:'a-new',value:2.4,recordedAt:'2026-12-05T13:00:00Z'};
+ const proposals=suggestDevelopmentPriorities([older,newer],[{evidenceCurrent:true,domain:'acceleration',evidenceIds:[older.id]}],{status:'REVIEW_REQUIRED'});
+ assert.equal(proposals.length,1);
+ assert.deepEqual(proposals[0].input.evidenceIds,[newer.id]);
+});

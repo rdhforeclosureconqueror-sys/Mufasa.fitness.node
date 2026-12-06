@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),{randomUUID}=require('node:crypto');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function dom(){const elements={};function node(){return {dataset:{},children:[],handlers:{},value:'',hidden:false,textContent:'',checked:false,append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;},addEventListener(event,handler){this.handlers[event]=handler;},querySelectorAll(){return this.children.flatMap(child=>child.children).filter(child=>child.type==='checkbox'&&child.checked);}};}return {elements,document:{getElementById(id){return elements[id]??=node();},createElement:node}};}
+function dom(){const elements={};function node(){return {dataset:{},children:[],handlers:{},value:'',hidden:false,textContent:'',checked:false,append(...children){this.children.push(...children);},replaceChildren(...children){this.children=children;},addEventListener(event,handler){this.handlers[event]=handler;},querySelectorAll(selector){return this.children.flatMap(child=>child.children).filter(child=>child.type==='checkbox'&&(!selector?.includes(':checked')||child.checked));}};}return {elements,document:{getElementById(id){return elements[id]??=node();},createElement:node}};}
 const ok=data=>({ok:true,payload:{ok:true,data}});
 test('supporting evidence labels distinguish trial, combine session and structured rugby context',async()=>{const data=snapshot();data.evidence[0]={...data.evidence[0],trial:2,combine:{name:'Quins combine',sessionName:'Initial baseline'},context:{side:'left',pressure:'opposed',decision:'pass',outcome:'retained'}};const p=page(async path=>ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'}]:data));await tick();const label=p.elements.evidence.children[0].children[1].textContent;for(const expected of ['Trial 2','Quins combine','Initial baseline','side: left','pressure: opposed','decision: pass','outcome: retained','Record record'])assert.ok(label.includes(expected),expected);});
 function snapshot(id='a'){return {athlete:{athleteId:id},reasons:['Current readiness: HOLD'],evidence:[{id:'record',date:'2026-11-27',protocol:{name:'Sprint',category:'physical'},value:2,unit:'seconds',pain:false,setupNotes:'Dry grass'}],domains:[{domain:'acceleration',question:'Check acceleration?',interpretation:'Compare technique.',exerciseFamilies:['Strength'],retest:'Same timing.',exerciseOptions:[{exerciseId:'front_squat',displayName:'Front Squat'}]}],priorities:[]};}
@@ -26,3 +26,84 @@ test('missing or unavailable URL selection never loads another athlete; explicit
 test('account change clears source history and ignores the pending previous-account response',async()=>{let resolve;const p=page(path=>path.endsWith('athlete-reviews')?Promise.resolve(ok([{athleteId:'a',name:'A'}])):new Promise(r=>{resolve=r;}));await tick();p.events['auth:changed']();resolve(ok(snapshot()));await tick();assert.equal(p.elements.workspace.hidden,true);assert.equal(p.elements.history.children.length,0);assert.equal(p.elements.athlete.disabled,true);});
 
 test('initial session restoration is allowed before any private request or rendered history',async()=>{let restored=false;const p=page(async path=>ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'}]:snapshot()),'?athleteId=a',p=>{if(!restored){restored=true;p.events['auth:changed']();}});await tick();assert.equal(p.elements.workspace.hidden,false);assert.match(p.elements.status.textContent,/review is active/);});
+
+
+test('coach sees a suggestion without writes and can accept it or edit the same evidence',async()=>{
+ const result=snapshot(),input={domain:'acceleration',priorityType:'needs_more_evidence',finding:'Review first steps',rationale:'Check the current sprint result',alternative:'Check for timing differences',retestPlan:'Repeat a comparable test',evidenceIds:['record'],exerciseIds:[]};
+ result.suggestions=[{input,needsSafetyReview:false}];
+ const posted=[];
+ const p=page(async(path,options)=>{
+  if(options?.method==='POST'){
+   posted.push(JSON.parse(options.body));result.suggestions=[];
+   result.priorities=[{...input,id:'saved',evidenceSnapshots:result.evidence,exerciseOptions:[],evidenceCurrent:true,currentReviewState:'working_priority'}];
+   return ok({id:'saved'});
+  }
+  return ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'},{athleteId:'b',name:'B'}]:path.includes('/b/')?snapshot('b'):result);
+ });
+ await tick();
+ assert.equal(posted.length,0);
+ const buttons=p.elements.suggestions.children[0].children.filter(node=>node.type==='button');
+ const [accept,edit]=buttons;
+ assert.equal(accept.textContent,'Use suggestion and save');
+ edit.handlers.click();
+ assert.equal(p.elements.finding.value,input.finding);
+ assert.equal(p.elements.evidence.children[0].children[0].checked,true);
+ await accept.handlers.click();
+ assert.equal(posted.length,1);
+ assert.deepEqual(posted[0].evidenceIds,['record']);
+ assert.equal(posted[0].finding,input.finding);
+ assert.match(p.elements.status.textContent,/saved and read back/);
+ p.elements.athlete.value='b';p.elements.athlete.handlers.change();await tick();
+ await accept.handlers.click();
+ assert.equal(posted.length,1);
+ assert.match(p.elements.suggestions.children[0].textContent,/No unsaved suggestion/);
+});
+
+test('position coverage shows guide groups and direct evidence, then clears on athlete switch',async()=>{
+ const result=snapshot();
+ result.jobCoverage=[{position:11,name:'Left wing',sharedGuides:[{assessment:'Attack decision',
+  jobs:[{job:'Finish wide'},{job:'Hold width'}]}],jobs:[
+  {phase:'Attack',job:'Finish wide',observe:'Choose a finishing line.',assessment:'Attack decision',
+   evidence:[{date:'2026-12-05',assessment:'Attack decision',relationship:'direct_job_record'}]},
+  {phase:'Attack',job:'Hold width',observe:'Stay available to support.',assessment:'Attack decision',
+   evidence:[{date:'2026-12-05',assessment:'Attack decision',relationship:'coach_link_required'}]}
+ ]}];
+ const p=page(async path=>ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'},{athleteId:'b',name:'B'}]:path.endsWith('/b/development-priorities')?snapshot('b'):result));
+ await tick();
+ const target=p.elements['combine-job-coverage'];
+ const text=node=>[node.textContent,...node.children.flatMap(child=>text(child))];
+ assert(text(target).some(line=>line.includes('1 of 2 jobs with a direct record')));
+ assert(text(target).some(line=>line.includes('Attack decision · Finish wide, Hold width')));
+ assert(text(target).some(line=>line.includes('Review connection before using')));
+ p.elements.athlete.value='b';
+ p.elements.athlete.handlers.change();
+ assert.equal(target.children.length,0);
+ await tick();
+ assert.match(target.children[0].textContent,/Choose a position/);
+});
+
+test('post-combine draft shows the evidence and lets the coach adjust it without a write',async()=>{
+ const result=snapshot(),posts=[];
+ result.postCombinePreview=[{name:'Left wing',state:'template_review',maintenance:[],otherOptions:[],unresolved:[],followUps:[],
+  priorities:[{tier:1,priority:{domain:'acceleration',field:{name:'Practice first steps'}},
+   jobs:[{phase:'Attack',job:'Chase the kick',tier:1,scope:'First steps',assessment:'Field observation',date:'2026-12-06',
+    state:'assisted',method:'Two lanes on grass',rubric:'Milele Fit coaching rubric',evidenceId:'record',
+    sources:[{url:'https://passport.world.rugby/',use:'Position demands'},{url:'javascript:alert(1)',use:'Unsafe'}]}]}]}];
+ const p=page(async(path,options)=>{
+  if(options?.method==='POST')posts.push(options);
+  return ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'}]:result);
+ });
+ await tick();
+ const target=p.elements['post-combine-preview'];
+ const descendants=node=>[node,...node.children.flatMap(descendants)];
+ const nodes=descendants(target);
+ assert(nodes.some(node=>node.textContent==='Main focus · Practice first steps'));
+ assert(nodes.some(node=>node.textContent==='Attack · Chase the kick'));
+ assert.equal(nodes.filter(node=>node.href).length,1);
+ nodes.find(node=>node.textContent==='Adjust priority').handlers.click();
+ assert.equal(p.elements.finding.value,'Work on Practice first steps.');
+ assert.equal(p.elements.evidence.children[0].children[0].checked,true);
+ assert.equal(posts.length,0);
+ p.events['auth:changed']();
+ assert.equal(target.children.length,0);
+});

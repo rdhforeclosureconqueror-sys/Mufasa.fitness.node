@@ -4,14 +4,30 @@ const library = require('../../data/rugby/full-xv-assessments/post-combine-templ
 const { protocols } = require('../../data/rugby/full-xv-assessments/assessment-candidates.v1.json');
 const { profiles } = require('../../data/rugby/full-xv-assessments/position-profiles.v1.json');
 const { links } = require('../../data/rugby/full-xv-assessments/development-links.v1.json');
-const { getExercise } = require('../exercise-intelligence/exerciseCatalog');
+const { getExercise, listExercises } = require('../exercise-intelligence/exerciseCatalog');
 const { slug } = require('../exercise-intelligence/exerciseClassification');
-const positionJobs = require('../../public/rugby-position-jobs');
+const { listCombineJobs } = require('./combineJobCoverage');
 const { reviewFieldDrills, tackleStages } = require('./postCombineFieldDrills');
+const { assembleSessionDraft } = require('./postCombineSessionDraft');
+const { rateDevelopmentFinding } = require('./postCombineDevelopmentRating');
 
 const protocolsById = new Map(protocols.map(protocol => [protocol.id, protocol]));
 const menus = new Map(links.map(menu => [menu.domain, menu]));
 const ceilings = { beginner: 1, intermediate: 2, advanced: 3 };
+const ballisticName = /(?:^|_)(?:jump\w*|hop\w*|bound\w*|plyometric\w*|ballistic|explosive|sprint\w*|clean\w*|snatch\w*|jerk\w*|throw\w*)(?:_|$)/i;
+const supplementalKit = {
+  band: /(?:^|_)bands?(?:_|$)/,
+  chain: /(?:^|_)chains?(?:_|$)/,
+  bench: /(?:^|_)bench(?:_|$)/,
+  box: /(?:^|_)box(?:_|$)/,
+  smith_machine: /(?:^|_)smith(?:_|$)/,
+  suspension_trainer: /(?:^|_)(?:trx|suspension)(?:_|$)/,
+  stability_ball: /(?:^|_)(?:exercise_ball|stability_ball|swiss_ball)(?:_|$)/,
+  medicine_ball: /(?:^|_)medicine_ball(?:_|$)/,
+  sled: /(?:^|_)sled(?:_|$)/,
+  landmine: /(?:^|_)landmine(?:_|$)/,
+  bosu: /(?:^|_)bosu(?:_|$)/
+};
 const capacityDomains = new Set([
   'acceleration', 'speed', 'braking_cod', 'power', 'strength', 'repeat_effort', 'conditioning', 'movement'
 ]);
@@ -22,41 +38,63 @@ function allStrings(values) {
 
 function gymBlock(template, level, equipment, exclusions, season) {
   if (!template.gym) return null;
-  function eligible(ids) {
-    return ids.flatMap(id => {
-      const exercise = getExercise(id);
-      if (!exercise || exercise.deprecation.deprecated) return [];
-      const { classification } = exercise;
-      const { movementPattern, difficultyScore, equipment: required } = classification;
-      // The legacy Pushups record is classified as Other in the catalog.
-      const pattern = id === 'pushups' ? 'horizontal_push' : movementPattern;
-      const alias = { horizontal_push: 'push', horizontal_pull: 'pull' }[pattern];
-      const labels = [id, pattern, alias, ...exercise.contraindications].filter(Boolean).map(slug);
-      if (!equipment.has(required) || difficultyScore > ceilings[level] || labels.some(label => exclusions.has(label))) return [];
-      return [{
-        exerciseId: id,
-        displayName: exercise.displayName,
-        contentVersion: exercise.contentVersion,
-        schemaVersion: exercise.schemaVersion,
-        equipment: required
-      }];
-    });
+  function eligible(exercise) {
+    if (!exercise || exercise.deprecation.deprecated) return false;
+    const { exerciseId, classification } = exercise;
+    const { movementPattern, difficultyScore, equipment: required, executionStyle } = classification;
+    // The legacy Pushups record is classified as Other in the catalog.
+    const pattern = exerciseId === 'pushups' ? 'horizontal_push' : movementPattern;
+    const alias = { horizontal_push: 'push', horizontal_pull: 'pull' }[pattern];
+    const labels = [exerciseId, pattern, alias, ...exercise.contraindications].filter(Boolean).map(slug);
+    return equipment.has(required) && difficultyScore <= ceilings[level] && executionStyle === 'controlled' &&
+      !labels.some(label => exclusions.has(label));
   }
+  function option(exercise, selectionSource = 'template') {
+    const { exerciseId, displayName, contentVersion, schemaVersion, classification } = exercise;
+    return { exerciseId, displayName, contentVersion, schemaVersion, equipment: classification.equipment, selectionSource };
+  }
+  const authored = ids => ids.map(getExercise).filter(eligible).map(item => option(item));
   const { preparation, main, support = [] } = template.gym;
-  const [exercise, ...alternatives] = eligible(main[level]);
-  if (!exercise) return null;
-  const used = new Set([exercise.exerciseId]);
-  const prepare = eligible(preparation).find(option => !used.has(option.exerciseId));
+  const seeds = main[level].map(getExercise).filter(Boolean);
+  const seededIds = new Set(seeds.map(seed => seed.exerciseId));
+  const slotKey = item => {
+    const { movementPattern, equipment: kit } = item.classification;
+    return `${item.exerciseId === 'pushups' ? 'horizontal_push' : movementPattern}:${kit}`;
+  };
+  const slots = new Map([...new Set(seeds.map(slotKey))].map((key, index) => [key, index]));
+  // A catalog candidate needs a matching starter slot and enough technique information to review.
+  const hasBallisticName = item => ballisticName.test(item.exerciseId) || ballisticName.test(slug(item.displayName));
+  const catalog = listExercises().filter(item => {
+    const { movementPattern, primaryMuscles, bodyRegion } = item.classification;
+    const names = [item.exerciseId, slug(item.displayName)];
+    const hasRequiredKit = Object.entries(supplementalKit).every(([kit, pattern]) =>
+      (equipment.has(kit) && !exclusions.has(kit)) || !names.some(name => pattern.test(name)));
+    return !seededIds.has(item.exerciseId) && movementPattern !== 'other' && bodyRegion !== 'unknown' && hasRequiredKit &&
+      !hasBallisticName(item) &&
+      slots.has(slotKey(item)) && primaryMuscles.length && item.coaching.setup &&
+      item.coaching.execution.length && eligible(item);
+  }).sort((a, b) => slots.get(slotKey(a)) - slots.get(slotKey(b)) ||
+    a.classification.difficultyScore - b.classification.difficultyScore || a.exerciseId.localeCompare(b.exerciseId));
+  const [exercise, ...presetAlternatives] = authored(main[level]);
+  const primary = exercise || (catalog.length ? option(catalog[0], 'catalog_match') : null);
+  if (!primary) return null;
+  const primaryPattern = getExercise(primary.exerciseId).classification.movementPattern;
+  const alternatives = [...presetAlternatives, ...catalog
+    .filter(item => item.exerciseId !== primary.exerciseId && item.classification.movementPattern === primaryPattern)
+    .map(item => option(item, 'catalog_match'))];
+  const used = new Set([primary.exerciseId]);
+  const prepare = authored(preparation).find(option => !used.has(option.exerciseId));
   if (prepare) used.add(prepare.exerciseId);
-  const assistance = eligible(support).find(option => !used.has(option.exerciseId));
+  const assistance = authored(support).find(option => !used.has(option.exerciseId));
   if (assistance) used.add(assistance.exerciseId);
   return {
     emphasis: library.levels[level].gymFocus,
     blocks: [
       ...(prepare ? [{ purpose: 'preparation', exercise: prepare }] : []),
-      { purpose: 'main', exercise, alternatives: alternatives.filter(option => !used.has(option.exerciseId)) },
+      { purpose: 'main', exercise: primary, alternatives: alternatives.filter(option => !used.has(option.exerciseId)).slice(0, 6) },
       ...(assistance ? [{ purpose: 'support', exercise: assistance }] : [])
     ],
+    catalogMatchCount: catalog.length,
     workingSetTarget: season === 'in_season' ? 2 : null,
     coachSelectionRequired: true
   };
@@ -69,7 +107,12 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
   if (domain === 'tackle') {
     const detail = reviewFieldDrills(domain, finding, fieldResources, exclusions);
     const taskOptions = detail.reviewedTackleStages?.map(stage => stage.label) || menus.get(domain).exerciseFamilies;
-    return { route: 'field_coach_review', field: { emphasis, taskOptions: [...taskOptions], ...detail } };
+    const needsCoachTask = !detail.drillOptions?.length;
+    return { route: 'field_coach_review', field: {
+      emphasis, task: detail.reviewedTackleStages?.map(stage => stage.label).join(' · ') || 'Review the tackle stages',
+      taskOptions: [...taskOptions], ...detail,
+      ...(needsCoachTask ? { nextAction: 'Choose a supervised tackle task for the reviewed stage and repeat the same observation.' } : {})
+    } };
   }
   if (domain === 'reactive_agility') {
     return {
@@ -80,7 +123,10 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
   if (limiter === 'skill' || limiter === 'decision' || !capacityDomains.has(domain)) {
     return {
       route: 'field_coach_review',
-      field: { emphasis, taskOptions: capacityDomains.has(domain) ? [] : [...(menus.get(domain)?.exerciseFamilies || [])] }
+      field: {
+        emphasis, taskOptions: capacityDomains.has(domain) ? [] : [...(menus.get(domain)?.exerciseFamilies || [])],
+        nextAction: 'Choose a field task that matches the reviewed skill or decision, then observe the same job again.'
+      }
     };
   }
   const key = domain === 'strength' ? id : domain;
@@ -88,7 +134,7 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
   if (!template) return null;
   const gym = gymBlock(template, level, equipment, exclusions, season);
   const drills = reviewFieldDrills(domain, finding, fieldResources, exclusions);
-  const field = template.field || drills.drillOptions ? { ...(template.field ? { task: template.field } : {}), emphasis, ...drills } : null;
+  const field = template.field || drills.drillOptions ? { task: template.field || menus.get(domain).question, emphasis, ...drills } : null;
   const compatibleGym = Boolean(gym);
   if (!compatibleGym && !field) return null;
   const route = field ? (compatibleGym ? 'field_and_gym' : 'field') : 'gym';
@@ -97,20 +143,18 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
 
 // Internal selection contract for a trusted coach review. A runtime adapter must
 // construct these inputs from current athlete evidence and authenticated coach decisions.
-function reviewPostCombineTemplates({ position, job, season, readiness, findings, equipment, fieldResources = [], exclusions = [] } = {}) {
+function reviewPostCombineTemplates({ position, job, season, readiness, findings, equipment, fieldResources = [], exclusions = [], developmentReferences = [] } = {}) {
   const profile = profiles.find(item => item.number === position);
   if (!profile || typeof job !== 'string') throw Error('A position and reviewed job are required');
-  const role = Object.entries(positionJobs[position]).flatMap(([phase, jobs]) =>
-    jobs.filter(option => option.job === job.trim()).map(option => ({ ...option, phase }))
-  )[0];
+  const role = listCombineJobs(position).find(option => option.job === job.trim());
   if (!role) throw Error('Choose a listed job for this position');
   if (!['in_season', 'off_season'].includes(season)) throw Error('Explicit season required');
-  if (!Array.isArray(findings) || !allStrings(equipment) || !allStrings(fieldResources) || !allStrings(exclusions)) throw Error('Invalid review inputs');
+  if (!Array.isArray(findings) || !Array.isArray(developmentReferences) || !allStrings(equipment) || !allStrings(fieldResources) || !allStrings(exclusions)) throw Error('Invalid review inputs');
 
   const base = {
     version: library.version,
     position, unit: profile.unit, job: role.job, phase: role.phase,
-    observedJob: role.observe, jobAssessmentId: role.assessment, season,
+    observedJob: role.observe, jobAssessmentId: role.assessmentId, season,
     coachApprovalRequired: true, trainingAuthorized: false, assignmentAuthorized: false
   };
   if (readiness?.status !== 'REVIEW_REQUIRED') {
@@ -118,7 +162,7 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
     return {
       ...base, state: referred ? 'refer' : 'hold',
       reason: readiness?.reason || (referred ? 'reported_referral' : 'current_readiness_required'),
-      priorities: [], deferred: [], sharedFieldSessionOrder: []
+      priorities: [], maintenanceOptions: [], deferred: [], sharedFieldSessionOrder: [], sessionDraft: { gym: [], field: [] }
     };
   }
 
@@ -127,12 +171,17 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
   const restricted = new Set(exclusions.map(slug));
   const resources = new Set(fieldResources.map(slug));
   const priorities = [];
+  const maintenanceOptions = [];
   const deferred = [];
   const seen = new Set();
-  for (const [index, finding] of findings.entries()) {
+  const ordered = findings.map((finding, index) => {
+    const protocol = protocolsById.get(finding?.assessmentId);
+    const rating = rateDevelopmentFinding(finding, protocol, { position, job: role.job }, developmentReferences);
+    return { finding, index, protocol, rating };
+  }).sort((a, b) => (a.rating?.tier ?? 3) - (b.rating?.tier ?? 3));
+  for (const { index, finding, protocol, rating } of ordered) {
     const assessment = finding?.assessmentId;
-    const protocol = protocolsById.get(assessment);
-    const defer = reason => deferred.push({ index, assessmentId: assessment ?? null, reason });
+    const defer = (reason, details = {}) => deferred.push({ index, assessmentId: assessment ?? null, reason, ...details });
     if (!protocol || !assessmentIds.has(assessment)) {
       defer('assessment_outside_position_menu');
       continue;
@@ -161,12 +210,16 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
       defer('field_decision_evidence_required');
       continue;
     }
+    if (rating && rating.tier === null) {
+      defer('development_rating_unavailable', { developmentRating: rating });
+      continue;
+    }
     const key = domain === 'strength' ? assessment : domain;
     if (seen.has(key)) {
       defer('priority_already_represented');
       continue;
     }
-    if (season === 'in_season' && priorities.length >= 2) {
+    if (rating?.tier !== 3 && season === 'in_season' && priorities.length >= 2) {
       defer('in_season_priority_limit');
       continue;
     }
@@ -176,9 +229,12 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
       continue;
     }
     seen.add(key);
-    priorities.push({
+    const destination = rating?.tier === 3 ? maintenanceOptions : priorities;
+    if (rating?.tier === 3 && blocks.gym) blocks.gym.workingSetTarget = null;
+    destination.push({
+      ...(rating ? { developmentRating: rating } : {}),
       domain, assessmentId: assessment, protocolVersion: protocol.version,
-      assessmentRole: assessment === role.assessment ? 'job_guide' : 'coach_linked_supporting_evidence',
+      assessmentRole: assessment === role.assessmentId ? 'job_guide' : 'coach_linked_supporting_evidence',
       evidenceId: finding.evidenceId, level: finding.level, ...blocks,
       retest: menus.get(domain)?.retest || null
     });
@@ -187,13 +243,14 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
   // field session, keep the faster work ahead of fatiguing conditioning.
   const fieldSequence = priorities.filter(priority => priority.field);
   const endurance = new Set(['conditioning', 'repeat_effort']);
+  const sharedFieldSessionOrder = [
+    ...fieldSequence.filter(priority => !endurance.has(priority.domain)),
+    ...fieldSequence.filter(priority => endurance.has(priority.domain))
+  ].map(priority => priority.assessmentId);
   return {
-    ...base, state: priorities.length ? 'template_review' : 'needs_evidence_or_template',
-    priorities, deferred,
-    sharedFieldSessionOrder: [
-      ...fieldSequence.filter(priority => !endurance.has(priority.domain)),
-      ...fieldSequence.filter(priority => endurance.has(priority.domain))
-    ].map(priority => priority.assessmentId)
+    ...base, state: priorities.length ? 'template_review' : maintenanceOptions.length ? 'maintenance_review' : 'needs_evidence_or_template',
+    priorities, maintenanceOptions, deferred: deferred.sort((a, b) => a.index - b.index), sharedFieldSessionOrder,
+    sessionDraft: assembleSessionDraft(priorities, sharedFieldSessionOrder)
   };
 }
 

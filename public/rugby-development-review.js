@@ -206,23 +206,164 @@
   section.append(details);
   return section;
  }
- function render(result){renderComparison(result);data=result;$('workspace').hidden=false;$('capture').href='/rugby-assessments.html?athleteId='+encodeURIComponent(result.athlete.athleteId);$('gates').replaceChildren(...result.reasons.map(reason=>element('li',reason)));
+ function renderJobCoverage(coverage){
+  const target=$('combine-job-coverage');
+  target.replaceChildren();
+  if(!coverage?.length){
+   target.append(element('p','Choose a position in Assessments and combines to see its job and assessment coverage.'));
+   return;
+  }
+  for(const position of coverage){
+   const details=element('details','');
+   const counts=position.jobs.filter(job=>job.evidence.some(record=>record.relationship==='direct_job_record')).length;
+   details.append(element('summary',position.name+' · '+counts+' of '+position.jobs.length+' jobs with a direct record'));
+   if(position.sharedGuides.length){
+    details.append(element('h3','Assessment guides shared across jobs'));
+    const list=element('ul','');
+    for(const group of position.sharedGuides)list.append(element('li',group.assessment+' · '+group.jobs.map(job=>job.job).join(', ')));
+    details.append(list);
+   }
+   for(const phase of ['Attack','Defence']){
+    details.append(element('h3',phase));
+    const list=element('ul','');
+    for(const job of position.jobs.filter(item=>item.phase===phase)){
+     const row=element('li','');
+     row.append(element('strong',job.job),element('p',job.observe),
+      element('p',job.assessment ? 'Assessment guide · '+job.assessment : 'Coach-defined field observation needed.'));
+     for(const record of job.evidence){
+      const relation=record.relationship==='direct_job_record'?'Direct job record':'Review connection before using';
+      row.append(element('p',relation+' · '+record.assessment+' · '+record.date));
+     }
+     list.append(row);
+    }
+    details.append(list);
+   }
+   target.append(details);
+  }
+ }
+ function combineBlock(group,result,editable){
+  const {priority,jobs}=group;
+  const title=priority.field?.name||priority.field?.task||words(priority.domain);
+  const tierLabel=['','Main focus','Build','Maintain'];
+  const block=element('article','');
+  block.append(element('h4',tierLabel[group.tier]+' · '+title));
+  for(const detail of [priority.field?.setup,priority.field?.emphasis,priority.field?.nextAction,
+    priority.field?.taskOptions?.join(' · '),priority.gym?.blocks.map(item=>item.exercise.displayName).join(' · '),
+    priority.retest].filter(Boolean)) block.append(element('p',detail));
+  const details=element('details','');
+  details.append(element('summary','Jobs covered and supporting evidence'));
+  for(const job of jobs){
+   details.append(element('h5',job.phase+' · '+job.job),element('p',tierLabel[job.tier]+' · '+job.scope),
+    element('p',job.assessment+' · '+job.date+' · '+words(job.state)),
+    element('p','Registered procedure · '+job.method),element('p',job.rubric));
+   for(const source of job.sources.filter(source=>/^https:\/\//i.test(source.url))){
+    const link=element('a',source.use);link.href=source.url;
+    const row=element('p','Published reference · ');row.append(link);details.append(row);
+   }
+  }
+  block.append(details);
+  if(editable&&result.domains.some(domain=>domain.domain===priority.domain)){
+   const input={
+    domain:priority.domain,priorityType:'technical_execution',evidenceIds:[...new Set(jobs.map(job=>job.evidenceId))].slice(0,10),exerciseIds:[],
+    finding:'Work on '+title+'.',
+    rationale:('Current coach observations support work for '+[...new Set(jobs.map(job=>job.job))].join(', ')+'.').slice(0,2000),
+    alternative:'Review the recorded setup and repeat the job at comparable practice pressure.',
+    retestPlan:(priority.retest||'Observe the same job under the same registered procedure.').slice(0,1000)
+   };
+   const actions=element('div','');
+   addSuggestionActions(actions,input,result,'Use block and save priority','Adjust priority');
+   block.append(actions);
+  }
+  return block;
+ }
+ function renderCombinePreview(previews,result){
+  const target=$('post-combine-preview');
+  target.replaceChildren();
+  if(!previews?.length){
+   target.append(element('p','Choose a position in Assessments and combines to see a draft.'));
+   return;
+  }
+  for(const preview of previews){
+   const card=element('section','');
+   card.append(element('h3',preview.name));
+   if(preview.state==='hold'||preview.state==='refer'){
+    card.append(element('p','Review readiness before drafting training.'));
+   }else{
+    if(!preview.priorities.length)card.append(element('p','No current job observation supports an improvement block yet.'));
+    for(const group of preview.priorities)card.append(combineBlock(group,result,true));
+    for(const [label,groups] of [['Other eligible blocks',preview.otherOptions],['Optional maintenance',preview.maintenance]]){
+     if(!groups.length)continue;
+     const options=element('details','');options.append(element('summary',label));
+     for(const group of groups)options.append(combineBlock(group,result,group.tier!==3));
+     card.append(options);
+    }
+   }
+   const followUps=[...preview.followUps,...preview.unresolved];
+   if(followUps.length){
+    const details=element('details','');
+    details.append(element('summary','Findings to review · '+followUps.length));
+    for(const finding of followUps)details.append(element('p',[finding.job,finding.assessment,words(finding.reason)].join(' · ')));
+    card.append(details);
+   }
+   target.append(card);
+  }
+ }
+ function render(result){renderComparison(result);renderJobCoverage(result.jobCoverage);data=result;renderCombinePreview(result.postCombinePreview,result);$('workspace').hidden=false;$('capture').href='/rugby-assessments.html?athleteId='+encodeURIComponent(result.athlete.athleteId);$('gates').replaceChildren(...result.reasons.map(reason=>element('li',reason)));
   $('evidence').replaceChildren(...result.evidence.map(record=>checkbox(record.id,evidenceLabel(record))));
   if(!result.evidence.length)$('evidence').append(element('p','No current captured assessments. Record evidence before saving a priority.'));
   $('domain').replaceChildren(...result.domains.map(link=>{const option=element('option',words(link.domain));option.value=link.domain;return option;}));domain();
+  const suggestions=result.suggestions||[];
+  $('suggestions').replaceChildren(...(suggestions.length?suggestions.map(suggestion=>suggestionCard(suggestion,result))
+   :[element('p','No unsaved suggestion for the current assessment results. You can write a working priority below.')]));
   $('history').replaceChildren(...result.priorities.map(priority=>priorityCard(priority,result.athlete.athleteId)));
   if(!result.priorities.length)$('history').append(element('p','No working priorities saved yet.'));$('save').disabled=!result.evidence.length;
  }
- async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(endpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
- window.addEventListener?.('auth:changed',()=>{if(!sessionInitialized)return;identityRevision++;revision++;clearComparison();data=undefined;pending=undefined;athletes=[];clearForm();$('workspace').hidden=true;$('sprint-comparison').hidden=true;$('history').replaceChildren();$('evidence').replaceChildren();$('athlete').replaceChildren();$('athlete').disabled=true;$('status').textContent='Account changed. Reload this page to select an authorized athlete.';});
+ async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('post-combine-preview').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(endpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
+ window.addEventListener?.('auth:changed',()=>{if(!sessionInitialized)return;identityRevision++;revision++;clearComparison();data=undefined;pending=undefined;athletes=[];clearForm();$('workspace').hidden=true;$('sprint-comparison').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('post-combine-preview').replaceChildren();$('evidence').replaceChildren();$('athlete').replaceChildren();$('athlete').disabled=true;$('status').textContent='Account changed. Reload this page to select an authorized athlete.';});
  function clearForm(){for(const id of ['finding','rationale','alternative','retest'])$(id).value='';$('kind').value='needs_more_evidence';}
  $('athlete').addEventListener('change',()=>{pending=undefined;clearForm();load();});$('domain').addEventListener('change',domain);
  const selected=id=>Array.from($(id).querySelectorAll('input:checked')).map(input=>input.value);
- $('priority').addEventListener('submit',async event=>{event.preventDefault();if(busy)return;const id=$('athlete').value;
-  const input={domain:$('domain').value,priorityType:$('kind').value,evidenceIds:selected('evidence'),exerciseIds:selected('exercises'),finding:$('finding').value,rationale:$('rationale').value,alternative:$('alternative').value,retestPlan:$('retest').value};
+ function suggestionCard(suggestion, result){
+  const {input}=suggestion,section=element('article','');
+  section.append(element('h3',input.finding),element('p',input.rationale),
+   element('p',input.alternative),element('p','Retest · '+input.retestPlan));
+  if(suggestion.reason) section.append(element('p',suggestion.reason));
+  if(suggestion.context) section.append(element('p','Recorded role · '+suggestion.context));
+  if(suggestion.needsSafetyReview) section.append(element('p','Review readiness or reported concerns before considering training.'));
+  addSuggestionActions(section,input,result,'Use suggestion and save','Edit suggestion');
+  return section;
+ }
+ function addSuggestionActions(section,input,result,acceptLabel,editLabel){
+  const accept=element('button',acceptLabel),edit=element('button',editLabel);
+  accept.type=edit.type='button';
+  const current=()=>data===result&&$('athlete').value===result.athlete.athleteId;
+  accept.addEventListener('click',()=>{if(current())return savePriority(input,accept);});
+  edit.addEventListener('click',()=>{
+   if(!current()||busy)return;
+   $('domain').value=input.domain;domain();$('kind').value=input.priorityType;
+   for(const checkbox of $('evidence').querySelectorAll('input[type="checkbox"]')) checkbox.checked=input.evidenceIds.includes(checkbox.value);
+   for(const [field,key] of [['finding','finding'],['rationale','rationale'],['alternative','alternative'],['retest','retestPlan']]) $(field).value=input[key];
+   $('finding').focus?.();
+  });
+  section.append(accept,edit);
+ }
+ async function savePriority(input,button){
+  if(busy||!data)return;
+  const id=$('athlete').value,seq=revision;
+  const current=()=>seq===revision&&id===$('athlete').value;
   const fingerprint=JSON.stringify(input);if(!pending||pending.fingerprint!==fingerprint)pending={fingerprint,requestId:crypto.randomUUID()};
-  busy=true;$('athlete').disabled=true;$('save').disabled=true;$('status').textContent='Saving working priority…';
-  try{const saved=await request(endpoint(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,requestId:pending.requestId})}),readback=await request(endpoint(id));if(!readback.priorities.some(priority=>priority.id===saved.id))throw Error('Save could not be confirmed. Retry without changing the form.');render(readback);pending=undefined;clearForm();$('status').textContent='Working priority saved and read back. Training and stage unchanged.';}catch(error){$('status').textContent=error.message;}finally{busy=false;$('athlete').disabled=false;$('save').disabled=!data?.evidence.length;}
+  busy=true;button.disabled=true;$('athlete').disabled=true;$('save').disabled=true;$('status').textContent='Saving working priority…';
+  try{
+   const saved=await request(endpoint(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,requestId:pending.requestId})}),readback=await request(endpoint(id));
+   if(!current())return;
+   if(!readback.priorities.some(priority=>priority.id===saved.id))throw Error('Save could not be confirmed. Retry without changing the form.');
+   render(readback);pending=undefined;clearForm();$('status').textContent='Working priority saved and read back. Training and stage unchanged.';
+  }catch(error){if(current())$('status').textContent=error.message;}
+  finally{busy=false;if(current()){button.disabled=false;$('athlete').disabled=false;$('save').disabled=!data?.evidence.length;}}
+ }
+ $('priority').addEventListener('submit',event=>{
+  event.preventDefault();
+  return savePriority({domain:$('domain').value,priorityType:$('kind').value,evidenceIds:selected('evidence'),exerciseIds:selected('exercises'),finding:$('finding').value,rationale:$('rationale').value,alternative:$('alternative').value,retestPlan:$('retest').value},$('save'));
  });
  request('/api/admin/rugby/athlete-reviews').then(roster=>{athletes=roster;for(const athlete of athletes){const option=element('option',athlete.name);option.value=athlete.athleteId;$('athlete').append(option);}const params=new URLSearchParams(location.search),wanted=params.get('athleteId');$('athlete').disabled=!athletes.length;
   if(params.has('athleteId')){if((params.getAll('athleteId').length!==1||!athletes.some(a=>a.athleteId===wanted))){$('athlete').value='';$('status').textContent='Requested athlete is unavailable or not authorized. Choose an available athlete. No other account was selected.';return;}$('athlete').value=wanted;load();}

@@ -90,3 +90,14 @@ test('drill references, progression links, original sand identities and GIF file
   assert.equal(drills.single_leg_lateral_bound_to_balance.progressionFrom, 'side_standing_long_jump');
   assert.equal(drills.burpee_tuck_jump.progressionFrom, 'rugby_burpee');
 });
+
+test('the shared wing session shows overlapping ladder drills once and retains both assessment links',()=>{
+ const draft=review({...wing,findings:[
+  finding('tackle_sequence',{limiter:'skill',tackleStages:['tracking','preparation']}),
+  finding('reactive_tracking',{limiter:'reaction'})
+ ]});
+ const options=draft.sessionDraft.field.flatMap(part=>part.drillOptions);
+ assert.equal(new Set(options.map(item=>item.id)).size,options.length);
+ assert.deepEqual(options.find(item=>item.id==='sand_ladder').assessmentIds,['tackle_sequence','reactive_tracking']);
+ assert.equal(draft.sessionDraft.field[1].name,'Cover two gates');
+});

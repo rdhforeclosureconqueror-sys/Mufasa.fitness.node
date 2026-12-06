@@ -151,3 +151,48 @@ test('the same position jobs still load through the browser script', () => {
   vm.runInNewContext(fs.readFileSync(require.resolve('../public/rugby-position-jobs'), 'utf8'), { window });
   assert.equal(JSON.stringify(window.RugbyPositionJobs), JSON.stringify(positionJobs));
 });
+
+test('prop gets one shared gym draft with squat preparation and one loaded squat main block',()=>{
+ const draft=reviewPostCombineTemplates({
+  ...wing,position:1,job:'Set the loosehead side on own scrum',equipment:['dumbbell'],
+  findings:[finding('overhead_squat'),finding('lower_strength')]
+ });
+ assert.deepEqual(draft.sessionDraft.gym.map(block=>[block.purpose,block.exercise.exerciseId]),[
+  ['preparation','dead_bug'],['preparation','bodyweight_squat'],['main','dumbbell_squat_to_a_bench']
+ ]);
+ const squat=draft.sessionDraft.gym.find(block=>block.exercise.exerciseId==='bodyweight_squat');
+ assert.deepEqual(squat.assessmentIds,['overhead_squat','lower_strength']);
+ assert.equal(squat.workingSetTarget,null);
+ assert.equal(draft.sessionDraft.gym.at(-1).workingSetTarget,2);
+ assert.equal(draft.assignmentAuthorized,false);
+});
+
+test('full catalog matches the main pattern and equipment after the starter options are excluded',()=>{
+ const draft=reviewPostCombineTemplates({
+  ...wing,position:1,job:'Set the loosehead side on own scrum',equipment:['dumbbell'],
+  exclusions:['bodyweight_squat','dumbbell_squat_to_a_bench'],
+  findings:[finding('lower_strength')]
+ });
+ const priority=draft.priorities[0];
+ const main=priority.gym.blocks.find(block=>block.purpose==='main');
+ assert.equal(main.exercise.selectionSource,'catalog_match');
+ assert.equal(main.exercise.equipment,'dumbbell');
+ assert.equal(getExercise(main.exercise.exerciseId).classification.movementPattern,'squat');
+ assert(priority.gym.catalogMatchCount>1);
+ assert(!main.alternatives.some(option=>option.exerciseId==='dumbbell_squat_to_a_bench'));
+ assert(!main.alternatives.some(option=>/jump/i.test(option.displayName)));
+ const flanker=reviewPostCombineTemplates({...wing,position:6,job:'Tackle and reload',
+  equipment:['barbell'],findings:[finding('acceleration_10m')]});
+ assert(!flanker.priorities[0].gym.blocks.find(block=>block.purpose==='main').alternatives.some(option=>
+  option.selectionSource==='catalog_match'&&/bands|chains|bench|box/i.test(option.displayName)));
+});
+
+test('no compatible technique drill still gives the coach a concrete follow-up',()=>{
+ const draft=reviewPostCombineTemplates({
+  ...wing,job:'Track and tackle a wide runner',
+  findings:[finding('tackle_sequence',{limiter:'skill',tackleStages:['connection_wrap']})]
+ });
+ assert.match(draft.sessionDraft.field[0].nextAction,/supervised tackle task/);
+ assert.deepEqual(draft.sessionDraft.field[0].drillOptions,[]);
+ assert.equal(draft.trainingAuthorized,false);
+});
