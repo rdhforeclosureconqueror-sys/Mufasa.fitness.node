@@ -22,6 +22,24 @@ The first template library covers acceleration, top speed, braking and planned c
 
 References for the design are [World Rugby positional and conditioning demands](https://passport.world.rugby/conditioning-for-rugby/introduction-to-conditioning-adult/game-demands/game-demands/implications-for-conditioning-training/), [open and closed agility tasks](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/agility-sample-training-session/) and [speed programming and recovery](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/periodisation-and-programming-of-speed/).
 
+## Field drill catalog and coach review
+
+The [field drill catalog](../../data/rugby/full-xv-assessments/field-drills.v1.json) defines 22 references and matching GIF filenames. The selector reuses the registered sand ladder, cone and acceleration identities. Provide confirmed session resources separately from gym equipment. For Rashad’s Vitruvian Park setup, the coach can select a grass field session, bring cones and a flat ladder, and add inspected sand or a gentle slope when available. The venue is a coaching scenario, with current access and conditions checked on site.
+
+| Reviewed finding | Suggested field or capacity work | Retest |
+| --- | --- | --- |
+| Late tracking before a tackle | Attacker-led tracking without contact. Add in-in, out-out or lateral ladder footwork as preparation. The sand ladder requires both sand and a ladder. | Same tracking cues and space. Record the first decision and movement execution separately. |
+| Unstable approach or foot placement | Controlled approach, stop and reload. Use a single-leg squat, single-leg hop to balance or two-foot lateral jump as capacity work where the level fits. Progress to single-leg lateral bounding or a pistol squat only after the coach reviews the preceding movement. | Repeat the same approach and stop task, then observe the same tackle stage under the approved progression. |
+| Confirmed force-production or body-control gap | Standing broad jump, single-leg broad jump after hop-and-hold control, or an unloaded bear crawl. A mild levee crawl needs a checked slope. A weighted-vest crawl requires the advanced level and explicit vest availability on level ground. | Compare the same capacity test and separately review the tackle stage. |
+| Slow ground-to-feet reload | Bodyweight burpee with a controlled ground-to-feet transition. Burpee to tuck jump is an advanced option after the base movement and landing control. | Repeat the same reload task and observe readiness for the next play. |
+| Planned cut, reactive agility, or first-step speed | Use cone brake-cut-exit for planned movement, a moving cue such as Cover Two Gates for reaction, and straight field mechanics for sprint speed. Sand cone and sand acceleration are optional practice settings. | Retest the original field surface and protocol. Record ladder rhythm and errors alongside the field result. |
+
+Coach-reviewed tackle stages narrow the drill menu. Connection and wrap stay in qualified tackle coaching. These drills are non-contact supporting work. The selector checks starting level, resources and exclusions. It offers progression references for coach review. It selects no loads, jump volumes, field doses or progression on its own.
+
+GIF IDs follow the catalog filenames. Existing exercise IDs are linked when the movement matches. The controlled single-leg lateral bound has its own identity because its pause and balance requirement differ from the existing continuous bound. Production and publication follow the pause in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579).
+
+See [World Rugby’s tackle tracking guidance](https://passport.world.rugby/injury-prevention-and-risk-management/tackle-ready/the-five-stages-of-tackle-ready/1-tracking/) and [reactive agility session examples](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/agility-sample-training-session/).
+
 ## Delivery and acceptance
 
 - Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.

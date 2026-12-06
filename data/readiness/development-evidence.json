@@ -11632,6 +11632,53 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-06T06:39:09.382Z"
+    },
+    {
+      "operationId": "792e3aad-ccb7-49d2-8722-e1869c375512",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:18:53.843Z"
+    },
+    {
+      "operationId": "24d05558-b563-4fd3-8d49-63d0c8fce6c0",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:18:54.069Z"
+    },
+    {
+      "operationId": "86e93d13-d070-4386-ab85-5f7832c55f64",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "data/rugby/full-xv-assessments/field-drills.v1.json",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "src/rugby/postCombineFieldDrills.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-post-combine-field-drills.test.js",
+        "test/rugby-post-combine-template-review.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "79 focused tests and frontend build passed. Separate AI-assisted technical review checked original sand IDs, exact movement and GIF identity, resource and exclusion gates, reviewed tackle stage routing, non-contact choices and preservation of readiness, two priorities and the reactive field task. Corrected the legacy pushups movement exclusion finding. Coach training content review, connected workflow, film production and production verification remain open.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:21:55.897Z"
     }
   ]
 }

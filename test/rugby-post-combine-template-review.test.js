@@ -112,7 +112,7 @@ test('equipment and exclusions select a compatible fallback or defer the priorit
   });
   assert.equal(mainId(plan.priorities[0]), 'bodyweight_squat');
   assert.equal(plan.deferred[0].reason, 'compatible_template_required');
-  const excluded = reviewPostCombineTemplates({ ...prop, findings: [finding('upper_push')], exclusions: ['push', 'pushups'] });
+  const excluded = reviewPostCombineTemplates({ ...prop, findings: [finding('upper_push')], exclusions: ['push'] });
   assert.equal(excluded.priorities.length, 0);
 });
 

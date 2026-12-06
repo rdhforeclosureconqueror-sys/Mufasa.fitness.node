@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "sourceCatalog": "../master-intelligence-v1/sources/intro-conditioning/rugby_hq_drills.json",
+  "gif": {
+    "folder": "public/exercise-demos/gifs",
+    "status": "queued_after_pause",
+    "filenamePattern": "{drillId}.gif"
+  },
+  "groups": {
+    "acceleration": [
+      "field_sprint_mechanics",
+      "sand_acceleration_sprints",
+      "incline_acceleration"
+    ],
+    "speed": [
+      "field_sprint_mechanics"
+    ],
+    "braking_cod": [
+      "cone_brake_cut_exit",
+      "sand_cone_cod",
+      "ladder_in_in_out_out",
+      "ladder_lateral_two_in",
+      "sand_ladder"
+    ],
+    "reactive_agility": [
+      "ladder_in_in_out_out",
+      "ladder_lateral_two_in",
+      "sand_ladder"
+    ],
+    "power": [
+      "standing_long_jump",
+      "side_standing_long_jump",
+      "single_leg_hop_to_balance",
+      "single_leg_broad_jump",
+      "single_leg_lateral_bound_to_balance",
+      "burpee_tuck_jump"
+    ],
+    "movement": [
+      "single_leg_squat",
+      "single_leg_hop_to_balance",
+      "bodyweight_pistol_squat"
+    ],
+    "tracking": [
+      "attacker_led_tracking",
+      "ladder_in_in_out_out",
+      "ladder_lateral_two_in",
+      "sand_ladder"
+    ],
+    "preparation": [
+      "approach_brake_reload",
+      "single_leg_squat",
+      "single_leg_hop_to_balance",
+      "side_standing_long_jump",
+      "single_leg_lateral_bound_to_balance",
+      "bodyweight_pistol_squat"
+    ],
+    "force_application": [
+      "standing_long_jump",
+      "single_leg_broad_jump",
+      "bear_crawl",
+      "incline_bear_crawl",
+      "weighted_bear_crawl"
+    ],
+    "finish_reload": [
+      "approach_brake_reload",
+      "bear_crawl",
+      "rugby_burpee",
+      "burpee_tuck_jump"
+    ]
+  },
+  "drills": {
+    "ladder_in_in_out_out": {
+      "name": "Ladder in-in, out-out",
+      "focus": "footwork",
+      "purpose": "Step both feet into each rung, then out, before moving to the next rung. Track rhythm and clean contacts.",
+      "requires": [
+        "ladder"
+      ],
+      "minimumLevel": "beginner",
+      "gifFilename": "ladder_in_in_out_out.gif"
+    },
+    "ladder_lateral_two_in": {
+      "name": "Lateral ladder two-in",
+      "focus": "footwork",
+      "purpose": "Travel side-on with two foot contacts per rung. Practice both directions at controlled pace.",
+      "requires": [
+        "ladder"
+      ],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "ladder_in_in_out_out",
+      "gifFilename": "ladder_lateral_two_in.gif"
+    },
+    "sand_ladder": {
+      "name": "Sand Ladder Footwork",
+      "focus": "footwork",
+      "purpose": "Rehearse the in-in, out-out pattern with a flat, visible ladder on checked sand. Use it for coordination.",
+      "requires": [
+        "ladder",
+        "sand"
+      ],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "ladder_in_in_out_out",
+      "sourceDrillId": "sand_ladder",
+      "gifFilename": "sand_ladder.gif"
+    },
+    "cone_brake_cut_exit": {
+      "name": "Cone brake, cut and exit",
+      "focus": "cut",
+      "purpose": "Brake before the cone, plant under control and reaccelerate into a known lane. Observe both sides.",
+      "requires": [
+        "cones"
+      ],
+      "minimumLevel": "beginner",
+      "gifFilename": "cone_brake_cut_exit.gif"
+    },
+    "sand_cone_cod": {
+      "name": "Sand Cone Change-of-Direction",
+      "focus": "cut",
+      "purpose": "Rehearse controlled entry, braking and an exit in a known direction on checked sand. Use the field course to assess transfer.",
+      "requires": [
+        "cones",
+        "sand"
+      ],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "cone_brake_cut_exit",
+      "sourceDrillId": "sand_cone_cod",
+      "gifFilename": "sand_cone_cod.gif"
+    },
+    "field_sprint_mechanics": {
+      "name": "Field sprint mechanics",
+      "focus": "sprint",
+      "purpose": "Rehearse posture and coordinated first steps before progressing to a straight field run.",
+      "requires": [],
+      "minimumLevel": "beginner",
+      "gifFilename": "field_sprint_mechanics.gif"
+    },
+    "sand_acceleration_sprints": {
+      "name": "Sand Acceleration Sprints",
+      "focus": "sprint",
+      "purpose": "Use an inspected sand lane for coach-managed, short acceleration practice. Retest on the original field surface.",
+      "requires": [
+        "sand"
+      ],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "field_sprint_mechanics",
+      "sourceDrillId": "sand_acceleration_sprints",
+      "gifFilename": "sand_acceleration_sprints.gif"
+    },
+    "incline_acceleration": {
+      "name": "Levee acceleration",
+      "focus": "sprint",
+      "purpose": "Practice short uphill steps on a mild, checked slope with clear run-off. Return by walking.",
+      "requires": [
+        "gentle_slope"
+      ],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "field_sprint_mechanics",
+      "gifFilename": "incline_acceleration.gif"
+    },
+    "attacker_led_tracking": {
+      "name": "Attacker-led tracking without contact",
+      "focus": "reaction",
+      "purpose": "Mirror a runner in a marked lane and record whether the defender follows the cue and maintains an appropriate approach.",
+      "requires": [],
+      "minimumLevel": "beginner",
+      "gifFilename": "attacker_led_tracking.gif"
+    },
+    "approach_brake_reload": {
+      "name": "Controlled approach, stop and reload",
+      "focus": "cut",
+      "purpose": "Approach a marked point, stop in balance and move into the next assigned lane. Use a known route before adding a cue.",
+      "requires": [
+        "cones"
+      ],
+      "minimumLevel": "beginner",
+      "gifFilename": "approach_brake_reload.gif"
+    },
+    "single_leg_squat": {
+      "name": "Controlled single-leg squat",
+      "focus": "squat",
+      "purpose": "Lower to a coach-selected depth on one leg, using stable support as needed, and return with control.",
+      "requires": [],
+      "minimumLevel": "beginner",
+      "gifFilename": "single_leg_squat.gif"
+    },
+    "bodyweight_pistol_squat": {
+      "name": "Bodyweight pistol squat",
+      "focus": "squat",
+      "purpose": "Progress a controlled single-leg squat toward a deeper range when the coach confirms competency.",
+      "requires": [],
+      "minimumLevel": "advanced",
+      "progressionFrom": "single_leg_squat",
+      "gifFilename": "bodyweight_pistol_squat.gif"
+    },
+    "single_leg_hop_to_balance": {
+      "name": "Single-leg hop to balance",
+      "focus": "jump",
+      "purpose": "Use a small hop and hold the landing on the same foot. Check balance and control on both sides.",
+      "requires": [],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "single_leg_squat",
+      "gifFilename": "single_leg_hop_to_balance.gif"
+    },
+    "standing_long_jump": {
+      "name": "Standing broad jump",
+      "focus": "jump",
+      "purpose": "Rehearse a two-foot takeoff and a controlled two-foot landing before emphasizing distance.",
+      "requires": [],
+      "minimumLevel": "intermediate",
+      "exerciseId": "standing_long_jump",
+      "gifFilename": "standing_long_jump.gif"
+    },
+    "single_leg_broad_jump": {
+      "name": "Single-leg broad jump to balance",
+      "focus": "jump",
+      "purpose": "Progress forward distance from a controlled single-leg hop and hold the landing before repeating.",
+      "requires": [],
+      "minimumLevel": "advanced",
+      "progressionFrom": "single_leg_hop_to_balance",
+      "gifFilename": "single_leg_broad_jump.gif"
+    },
+    "side_standing_long_jump": {
+      "name": "Two-foot lateral jump and stick",
+      "focus": "jump",
+      "purpose": "Rehearse a short two-foot lateral jump and hold the landing before resetting.",
+      "requires": [],
+      "minimumLevel": "intermediate",
+      "exerciseId": "side_standing_long_jump",
+      "gifFilename": "side_standing_long_jump.gif"
+    },
+    "single_leg_lateral_bound_to_balance": {
+      "name": "Single-leg lateral bound to balance",
+      "focus": "jump",
+      "purpose": "Bound laterally from one foot to the other, then stabilize before the next effort.",
+      "requires": [],
+      "minimumLevel": "advanced",
+      "progressionFrom": "side_standing_long_jump",
+      "gifFilename": "single_leg_lateral_bound_to_balance.gif"
+    },
+    "bear_crawl": {
+      "name": "Bodyweight bear crawl",
+      "focus": "crawl",
+      "purpose": "Move with coordinated opposite hand and foot steps while keeping the trunk controlled.",
+      "requires": [],
+      "minimumLevel": "beginner",
+      "gifFilename": "bear_crawl.gif"
+    },
+    "incline_bear_crawl": {
+      "name": "Levee bear crawl",
+      "focus": "crawl",
+      "purpose": "Practice the unloaded crawl on a mild, checked slope before increasing challenge.",
+      "requires": [
+        "gentle_slope"
+      ],
+      "minimumLevel": "intermediate",
+      "progressionFrom": "bear_crawl",
+      "gifFilename": "incline_bear_crawl.gif"
+    },
+    "weighted_bear_crawl": {
+      "name": "Weighted-vest bear crawl",
+      "focus": "crawl",
+      "purpose": "Use a coach-approved fitted vest on level ground after the unloaded pattern is controlled.",
+      "requires": [
+        "weighted_vest"
+      ],
+      "minimumLevel": "advanced",
+      "progressionFrom": "bear_crawl",
+      "gifFilename": "weighted_bear_crawl.gif"
+    },
+    "rugby_burpee": {
+      "name": "Bodyweight burpee",
+      "focus": "ground_to_feet",
+      "purpose": "Rehearse a controlled ground-to-feet transition, with a step-back and step-in option.",
+      "requires": [],
+      "minimumLevel": "beginner",
+      "gifFilename": "rugby_burpee.gif"
+    },
+    "burpee_tuck_jump": {
+      "name": "Burpee to tuck jump",
+      "focus": "jump",
+      "purpose": "After a controlled ground-to-feet transition, add a tuck jump and settle the landing before repeating.",
+      "requires": [],
+      "minimumLevel": "advanced",
+      "progressionFrom": "rugby_burpee",
+      "gifFilename": "burpee_tuck_jump.gif"
+    }
+  }
+}
