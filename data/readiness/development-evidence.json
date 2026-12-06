@@ -11679,6 +11679,55 @@
       "prNumber": 1580,
       "commitSha": null,
       "timestamp": "2026-12-06T08:21:55.897Z"
+    },
+    {
+      "operationId": "3e324f6c-7f7c-452e-a13f-0c51f33ad297",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Open an accessible three-week ladder and cone challenge from Rugby HQ with a consistent first-day and final-day check.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:28:18.532Z"
+    },
+    {
+      "operationId": "cd5c68ab-ccbd-4583-ad95-d3613db55e1e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-player.html",
+        "public/rugby-saq.html",
+        "public/rugby-saq.js",
+        "public/rugby.html",
+        "test/rugby-saq.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "82 focused tests, frontend build and four local HTTP asset/link checks passed. Separate AI-assisted technical review checked the two entry pages, ordered daily cards, exercise catalog links, baseline/retest equality, DOM rendering, lighter days and solo alternatives. Installed Chromium launcher has no browser binary; browser viewport and keyboard QA and owner phone acceptance are pending. Revert the increment to roll back; no athlete records, schedule or assignment are written.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:31:16.995Z"
+    },
+    {
+      "operationId": "9ee503c8-dbba-4a8d-b3d8-a54d1600c800",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/check-rugby-playbook-browser.js"
+      ],
+      "automated": null,
+      "evidence": "Added to existing GitHub Chromium checks: dashboard entry, 21 rendered days, keyboard opening of Day 21, viewport width, and public HQ return. Syntax checked locally. Chromium run pending CI because the executor browser target is absent.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:31:37.475Z"
     }
   ]
 }

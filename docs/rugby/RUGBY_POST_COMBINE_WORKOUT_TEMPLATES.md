@@ -40,6 +40,12 @@ GIF IDs follow the catalog filenames. Existing exercise IDs are linked when the 
 
 See [World Rugby’s tackle tracking guidance](https://passport.world.rugby/injury-prevention-and-risk-management/tackle-ready/the-five-stages-of-tackle-ready/1-tracking/) and [reactive agility session examples](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/agility-sample-training-session/).
 
+## 21-day SAQ challenge
+
+The [SAQ section](../../public/rugby-saq.html) is accessible from Rugby HQ and the signed-in player dashboard. It gives each day one ladder pattern and one cone drill, grouped into foot control and braking, acceleration and planned cuts, and application and retest. Technique and easy days fit around match and practice loads. Partner-cue days have a planned solo alternative. Day 1 and Day 21 use the same check for clean ladder rungs and controlled cone exits on both sides. The challenge is educational and uses references in the existing field drill catalog.
+
+Verify both entry links, all 21 daily cards, keyboard and mobile layout, and the comparison instructions before release. Readiness card `launch-development-rugby-saq-challenge`. Revert the SAQ increment to remove the section and its entry links. The page has no athlete records or assignment writes.
+
 ## Delivery and acceptance
 
 - Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.

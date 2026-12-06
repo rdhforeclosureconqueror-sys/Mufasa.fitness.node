@@ -1790,6 +1790,20 @@
       "createdAt": "2026-12-06T06:34:25.417Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-saq-challenge",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby HQ 21-day SAQ challenge",
+      "category": "RUGBY HQ",
+      "description": "Open an accessible three-week ladder and cone challenge from Rugby HQ with a consistent first-day and final-day check.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-06T08:28:18.532Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

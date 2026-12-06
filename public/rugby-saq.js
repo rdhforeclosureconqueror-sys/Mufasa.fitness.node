@@ -1,0 +1,95 @@
+'use strict';
+
+const saqDrills = {
+  ladder: { id: 'ladder_in_in_out_out', name: 'In-in, out-out ladder' },
+  lateral: { id: 'ladder_lateral_two_in', name: 'Lateral two-in ladder' },
+  cones: { id: 'cone_brake_cut_exit', name: 'Cone brake, cut and exit' },
+  sprint: { id: 'field_sprint_mechanics', name: 'Cone-marked acceleration' }
+};
+const saqCheck = {
+  ladder: { ...saqDrills.ladder, cue: 'Use the same six rungs. Take two passes at a repeatable pace and record clean rungs and missed contacts.' },
+  cone: { ...saqDrills.cones, cue: 'Use a 5 m approach and two 45-degree exits marked 3 m past the turn. Take two controlled attempts each way. Record clean exits per side and time only if the same timing method is available.' }
+};
+function saqDay(day, focus, effort, ladder, ladderCue, cone, coneCue) {
+  return { day, focus, effort, ladder: { ...saqDrills[ladder], cue: ladderCue }, cone: { ...saqDrills[cone], cue: coneCue } };
+}
+const saqWeeks = [
+  [
+    { day: 1, focus: 'Set your baseline', effort: 'Check-in', ...saqCheck },
+    saqDay(2, 'Find an even rhythm', 'Technique', 'ladder', 'Walk the pattern first. Keep the same rhythm through all six rungs.',
+      'cones', 'Walk into the turn, stop in balance, then walk out into the marked lane. Alternate sides.'),
+    saqDay(3, 'Move sideways under control', 'Technique', 'lateral', 'Take two steps per rung. Turn around and lead with the other foot on the return.',
+      'cones', 'Use a shallow cut on each side. Slow down before the cone and finish in the marked lane.'),
+    saqDay(4, 'Own the first steps', 'Practice', 'ladder', 'Finish the last rung in balance and walk back to reset.',
+      'sprint', 'Mark a short straight lane with two cones. From a standing start, rehearse three smooth accelerating steps.'),
+    saqDay(5, 'Brake before you plant', 'Practice', 'lateral', 'Keep both contacts inside each rung. Use the same pace in both directions.',
+      'cones', 'Approach at an easy jog. Slow before the cone, plant under control and exit without an extra shuffle.'),
+    saqDay(6, 'Rehearse both sides', 'Technique', 'ladder', 'Lead with the opposite foot on the next pass.',
+      'cones', 'Walk a left cut and a right cut. Pause after the plant to check where your foot landed.'),
+    saqDay(7, 'Easy reset', 'Easy', 'ladder', 'Walk one clean pass or rehearse the pattern without equipment.',
+      'cones', 'Walk the course on both sides. Rehearse the brake point and exit without timing.'),
+  ],
+  [
+    saqDay(8, 'Exit without a pause', 'Technique', 'lateral', 'Step out of the last rung into a balanced stance. Alternate the lead side.',
+      'cones', 'Use the Day 1 layout. Rehearse a controlled plant and a smooth first step out.'),
+    saqDay(9, 'First three steps', 'Practice', 'ladder', 'Keep the steps tidy as you pick up the rhythm slightly.',
+      'sprint', 'Put one cone at the start and one at the end of a short straight lane. Build speed over the first three steps and give yourself space to slow.'),
+    saqDay(10, 'Change the angle', 'Practice', 'lateral', 'Go each way at the same pace and check which lead foot is less consistent.',
+      'cones', 'Rehearse a shallow cut, then a wider cut at the same controlled entry pace. Alternate sides.'),
+    saqDay(11, 'Clean up the weaker side', 'Easy', 'ladder', 'Walk a pass leading with the foot that misses rungs most often.',
+      'cones', 'Walk the less controlled turn. Rehearse braking, planting and exiting in order.'),
+    saqDay(12, 'Link two planned cuts', 'Practice', 'ladder', 'Keep one steady rhythm through the ladder without rushing the last rungs.',
+      'cones', 'Lay out a short zigzag. Use enough space to brake before each cone and accelerate only once you control the exit.'),
+    saqDay(13, 'Accelerate out of the cut', 'Technique', 'lateral', 'Finish the last square with both feet under control.',
+      'cones', 'Use the familiar 45-degree course. Build speed gradually over the first few exit steps.'),
+    saqDay(14, 'Easy reset', 'Easy', 'lateral', 'Walk one relaxed pass in each direction.',
+      'cones', 'Walk the Day 1 course. Leave the stopwatch off and note the cleaner side.'),
+  ],
+  [
+    saqDay(15, 'Rebuild the course', 'Technique', 'ladder', 'Use the same six-rung setup as Day 1 and rehearse clean contacts.',
+      'cones', 'Set the Day 1 approach and exit markers. Practice one controlled run each way without scoring.'),
+    saqDay(16, 'Reaccelerate after slowing', 'Practice', 'lateral', 'Alternate lead sides and hold the same rhythm as speed increases slightly.',
+      'cones', 'Use a known exit. Brake before the plant, then take three smooth steps out of the cut.'),
+    saqDay(17, 'Read a late cue', 'Practice', 'ladder', 'Keep your eyes up as soon as the pattern feels controlled.',
+      'cones', 'Mark two exits and have a partner call a side before the brake point. Score correct choice and clean exit separately. Solo option: choose your exit before each attempt.'),
+    saqDay(18, 'Keep the movement easy', 'Easy', 'lateral', 'Walk each direction and give both feet equal practice.',
+      'cones', 'Walk both exit routes. Pause at the plant and check balance before stepping out.'),
+    saqDay(19, 'Make the first step match the cue', 'Practice', 'ladder', 'Begin slowly and lead with the opposite foot on the next pass.',
+      'cones', 'Use the two exits again. Ask a partner for an unpredictable cue with time to brake. Solo option: alternate preset sides and compare exit control.'),
+    saqDay(20, 'Rehearse the retest', 'Easy', 'ladder', 'Walk one six-rung pass and check that the setup matches Day 1.',
+      'cones', 'Walk both sides of the Day 1 layout. Confirm distances and the timing method if you used one.'),
+    { day: 21, focus: 'Repeat your baseline', effort: 'Check-in', ...saqCheck },
+  ]
+];
+
+function renderSaqWeeks(doc, weeks = saqWeeks) {
+  for (const [index, week] of weeks.entries()) {
+    const list = doc.getElementById(`saq-week-${index + 1}`);
+    for (const session of week) {
+      const panel = doc.createElement('details');
+      panel.className = 'session';
+      panel.id = `saq-day-${session.day}`;
+      panel.open = session.day === 1;
+      const title = doc.createElement('summary');
+      title.textContent = `Day ${session.day} · ${session.focus}`;
+      const effort = doc.createElement('p');
+      effort.className = 'effort';
+      effort.textContent = session.effort;
+      panel.append(title, effort);
+
+      const drills = doc.createElement('dl');
+      for (const [label, drill] of [['Ladder', session.ladder], ['Cones', session.cone]]) {
+        const name = doc.createElement('dt');
+        name.textContent = `${label} · ${drill.name}`;
+        const cue = doc.createElement('dd');
+        cue.textContent = drill.cue;
+        drills.append(name, cue);
+      }
+      panel.append(drills);
+      list.append(panel);
+    }
+  }
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { saqWeeks, renderSaqWeeks };
+if (typeof document !== 'undefined') renderSaqWeeks(document);
