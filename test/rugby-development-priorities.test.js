@@ -51,3 +51,31 @@ test('observed movement faults yield a control suggestion and pain keeps it in r
  assert.equal(move.needsSafetyReview,true);
  assert.deepEqual(move.input.exerciseIds,[]);
 });
+
+test('a direct position-job finding wins a tie without relying on random record IDs',()=>{
+ const {suggestDevelopmentPriorities}=require('../src/rugby/developmentPrioritySuggestions');
+ const {protocols}=require('../data/rugby/full-xv-assessments/assessment-candidates.v1.json');
+ const record=(id,candidateId)=>{
+  const candidate=protocols.find(item=>item.id===candidateId);
+  return {id,date:'2026-12-05',trial:1,recordedAt:'2026-12-05T12:00:00Z',pain:false,
+   protocol:{name:candidate.name,category:'rugby_skill',candidateId,candidateVersion:candidate.version,candidateSnapshot:candidate},
+   context:{position:11,role:'Track and tackle a wide runner'},observations:{development_state:'assisted'}};
+ };
+ for(const ids of [['older-lexical','z-reaction'],['z-tackle','a-reaction']]){
+  const results=suggestDevelopmentPriorities([
+   record(ids[1],'reactive_tracking'),record(ids[0],'tackle_sequence')
+  ],[],{status:'REVIEW_REQUIRED'});
+  assert.deepEqual(results.map(item=>item.input.domain),['tackle','reactive_agility']);
+  assert.match(results[0].reason,/Direct assessment/);
+ }
+});
+
+test('latest capture wins for identical dates and trials of the same test',()=>{
+ const {suggestDevelopmentPriorities}=require('../src/rugby/developmentPrioritySuggestions');
+ const row={date:'2026-12-05',trial:1,pain:false,unit:'seconds',protocol:{id:'sprint_10m',name:'10 m sprint',category:'physical'}};
+ const older={...row,id:'z-old',value:2.1,recordedAt:'2026-12-05T12:00:00Z'};
+ const newer={...row,id:'a-new',value:2.4,recordedAt:'2026-12-05T13:00:00Z'};
+ const proposals=suggestDevelopmentPriorities([older,newer],[{evidenceCurrent:true,domain:'acceleration',evidenceIds:[older.id]}],{status:'REVIEW_REQUIRED'});
+ assert.equal(proposals.length,1);
+ assert.deepEqual(proposals[0].input.evidenceIds,[newer.id]);
+});

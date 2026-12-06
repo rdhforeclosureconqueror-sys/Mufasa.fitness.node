@@ -225,6 +225,7 @@
   const {input}=suggestion,section=element('article','');
   section.append(element('h3',input.finding),element('p',input.rationale),
    element('p',input.alternative),element('p','Retest · '+input.retestPlan));
+  if(suggestion.reason) section.append(element('p',suggestion.reason));
   if(suggestion.context) section.append(element('p','Recorded role · '+suggestion.context));
   if(suggestion.needsSafetyReview) section.append(element('p','Review readiness or reported concerns before considering training.'));
   const accept=element('button','Use suggestion and save'),edit=element('button','Edit suggestion');

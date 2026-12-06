@@ -11852,6 +11852,81 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-06T17:38:51.837Z"
+    },
+    {
+      "operationId": "a167de6b-dbfa-45bc-b865-b7dee1a9144d",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:07:17.430Z"
+    },
+    {
+      "operationId": "0fbccbc3-67e4-4070-b5cc-6ca17869d790",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:07:17.665Z"
+    },
+    {
+      "operationId": "9c59d666-2b0e-4726-84a8-8bf610acc8fe",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:07:43.437Z"
+    },
+    {
+      "operationId": "fe3bee81-9ccd-45f2-800a-dc961a3c6985",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "src/rugby/developmentPrioritySuggestions.js",
+        "public/rugby-development-review.js",
+        "test/rugby-development-priorities.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "AI-assisted review checked capture recency, position-job binding, unscored observations and deterministic priority sorting. Eight wing record-ID replays returned tackle first. 92 focused local tests passed. CI and owner acceptance pending.",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:11:43.827Z"
+    },
+    {
+      "operationId": "664790e9-7338-43e1-bc30-e8dc8f7b8a2b",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "src/rugby/postCombineTemplateReview.js",
+        "src/rugby/postCombineSessionDraft.js",
+        "test/rugby-post-combine-template-review.test.js",
+        "test/rugby-post-combine-field-drills.test.js",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Checked exact gym and drill deduplication, retained sources and two-set target, named field follow-up, full canonical catalog filtering for slot, equipment, ballistic motions and level, and hold/referral. Six synthetic test cases reviewed. 92 local tests and frontend build passed. Coach and production acceptance remain open.",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:11:44.090Z"
     }
   ]
 }

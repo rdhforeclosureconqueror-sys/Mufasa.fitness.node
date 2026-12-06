@@ -60,6 +60,14 @@ Choose **Use suggestion and save** to save the shown working priority in one ste
 
 Phone acceptance uses one athlete with a saved result and another athlete for isolation. Verify the suggestion appears without a save, the direct action saves and reads back, editing preserves the linked assessment, and switching athletes clears the previous suggestions. Revert the PR to roll back the suggestions. Saved working priorities use the existing record format and remain readable. Readiness card `launch-development-rugby-coach-suggestions`.
 
+## Prioritization and the shared session draft
+
+The suggestion list puts safety concerns first. For comparable observations, the direct assessment named by the recorded position job leads supporting assessments. The page shows why it suggested the item. The latest capture resolves repeated tests on the same date and trial. A record ID does not break ties between distinct assessment types. Coach-confirmed order continues to control the workout draft, including the two-priority in-season limit.
+
+The selector builds one shared session across reviewed priorities. Repeated exercises and drill options keep their assessment links and appear once. A bodyweight movement explicitly shared with preparation stays in preparation when the draft also includes a loaded main movement of the same pattern. Technique-only stages show a coach action when no suitable drill is registered.
+
+The complete canonical exercise library is searched for gym variants that match the template movement pattern and equipment, experience level, exclusions, and usable coaching cues. Reviewed starters come first. Matching catalog options are available for review and as fallbacks when starters are excluded. Field work uses the registered drill catalog, with environment and resource rules. The draft does not infer a numeric development tier or authorize an assignment.
+
 ## Delivery and acceptance
 
 - Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.
