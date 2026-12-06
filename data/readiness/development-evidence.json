@@ -12133,6 +12133,77 @@
       "prNumber": 1581,
       "commitSha": null,
       "timestamp": "2026-12-06T19:06:43.989Z"
+    },
+    {
+      "operationId": "1f4064bd-6b92-4838-a5ad-0f2790f341e5",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T20:10:11.176Z"
+    },
+    {
+      "operationId": "9ec8fa64-2a9b-4255-bc27-27f4c4575f44",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T20:10:11.429Z"
+    },
+    {
+      "operationId": "65b98bf5-4456-478b-be98-6ef528748a86",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "data/rugby/full-xv-assessments/post-combine-observation-reference.v1.json",
+        "data/rugby/full-xv-assessments/post-combine-templates.v1.json",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-assessments.js",
+        "public/rugby-development-review.js",
+        "src/routes/rugbyDevelopmentPriorityRoutes.js",
+        "src/rugby/developmentPriorityService.js",
+        "src/rugby/fullXvCapture.js",
+        "src/rugby/postCombineAcrossJobs.js",
+        "src/rugby/postCombineCoachPreview.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-development-ui.test.js",
+        "test/rugby-post-combine-coach-preview.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Verified the field pilot assessment-to-workout flow with 113 targeted regressions. Wing tracking differs by observed limiter, matched sprint baselines surface unresolved ranking, and forward match-critical urgency wins while remaining coverage is preserved. Frontend build passed. Owner acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T20:13:43.157Z"
+    },
+    {
+      "operationId": "7de5a150-2b8d-49bc-849c-d3db343344be",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/rugby-development-review.js",
+        "src/routes/rugbyDevelopmentPriorityRoutes.js",
+        "src/rugby/developmentPriorityService.js",
+        "test/rugby-development-ui.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Match focus reranks the draft for the selected athlete and position using the authorized read workflow. Coach advice retains evidence and unresolved baselines appear before work. UI regression and isolation passed.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T20:13:43.372Z"
     }
   ]
 }

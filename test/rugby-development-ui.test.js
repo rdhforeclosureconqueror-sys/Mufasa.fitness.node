@@ -107,3 +107,27 @@ test('post-combine draft shows the evidence and lets the coach adjust it without
  p.events['auth:changed']();
  assert.equal(target.children.length,0);
 });
+
+test('draft shows ranking gaps above the blocks and sends a match focus only for the selected athlete',async()=>{
+ const result=snapshot(),requests=[];
+ result.jobCoverage=[{position:11,name:'Left wing',jobs:[{job:'Chase the kick',phase:'Attack',observe:'Track the cue',evidence:[]}],sharedGuides:[]}];
+ result.postCombinePreview=[{position:11,name:'Left wing',state:'template_review',priorities:[],otherOptions:[],maintenance:[],unresolved:[],
+  followUps:[{job:'Chase the kick',assessment:'40 m sprint',mayChangeOrder:true,measurement:5.2,unit:'seconds',reason:'Needs local benchmark.'}]}];
+ const p=page(async(path,options)=>{
+  if(path.endsWith('athlete-reviews'))return ok([{athleteId:'a',name:'A'},{athleteId:'b',name:'B'}]);
+  requests.push({path,options});
+  return ok(path.includes('/b/')?snapshot('b'):result);
+ });
+ await tick();
+ const section=p.elements['post-combine-preview'].children[0];
+ assert(section.children.some(child=>child.textContent==='Open findings could change the order of this draft.'));
+ assert(section.children.some(child=>child.children.some(row=>row.textContent.includes('5.2 seconds'))));
+ const select=section.children[1].children[0];
+ select.value='Chase the kick';select.handlers.change();
+ await tick();
+ assert.match(requests[1].path,/matchPosition=11&matchJob=Chase\+the\+kick/);
+ assert.equal(requests[1].options,undefined);
+ p.elements.athlete.value='b';p.elements.athlete.handlers.change();
+ await tick();
+ assert.match(requests[2].path,/\/b\/development-priorities$/);
+});

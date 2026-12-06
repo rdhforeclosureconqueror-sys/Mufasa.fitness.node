@@ -15,7 +15,7 @@ function workoutSignature(priority) {
   ]);
 }
 
-function pairScore(groups) {
+function pairScore(groups, matchJob) {
   const jobs = new Set(), urgentJobs = new Set(), urgentNeeds = new Set(), directJobs = new Set(), needs = new Set();
   for (const group of groups) {
     for (const link of group.jobs) {
@@ -29,16 +29,17 @@ function pairScore(groups) {
       needs.add(need);
     }
   }
-  return [urgentJobs.size, urgentNeeds.size, jobs.size, directJobs.size, needs.size];
+  return [Number(urgentJobs.has(matchJob)), urgentJobs.size, urgentNeeds.size,
+    Number(jobs.has(matchJob)), jobs.size, directJobs.size, needs.size];
 }
 
-function selectCoverage(groups) {
+function selectCoverage(groups, matchJob) {
   if (groups.length <= 1) return groups;
   let best = [], bestScore = [-1];
   for (const [index, first] of groups.entries()) {
     for (const second of groups.slice(index + 1)) {
       const pair = [first, second];
-      const score = pairScore(pair);
+      const score = pairScore(pair, matchJob);
       const difference = score.findIndex((value, i) => value !== bestScore[i]);
       if (difference >= 0 && score[difference] > (bestScore[difference] ?? -1)) {
         best = pair;
@@ -67,7 +68,7 @@ function groupWorkout(groups, job, priority) {
 }
 
 // Same-athlete evidence and job links must come from trusted coach reviews.
-function reviewPostCombineAcrossJobs({ jobFindings, ...input } = {}) {
+function reviewPostCombineAcrossJobs({ jobFindings, matchJob, ...input } = {}) {
   const jobs = listCombineJobs(input.position);
   if (!jobs.length || !Array.isArray(jobFindings)) throw Error('A position and reviewed job findings are required');
   const common = {
@@ -112,8 +113,9 @@ function reviewPostCombineAcrossJobs({ jobFindings, ...input } = {}) {
     }
   }
 
-  const candidates = [...improvement.values()].sort((a, b) => a.tier - b.tier);
-  const priorities = selectCoverage(candidates);
+  const matchTier = group => group.jobs.some(link => link.job === matchJob && link.tier === group.tier);
+  const candidates = [...improvement.values()].sort((a, b) => a.tier - b.tier || Number(matchTier(b)) - Number(matchTier(a)));
+  const priorities = selectCoverage(candidates, matchJob);
   const selected = new Set(priorities.map(group => group.id));
   // Both keys are needed when two distinct workouts share an assessment protocol.
   const blocks = priorities.map(group => ({
