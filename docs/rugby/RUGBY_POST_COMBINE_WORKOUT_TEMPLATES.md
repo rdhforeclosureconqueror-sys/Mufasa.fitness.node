@@ -76,7 +76,7 @@ The selector places **1 · Main focus** before **2 · Build**. For equal tiers i
 
 Executable scenarios are in [the post-combine rating tests](../../test/rugby-post-combine-development-rating.test.js). The fictional flanker times of 2.21, 2.02 and 1.88 seconds produce 1, 2 and 3 under the test reference. A result of 2.09 seconds stays unrated. The scenarios also test a high-is-better strength result, broad-jump power, a separate balance observation, a wing’s two improvement slots plus maintenance, missing or unapproved references, changed methods, wrong evidence and readiness holds.
 
-The test thresholds are synthetic fixtures. To use real scores, review the actual job, comparable local tests and measurement uncertainty with a qualified coach, then approve and version that reference. See [World Rugby’s conditioning needs analysis](https://passport.world.rugby/injury-prevention-and-risk-management/rugby-ready/physical-conditioning/). The live coach workflow still needs trusted reference and evidence wiring.
+The numeric thresholds are synthetic fixtures. To rate a real measurement, the production rule needs a benchmark for the job, population and registered test method. Until then, the coach review shows the physical result as a baseline. See [World Rugby’s conditioning needs analysis](https://passport.world.rugby/injury-prevention-and-risk-management/rugby-ready/physical-conditioning/).
 
 ## Cover multiple position jobs with two priorities
 
@@ -86,14 +86,18 @@ The internal across-jobs selector combines compatible work from current, reviewe
 
 In the wing scenario, a shared reaction block supports closing the edge and tracking a wide runner. A speed block adds kick-chase coverage. First-step maintenance remains optional. Different tackle stages keep their own work. See [the across-jobs scenarios](../../test/rugby-post-combine-across-jobs.test.js).
 
-The coach can review the assessment crosswalk in Development Priorities after release. Presenting the ranked workout there requires an authorized source of current same-athlete findings, coach-confirmed job links and approved references for the specific job and test method. The coach has the final choice on the workout.
+The authorized Development Priorities page now builds the draft from current coach-recorded field observations. The default connections are the position job’s own assessment guide and the specific supporting links in `post-combine-observation-reference.v1.json`. For example, both wings can use attacker-led tracking for edge defence and the approach to a tackle if the coach recorded each job separately. The [World Rugby tracking guide](https://passport.world.rugby/injury-prevention-and-risk-management/tackle-ready/the-five-stages-of-tackle-ready/1-tracking/) supports this pre-contact connection.
+
+The versioned Milele Fit rubric maps assisted execution to Main focus, independent execution under controlled practice to Build, and independent execution under live pressure to Maintain. The registered local method, observed conditions, and exact job are shown alongside the tier. Published guidance supports the job and assessment choices. The tiers describe the local coaching rubric. Unsupported methods, athlete self-reports and immature observations remain review items. Contact observations require reported qualified supervision, demonstrated prerequisites and a compatible contact level.
+
+The initial preview uses an in-season, introductory template without assuming gym or field kit. The coach can use a proposed block or adjust its working-priority draft before saving. Saving uses the existing evidence checks. It records the coach’s priority and has no training assignment or readiness writes.
 
 ## Delivery and acceptance
 
 - Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.
-- Before coach-facing activation, compose it with current same-athlete priority evidence, qualified review decisions and stored readiness in the existing authorized coach flow. Pin actual match and workload context and have the coach review the template and dose. R4 governs assignment and its transactional controls. The qualified local resistance procedure and observed baseline are still pending. See [R3 resistance review](RUGBY_R3_RESISTANCE_REVIEW.md).
+- The existing authorized coach flow uses current same-athlete evidence and stored readiness. The coach reviews actual match context, workload and dose before using the work. R4 governs assignment and its transactional controls. The qualified local resistance procedure and benchmark are still pending. See [R3 resistance review](RUGBY_R3_RESISTANCE_REVIEW.md).
 - Accept the first release when a coach can select a real wing job and a forward job, review why the correct field and gym blocks were chosen, change season or starting level, and recover a comparable retest. Repeat hold, referral, changed evidence, athlete-switch isolation and approval checks in the connected flow.
 - GIF production and upload discovery are paused in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579). Resume after coach-reviewed post-combine workouts are available, using the approved exercise IDs and drill examples to advance the queue.
-- Rollback is a reviewed revert of this increment. The assessment crosswalk uses the existing authorized review route. The workout selector is internal and has no persistence or assignment writes.
+- Rollback is a reviewed revert of this increment across frontend and backend. Saved working priorities retain the existing record format.
 
 Readiness card `launch-development-rugby-post-combine-templates`. Coach template quality and connected-flow acceptance require human review.

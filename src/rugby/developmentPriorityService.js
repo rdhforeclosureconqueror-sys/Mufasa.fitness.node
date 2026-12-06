@@ -9,6 +9,7 @@ const {evidenceDomain,buildAssessmentExerciseIntelligence}=require('./assessment
 const development=require('../../data/rugby/full-xv-assessments/development-links.v1.json');
 const {suggestDevelopmentPriorities}=require('./developmentPrioritySuggestions');
 const {buildCombineJobCoverage}=require('./combineJobCoverage');
+const {buildPostCombineCoachPreview}=require('./postCombineCoachPreview');
 function fail(message,status=400){const error=Error(message);error.status=status;throw error;}
 const text=(value,min,max)=>typeof value==='string'&&value.trim().length>=min&&value.trim().length<=max;
 function exerciseOption(id){
@@ -40,7 +41,8 @@ function createDevelopmentPriorityService({userStore,authorizationResolver,now=(
    const sourceChanged=priority.sourceContextSnapshot&&sourceContextReview.requiresReview;
    return {...structuredClone(priority),sourceContextReview,exerciseIntelligence:buildAssessmentExerciseIntelligence(priority,evidence,currentGates.readiness,development.links.find(link=>link.domain===priority.domain)),positionContext:buildPositionEvidenceContext(user.rugbyAssessmentPositions,priority,evidence),evidenceCurrent,currentReviewState:evidenceCurrent&&!sourceChanged?'working_priority':'needs_re_review'};
   });
-  return {athlete:{athleteId,name:String(user.displayName||user.name||athleteId).slice(0,120)},evidence,domains:menus(),priorities,jobCoverage:buildCombineJobCoverage(user.rugbyAssessmentPositions,evidence),suggestions:suggestDevelopmentPriorities(evidence,priorities,currentGates.readiness),...currentGates,trainingAuthorized:false,automaticPrescription:false};
+  const jobCoverage=buildCombineJobCoverage(user.rugbyAssessmentPositions,evidence);
+  return {athlete:{athleteId,name:String(user.displayName||user.name||athleteId).slice(0,120)},evidence,domains:menus(),priorities,jobCoverage,postCombinePreview:buildPostCombineCoachPreview(jobCoverage,evidence,currentGates.readiness),suggestions:suggestDevelopmentPriorities(evidence,priorities,currentGates.readiness),...currentGates,trainingAuthorized:false,automaticPrescription:false};
  }
  function save(auth,athleteId,input){
   authorize(auth);load(athleteId);

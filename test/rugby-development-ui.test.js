@@ -81,3 +81,29 @@ test('position coverage shows guide groups and direct evidence, then clears on a
  await tick();
  assert.match(target.children[0].textContent,/Choose a position/);
 });
+
+test('post-combine draft shows the evidence and lets the coach adjust it without a write',async()=>{
+ const result=snapshot(),posts=[];
+ result.postCombinePreview=[{name:'Left wing',state:'template_review',maintenance:[],otherOptions:[],unresolved:[],followUps:[],
+  priorities:[{tier:1,priority:{domain:'acceleration',field:{name:'Practice first steps'}},
+   jobs:[{phase:'Attack',job:'Chase the kick',tier:1,scope:'First steps',assessment:'Field observation',date:'2026-12-06',
+    state:'assisted',method:'Two lanes on grass',rubric:'Milele Fit coaching rubric',evidenceId:'record',
+    sources:[{url:'https://passport.world.rugby/',use:'Position demands'},{url:'javascript:alert(1)',use:'Unsafe'}]}]}]}];
+ const p=page(async(path,options)=>{
+  if(options?.method==='POST')posts.push(options);
+  return ok(path.endsWith('athlete-reviews')?[{athleteId:'a',name:'A'}]:result);
+ });
+ await tick();
+ const target=p.elements['post-combine-preview'];
+ const descendants=node=>[node,...node.children.flatMap(descendants)];
+ const nodes=descendants(target);
+ assert(nodes.some(node=>node.textContent==='Main focus · Practice first steps'));
+ assert(nodes.some(node=>node.textContent==='Attack · Chase the kick'));
+ assert.equal(nodes.filter(node=>node.href).length,1);
+ nodes.find(node=>node.textContent==='Adjust priority').handlers.click();
+ assert.equal(p.elements.finding.value,'Work on Practice first steps.');
+ assert.equal(p.elements.evidence.children[0].children[0].checked,true);
+ assert.equal(posts.length,0);
+ p.events['auth:changed']();
+ assert.equal(target.children.length,0);
+});

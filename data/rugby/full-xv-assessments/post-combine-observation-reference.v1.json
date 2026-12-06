@@ -1,0 +1,33 @@
+{
+  "id": "milele-fit-observed-job-development",
+  "version": 1,
+  "authority": "Milele Fit coaching rubric",
+  "tiers": {
+    "assisted": 1,
+    "independent_controlled": 2,
+    "independent_live": 3,
+    "repeatable_under_pressure": 3
+  },
+  "requiredPressure": {
+    "assisted": ["controlled", "live"],
+    "independent_controlled": ["controlled", "live"],
+    "independent_live": ["live"],
+    "repeatable_under_pressure": ["live"]
+  },
+  "supportingLinks": [
+    {
+      "positions": [11, 14],
+      "jobs": ["Close or hold the edge on the team’s call", "Track and tackle a wide runner"],
+      "assessmentId": "reactive_tracking",
+      "scope": "Reading and tracking the runner before contact",
+      "sourceIds": ["world_rugby_tracking"]
+    }
+  ],
+  "sources": [
+    {
+      "id": "world_rugby_tracking",
+      "url": "https://passport.world.rugby/injury-prevention-and-risk-management/tackle-ready/the-five-stages-of-tackle-ready/1-tracking/",
+      "use": "Reactive tracking, approach and change of direction before contact."
+    }
+  ]
+}
