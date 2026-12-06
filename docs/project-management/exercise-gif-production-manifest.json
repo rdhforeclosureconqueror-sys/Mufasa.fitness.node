@@ -4,7 +4,7 @@
   "queueCount": 885,
   "activePhase": 1,
   "stopAfter": 100,
-  "notes": "Quick Workout variants first; catalog aliases reconciled by normalized ID; remaining catalog in source order. Review alias mapping before activation. Generated, uploaded, technique approved, integrated and live verified are separate gates. No automatic production publication. Create group folders before delivery. Resume earliest pending ID; never count duplicate or failed generation.",
+  "notes": "Legacy production numbering and asset history. Follow exercise-gif-demand-queue.json for the active evidence-backed order and exercise-gif-upload-standard.md for new folders. Generation, upload, technique approval, integration and live verification are separate gates.",
   "entries": [
     {
       "id": "leg_press",

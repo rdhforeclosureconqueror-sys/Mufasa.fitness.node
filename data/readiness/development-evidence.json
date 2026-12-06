@@ -11598,6 +11598,81 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T21:25:01.155Z"
+    },
+    {
+      "operationId": "10b3a1c8-e017-4d24-a72a-6ab10128555a",
+      "board": "launch",
+      "cardId": "exercise-gif-demand-coverage",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Prioritize Rugby combine-to-job development mappings and complete Quick Workout scenario coverage before expanding shared exercise GIF production.",
+      "prNumber": 1579,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:02:19.475Z"
+    },
+    {
+      "operationId": "0f153dce-4438-4d71-8503-b7ac2640697d",
+      "board": "launch",
+      "cardId": "exercise-gif-auto-discovery",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Discover staged animations and duplicate hashes in the frontend build and surface them for review.",
+      "prNumber": 1579,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:07:44.881Z"
+    },
+    {
+      "operationId": "873c8656-9437-428b-9aeb-aca230148876",
+      "board": "launch",
+      "cardId": "exercise-gif-auto-discovery",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/build-frontend.js",
+        "scripts/build-gif-review.js",
+        "test/gif-review-discovery.test.js",
+        "docs/project-management/exercise-gif-upload-standard.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Discovery test and frontend build passed locally. Build-time checks establish only GIF header and candidate inventory. PR regression CI, production upload-to-gallery acceptance on phone, full playback, identity and technique review remain pending.",
+      "prNumber": 1579,
+      "commitSha": "1d0bbe8a7269e6effe4d632775cda40f0efa25a1",
+      "timestamp": "2026-12-06T06:07:45.096Z"
+    },
+    {
+      "operationId": "11af9f57-1b4a-4ab9-85ef-82db8deb1589",
+      "board": "launch",
+      "cardId": "exercise-gif-demand-coverage",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/project-management/exercise-gif-demand-prioritization.md",
+        "docs/project-management/exercise-gif-demand-queue.json",
+        "docs/project-management/exercise-gif-production-manifest.json",
+        "docs/project-management/exercise-gif-scenario-inputs.json",
+        "public/exercise-demos/gifs/README.md",
+        "public/exercise-demos/gifs/band_row/README.md",
+        "public/exercise-demos/gifs/barbell_deadlift/README.md",
+        "public/exercise-demos/gifs/bench_press/README.md",
+        "public/exercise-demos/gifs/dead_bug/README.md",
+        "public/exercise-demos/gifs/dumbbell_bench_press/README.md",
+        "public/exercise-demos/gifs/dumbbell_rdl/README.md",
+        "public/exercise-demos/gifs/dumbbell_squat_to_a_bench/README.md",
+        "public/exercise-demos/gifs/front_squat/README.md",
+        "public/exercise-demos/gifs/goblet_squat/README.md",
+        "public/exercise-demos/gifs/pushups/README.md",
+        "scripts/plan-exercise-gif-production.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Production planning increment verified: deterministic queue, 20,480 synthetic runs, 20 scenarios within 30-minute budget, 150 job rows traced, unique identities and ten named staging folders checked. Separate AI-assisted technical review checked joins, ranked tiers, traceability, inventory holds, no prescription changes, and local link integrity. Aggregate usage, coach-reviewed job links, visual quality, mobile acceptance and production verification pending. Revert planning commit to restore prior order.",
+      "prNumber": 1579,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:07:45.313Z"
     }
   ]
 }

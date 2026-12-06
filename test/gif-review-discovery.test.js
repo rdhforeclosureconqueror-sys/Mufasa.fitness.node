@@ -1,0 +1,22 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const {discover,build}=require("../scripts/build-gif-review");
+test("new uploads appear in review gallery without editing HTML",t=>{
+ const output=fs.mkdtempSync(path.join(os.tmpdir(),"gif-review-"));
+ t.after(()=>fs.rmSync(output,{recursive:true,force:true}));
+ const root=path.join(output,"exercise-demos/gifs"),dir=path.join(root,"elbow_pullback");
+ fs.mkdirSync(dir,{recursive:true});
+ const gif=Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7","base64");
+ fs.writeFileSync(path.join(dir,"random-id.gif"),gif);
+ fs.writeFileSync(path.join(dir,"second.gif"),gif);
+ fs.writeFileSync(path.join(dir,"invalid.gif"),"not a gif");
+ fs.writeFileSync(path.join(output,"exercise-gif-review.html"),"<p>12 uploaded candidates.</p><main></main>");
+ const items=build(output);
+ assert.equal(items.length,2);
+ assert.equal(items.filter(x=>x.duplicate).length,1);
+ assert.equal(items[0].label,"elbow pullback");
+ assert.match(fs.readFileSync(path.join(output,"exercise-gif-review.html"),"utf8"),/random-id.gif/);
+ assert.equal(discover(root).length,2);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(root,"review-inventory.json"))).items.length,2);
+});
