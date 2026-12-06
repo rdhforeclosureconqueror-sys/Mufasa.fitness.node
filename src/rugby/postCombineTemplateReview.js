@@ -9,6 +9,7 @@ const { slug } = require('../exercise-intelligence/exerciseClassification');
 const positionJobs = require('../../public/rugby-position-jobs');
 const { reviewFieldDrills, tackleStages } = require('./postCombineFieldDrills');
 const { assembleSessionDraft } = require('./postCombineSessionDraft');
+const { rateDevelopmentFinding } = require('./postCombineDevelopmentRating');
 
 const protocolsById = new Map(protocols.map(protocol => [protocol.id, protocol]));
 const menus = new Map(links.map(menu => [menu.domain, menu]));
@@ -142,7 +143,7 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
 
 // Internal selection contract for a trusted coach review. A runtime adapter must
 // construct these inputs from current athlete evidence and authenticated coach decisions.
-function reviewPostCombineTemplates({ position, job, season, readiness, findings, equipment, fieldResources = [], exclusions = [] } = {}) {
+function reviewPostCombineTemplates({ position, job, season, readiness, findings, equipment, fieldResources = [], exclusions = [], developmentReferences = [] } = {}) {
   const profile = profiles.find(item => item.number === position);
   if (!profile || typeof job !== 'string') throw Error('A position and reviewed job are required');
   const role = Object.entries(positionJobs[position]).flatMap(([phase, jobs]) =>
@@ -150,7 +151,7 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
   )[0];
   if (!role) throw Error('Choose a listed job for this position');
   if (!['in_season', 'off_season'].includes(season)) throw Error('Explicit season required');
-  if (!Array.isArray(findings) || !allStrings(equipment) || !allStrings(fieldResources) || !allStrings(exclusions)) throw Error('Invalid review inputs');
+  if (!Array.isArray(findings) || !Array.isArray(developmentReferences) || !allStrings(equipment) || !allStrings(fieldResources) || !allStrings(exclusions)) throw Error('Invalid review inputs');
 
   const base = {
     version: library.version,
@@ -163,7 +164,7 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
     return {
       ...base, state: referred ? 'refer' : 'hold',
       reason: readiness?.reason || (referred ? 'reported_referral' : 'current_readiness_required'),
-      priorities: [], deferred: [], sharedFieldSessionOrder: [], sessionDraft: { gym: [], field: [] }
+      priorities: [], maintenanceOptions: [], deferred: [], sharedFieldSessionOrder: [], sessionDraft: { gym: [], field: [] }
     };
   }
 
@@ -172,12 +173,17 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
   const restricted = new Set(exclusions.map(slug));
   const resources = new Set(fieldResources.map(slug));
   const priorities = [];
+  const maintenanceOptions = [];
   const deferred = [];
   const seen = new Set();
-  for (const [index, finding] of findings.entries()) {
+  const ordered = findings.map((finding, index) => {
+    const protocol = protocolsById.get(finding?.assessmentId);
+    const rating = rateDevelopmentFinding(finding, protocol, { position, job: role.job }, developmentReferences);
+    return { finding, index, protocol, rating };
+  }).sort((a, b) => (a.rating?.tier ?? 3) - (b.rating?.tier ?? 3));
+  for (const { index, finding, protocol, rating } of ordered) {
     const assessment = finding?.assessmentId;
-    const protocol = protocolsById.get(assessment);
-    const defer = reason => deferred.push({ index, assessmentId: assessment ?? null, reason });
+    const defer = (reason, details = {}) => deferred.push({ index, assessmentId: assessment ?? null, reason, ...details });
     if (!protocol || !assessmentIds.has(assessment)) {
       defer('assessment_outside_position_menu');
       continue;
@@ -206,12 +212,16 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
       defer('field_decision_evidence_required');
       continue;
     }
+    if (rating && rating.tier === null) {
+      defer('development_rating_unavailable', { developmentRating: rating });
+      continue;
+    }
     const key = domain === 'strength' ? assessment : domain;
     if (seen.has(key)) {
       defer('priority_already_represented');
       continue;
     }
-    if (season === 'in_season' && priorities.length >= 2) {
+    if (rating?.tier !== 3 && season === 'in_season' && priorities.length >= 2) {
       defer('in_season_priority_limit');
       continue;
     }
@@ -221,7 +231,10 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
       continue;
     }
     seen.add(key);
-    priorities.push({
+    const destination = rating?.tier === 3 ? maintenanceOptions : priorities;
+    if (rating?.tier === 3 && blocks.gym) blocks.gym.workingSetTarget = null;
+    destination.push({
+      ...(rating ? { developmentRating: rating } : {}),
       domain, assessmentId: assessment, protocolVersion: protocol.version,
       assessmentRole: assessment === role.assessment ? 'job_guide' : 'coach_linked_supporting_evidence',
       evidenceId: finding.evidenceId, level: finding.level, ...blocks,
@@ -237,8 +250,8 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
     ...fieldSequence.filter(priority => endurance.has(priority.domain))
   ].map(priority => priority.assessmentId);
   return {
-    ...base, state: priorities.length ? 'template_review' : 'needs_evidence_or_template',
-    priorities, deferred, sharedFieldSessionOrder,
+    ...base, state: priorities.length ? 'template_review' : maintenanceOptions.length ? 'maintenance_review' : 'needs_evidence_or_template',
+    priorities, maintenanceOptions, deferred: deferred.sort((a, b) => a.index - b.index), sharedFieldSessionOrder,
     sessionDraft: assembleSessionDraft(priorities, sharedFieldSessionOrder)
   };
 }

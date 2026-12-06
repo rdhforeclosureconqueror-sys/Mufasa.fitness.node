@@ -66,7 +66,17 @@ The suggestion list puts safety concerns first. For comparable observations, the
 
 The selector builds one shared session across reviewed priorities. Repeated exercises and drill options keep their assessment links and appear once. A bodyweight movement explicitly shared with preparation stays in preparation when the draft also includes a loaded main movement of the same pattern. Technique-only stages show a coach action when no suitable drill is registered.
 
-The complete canonical exercise library is searched for gym variants that match the template movement pattern and equipment, experience level, exclusions, and usable coaching cues. Reviewed starters come first. Matching catalog options are available for review and as fallbacks when starters are excluded. Field work uses the registered drill catalog, with environment and resource rules. The draft does not infer a numeric development tier or authorize an assignment.
+The complete canonical exercise library is searched for gym variants that match the template movement pattern and equipment, experience level, exclusions, and usable coaching cues. Reviewed starters come first. Matching catalog options are available for review and as fallbacks when starters are excluded. Field work uses the registered drill catalog, with environment and resource rules. A rated draft uses the approved reference rules below. Assignment remains a separate coach action.
+
+## Validate the 1–2–3 development ratings
+
+An approved reference must match the position job and assessment protocol version. The review supplies the same current, comparable evidence and matching test method. Numeric references define the unit, direction, two tier boundaries and a documented uncertainty margin. A result whose uncertainty reaches a boundary stays unrated. Observation references can map reviewed coaching states to tiers for that specific job. Missing or conflicting references leave the rating open. HOLD and REFER still stop the draft.
+
+The selector places **1 · Main focus** before **2 · Build**. For equal tiers it keeps the coach’s chosen order. **3 · Maintain** appears separately as an optional maintenance review and consumes no improvement slot. Ratings change the order and purpose of the work. The existing profile level still selects exercise difficulty and the coach still decides training dose and assignment.
+
+Executable scenarios are in [the post-combine rating tests](../../test/rugby-post-combine-development-rating.test.js). The fictional flanker times of 2.21, 2.02 and 1.88 seconds produce 1, 2 and 3 under the test reference. A result of 2.09 seconds stays unrated. The scenarios also test a high-is-better strength result, broad-jump power, a separate balance observation, a wing’s two improvement slots plus maintenance, missing or unapproved references, changed methods, wrong evidence and readiness holds.
+
+The test thresholds are synthetic fixtures. To use real scores, review the actual job, comparable local tests and measurement uncertainty with a qualified coach, then approve and version that reference. See [World Rugby’s conditioning needs analysis](https://passport.world.rugby/injury-prevention-and-risk-management/rugby-ready/physical-conditioning/). The live coach workflow still needs trusted reference and evidence wiring.
 
 ## Delivery and acceptance
 

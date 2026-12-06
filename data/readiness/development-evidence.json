@@ -11927,6 +11927,51 @@
       "prNumber": 1581,
       "commitSha": null,
       "timestamp": "2026-12-06T18:11:44.090Z"
+    },
+    {
+      "operationId": "158dd3f6-35a3-45f9-b7c8-18fdcb7a5e5a",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:28:08.712Z"
+    },
+    {
+      "operationId": "175d79d3-e7cf-4861-b7d4-e30db01d47dc",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:28:08.928Z"
+    },
+    {
+      "operationId": "704723a3-084f-4fda-85c4-cf9dc4dbda37",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "src/rugby/postCombineDevelopmentRating.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-post-combine-development-rating.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Five executable scenario suites validate synthetic 1/2/3 and borderline results, both measurement directions, skill observations, coach tie order, separate maintenance, missing or conflicting rubric, stale and mismatched evidence, and readiness holds. 97 focused tests and frontend build passed. AI-assisted technical review checked versioned rubric compatibility and no production cutoffs, auto dose, or assignment. Qualified reference and coach-screen connection remain pending.",
+      "prNumber": 1581,
+      "commitSha": null,
+      "timestamp": "2026-12-06T18:30:51.544Z"
     }
   ]
 }
