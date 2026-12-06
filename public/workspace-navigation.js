@@ -25,6 +25,7 @@
    if(result?.ok!==true||result.data?.userId!==userId||!['admin','super_admin'].includes(result.data.role)||!Array.isArray(result.data.tools))throw Error('Administration verification failed.');
    // Fixed local navigation only, even if a malformed server response is received.
    tools=result.data.tools.filter(t=>typeof t.href==='string'&&/^\/(?!\/)[a-zA-Z0-9/_?=.-]+$/.test(t.href));verified=true;
+   if(!tools.some(t=>t.href==='/exercise-gif-review.html'))tools.push({label:'GIF Review Lab',href:'/exercise-gif-review.html',category:'Exercise Management',description:'Inspect uploaded exercise animations and verify movement identity before publication.'});
    const admin=home||legacy||doc.body.dataset.workspacePage==='admin-tool'||(location.pathname==='/rugby-assessments.html'&&new URLSearchParams(location.search).has('athleteId'));doc.body.dataset.workspaceContext=admin?'admin':'customer';
    const label=doc.createElement('strong');label.textContent=admin?'Admin view':'Customer view';bar.append(label,link('Admin Home','/admin-home.html',home),link('Customer view','/community-hub.html',!admin));
    if(admin){bar.append(link('My Fitness','/fitness.html'),link('My Rugby HQ','/rugby-player.html'),link('Mindfulness','/mindfulness.html'));}
