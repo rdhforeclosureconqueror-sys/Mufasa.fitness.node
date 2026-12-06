@@ -9,7 +9,7 @@ function workoutSignature(priority) {
   // Work only shares a block when the reviewed task, drills and primary lifts actually match.
   return JSON.stringify([
     domain, domain === 'strength' ? priority.assessmentId : null,
-    priority.level, priority.route, field?.name, field?.task, field?.taskOptions,
+    priority.level, priority.route, priority.finding, field?.name, field?.task, field?.taskOptions,
     field?.drillOptions?.map(drill => drill.id), field?.nextAction,
     gym?.blocks.map(block => [block.purpose, block.exercise.exerciseId])
   ]);

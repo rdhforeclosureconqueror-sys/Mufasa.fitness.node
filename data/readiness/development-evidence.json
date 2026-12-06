@@ -12204,6 +12204,34 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-06T20:13:43.372Z"
+    },
+    {
+      "operationId": "0e3542fe-a79a-4c2f-a419-65deec92abbe",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/full-xv-assessments/post-combine-observation-reference.v1.json",
+        "data/rugby/full-xv-assessments/post-combine-templates.v1.json",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-assessments.js",
+        "public/rugby-development-review.js",
+        "src/routes/rugbyDevelopmentPriorityRoutes.js",
+        "src/rugby/developmentPriorityService.js",
+        "src/rugby/fullXvCapture.js",
+        "src/rugby/postCombineAcrossJobs.js",
+        "src/rugby/postCombineCoachPreview.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-development-ui.test.js",
+        "test/rugby-post-combine-coach-preview.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Final 113 focused tests passed. The selected match-critical job cannot displace stronger evidence if it only rates Build. Known tracking limitations remain separate from general tracking work. Technical and production acceptance tracked in PR #1582.",
+      "prNumber": 1582,
+      "commitSha": null,
+      "timestamp": "2026-12-06T20:14:43.455Z"
     }
   ]
 }

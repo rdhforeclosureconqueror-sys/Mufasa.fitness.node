@@ -166,7 +166,7 @@ test('a confirmed match-critical flanker job displaces a broader block when two 
   f.record('forward', 'attack_decision', flanker, 'assisted', { position: 6 });
   f.record('forward', 'defence_connection', defenceA, 'assisted', { position: 6 });
   f.record('forward', 'defence_connection', defenceB, 'assisted', { position: 6 });
-  f.record('forward', 'breakdown_decision', critical, 'assisted', {
+  const firstBreakdown = f.record('forward', 'breakdown_decision', critical, 'assisted', {
     position: 6, supervisor: 'Coach', supervision: 'qualified_reported', contactLevel: 'controlled',
     space: 'Marked field zone', prerequisites: 'demonstrated'
   });
@@ -177,4 +177,9 @@ test('a confirmed match-critical flanker job displaces a broader block when two 
   assert.deepEqual(jobs(targeted), [critical, defenceA, defenceB]);
   assert.match(targeted[0].priorities[0].priority.field.setup, /no contact/);
   assert.deepEqual(jobs(f.view('forward', { position: 11, job: critical })), jobs(normal));
+  f.record('forward', 'breakdown_decision', critical, 'independent_controlled', {
+    position: 6, supervisor: 'Coach', supervision: 'qualified_reported', contactLevel: 'controlled',
+    space: 'Marked field zone', prerequisites: 'demonstrated', supersedes: firstBreakdown.id
+  });
+  assert.deepEqual(jobs(f.view('forward', { position: 6, job: critical })), jobs(normal));
 });
