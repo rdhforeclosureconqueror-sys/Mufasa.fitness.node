@@ -1,5 +1,9 @@
 # Demand-led exercise GIF production
 
+## Paused pending Rugby post-combine workouts
+
+Rashad paused GIF production and upload-discovery rollout on December 6, 2026. Preserve the existing candidates, staging folders, ranked queue, and all review evidence. Resume when Rugby HQ has coach-reviewed workout templates that connect position jobs and combine findings to training priorities, suitable starting levels, and season variants. Re-rank from actual template exercise IDs and field-drill needs before opening the next production batch.
+
 **Objective.** Give Rugby HQ coaches video references for development options tied to combine evidence. Give Quick Workout members complete visual coverage for common sessions. Then extend the same approved demonstrations to assessment follow-up, independent training, and the entire Exercise Hub library.
 
 **Ownership.** The implementing contributor owns identity matching, rankings, automation and technical QA. Rashad owns technique and device acceptance. Rugby HQ coaches verify the job connection and whether a candidate is appropriate. [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) contains the upload discovery work and this production plan. Readiness is tracked on Launch under `exercise-gif-demand-coverage`.
