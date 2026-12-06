@@ -1,0 +1,63 @@
+# Rugby HQ post-combine workout templates
+
+The coach selects a position job and ranks the reviewed combine findings that matter for that job. Rugby HQ uses those findings to select prebuilt workout templates for the player’s unit, starting level and season. The first increment is a tested internal selector and template library. It belongs to R3 in the [Rugby integration plan](master-intelligence-v1/SDLC_INTEGRATION_CLOSEOUT.md).
+
+## Decision rules
+
+1. Select one job from the [XV position map](RUGBY_POSITION_JOB_ASSESSMENT_MAP.md). The position supplies the eligible assessment menu and the backs or forwards variation. The coach can select and order the assessments for the job without removing other tests from the combine.
+2. Use a current, qualified finding from the named protocol and version. Record whether the assessment is the job’s existing guide or additional evidence the coach linked to the job. Store the reason for the connection alongside the reviewed priority when wiring the coach flow. A time or weight alone does not identify which part of the job needs work.
+3. Select the lane from the finding. Speed, acceleration, braking and power can have a field block with an optional gym block for supporting physical capacity. A reactive finding uses a field mini-game and tracks the decision separately from the movement. Role skills such as scrum, lineout and tackle go through the appropriate supervised coach review. The starter templates use only non-contact activities.
+4. Set the starting level for each priority. Beginner emphasizes control and simple cues. Intermediate starts with balance or stability and adds familiar resistance or a decision when appropriate. Advanced can propose a more challenging task or lift after the coach verifies competency. The selector checks equipment, catalog difficulty and exclusions before proposing exercise blocks.
+5. In-season, take the first two compatible priorities in the coach’s order and show a two-working-set target for gym exercises. The coach can lower or defer the work for match timing, readiness and team load. Off-season, use the coach’s selected findings and leave volume for coach review. A field session combining speed and repeat-effort work puts the faster work ahead of the fatiguing block. Match-week placement and actual dose are separate coach decisions.
+6. Retest the same assessment under comparable conditions and observe the position job again. Preserve HOLD and REFER and defer stale, unreviewed or unrelated evidence. Keep progression, assignment and changes in load under coach control.
+
+| Finding | Example of what the draft contains |
+| --- | --- |
+| Wing chases in the correct lane but loses ground in straight-line running | A chase-run block for the field and an optional posterior-chain gym block. An eligible intermediate gym draft can include single-leg glute bridge preparation and dumbbell Romanian deadlift. |
+| Wing changes direction adequately in a planned task but reacts late to the runner | **Cover two gates**. The runner chooses an exit and the defender mirrors the route without contact. Score the choice and movement separately. A planned 505 result by itself cannot open this lane. |
+| Forward needs better braking before reloading | A planned stop-and-reload lane on the field, with a squat-pattern gym block if it fits the qualified finding and equipment. |
+| Forward has a documented lower-strength gap related to an assigned job | A beginner draft can use bodyweight squat and trunk control. An intermediate draft can propose a dumbbell squat to a bench. An advanced draft can propose a barbell deadlift with compatible equipment and a reviewed starting level. The same field job still needs observation. |
+
+The first template library covers acceleration, top speed, braking and planned change of direction, reactive agility, power, lower strength, upper push and pull, repeat effort, conditioning, and movement control. Jobs requiring other field skills return the relevant development menu for coach review. The bands reflect coach-selected task competency. The library can propose alternatives and exercise order, with no assigned load or field volume. The two-set target is the owner’s starting policy for the in-season template.
+
+References for the design are [World Rugby positional and conditioning demands](https://passport.world.rugby/conditioning-for-rugby/introduction-to-conditioning-adult/game-demands/game-demands/implications-for-conditioning-training/), [open and closed agility tasks](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/agility-sample-training-session/) and [speed programming and recovery](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/periodisation-and-programming-of-speed/).
+
+## Field drill catalog and coach review
+
+The [field drill catalog](../../data/rugby/full-xv-assessments/field-drills.v1.json) defines 22 references and matching GIF filenames. The selector reuses the registered sand ladder, cone and acceleration identities. Provide confirmed session resources separately from gym equipment. For Rashad’s Vitruvian Park setup, the coach can select a grass field session, bring cones and a flat ladder, and add inspected sand or a gentle slope when available. The venue is a coaching scenario, with current access and conditions checked on site.
+
+| Reviewed finding | Suggested field or capacity work | Retest |
+| --- | --- | --- |
+| Late tracking before a tackle | Attacker-led tracking without contact. Add in-in, out-out or lateral ladder footwork as preparation. The sand ladder requires both sand and a ladder. | Same tracking cues and space. Record the first decision and movement execution separately. |
+| Unstable approach or foot placement | Controlled approach, stop and reload. Use a single-leg squat, single-leg hop to balance or two-foot lateral jump as capacity work where the level fits. Progress to single-leg lateral bounding or a pistol squat only after the coach reviews the preceding movement. | Repeat the same approach and stop task, then observe the same tackle stage under the approved progression. |
+| Confirmed force-production or body-control gap | Standing broad jump, single-leg broad jump after hop-and-hold control, or an unloaded bear crawl. A mild levee crawl needs a checked slope. A weighted-vest crawl requires the advanced level and explicit vest availability on level ground. | Compare the same capacity test and separately review the tackle stage. |
+| Slow ground-to-feet reload | Bodyweight burpee with a controlled ground-to-feet transition. Burpee to tuck jump is an advanced option after the base movement and landing control. | Repeat the same reload task and observe readiness for the next play. |
+| Planned cut, reactive agility, or first-step speed | Use cone brake-cut-exit for planned movement, a moving cue such as Cover Two Gates for reaction, and straight field mechanics for sprint speed. Sand cone and sand acceleration are optional practice settings. | Retest the original field surface and protocol. Record ladder rhythm and errors alongside the field result. |
+
+Coach-reviewed tackle stages narrow the drill menu. Connection and wrap stay in qualified tackle coaching. These drills are non-contact supporting work. The selector checks starting level, resources and exclusions. It offers progression references for coach review. It selects no loads, jump volumes, field doses or progression on its own.
+
+GIF IDs follow the catalog filenames. Existing exercise IDs are linked when the movement matches. The controlled single-leg lateral bound has its own identity because its pause and balance requirement differ from the existing continuous bound. Production and publication follow the pause in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579).
+
+See [World Rugby’s tackle tracking guidance](https://passport.world.rugby/injury-prevention-and-risk-management/tackle-ready/the-five-stages-of-tackle-ready/1-tracking/) and [reactive agility session examples](https://passport.world.rugby/conditioning-for-rugby/advanced-conditioning-for-rugby-pre-level-2/gamespeed/agility-sample-training-session/).
+
+## 21-day SAQ challenge
+
+The [SAQ section](../../public/rugby-saq.html) is accessible from Rugby HQ and the signed-in player dashboard. It gives each day one ladder pattern and one cone drill, grouped into foot control and braking, acceleration and planned cuts, and application and retest. Technique and easy days fit around match and practice loads. Partner-cue days have a planned solo alternative. Day 1 and Day 21 use the same check for clean ladder rungs and controlled cone exits on both sides. The challenge is educational and uses references in the existing field drill catalog.
+
+Each day starts with dynamic lower-body preparation or a moving Warrior I and Warrior II flow. Both start with easy movement and finish by rehearsing the first ladder pattern and cone route. Practice days offer low pogo hops for athletes already comfortable with them. Easy, technique, and check-in days use low-impact mobility. Repeat the same warm-up option on Days 1 and 21. The sequencing follows [World Rugby’s warm-up guidance](https://passport.world.rugby/conditioning-for-rugby/conditioning-for-female-rugby-players/movement-skills-warm-ups-and-screening-tools/warm-ups/).
+
+Each session runs warm-up, ladder, ground-based single-leg balance, then cones. Progress from stands, reaches and step-and-stick toward hop-and-hold and lateral bounding when appropriate. Split-lunge switch jumps are an optional coach-checked progression from stepping lunges. Easy days remain grounded. Day 1 and Day 21 reuse the same single-leg check as well as the same warm-up and field setup.
+
+For a Tuesday start, the coached pre-practice sessions are Days 1 and 3, 8 and 10, and 15 and 17. The suggested 15-minute split is 5 warm-up, 3 ladder, 3 balance and 4 cones, with up to 5 extra minutes for feedback or rest. Other days can be done independently. Bring both check-ins and a completion record for coach confirmation. The coach will announce the reward.
+
+Verify both entry links, all 21 daily cards, keyboard and mobile layout, and the comparison instructions before release. Readiness card `launch-development-rugby-saq-challenge`. Revert the SAQ increment to remove the section and its entry links. The page has no athlete records or assignment writes.
+
+## Delivery and acceptance
+
+- Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.
+- Before coach-facing activation, compose it with current same-athlete priority evidence, qualified review decisions and stored readiness in the existing authorized coach flow. Pin actual match and workload context and have the coach review the template and dose. R4 governs assignment and its transactional controls. The qualified local resistance procedure and observed baseline are still pending. See [R3 resistance review](RUGBY_R3_RESISTANCE_REVIEW.md).
+- Accept the first release when a coach can select a real wing job and a forward job, review why the correct field and gym blocks were chosen, change season or starting level, and recover a comparable retest. Repeat hold, referral, changed evidence, athlete-switch isolation and approval checks in the connected flow.
+- GIF production and upload discovery are paused in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579). Resume after coach-reviewed post-combine workouts are available, using the approved exercise IDs and drill examples to advance the queue.
+- Rollback is a reviewed revert of this increment. The selector is internal and has no route, persistence or assignment writes. The browser still reads its position jobs through the existing global.
+
+Readiness card `launch-development-rugby-post-combine-templates`. Coach template quality and connected-flow acceptance require human review.

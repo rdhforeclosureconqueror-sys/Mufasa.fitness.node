@@ -100,6 +100,29 @@ async function run(){
   const previous=await board.locator('[data-play]').inputValue();await page.evaluate(()=>document.getElementById('quins-tactical-board').dispatchEvent(new CustomEvent('milele:scenario',{detail:{play:'missing',format:'5v5',watch:true}})));assert.equal(await board.locator('[data-play]').inputValue(),previous);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   for(const button of await board.locator('.milele-controls[aria-label="Playbook playback"] button').all())assert.ok((await button.boundingBox()).height>=44);
+  // The SAQ entry works inside the same authenticated player fixture.
+  await page.getByRole('link',{name:'Open the 21-day SAQ challenge'}).click();
+  await page.waitForURL('**/rugby-saq.html');
+  await page.locator('#saq-day-21').waitFor({state:'visible'});
+  assert.equal(await page.locator('details.session').count(),21);
+  const lastDay=page.locator('#saq-day-21');
+  assert.equal(await lastDay.evaluate(el=>el.open),false);
+  await lastDay.locator(':scope > summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await lastDay.evaluate(el=>el.open),true);
+  const warriorOption=lastDay.locator('.warrior-option');
+  assert.ok(await lastDay.getByRole('heading',{name:'Warm-up'}).isVisible());
+  assert.equal(await warriorOption.evaluate(el=>el.open),false);
+  await warriorOption.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await warriorOption.evaluate(el=>el.open),true);
+  assert.match(await warriorOption.locator('ol').textContent(),/Warrior I .*Warrior II/);
+  assert.match(await lastDay.locator('dt').nth(1).textContent(),/Balance · Single-leg stand/);
+  assert.match(await lastDay.locator('dd').last().textContent(),/two controlled attempts each way/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  await page.getByRole('link',{name:'Return to Rugby HQ'}).click();
+  await page.waitForURL('**/rugby.html');
+  assert.ok(await page.getByRole('link',{name:'Open the 21-day SAQ challenge'}).isVisible());
   assert.deepEqual(errors,[]);results.push({viewport,pass:true,checks:'eight complete original plays, real Three.js render and expansion, 3v4 counts, mirror, pause/resume, replay/cancellation, expanded 3v2 execute/replay/change scenario, no 2v3 placeholder, four academy lessons, eight decoded GIFs and poster/play/stop/close controls, six-question quiz scoring/lock/restart, chosen and supported replay handoffs'});await page.close();
  }}finally{await browser?.close();await new Promise(r=>server.close(r));}
  console.log(JSON.stringify({technicalUiOnly:true,realThreeJs:true,results},null,2));return results;

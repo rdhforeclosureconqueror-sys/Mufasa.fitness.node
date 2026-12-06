@@ -1,5 +1,5 @@
 // Position jobs from docs/rugby/RUGBY_POSITION_JOB_ASSESSMENT_MAP.md.
-window.RugbyPositionJobs = {
+const mileleRugbyPositionJobs = {
   1: {
     Attack: [
       {"job":"Set the loosehead side on own scrum","observe":"Maintains assigned connection and shape as the unit delivers usable ball.","assessment":"scrum_role"},
@@ -241,3 +241,6 @@ window.RugbyPositionJobs = {
     ]
   }
 };
+
+if (typeof window !== "undefined") window.RugbyPositionJobs = mileleRugbyPositionJobs;
+if (typeof module !== "undefined" && module.exports) module.exports = mileleRugbyPositionJobs;

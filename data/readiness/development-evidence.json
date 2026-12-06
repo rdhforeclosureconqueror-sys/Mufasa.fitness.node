@@ -11598,6 +11598,226 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-05T21:25:01.155Z"
+    },
+    {
+      "operationId": "04775723-56bc-4caf-9e9b-c331d9a06aa8",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Route coach-reviewed combine gaps into role, level and season workout templates for gym and field review.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:34:25.417Z"
+    },
+    {
+      "operationId": "a0ac9d6c-a5e3-4cf0-87df-81c5fd3e2265",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "data/rugby/full-xv-assessments/post-combine-templates.v1.json",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-position-jobs.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-post-combine-template-review.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "74 focused tests and frontend build passed locally, including 10 template tests covering XV job mapping, in-season limit, readiness, field reaction, levels and catalog fallbacks. AI-assisted technical review checked versioned trusted inputs, job mapping, separate field/gym blocks, CI wiring, guards and existing browser data parity. Platform coach-flow connection, qualified procedure review, owner template acceptance, live runtime and assignment remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T06:39:09.382Z"
+    },
+    {
+      "operationId": "792e3aad-ccb7-49d2-8722-e1869c375512",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:18:53.843Z"
+    },
+    {
+      "operationId": "24d05558-b563-4fd3-8d49-63d0c8fce6c0",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:18:54.069Z"
+    },
+    {
+      "operationId": "86e93d13-d070-4386-ab85-5f7832c55f64",
+      "board": "launch",
+      "cardId": "launch-development-rugby-post-combine-templates",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "data/rugby/full-xv-assessments/field-drills.v1.json",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "src/rugby/postCombineFieldDrills.js",
+        "src/rugby/postCombineTemplateReview.js",
+        "test/rugby-post-combine-field-drills.test.js",
+        "test/rugby-post-combine-template-review.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "79 focused tests and frontend build passed. Separate AI-assisted technical review checked original sand IDs, exact movement and GIF identity, resource and exclusion gates, reviewed tackle stage routing, non-contact choices and preservation of readiness, two priorities and the reactive field task. Corrected the legacy pushups movement exclusion finding. Coach training content review, connected workflow, film production and production verification remain open.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:21:55.897Z"
+    },
+    {
+      "operationId": "3e324f6c-7f7c-452e-a13f-0c51f33ad297",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Open an accessible three-week ladder and cone challenge from Rugby HQ with a consistent first-day and final-day check.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:28:18.532Z"
+    },
+    {
+      "operationId": "cd5c68ab-ccbd-4583-ad95-d3613db55e1e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/rugby-hq-tests.yml",
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-player.html",
+        "public/rugby-saq.html",
+        "public/rugby-saq.js",
+        "public/rugby.html",
+        "test/rugby-saq.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "82 focused tests, frontend build and four local HTTP asset/link checks passed. Separate AI-assisted technical review checked the two entry pages, ordered daily cards, exercise catalog links, baseline/retest equality, DOM rendering, lighter days and solo alternatives. Installed Chromium launcher has no browser binary; browser viewport and keyboard QA and owner phone acceptance are pending. Revert the increment to roll back; no athlete records, schedule or assignment are written.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:31:16.995Z"
+    },
+    {
+      "operationId": "9ee503c8-dbba-4a8d-b3d8-a54d1600c800",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "scripts/check-rugby-playbook-browser.js"
+      ],
+      "automated": null,
+      "evidence": "Added to existing GitHub Chromium checks: dashboard entry, 21 rendered days, keyboard opening of Day 21, viewport width, and public HQ return. Syntax checked locally. Chromium run pending CI because the executor browser target is absent.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:31:37.475Z"
+    },
+    {
+      "operationId": "ab20d1a2-52b3-4015-8e0f-d7eb412fbb3b",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:44:21.566Z"
+    },
+    {
+      "operationId": "90f5b539-85b6-4473-bc1e-775cb6650be6",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:44:21.835Z"
+    },
+    {
+      "operationId": "35d75718-65d3-4bbc-8273-9a33f97a701e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-saq.html",
+        "public/rugby-saq.js",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/rugby-saq.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "83 focused tests, frontend build, built warm-up data readback and diff checks passed. AI-assisted technical review checked daily warm-up order, dynamic and Warrior alternatives, optional Practice-day hops, identical Day 1 and 21 warm-up, keyboard accordion selector scope and no change to training assignment. Browser acceptance for the new warm-up and owner review remain pending.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:45:40.344Z"
+    },
+    {
+      "operationId": "aa2a1eb4-64a2-4bdf-8465-6f3aeef4b6d9",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:49:49.448Z"
+    },
+    {
+      "operationId": "379a18fe-d25b-4247-be82-5c29b2031f5e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:49:49.694Z"
+    },
+    {
+      "operationId": "cfdabeaf-941b-43b9-99be-cf1c78803256",
+      "board": "launch",
+      "cardId": "launch-development-rugby-saq-challenge",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-saq.html",
+        "public/rugby-saq.js",
+        "scripts/check-rugby-playbook-browser.js",
+        "test/rugby-saq.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "84 local tests and frontend build passed. Separate AI-assisted technical review checked all 21 outdoor balance drills and sequence, grounded easy days, optional coach-checked switch lunge, matched Day 1/21 retest, 15-minute split and six team day numbers, coach-confirmed completion and rollback. Local browser binary unavailable; updated Chromium CI and post-deployment owner acceptance pending. No athlete records, assignments or reward payouts.",
+      "prNumber": 1580,
+      "commitSha": null,
+      "timestamp": "2026-12-06T08:51:00.233Z"
     }
   ]
 }
