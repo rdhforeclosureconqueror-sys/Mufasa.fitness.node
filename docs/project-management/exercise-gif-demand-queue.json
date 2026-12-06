@@ -1,0 +1,4367 @@
+{
+  "schemaVersion": 1,
+  "milestones": {
+    "pilot": 100,
+    "highUse": 300,
+    "fullLibrary": 895
+  },
+  "counts": {
+    "legacyQueue": 885,
+    "catalog": 884,
+    "supportedMovementIds": 11,
+    "rankedWithEvidence": 48,
+    "rugbyMenuExercises": 8,
+    "rugbyPositionJobs": 150,
+    "directRugbyJobsWithExercise": 0,
+    "quickWorkoutMovements": 41,
+    "quickWorkoutProfiles": 1024,
+    "simulatedWorkouts": 20480,
+    "uploadedCandidates": 12,
+    "identifiedCandidates": 9
+  },
+  "observedUsage": null,
+  "searchSource": {
+    "source": "https://get.pastelift.com/exercise-trends",
+    "method": "https://get.pastelift.com/trends/methodology",
+    "region": "US",
+    "start": "2025-11-30",
+    "end": "2026-11-28",
+    "anchor": "lunge"
+  },
+  "nextProduction": [
+    "barbell_deadlift",
+    "dead_bug",
+    "bench_press",
+    "dumbbell_rdl",
+    "goblet_squat",
+    "front_squat",
+    "band_row",
+    "pushups",
+    "dumbbell_squat_to_a_bench",
+    "dumbbell_bench_press"
+  ],
+  "ranked": [
+    {
+      "rank": 1,
+      "id": "bodyweight_squat",
+      "name": "Bodyweight Squat",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "braking_cod",
+          "candidatePaths": [
+            {
+              "assessment": "cod_505_left",
+              "builtin": "agility_505_left",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "cod_505_right",
+              "builtin": "agility_505_right",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "braking_control",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same 505 and matched-speed braking task."
+        },
+        {
+          "domain": "movement",
+          "candidatePaths": [
+            {
+              "assessment": "overhead_squat",
+              "builtin": "overhead_squat",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "ankle_mobility",
+              "builtin": "ankle_knee_to_wall",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "single_leg_control",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Repeat the same screen and relevant controlled field movement."
+        }
+      ],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 400
+      },
+      "scenarios": [
+        15,
+        17
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 4,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/batch-02/BE7816C5-B4FD-419B-9386-A5ABE7FB975A.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/bodyweight_squat",
+      "filename": "bodyweight_squat.gif"
+    },
+    {
+      "rank": 2,
+      "id": "barbell_deadlift",
+      "name": "Barbell Deadlift",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "acceleration",
+          "candidatePaths": [
+            {
+              "assessment": "acceleration_10m",
+              "builtin": "sprint_10m",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "acceleration_20m",
+              "builtin": "sprint_20m",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same sprint protocol plus rugby-specific first-step observation."
+        },
+        {
+          "domain": "strength",
+          "candidatePaths": [
+            {
+              "assessment": "lower_strength",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_push",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_pull",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same lift/reps/range plus relevant contact or movement observation."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": {
+        "term": "deadlift",
+        "relative": 2.3,
+        "scope": "exercise family"
+      },
+      "priorQueuePosition": 64,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/barbell_deadlift",
+      "filename": "barbell_deadlift.gif"
+    },
+    {
+      "rank": 3,
+      "id": "dead_bug",
+      "name": "Dead Bug",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "strength",
+          "candidatePaths": [
+            {
+              "assessment": "lower_strength",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_push",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_pull",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same lift/reps/range plus relevant contact or movement observation."
+        },
+        {
+          "domain": "movement",
+          "candidatePaths": [
+            {
+              "assessment": "overhead_squat",
+              "builtin": "overhead_squat",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "ankle_mobility",
+              "builtin": "ankle_knee_to_wall",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "single_leg_control",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Repeat the same screen and relevant controlled field movement."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": null,
+      "priorQueuePosition": 207,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dead_bug",
+      "filename": "dead_bug.gif"
+    },
+    {
+      "rank": 4,
+      "id": "bench_press",
+      "name": "Bench Press",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "strength",
+          "candidatePaths": [
+            {
+              "assessment": "lower_strength",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_push",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_pull",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same lift/reps/range plus relevant contact or movement observation."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": {
+        "term": "bench press",
+        "relative": 2.4,
+        "scope": "exercise family"
+      },
+      "priorQueuePosition": null,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/bench_press",
+      "filename": "bench_press.gif"
+    },
+    {
+      "rank": 5,
+      "id": "dumbbell_rdl",
+      "name": "Dumbbell Rdl",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "speed",
+          "candidatePaths": [
+            {
+              "assessment": "sprint_40m",
+              "builtin": null,
+              "positions": [
+                11,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same distance and timing; field chase/cover evidence separately."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": {
+        "term": "romanian deadlift",
+        "relative": 0.68,
+        "scope": "exercise family"
+      },
+      "priorQueuePosition": null,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_rdl",
+      "filename": "dumbbell_rdl.gif"
+    },
+    {
+      "rank": 6,
+      "id": "goblet_squat",
+      "name": "Goblet Squat",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "strength",
+          "candidatePaths": [
+            {
+              "assessment": "lower_strength",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_push",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_pull",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same lift/reps/range plus relevant contact or movement observation."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": {
+        "term": "goblet squat",
+        "relative": 0.41,
+        "scope": "named movement"
+      },
+      "priorQueuePosition": 317,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/goblet_squat",
+      "filename": "goblet_squat.gif"
+    },
+    {
+      "rank": 7,
+      "id": "front_squat",
+      "name": "Front Squat",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "acceleration",
+          "candidatePaths": [
+            {
+              "assessment": "acceleration_10m",
+              "builtin": "sprint_10m",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "acceleration_20m",
+              "builtin": "sprint_20m",
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same sprint protocol plus rugby-specific first-step observation."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": {
+        "term": "front squat",
+        "relative": 0.23,
+        "scope": "named movement"
+      },
+      "priorQueuePosition": null,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/front_squat",
+      "filename": "front_squat.gif"
+    },
+    {
+      "rank": 8,
+      "id": "band_row",
+      "name": "Band Row",
+      "tier": "rugby_combine_menu",
+      "rugbyJobs": [],
+      "rugby": [
+        {
+          "domain": "strength",
+          "candidatePaths": [
+            {
+              "assessment": "lower_strength",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_push",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            },
+            {
+              "assessment": "upper_pull",
+              "builtin": null,
+              "positions": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ]
+            }
+          ],
+          "retest": "Same lift/reps/range plus relevant contact or movement observation."
+        }
+      ],
+      "quickWorkout": null,
+      "scenarios": [],
+      "googleTrends": null,
+      "priorQueuePosition": null,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/band_row",
+      "filename": "band_row.gif"
+    },
+    {
+      "rank": 9,
+      "id": "chair_stand",
+      "name": "Chair sit-to-stand",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 256,
+        "defaultSelections": 224,
+        "simulatedSelections": 2112
+      },
+      "scenarios": [
+        1
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 2,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/batch-02/8071229E-D6F8-4825-83CF-DCFA49B489DC.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/chair_stand",
+      "filename": "chair_stand.gif"
+    },
+    {
+      "rank": 10,
+      "id": "weight_shift",
+      "name": "Supported side-to-side weight shift",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 384,
+        "simulatedSelections": 5120
+      },
+      "scenarios": [
+        1,
+        6,
+        8,
+        11,
+        13,
+        15
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 6,
+      "uploadReview": "reconcile_rail_candidates",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/weight_shift",
+      "filename": "weight_shift.gif"
+    },
+    {
+      "rank": 11,
+      "id": "heel_raise",
+      "name": "Supported heel raise",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 256,
+        "defaultSelections": 256,
+        "simulatedSelections": 3552
+      },
+      "scenarios": [
+        1
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 8,
+      "uploadReview": "reconcile_rail_candidates",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/heel_raise",
+      "filename": "heel_raise.gif"
+    },
+    {
+      "rank": 12,
+      "id": "glute_bridge",
+      "name": "Glute Bridge",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 400
+      },
+      "scenarios": [
+        2,
+        16
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 5,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/batch-02/C9B7A85E-5E2A-437A-BF62-ECCC5FE56A8A.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/glute_bridge",
+      "filename": "glute_bridge.gif"
+    },
+    {
+      "rank": 13,
+      "id": "pushups",
+      "name": "Pushups",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 384
+      },
+      "scenarios": [
+        2
+      ],
+      "googleTrends": {
+        "term": "push ups",
+        "relative": 1.2,
+        "scope": "exercise family"
+      },
+      "priorQueuePosition": 581,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/pushups",
+      "filename": "pushups.gif"
+    },
+    {
+      "rank": 14,
+      "id": "shoulder_blade_squeeze",
+      "name": "Shoulder blade squeeze",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 416,
+        "simulatedSelections": 4544
+      },
+      "scenarios": [
+        2,
+        10,
+        14
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 14,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/phase-01/group-02/CA93F802-7CEE-483D-B9E7-29769C2A62B2.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/shoulder_blade_squeeze",
+      "filename": "shoulder_blade_squeeze.gif"
+    },
+    {
+      "rank": 15,
+      "id": "side_step",
+      "name": "Supported side steps",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 128,
+        "simulatedSelections": 5120
+      },
+      "scenarios": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        9,
+        12,
+        14,
+        16,
+        17
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 7,
+      "uploadReview": "reconcile_rail_candidates",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/side_step",
+      "filename": "side_step.gif"
+    },
+    {
+      "rank": 16,
+      "id": "dumbbell_squat_to_a_bench",
+      "name": "Dumbbell Squat To A Bench",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 144
+      },
+      "scenarios": [
+        3
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 263,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_squat_to_a_bench",
+      "filename": "dumbbell_squat_to_a_bench.gif"
+    },
+    {
+      "rank": 17,
+      "id": "dumbbell_bench_press",
+      "name": "Dumbbell Bench Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        3
+      ],
+      "googleTrends": {
+        "term": "dumbbell bench press",
+        "relative": 0.24,
+        "scope": "named movement"
+      },
+      "priorQueuePosition": 237,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_bench_press",
+      "filename": "dumbbell_bench_press.gif"
+    },
+    {
+      "rank": 18,
+      "id": "reverse_flyes",
+      "name": "Reverse Flyes",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 160
+      },
+      "scenarios": [
+        3
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 602,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/reverse_flyes",
+      "filename": "reverse_flyes.gif"
+    },
+    {
+      "rank": 19,
+      "id": "mini_squat",
+      "name": "Supported mini squat",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 224,
+        "simulatedSelections": 6192
+      },
+      "scenarios": [
+        4,
+        6,
+        9,
+        14
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 3,
+      "uploadReview": "reconcile_rail_candidates",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/mini_squat",
+      "filename": "mini_squat.gif"
+    },
+    {
+      "rank": 20,
+      "id": "seated_heel_raise",
+      "name": "Seated heel raise",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 1200
+      },
+      "scenarios": [
+        4
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 9,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/seated_heel_raise",
+      "filename": "seated_heel_raise.gif"
+    },
+    {
+      "rank": 21,
+      "id": "leg_press",
+      "name": "Leg Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 64,
+        "simulatedSelections": 192
+      },
+      "scenarios": [
+        5,
+        13
+      ],
+      "googleTrends": {
+        "term": "leg press",
+        "relative": 1.6,
+        "scope": "exercise family"
+      },
+      "priorQueuePosition": 1,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/48B8F31B-C6D4-4CA5-A247-AAD7E9625FE7.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/leg_press",
+      "filename": "leg_press.gif"
+    },
+    {
+      "rank": 22,
+      "id": "wall_press",
+      "name": "Wall push-up",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 512,
+        "simulatedSelections": 4224
+      },
+      "scenarios": [
+        5,
+        10
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 10,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/phase-01/group-01/04DD6B99-3941-4276-BE5C-3ABEB4A29AEB.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/wall_press",
+      "filename": "wall_press.gif"
+    },
+    {
+      "rank": 23,
+      "id": "seated_cable_rows",
+      "name": "Seated Cable Rows",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 64,
+        "simulatedSelections": 256
+      },
+      "scenarios": [
+        5,
+        12
+      ],
+      "googleTrends": {
+        "term": "seated cable row",
+        "relative": 0.2,
+        "scope": "named movement"
+      },
+      "priorQueuePosition": 12,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/phase-01/group-02/05410B4F-F842-44AF-91D6-BCA91426CFB0.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/seated_cable_rows",
+      "filename": "seated_cable_rows.gif"
+    },
+    {
+      "rank": 24,
+      "id": "wall_press_close",
+      "name": "Wall push-up with a closer stance",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 0,
+        "simulatedSelections": 4224
+      },
+      "scenarios": [
+        6,
+        9
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 11,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/phase-01/group-02/C84B1A57-CAA3-4FF1-842D-AA0B3670FE42.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/wall_press_close",
+      "filename": "wall_press_close.gif"
+    },
+    {
+      "rank": 25,
+      "id": "one_arm_dumbbell_row",
+      "name": "One-Arm Dumbbell Row",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 32,
+        "simulatedSelections": 224
+      },
+      "scenarios": [
+        6,
+        13
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 13,
+      "uploadReview": "candidate_present",
+      "existingCandidates": [
+        {
+          "url": "/exercise-demos/gifs/phase-01/group-02/7719DEF6-E7B7-42FC-B9C4-908D8E29C48A.gif",
+          "duplicate": false
+        }
+      ],
+      "folder": "public/exercise-demos/gifs/one_arm_dumbbell_row",
+      "filename": "one_arm_dumbbell_row.gif"
+    },
+    {
+      "rank": 26,
+      "id": "bodyweight_walking_lunge",
+      "name": "Bodyweight Walking Lunge",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 384
+      },
+      "scenarios": [
+        7
+      ],
+      "googleTrends": {
+        "term": "lunge",
+        "relative": 1,
+        "scope": "exercise family"
+      },
+      "priorQueuePosition": 111,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/bodyweight_walking_lunge",
+      "filename": "bodyweight_walking_lunge.gif"
+    },
+    {
+      "rank": 27,
+      "id": "push_ups_close_triceps_position",
+      "name": "Push-Ups - Close Triceps Position",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 384
+      },
+      "scenarios": [
+        7
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 575,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/push_ups_close_triceps_position",
+      "filename": "push_ups_close_triceps_position.gif"
+    },
+    {
+      "rank": 28,
+      "id": "bent_over_two_dumbbell_row",
+      "name": "Bent Over Two-Dumbbell Row",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 160
+      },
+      "scenarios": [
+        7,
+        16
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 102,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/bent_over_two_dumbbell_row",
+      "filename": "bent_over_two_dumbbell_row.gif"
+    },
+    {
+      "rank": 29,
+      "id": "dumbbell_squat",
+      "name": "Dumbbell Squat",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 144
+      },
+      "scenarios": [
+        8
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 262,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_squat",
+      "filename": "dumbbell_squat.gif"
+    },
+    {
+      "rank": 30,
+      "id": "incline_push_up",
+      "name": "Incline Push-Up",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 128
+      },
+      "scenarios": [
+        8
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 362,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/incline_push_up",
+      "filename": "incline_push_up.gif"
+    },
+    {
+      "rank": 31,
+      "id": "bent_over_two_dumbbell_row_with_palms_in",
+      "name": "Bent Over Two-Dumbbell Row With Palms In",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 160
+      },
+      "scenarios": [
+        8
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 103,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/bent_over_two_dumbbell_row_with_palms_in",
+      "filename": "bent_over_two_dumbbell_row_with_palms_in.gif"
+    },
+    {
+      "rank": 32,
+      "id": "elbow_pullback",
+      "name": "Standing elbow pullback",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 512,
+        "defaultSelections": 0,
+        "simulatedSelections": 4512
+      },
+      "scenarios": [
+        9,
+        15
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 15,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/elbow_pullback",
+      "filename": "elbow_pullback.gif"
+    },
+    {
+      "rank": 33,
+      "id": "plie_dumbbell_squat",
+      "name": "Plie Dumbbell Squat",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 128
+      },
+      "scenarios": [
+        11
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 556,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/plie_dumbbell_squat",
+      "filename": "plie_dumbbell_squat.gif"
+    },
+    {
+      "rank": 34,
+      "id": "dumbbell_bench_press_with_neutral_grip",
+      "name": "Dumbbell Bench Press with Neutral Grip",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        11
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 238,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_bench_press_with_neutral_grip",
+      "filename": "dumbbell_bench_press_with_neutral_grip.gif"
+    },
+    {
+      "rank": 35,
+      "id": "seated_one_arm_cable_pulley_rows",
+      "name": "Seated One-arm Cable Pulley Rows",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 224
+      },
+      "scenarios": [
+        11
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 660,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/seated_one_arm_cable_pulley_rows",
+      "filename": "seated_one_arm_cable_pulley_rows.gif"
+    },
+    {
+      "rank": 36,
+      "id": "narrow_stance_leg_press",
+      "name": "Narrow Stance Leg Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 144
+      },
+      "scenarios": [
+        12
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 487,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/narrow_stance_leg_press",
+      "filename": "narrow_stance_leg_press.gif"
+    },
+    {
+      "rank": 37,
+      "id": "dumbbell_floor_press",
+      "name": "Dumbbell Floor Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        12
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 241,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_floor_press",
+      "filename": "dumbbell_floor_press.gif"
+    },
+    {
+      "rank": 38,
+      "id": "close_grip_dumbbell_press",
+      "name": "Close-Grip Dumbbell Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        13
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 187,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/close_grip_dumbbell_press",
+      "filename": "close_grip_dumbbell_press.gif"
+    },
+    {
+      "rank": 39,
+      "id": "one_arm_dumbbell_bench_press",
+      "name": "One Arm Dumbbell Bench Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        14
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 521,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/one_arm_dumbbell_bench_press",
+      "filename": "one_arm_dumbbell_bench_press.gif"
+    },
+    {
+      "rank": 40,
+      "id": "seated_dumbbell_press",
+      "name": "Seated Dumbbell Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        15
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 647,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/seated_dumbbell_press",
+      "filename": "seated_dumbbell_press.gif"
+    },
+    {
+      "rank": 41,
+      "id": "standing_dumbbell_press",
+      "name": "Standing Dumbbell Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [
+        16
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 767,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/standing_dumbbell_press",
+      "filename": "standing_dumbbell_press.gif"
+    },
+    {
+      "rank": 42,
+      "id": "dumbbell_seated_one_leg_calf_raise",
+      "name": "Dumbbell Seated One-Leg Calf Raise",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 32,
+        "defaultSelections": 0,
+        "simulatedSelections": 176
+      },
+      "scenarios": [
+        17
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 258,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/dumbbell_seated_one_leg_calf_raise",
+      "filename": "dumbbell_seated_one_leg_calf_raise.gif"
+    },
+    {
+      "rank": 43,
+      "id": "easy_walk",
+      "name": "Easy walk",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 256,
+        "defaultSelections": 224,
+        "simulatedSelections": 4592
+      },
+      "scenarios": [
+        18
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 17,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/easy_walk",
+      "filename": "easy_walk.gif"
+    },
+    {
+      "rank": 44,
+      "id": "bicycling_stationary",
+      "name": "Bicycling, Stationary",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 32,
+        "defaultSelections": 32,
+        "simulatedSelections": 272
+      },
+      "scenarios": [
+        19
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 16,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/bicycling_stationary",
+      "filename": "bicycling_stationary.gif"
+    },
+    {
+      "rank": 45,
+      "id": "walking_treadmill",
+      "name": "Walking, Treadmill",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 32,
+        "defaultSelections": 0,
+        "simulatedSelections": 256
+      },
+      "scenarios": [
+        20
+      ],
+      "googleTrends": null,
+      "priorQueuePosition": 857,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/walking_treadmill",
+      "filename": "walking_treadmill.gif"
+    },
+    {
+      "rank": 46,
+      "id": "push_up_wide",
+      "name": "Push-Up Wide",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 128,
+        "defaultSelections": 0,
+        "simulatedSelections": 384
+      },
+      "scenarios": [],
+      "googleTrends": null,
+      "priorQueuePosition": 574,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/push_up_wide",
+      "filename": "push_up_wide.gif"
+    },
+    {
+      "rank": 47,
+      "id": "standing_dumbbell_calf_raise",
+      "name": "Standing Dumbbell Calf Raise",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 32,
+        "defaultSelections": 0,
+        "simulatedSelections": 192
+      },
+      "scenarios": [],
+      "googleTrends": null,
+      "priorQueuePosition": 766,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/standing_dumbbell_calf_raise",
+      "filename": "standing_dumbbell_calf_raise.gif"
+    },
+    {
+      "rank": 48,
+      "id": "standing_palms_in_dumbbell_press",
+      "name": "Standing Palms-In Dumbbell Press",
+      "tier": "quick_workout",
+      "rugbyJobs": [],
+      "rugby": [],
+      "quickWorkout": {
+        "eligibleProfiles": 64,
+        "defaultSelections": 0,
+        "simulatedSelections": 64
+      },
+      "scenarios": [],
+      "googleTrends": null,
+      "priorQueuePosition": 791,
+      "uploadReview": "no_identified_upload",
+      "existingCandidates": [],
+      "folder": "public/exercise-demos/gifs/standing_palms_in_dumbbell_press",
+      "filename": "standing_palms_in_dumbbell_press.gif"
+    }
+  ],
+  "scenarios": [
+    {
+      "number": 1,
+      "profile": "supported_home",
+      "variation": 0,
+      "estimatedSeconds": 410,
+      "movements": [
+        {
+          "id": "chair_stand",
+          "name": "Chair sit-to-stand",
+          "sets": 1,
+          "reps": 5,
+          "durationSeconds": null
+        },
+        {
+          "id": "weight_shift",
+          "name": "Supported side-to-side weight shift",
+          "sets": 1,
+          "reps": null,
+          "durationSeconds": 20
+        },
+        {
+          "id": "heel_raise",
+          "name": "Supported heel raise",
+          "sets": 1,
+          "reps": 5,
+          "durationSeconds": null
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "profile": "regular_home",
+      "variation": 2,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "glute_bridge",
+          "name": "Glute Bridge",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "pushups",
+          "name": "Pushups",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "shoulder_blade_squeeze",
+          "name": "Shoulder blade squeeze",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "profile": "regular_gym",
+      "variation": 6,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "dumbbell_squat_to_a_bench",
+          "name": "Dumbbell Squat To A Bench",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "dumbbell_bench_press",
+          "name": "Dumbbell Bench Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "reverse_flyes",
+          "name": "Reverse Flyes",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "profile": "supported_home",
+      "variation": 1,
+      "estimatedSeconds": 410,
+      "movements": [
+        {
+          "id": "mini_squat",
+          "name": "Supported mini squat",
+          "sets": 1,
+          "reps": 5,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 1,
+          "reps": null,
+          "durationSeconds": 20
+        },
+        {
+          "id": "seated_heel_raise",
+          "name": "Seated heel raise",
+          "sets": 1,
+          "reps": 5,
+          "durationSeconds": null
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "profile": "regular_gym",
+      "variation": 0,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "leg_press",
+          "name": "Leg Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "wall_press",
+          "name": "Wall push-up",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "seated_cable_rows",
+          "name": "Seated Cable Rows",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "profile": "regular_gym",
+      "variation": 1,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "mini_squat",
+          "name": "Supported mini squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "wall_press_close",
+          "name": "Wall push-up with a closer stance",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "one_arm_dumbbell_row",
+          "name": "One-Arm Dumbbell Row",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "weight_shift",
+          "name": "Supported side-to-side weight shift",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "profile": "regular_gym",
+      "variation": 4,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "bodyweight_walking_lunge",
+          "name": "Bodyweight Walking Lunge",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "push_ups_close_triceps_position",
+          "name": "Push-Ups - Close Triceps Position",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "bent_over_two_dumbbell_row",
+          "name": "Bent Over Two-Dumbbell Row",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "profile": "regular_gym",
+      "variation": 5,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "dumbbell_squat",
+          "name": "Dumbbell Squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "incline_push_up",
+          "name": "Incline Push-Up",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "bent_over_two_dumbbell_row_with_palms_in",
+          "name": "Bent Over Two-Dumbbell Row With Palms In",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "weight_shift",
+          "name": "Supported side-to-side weight shift",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "profile": "supported_full_body",
+      "variation": 1,
+      "estimatedSeconds": 940,
+      "movements": [
+        {
+          "id": "mini_squat",
+          "name": "Supported mini squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "wall_press_close",
+          "name": "Wall push-up with a closer stance",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "elbow_pullback",
+          "name": "Standing elbow pullback",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "profile": "beginner_upper",
+      "variation": 0,
+      "estimatedSeconds": 360,
+      "movements": [
+        {
+          "id": "wall_press",
+          "name": "Wall push-up",
+          "sets": 1,
+          "reps": 5,
+          "durationSeconds": null
+        },
+        {
+          "id": "shoulder_blade_squeeze",
+          "name": "Shoulder blade squeeze",
+          "sets": 1,
+          "reps": 5,
+          "durationSeconds": null
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "profile": "regular_gym",
+      "variation": 7,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "plie_dumbbell_squat",
+          "name": "Plie Dumbbell Squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "dumbbell_bench_press_with_neutral_grip",
+          "name": "Dumbbell Bench Press with Neutral Grip",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "seated_one_arm_cable_pulley_rows",
+          "name": "Seated One-arm Cable Pulley Rows",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "weight_shift",
+          "name": "Supported side-to-side weight shift",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "profile": "regular_gym",
+      "variation": 8,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "narrow_stance_leg_press",
+          "name": "Narrow Stance Leg Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "dumbbell_floor_press",
+          "name": "Dumbbell Floor Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "seated_cable_rows",
+          "name": "Seated Cable Rows",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "profile": "regular_gym",
+      "variation": 9,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "leg_press",
+          "name": "Leg Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "close_grip_dumbbell_press",
+          "name": "Close-Grip Dumbbell Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "one_arm_dumbbell_row",
+          "name": "One-Arm Dumbbell Row",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "weight_shift",
+          "name": "Supported side-to-side weight shift",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "profile": "regular_gym",
+      "variation": 10,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "mini_squat",
+          "name": "Supported mini squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "one_arm_dumbbell_bench_press",
+          "name": "One Arm Dumbbell Bench Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "shoulder_blade_squeeze",
+          "name": "Shoulder blade squeeze",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "profile": "regular_gym",
+      "variation": 11,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "bodyweight_squat",
+          "name": "Bodyweight Squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "seated_dumbbell_press",
+          "name": "Seated Dumbbell Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "elbow_pullback",
+          "name": "Standing elbow pullback",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "weight_shift",
+          "name": "Supported side-to-side weight shift",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "profile": "regular_gym",
+      "variation": 12,
+      "estimatedSeconds": 880,
+      "movements": [
+        {
+          "id": "glute_bridge",
+          "name": "Glute Bridge",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "standing_dumbbell_press",
+          "name": "Standing Dumbbell Press",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "bent_over_two_dumbbell_row",
+          "name": "Bent Over Two-Dumbbell Row",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "profile": "gym_legs",
+      "variation": 2,
+      "estimatedSeconds": 700,
+      "movements": [
+        {
+          "id": "bodyweight_squat",
+          "name": "Bodyweight Squat",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        },
+        {
+          "id": "side_step",
+          "name": "Supported side steps",
+          "sets": 2,
+          "reps": null,
+          "durationSeconds": 20
+        },
+        {
+          "id": "dumbbell_seated_one_leg_calf_raise",
+          "name": "Dumbbell Seated One-Leg Calf Raise",
+          "sets": 2,
+          "reps": 8,
+          "durationSeconds": null
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "profile": "beginner_cardio",
+      "variation": 0,
+      "estimatedSeconds": 840,
+      "movements": [
+        {
+          "id": "easy_walk",
+          "name": "Easy walk",
+          "sets": 1,
+          "reps": null,
+          "durationSeconds": 600
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "profile": "gym_cardio",
+      "variation": 0,
+      "estimatedSeconds": 1800,
+      "movements": [
+        {
+          "id": "bicycling_stationary",
+          "name": "Bicycling, Stationary",
+          "sets": 1,
+          "reps": null,
+          "durationSeconds": 1560
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "profile": "gym_cardio",
+      "variation": 2,
+      "estimatedSeconds": 1800,
+      "movements": [
+        {
+          "id": "walking_treadmill",
+          "name": "Walking, Treadmill",
+          "sets": 1,
+          "reps": null,
+          "durationSeconds": 1560
+        }
+      ]
+    }
+  ],
+  "rugbyJobGaps": [
+    {
+      "position": 1,
+      "phase": "Attack",
+      "job": "Set the loosehead side on own scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 1,
+      "phase": "Attack",
+      "job": "Lift when assigned on own throw",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 1,
+      "phase": "Attack",
+      "job": "Carry close to the breakdown",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 1,
+      "phase": "Attack",
+      "job": "Secure possession as first support",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 1,
+      "phase": "Attack",
+      "job": "Reload as a close carrier or support option",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 1,
+      "phase": "Defence",
+      "job": "Hold the loosehead side on opposition scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 1,
+      "phase": "Defence",
+      "job": "Contest opposition lineout when assigned",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 1,
+      "phase": "Defence",
+      "job": "Defend the short channel",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 1,
+      "phase": "Defence",
+      "job": "Tackle a close carrier",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 1,
+      "phase": "Defence",
+      "job": "Protect or contest the next breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 2,
+      "phase": "Attack",
+      "job": "Coordinate the throw on own lineout",
+      "assessment": "lineout_throw",
+      "domain": "lineout_throw"
+    },
+    {
+      "position": 2,
+      "phase": "Attack",
+      "job": "Execute the hooker role on own scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 2,
+      "phase": "Attack",
+      "job": "Link or carry in the tight channel",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 2,
+      "phase": "Attack",
+      "job": "Support the carrier at the breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 2,
+      "phase": "Attack",
+      "job": "Rejoin the next attacking phase",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 2,
+      "phase": "Defence",
+      "job": "Execute the hooker role on opposition scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 2,
+      "phase": "Defence",
+      "job": "Help organise the opposition lineout response",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 2,
+      "phase": "Defence",
+      "job": "Track and tackle in the close channel",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 2,
+      "phase": "Defence",
+      "job": "Fill the inside defensive space",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 2,
+      "phase": "Defence",
+      "job": "Respond to an exposed ball at the breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 3,
+      "phase": "Attack",
+      "job": "Set the tighthead side on own scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 3,
+      "phase": "Attack",
+      "job": "Lift or support on own throw",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 3,
+      "phase": "Attack",
+      "job": "Carry on a called short line",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 3,
+      "phase": "Attack",
+      "job": "Secure the carrier’s ball",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 3,
+      "phase": "Attack",
+      "job": "Offer another close attacking option",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 3,
+      "phase": "Defence",
+      "job": "Hold the tighthead side on opposition scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 3,
+      "phase": "Defence",
+      "job": "Support the defensive lineout contest",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 3,
+      "phase": "Defence",
+      "job": "Defend the close channel by the previous phase",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 3,
+      "phase": "Defence",
+      "job": "Complete a tackle and reload",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 3,
+      "phase": "Defence",
+      "job": "Choose breakdown contest or line recovery",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 4,
+      "phase": "Attack",
+      "job": "Connect the scrum from the second row",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 4,
+      "phase": "Attack",
+      "job": "Execute the called own-throw lineout role",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 4,
+      "phase": "Attack",
+      "job": "Carry through a tight seam",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 4,
+      "phase": "Attack",
+      "job": "Support the maul after the catch",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 4,
+      "phase": "Attack",
+      "job": "Secure the next breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 4,
+      "phase": "Defence",
+      "job": "Connect the second row on opposition scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 4,
+      "phase": "Defence",
+      "job": "Contest the lineout on the call",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 4,
+      "phase": "Defence",
+      "job": "Respond to an opposition maul",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 4,
+      "phase": "Defence",
+      "job": "Tackle a close forward runner",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 4,
+      "phase": "Defence",
+      "job": "Rebuild the close defensive line",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 5,
+      "phase": "Attack",
+      "job": "Connect the scrum from the second row",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 5,
+      "phase": "Attack",
+      "job": "Execute the own-throw jump or lift assignment",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 5,
+      "phase": "Attack",
+      "job": "Link from set piece into the next carry",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 5,
+      "phase": "Attack",
+      "job": "Support the maul after the catch",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 5,
+      "phase": "Attack",
+      "job": "Provide breakdown support on the next phase",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 5,
+      "phase": "Defence",
+      "job": "Connect the second row on opposition scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 5,
+      "phase": "Defence",
+      "job": "Cover or contest the called lineout space",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 5,
+      "phase": "Defence",
+      "job": "Respond to an opposition maul",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 5,
+      "phase": "Defence",
+      "job": "Stop the assigned close runner",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 5,
+      "phase": "Defence",
+      "job": "Fold and fill the next space",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 6,
+      "phase": "Attack",
+      "job": "Bind and transition from own scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 6,
+      "phase": "Attack",
+      "job": "Run the assigned first-phase support line",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 6,
+      "phase": "Attack",
+      "job": "Carry or link in the assigned channel",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 6,
+      "phase": "Attack",
+      "job": "Secure the ball at the breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 6,
+      "phase": "Attack",
+      "job": "Join the own-throw lineout in the called role",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 6,
+      "phase": "Defence",
+      "job": "Cover the assigned opposition scrum exit",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 6,
+      "phase": "Defence",
+      "job": "Tackle and reload",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 6,
+      "phase": "Defence",
+      "job": "Choose between contest and line",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 6,
+      "phase": "Defence",
+      "job": "Shift across when play moves away",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 6,
+      "phase": "Defence",
+      "job": "Contest or cover the opposition lineout",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 7,
+      "phase": "Attack",
+      "job": "Support a break through the open channel",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 7,
+      "phase": "Attack",
+      "job": "Secure quick ball on the next phase",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 7,
+      "phase": "Attack",
+      "job": "Link as a close option or carry",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 7,
+      "phase": "Attack",
+      "job": "Execute the assigned role on own scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 7,
+      "phase": "Attack",
+      "job": "Take the assigned own-throw lineout role",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 7,
+      "phase": "Defence",
+      "job": "Track and tackle the assigned runner",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 7,
+      "phase": "Defence",
+      "job": "Read turnover opportunity versus reload",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 7,
+      "phase": "Defence",
+      "job": "Cover the first opposition scrum threat",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 7,
+      "phase": "Defence",
+      "job": "Fold to the next phase under repeat effort",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 7,
+      "phase": "Defence",
+      "job": "Contest or cover the opposition lineout",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 8,
+      "phase": "Attack",
+      "job": "Control the ball at the base of own scrum",
+      "assessment": "scrum_base_control",
+      "domain": "base_control"
+    },
+    {
+      "position": 8,
+      "phase": "Attack",
+      "job": "Choose carry or link on the first phase",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 8,
+      "phase": "Attack",
+      "job": "Carry through contact",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 8,
+      "phase": "Attack",
+      "job": "Provide second-phase support",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 8,
+      "phase": "Attack",
+      "job": "Execute the assigned own-throw lineout job",
+      "assessment": "lineout_role",
+      "domain": "lineout"
+    },
+    {
+      "position": 8,
+      "phase": "Defence",
+      "job": "Connect the pack on opposition scrum",
+      "assessment": "scrum_role",
+      "domain": "scrum"
+    },
+    {
+      "position": 8,
+      "phase": "Defence",
+      "job": "Read the opposition scrum exit",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 8,
+      "phase": "Defence",
+      "job": "Stop a close runner and reload",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 8,
+      "phase": "Defence",
+      "job": "Contest or leave the breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 8,
+      "phase": "Defence",
+      "job": "Cover the next defensive phase",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 9,
+      "phase": "Attack",
+      "job": "Deliver service both ways",
+      "assessment": "scrum_half_service",
+      "domain": "service"
+    },
+    {
+      "position": 9,
+      "phase": "Attack",
+      "job": "Set tempo at the breakdown",
+      "assessment": "scrum_half_service",
+      "domain": "service"
+    },
+    {
+      "position": 9,
+      "phase": "Attack",
+      "job": "Coordinate own scrum exit with 8",
+      "assessment": "scrum_half_service",
+      "domain": "service"
+    },
+    {
+      "position": 9,
+      "phase": "Attack",
+      "job": "Choose pass, carry or kick from the base",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 9,
+      "phase": "Attack",
+      "job": "Execute the assigned territorial or contestable kick",
+      "assessment": "kick_role",
+      "domain": "kicking"
+    },
+    {
+      "position": 9,
+      "phase": "Defence",
+      "job": "Cover the opposition scrum release",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 9,
+      "phase": "Defence",
+      "job": "Organise close spacing around the breakdown",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 9,
+      "phase": "Defence",
+      "job": "Sweep behind the line when assigned",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 9,
+      "phase": "Defence",
+      "job": "Tackle a runner in the assigned channel",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 9,
+      "phase": "Defence",
+      "job": "Read and cover an attacking kick when assigned",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 10,
+      "phase": "Attack",
+      "job": "Scan and call the attacking option",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 10,
+      "phase": "Attack",
+      "job": "Fix a defender and distribute",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 10,
+      "phase": "Attack",
+      "job": "Carry when the line opens",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 10,
+      "phase": "Attack",
+      "job": "Use the territorial or contestable kick",
+      "assessment": "kick_role",
+      "domain": "kicking"
+    },
+    {
+      "position": 10,
+      "phase": "Attack",
+      "job": "Reposition as the next playmaker",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 10,
+      "phase": "Defence",
+      "job": "Organise the inside-to-midfield connection",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 10,
+      "phase": "Defence",
+      "job": "Read press, drift or hold",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 10,
+      "phase": "Defence",
+      "job": "Track and finish a channel tackle",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 10,
+      "phase": "Defence",
+      "job": "Reset with the defensive line",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 10,
+      "phase": "Defence",
+      "job": "Cover behind the line when assigned",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 11,
+      "phase": "Attack",
+      "job": "Finish in the assigned wide channel",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 11,
+      "phase": "Attack",
+      "job": "Hold width then time the support run",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 11,
+      "phase": "Attack",
+      "job": "Receive and keep continuity in the wide channel",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 11,
+      "phase": "Attack",
+      "job": "Chase the team’s kick in the assigned lane",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 11,
+      "phase": "Attack",
+      "job": "Join counterattack from the assigned side",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 11,
+      "phase": "Defence",
+      "job": "Close or hold the edge on the team’s call",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 11,
+      "phase": "Defence",
+      "job": "Track and tackle a wide runner",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 11,
+      "phase": "Defence",
+      "job": "Recover a kick behind",
+      "assessment": "aerial_backfield",
+      "domain": "aerial"
+    },
+    {
+      "position": 11,
+      "phase": "Defence",
+      "job": "Rejoin the line after a phase change",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 11,
+      "phase": "Defence",
+      "job": "Share backfield coverage with 15 and the other wing",
+      "assessment": "aerial_backfield",
+      "domain": "aerial"
+    },
+    {
+      "position": 12,
+      "phase": "Attack",
+      "job": "Offer a direct carry threat",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 12,
+      "phase": "Attack",
+      "job": "Link 10 to the wider attack",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 12,
+      "phase": "Attack",
+      "job": "Act as second playmaker when assigned",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 12,
+      "phase": "Attack",
+      "job": "Use a kick when the picture and role call for it",
+      "assessment": "kick_role",
+      "domain": "kicking"
+    },
+    {
+      "position": 12,
+      "phase": "Attack",
+      "job": "Support continuity after the first carry",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 12,
+      "phase": "Defence",
+      "job": "Connect the midfield line with 10 and 13",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 12,
+      "phase": "Defence",
+      "job": "Read a direct runner versus a pass behind",
+      "assessment": "reactive_tracking",
+      "domain": "reactive_agility"
+    },
+    {
+      "position": 12,
+      "phase": "Defence",
+      "job": "Tackle the assigned midfield carrier",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 12,
+      "phase": "Defence",
+      "job": "Recover shape after contact or an offload",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 12,
+      "phase": "Defence",
+      "job": "Choose contest or reload",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 13,
+      "phase": "Attack",
+      "job": "Connect midfield to the wing",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 13,
+      "phase": "Attack",
+      "job": "Threaten the outside gap",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 13,
+      "phase": "Attack",
+      "job": "Stay connected when the first option closes",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 13,
+      "phase": "Attack",
+      "job": "Support the wide break",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 13,
+      "phase": "Attack",
+      "job": "Respond at a wide breakdown",
+      "assessment": "breakdown_decision",
+      "domain": "breakdown"
+    },
+    {
+      "position": 13,
+      "phase": "Defence",
+      "job": "Coordinate the edge with the wing",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 13,
+      "phase": "Defence",
+      "job": "Track a late change of direction",
+      "assessment": "reactive_tracking",
+      "domain": "reactive_agility"
+    },
+    {
+      "position": 13,
+      "phase": "Defence",
+      "job": "Tackle the assigned edge carrier",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 13,
+      "phase": "Defence",
+      "job": "Recover shape after contact or an offload",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 13,
+      "phase": "Defence",
+      "job": "Fill the edge after the next phase",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 14,
+      "phase": "Attack",
+      "job": "Finish in the assigned wide channel",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 14,
+      "phase": "Attack",
+      "job": "Hold width then time the support run",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 14,
+      "phase": "Attack",
+      "job": "Receive and keep continuity in the wide channel",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 14,
+      "phase": "Attack",
+      "job": "Chase the team’s kick in the assigned lane",
+      "assessment": null,
+      "domain": null
+    },
+    {
+      "position": 14,
+      "phase": "Attack",
+      "job": "Join counterattack from the assigned side",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 14,
+      "phase": "Defence",
+      "job": "Close or hold the edge on the team’s call",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 14,
+      "phase": "Defence",
+      "job": "Track and tackle a wide runner",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 14,
+      "phase": "Defence",
+      "job": "Recover a kick behind",
+      "assessment": "aerial_backfield",
+      "domain": "aerial"
+    },
+    {
+      "position": 14,
+      "phase": "Defence",
+      "job": "Rejoin the line after a phase change",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    },
+    {
+      "position": 14,
+      "phase": "Defence",
+      "job": "Share backfield coverage with 15 and the other wing",
+      "assessment": "aerial_backfield",
+      "domain": "aerial"
+    },
+    {
+      "position": 15,
+      "phase": "Attack",
+      "job": "Choose the first counterattack action",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 15,
+      "phase": "Attack",
+      "job": "Join the line as an extra attacker",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 15,
+      "phase": "Attack",
+      "job": "Keep continuity on the return",
+      "assessment": "carry_continuity",
+      "domain": "carry"
+    },
+    {
+      "position": 15,
+      "phase": "Attack",
+      "job": "Execute the backfield exit kick",
+      "assessment": "kick_role",
+      "domain": "kicking"
+    },
+    {
+      "position": 15,
+      "phase": "Attack",
+      "job": "Connect wide support after a break",
+      "assessment": "attack_decision",
+      "domain": "attack_iq"
+    },
+    {
+      "position": 15,
+      "phase": "Defence",
+      "job": "Organise backfield spacing and coverage",
+      "assessment": "aerial_backfield",
+      "domain": "aerial"
+    },
+    {
+      "position": 15,
+      "phase": "Defence",
+      "job": "Recover the kick and secure possession",
+      "assessment": "aerial_backfield",
+      "domain": "aerial"
+    },
+    {
+      "position": 15,
+      "phase": "Defence",
+      "job": "Track a line break from depth",
+      "assessment": "reactive_tracking",
+      "domain": "reactive_agility"
+    },
+    {
+      "position": 15,
+      "phase": "Defence",
+      "job": "Complete the last-line tackle",
+      "assessment": "tackle_sequence",
+      "domain": "tackle"
+    },
+    {
+      "position": 15,
+      "phase": "Defence",
+      "job": "Rebalance coverage after the ball moves across",
+      "assessment": "defence_connection",
+      "domain": "defence_iq"
+    }
+  ],
+  "unmappedUploads": [
+    "/exercise-demos/gifs/phase-01/group-01/894279C1-60EB-4BF5-A77A-D5A29B5EC6B3.gif",
+    "/exercise-demos/gifs/phase-01/group-01/AE09EDE1-66E9-4C7D-9487-2282AC83ACA3.gif",
+    "/exercise-demos/gifs/phase-01/group-01/F4CC9204-C30D-4FC1-8F4A-AB33977BA3F5.gif"
+  ],
+  "unrankedLibraryIds": [
+    "3_4_sit_up",
+    "90_90_hamstring",
+    "ab_crunch_machine",
+    "ab_roller",
+    "adductor",
+    "adductor_groin",
+    "advanced_kettlebell_windmill",
+    "air_bike",
+    "all_fours_quad_stretch",
+    "alternate_hammer_curl",
+    "alternate_heel_touchers",
+    "alternate_incline_dumbbell_curl",
+    "alternate_leg_diagonal_bound",
+    "alternating_cable_shoulder_press",
+    "alternating_deltoid_raise",
+    "alternating_floor_press",
+    "alternating_hang_clean",
+    "alternating_kettlebell_press",
+    "alternating_kettlebell_row",
+    "alternating_renegade_row",
+    "ankle_circles",
+    "ankle_on_the_knee",
+    "anterior_tibialis_smr",
+    "anti_gravity_press",
+    "arm_circles",
+    "arnold_dumbbell_press",
+    "around_the_worlds",
+    "atlas_stone_trainer",
+    "atlas_stones",
+    "axle_deadlift",
+    "back_flyes_with_bands",
+    "backward_drag",
+    "backward_medicine_ball_throw",
+    "balance_board",
+    "ball_leg_curl",
+    "band_assisted_pull_up",
+    "band_good_morning",
+    "band_good_morning_pull_through",
+    "band_hip_adductions",
+    "band_pull_apart",
+    "band_skull_crusher",
+    "barbell_ab_rollout",
+    "barbell_ab_rollout_on_knees",
+    "barbell_bench_press_medium_grip",
+    "barbell_curl",
+    "barbell_curls_lying_against_an_incline",
+    "barbell_full_squat",
+    "barbell_glute_bridge",
+    "barbell_guillotine_bench_press",
+    "barbell_hack_squat",
+    "barbell_hip_thrust",
+    "barbell_incline_bench_press_medium_grip",
+    "barbell_incline_shoulder_raise",
+    "barbell_lunge",
+    "barbell_rear_delt_row",
+    "barbell_rollout_from_bench",
+    "barbell_seated_calf_raise",
+    "barbell_shoulder_press",
+    "barbell_shrug",
+    "barbell_shrug_behind_the_back",
+    "barbell_side_bend",
+    "barbell_side_split_squat",
+    "barbell_squat",
+    "barbell_squat_to_a_bench",
+    "barbell_step_ups",
+    "barbell_walking_lunge",
+    "battling_ropes",
+    "bear_crawl_sled_drags",
+    "behind_head_chest_stretch",
+    "bench_dips",
+    "bench_jump",
+    "bench_press_powerlifting",
+    "bench_press_with_bands",
+    "bench_press_with_chains",
+    "bench_sprint",
+    "bent_arm_barbell_pullover",
+    "bent_arm_dumbbell_pullover",
+    "bent_knee_hip_raise",
+    "bent_over_barbell_row",
+    "bent_over_dumbbell_rear_delt_raise_with_head_on_bench",
+    "bent_over_low_pulley_side_lateral",
+    "bent_over_one_arm_long_bar_row",
+    "bent_over_two_arm_long_bar_row",
+    "bent_press",
+    "bicycling",
+    "board_press",
+    "body_up",
+    "body_tricep_press",
+    "bodyweight_flyes",
+    "bodyweight_mid_row",
+    "bosu_ball_cable_crunch_with_side_bends",
+    "bottoms_up_clean_from_the_hang_position",
+    "bottoms_up",
+    "box_jump_multiple_response",
+    "box_skip",
+    "box_squat",
+    "box_squat_with_bands",
+    "box_squat_with_chains",
+    "brachialis_smr",
+    "bradford_rocky_presses",
+    "butt_ups",
+    "butt_lift_bridge",
+    "butterfly",
+    "cable_chest_press",
+    "cable_crossover",
+    "cable_crunch",
+    "cable_deadlifts",
+    "cable_hammer_curls_rope_attachment",
+    "cable_hip_adduction",
+    "cable_incline_pushdown",
+    "cable_incline_triceps_extension",
+    "cable_internal_rotation",
+    "cable_iron_cross",
+    "cable_judo_flip",
+    "cable_lying_triceps_extension",
+    "cable_one_arm_tricep_extension",
+    "cable_preacher_curl",
+    "cable_rear_delt_fly",
+    "cable_reverse_crunch",
+    "cable_rope_overhead_triceps_extension",
+    "cable_rope_rear_delt_rows",
+    "cable_russian_twists",
+    "cable_seated_crunch",
+    "cable_seated_lateral_raise",
+    "cable_shoulder_press",
+    "cable_shrugs",
+    "cable_wrist_curl",
+    "calf_machine_shoulder_shrug",
+    "calf_press",
+    "calf_press_on_the_leg_press_machine",
+    "calf_raise_on_a_dumbbell",
+    "calf_raises_with_bands",
+    "calf_stretch_elbows_against_wall",
+    "calf_stretch_hands_against_wall",
+    "calves_smr",
+    "car_deadlift",
+    "car_drivers",
+    "carioca_quick_step",
+    "cat_stretch",
+    "catch_and_overhead_throw",
+    "chain_handle_extension",
+    "chain_press",
+    "chair_leg_extended_stretch",
+    "chair_lower_back_stretch",
+    "chair_squat",
+    "chair_upper_body_stretch",
+    "chest_and_front_of_shoulder_stretch",
+    "chest_push_from_3_point_stance",
+    "chest_push_multiple_response",
+    "chest_push_single_response",
+    "chest_push_with_run_release",
+    "chest_stretch_on_stability_ball",
+    "childs_pose",
+    "chin_up",
+    "chin_to_chest_stretch",
+    "circus_bell",
+    "clean",
+    "clean_deadlift",
+    "clean_pull",
+    "clean_shrug",
+    "clean_and_jerk",
+    "clean_and_press",
+    "clean_from_blocks",
+    "clock_push_up",
+    "close_grip_barbell_bench_press",
+    "close_grip_ez_bar_curl_with_band",
+    "close_grip_ez_bar_press",
+    "close_grip_ez_bar_curl",
+    "close_grip_front_lat_pulldown",
+    "close_grip_push_up_off_of_a_dumbbell",
+    "close_grip_standing_barbell_curl",
+    "cocoons",
+    "conans_wheel",
+    "concentration_curls",
+    "cross_body_crunch",
+    "cross_body_hammer_curl",
+    "cross_over_with_bands",
+    "crossover_reverse_lunge",
+    "crucifix",
+    "crunch_hands_overhead",
+    "crunch_legs_on_exercise_ball",
+    "crunches",
+    "cuban_press",
+    "dancers_stretch",
+    "deadlift_with_bands",
+    "deadlift_with_chains",
+    "decline_barbell_bench_press",
+    "decline_close_grip_bench_to_skull_crusher",
+    "decline_crunch",
+    "decline_dumbbell_bench_press",
+    "decline_dumbbell_flyes",
+    "decline_dumbbell_triceps_extension",
+    "decline_ez_bar_triceps_extension",
+    "decline_oblique_crunch",
+    "decline_push_up",
+    "decline_reverse_crunch",
+    "decline_smith_press",
+    "deficit_deadlift",
+    "depth_jump_leap",
+    "dip_machine",
+    "dips_chest_version",
+    "dips_triceps_version",
+    "donkey_calf_raises",
+    "double_kettlebell_alternating_hang_clean",
+    "double_kettlebell_jerk",
+    "double_kettlebell_push_press",
+    "double_kettlebell_snatch",
+    "double_kettlebell_windmill",
+    "double_leg_butt_kick",
+    "downward_facing_balance",
+    "drag_curl",
+    "drop_push",
+    "dumbbell_alternate_bicep_curl",
+    "dumbbell_bicep_curl",
+    "dumbbell_clean",
+    "dumbbell_flyes",
+    "dumbbell_incline_row",
+    "dumbbell_incline_shoulder_raise",
+    "dumbbell_lunges",
+    "dumbbell_lying_one_arm_rear_lateral_raise",
+    "dumbbell_lying_pronation",
+    "dumbbell_lying_rear_lateral_raise",
+    "dumbbell_lying_supination",
+    "dumbbell_one_arm_shoulder_press",
+    "dumbbell_one_arm_triceps_extension",
+    "dumbbell_one_arm_upright_row",
+    "dumbbell_prone_incline_curl",
+    "dumbbell_raise",
+    "dumbbell_rear_lunge",
+    "dumbbell_scaption",
+    "dumbbell_seated_box_jump",
+    "dumbbell_shoulder_press",
+    "dumbbell_shrug",
+    "dumbbell_side_bend",
+    "dumbbell_step_ups",
+    "dumbbell_tricep_extension_pronated_grip",
+    "dynamic_back_stretch",
+    "dynamic_chest_stretch",
+    "ez_bar_curl",
+    "ez_bar_skullcrusher",
+    "elbow_circles",
+    "elbow_to_knee",
+    "elbows_back",
+    "elevated_back_lunge",
+    "elevated_cable_rows",
+    "elliptical_trainer",
+    "exercise_ball_crunch",
+    "exercise_ball_pull_in",
+    "extended_range_one_arm_kettlebell_floor_press",
+    "external_rotation",
+    "external_rotation_with_band",
+    "external_rotation_with_cable",
+    "face_pull",
+    "farmers_walk",
+    "fast_skipping",
+    "finger_curls",
+    "flat_bench_cable_flyes",
+    "flat_bench_leg_pull_in",
+    "flat_bench_lying_leg_raise",
+    "flexor_incline_dumbbell_curls",
+    "floor_glute_ham_raise",
+    "floor_press",
+    "floor_press_with_chains",
+    "flutter_kicks",
+    "foot_smr",
+    "forward_drag_with_press",
+    "frankenstein_squat",
+    "freehand_jump_squat",
+    "frog_hops",
+    "frog_sit_ups",
+    "front_barbell_squat",
+    "front_barbell_squat_to_a_bench",
+    "front_box_jump",
+    "front_cable_raise",
+    "front_cone_hops_or_hurdle_hops",
+    "front_dumbbell_raise",
+    "front_incline_dumbbell_raise",
+    "front_leg_raises",
+    "front_plate_raise",
+    "front_raise_and_pullover",
+    "front_squat_clean_grip",
+    "front_squats_with_two_kettlebells",
+    "front_two_dumbbell_raise",
+    "full_range_of_motion_lat_pulldown",
+    "gironda_sternum_chins",
+    "glute_ham_raise",
+    "glute_kickback",
+    "good_morning",
+    "good_morning_off_pins",
+    "gorilla_chin_crunch",
+    "groin_and_back_stretch",
+    "groiners",
+    "hack_squat",
+    "hammer_curls",
+    "hammer_grip_incline_db_bench_press",
+    "hamstring_smr",
+    "hamstring_stretch",
+    "handstand_push_ups",
+    "hang_clean",
+    "hang_clean_below_the_knees",
+    "hang_snatch",
+    "hang_snatch_below_knees",
+    "hanging_bar_good_morning",
+    "hanging_leg_raise",
+    "hanging_pike",
+    "heaving_snatch_balance",
+    "heavy_bag_thrust",
+    "high_cable_curls",
+    "hip_circles_prone",
+    "hip_extension_with_bands",
+    "hip_flexion_with_band",
+    "hip_lift_with_band",
+    "hug_a_ball",
+    "hug_knees_to_chest",
+    "hurdle_hops",
+    "hyperextensions_back_extensions",
+    "hyperextensions_with_no_hyperextension_bench",
+    "it_band_and_glute_stretch",
+    "iliotibial_tract_smr",
+    "inchworm",
+    "incline_barbell_triceps_extension",
+    "incline_bench_pull",
+    "incline_cable_chest_press",
+    "incline_cable_flye",
+    "incline_dumbbell_bench_with_palms_facing_in",
+    "incline_dumbbell_curl",
+    "incline_dumbbell_flyes",
+    "incline_dumbbell_flyes_with_a_twist",
+    "incline_dumbbell_press",
+    "incline_hammer_curls",
+    "incline_inner_biceps_curl",
+    "incline_push_up_close_grip",
+    "incline_push_up_depth_jump",
+    "incline_push_up_medium",
+    "incline_push_up_reverse_grip",
+    "incline_push_up_wide",
+    "intermediate_groin_stretch",
+    "intermediate_hip_flexor_and_quad_stretch",
+    "internal_rotation_with_band",
+    "inverted_row",
+    "inverted_row_with_straps",
+    "iron_cross",
+    "iron_crosses_stretch",
+    "isometric_chest_squeezes",
+    "isometric_neck_exercise_front_and_back",
+    "isometric_neck_exercise_sides",
+    "isometric_wipers",
+    "jm_press",
+    "jackknife_sit_up",
+    "janda_sit_up",
+    "jefferson_squats",
+    "jerk_balance",
+    "jerk_dip_squat",
+    "jogging_treadmill",
+    "keg_load",
+    "kettlebell_arnold_press",
+    "kettlebell_dead_clean",
+    "kettlebell_figure_8",
+    "kettlebell_hang_clean",
+    "kettlebell_one_legged_deadlift",
+    "kettlebell_pass_between_the_legs",
+    "kettlebell_pirate_ships",
+    "kettlebell_pistol_squat",
+    "kettlebell_seated_press",
+    "kettlebell_seesaw_press",
+    "kettlebell_sumo_high_pull",
+    "kettlebell_thruster",
+    "kettlebell_turkish_get_up_lunge_style",
+    "kettlebell_turkish_get_up_squat_style",
+    "kettlebell_windmill",
+    "kipping_muscle_up",
+    "knee_across_the_body",
+    "knee_circles",
+    "knee_hip_raise_on_parallel_bars",
+    "knee_tuck_jump",
+    "kneeling_arm_drill",
+    "kneeling_cable_crunch_with_alternating_oblique_twists",
+    "kneeling_cable_triceps_extension",
+    "kneeling_forearm_stretch",
+    "kneeling_high_pulley_row",
+    "kneeling_hip_flexor",
+    "kneeling_jump_squat",
+    "kneeling_single_arm_high_pulley_row",
+    "kneeling_squat",
+    "landmine_180s",
+    "landmine_linear_jammer",
+    "lateral_bound",
+    "lateral_box_jump",
+    "lateral_cone_hops",
+    "lateral_raise_with_bands",
+    "latissimus_dorsi_smr",
+    "leg_over_floor_press",
+    "leg_up_hamstring_stretch",
+    "leg_extensions",
+    "leg_lift",
+    "leg_pull_in",
+    "leverage_chest_press",
+    "leverage_deadlift",
+    "leverage_decline_chest_press",
+    "leverage_high_row",
+    "leverage_incline_chest_press",
+    "leverage_iso_row",
+    "leverage_shoulder_press",
+    "leverage_shrug",
+    "linear_3_part_start_technique",
+    "linear_acceleration_wall_drill",
+    "linear_depth_jump",
+    "log_lift",
+    "london_bridges",
+    "looking_at_ceiling",
+    "low_cable_crossover",
+    "low_cable_triceps_extension",
+    "low_pulley_row_to_neck",
+    "lower_back_smr",
+    "lower_back_curl",
+    "lunge_pass_through",
+    "lunge_sprint",
+    "lying_bent_leg_groin",
+    "lying_cable_curl",
+    "lying_cambered_barbell_row",
+    "lying_close_grip_bar_curl_on_high_pulley",
+    "lying_close_grip_barbell_triceps_extension_behind_the_head",
+    "lying_close_grip_barbell_triceps_press_to_chin",
+    "lying_crossover",
+    "lying_dumbbell_tricep_extension",
+    "lying_face_down_plate_neck_resistance",
+    "lying_face_up_plate_neck_resistance",
+    "lying_glute",
+    "lying_hamstring",
+    "lying_high_bench_barbell_curl",
+    "lying_leg_curls",
+    "lying_machine_squat",
+    "lying_one_arm_lateral_raise",
+    "lying_prone_quadriceps",
+    "lying_rear_delt_raise",
+    "lying_supine_dumbbell_curl",
+    "lying_t_bar_row",
+    "lying_triceps_press",
+    "machine_bench_press",
+    "machine_bicep_curl",
+    "machine_preacher_curls",
+    "machine_shoulder_military_press",
+    "machine_triceps_extension",
+    "medicine_ball_chest_pass",
+    "medicine_ball_full_twist",
+    "medicine_ball_scoop_throw",
+    "middle_back_shrug",
+    "middle_back_stretch",
+    "mixed_grip_chin",
+    "monster_walk",
+    "mountain_climbers",
+    "moving_claw_series",
+    "muscle_snatch",
+    "muscle_up",
+    "narrow_stance_hack_squats",
+    "narrow_stance_squats",
+    "natural_glute_ham_raise",
+    "neck_smr",
+    "neck_press",
+    "oblique_crunches",
+    "oblique_crunches_on_the_floor",
+    "olympic_squat",
+    "on_your_back_quad_stretch",
+    "on_your_side_quad_stretch",
+    "one_arm_flat_bench_dumbbell_flye",
+    "one_arm_high_pulley_cable_side_bends",
+    "one_arm_incline_lateral_raise",
+    "one_arm_kettlebell_clean",
+    "one_arm_kettlebell_clean_and_jerk",
+    "one_arm_kettlebell_floor_press",
+    "one_arm_kettlebell_jerk",
+    "one_arm_kettlebell_military_press_to_the_side",
+    "one_arm_kettlebell_para_press",
+    "one_arm_kettlebell_push_press",
+    "one_arm_kettlebell_row",
+    "one_arm_kettlebell_snatch",
+    "one_arm_kettlebell_split_jerk",
+    "one_arm_kettlebell_split_snatch",
+    "one_arm_kettlebell_swings",
+    "one_arm_long_bar_row",
+    "one_arm_medicine_ball_slam",
+    "one_arm_open_palm_kettlebell_clean",
+    "one_arm_overhead_kettlebell_squats",
+    "one_arm_side_deadlift",
+    "one_arm_side_laterals",
+    "one_legged_cable_kickback",
+    "one_arm_against_wall",
+    "one_arm_chin_up",
+    "one_arm_dumbbell_preacher_curl",
+    "one_arm_floor_press",
+    "one_arm_lat_pulldown",
+    "one_arm_pronated_dumbbell_triceps_extension",
+    "one_arm_supinated_dumbbell_triceps_extension",
+    "one_half_locust",
+    "one_handed_hang",
+    "one_knee_to_chest",
+    "one_leg_barbell_squat",
+    "open_palm_kettlebell_clean",
+    "otis_up",
+    "overhead_cable_curl",
+    "overhead_lat",
+    "overhead_slam",
+    "overhead_squat",
+    "overhead_stretch",
+    "overhead_triceps",
+    "pallof_press",
+    "pallof_press_with_rotation",
+    "palms_down_dumbbell_wrist_curl_over_a_bench",
+    "palms_down_wrist_curl_over_a_bench",
+    "palms_up_barbell_wrist_curl_over_a_bench",
+    "palms_up_dumbbell_wrist_curl_over_a_bench",
+    "parallel_bar_dip",
+    "pelvic_tilt_into_bridge",
+    "peroneals_smr",
+    "peroneals_stretch",
+    "physioball_hip_bridge",
+    "pin_presses",
+    "piriformis_smr",
+    "plank",
+    "plate_pinch",
+    "plate_twist",
+    "platform_hamstring_slides",
+    "plyo_kettlebell_pushups",
+    "plyo_push_up",
+    "posterior_tibialis_stretch",
+    "power_clean",
+    "power_clean_from_blocks",
+    "power_jerk",
+    "power_partials",
+    "power_snatch",
+    "power_snatch_from_blocks",
+    "power_stairs",
+    "preacher_curl",
+    "preacher_hammer_dumbbell_curl",
+    "press_sit_up",
+    "prone_manual_hamstring",
+    "prowler_sprint",
+    "pull_through",
+    "pullups",
+    "push_ups_with_feet_elevated",
+    "push_ups_with_feet_on_an_exercise_ball",
+    "push_press",
+    "push_press_behind_the_neck",
+    "push_up_to_side_plank",
+    "pushups_close_and_wide_hand_positions",
+    "pyramid",
+    "quad_stretch",
+    "quadriceps_smr",
+    "quick_leap",
+    "rack_delivery",
+    "rack_pull_with_bands",
+    "rack_pulls",
+    "rear_leg_raises",
+    "recumbent_bike",
+    "return_push_from_stance",
+    "reverse_band_bench_press",
+    "reverse_band_box_squat",
+    "reverse_band_deadlift",
+    "reverse_band_power_squat",
+    "reverse_band_sumo_deadlift",
+    "reverse_barbell_curl",
+    "reverse_barbell_preacher_curls",
+    "reverse_cable_curl",
+    "reverse_crunch",
+    "reverse_flyes_with_external_rotation",
+    "reverse_grip_bent_over_rows",
+    "reverse_grip_triceps_pushdown",
+    "reverse_hyperextension",
+    "reverse_machine_flyes",
+    "reverse_plate_curls",
+    "reverse_triceps_bench_press",
+    "rhomboids_smr",
+    "rickshaw_carry",
+    "rickshaw_deadlift",
+    "ring_dips",
+    "rocket_jump",
+    "rocking_standing_calf_raise",
+    "rocky_pull_ups_pulldowns",
+    "romanian_deadlift",
+    "romanian_deadlift_from_deficit",
+    "rope_climb",
+    "rope_crunch",
+    "rope_jumping",
+    "rope_straight_arm_pulldown",
+    "round_the_world_shoulder_stretch",
+    "rowing_stationary",
+    "runners_stretch",
+    "running_treadmill",
+    "russian_twist",
+    "sandbag_load",
+    "scapular_pull_up",
+    "scissor_kick",
+    "scissors_jump",
+    "seated_band_hamstring_curl",
+    "seated_barbell_military_press",
+    "seated_barbell_twist",
+    "seated_bent_over_one_arm_dumbbell_triceps_extension",
+    "seated_bent_over_rear_delt_raise",
+    "seated_bent_over_two_arm_dumbbell_triceps_extension",
+    "seated_biceps",
+    "seated_cable_shoulder_press",
+    "seated_calf_raise",
+    "seated_calf_stretch",
+    "seated_close_grip_concentration_barbell_curl",
+    "seated_dumbbell_curl",
+    "seated_dumbbell_inner_biceps_curl",
+    "seated_dumbbell_palms_down_wrist_curl",
+    "seated_dumbbell_palms_up_wrist_curl",
+    "seated_flat_bench_leg_pull_in",
+    "seated_floor_hamstring_stretch",
+    "seated_front_deltoid",
+    "seated_glute",
+    "seated_good_mornings",
+    "seated_hamstring",
+    "seated_hamstring_and_calf_stretch",
+    "seated_head_harness_neck_resistance",
+    "seated_leg_curl",
+    "seated_leg_tucks",
+    "seated_one_arm_dumbbell_palms_down_wrist_curl",
+    "seated_one_arm_dumbbell_palms_up_wrist_curl",
+    "seated_overhead_stretch",
+    "seated_palm_up_barbell_wrist_curl",
+    "seated_palms_down_barbell_wrist_curl",
+    "seated_side_lateral_raise",
+    "seated_triceps_press",
+    "seated_two_arm_palms_up_low_pulley_wrist_curl",
+    "see_saw_press_alternating_side_press",
+    "shotgun_row",
+    "shoulder_circles",
+    "shoulder_press_with_bands",
+    "shoulder_raise",
+    "shoulder_stretch",
+    "side_lying_floor_stretch",
+    "side_bridge",
+    "side_hop_sprint",
+    "side_jackknife",
+    "side_lateral_raise",
+    "side_laterals_to_front_raise",
+    "side_leg_raises",
+    "side_lying_groin_stretch",
+    "side_neck_stretch",
+    "side_standing_long_jump",
+    "side_to_side_chins",
+    "side_wrist_pull",
+    "side_to_side_box_shuffle",
+    "single_arm_cable_crossover",
+    "single_arm_linear_jammer",
+    "single_arm_push_up",
+    "single_cone_sprint_drill",
+    "single_leg_high_box_squat",
+    "single_leg_hop_progression",
+    "single_leg_lateral_hop",
+    "single_leg_leg_extension",
+    "single_leg_stride_jump",
+    "single_dumbbell_raise",
+    "single_leg_butt_kick",
+    "single_leg_glute_bridge",
+    "single_leg_push_off",
+    "sit_up",
+    "sit_squats",
+    "skating",
+    "sled_drag_harness",
+    "sled_overhead_backward_walk",
+    "sled_overhead_triceps_extension",
+    "sled_push",
+    "sled_reverse_flye",
+    "sled_row",
+    "sledgehammer_swings",
+    "smith_incline_shoulder_raise",
+    "smith_machine_behind_the_back_shrug",
+    "smith_machine_bench_press",
+    "smith_machine_bent_over_row",
+    "smith_machine_calf_raise",
+    "smith_machine_close_grip_bench_press",
+    "smith_machine_decline_press",
+    "smith_machine_hang_power_clean",
+    "smith_machine_hip_raise",
+    "smith_machine_incline_bench_press",
+    "smith_machine_leg_press",
+    "smith_machine_one_arm_upright_row",
+    "smith_machine_overhead_shoulder_press",
+    "smith_machine_pistol_squat",
+    "smith_machine_reverse_calf_raises",
+    "smith_machine_squat",
+    "smith_machine_stiff_legged_deadlift",
+    "smith_machine_upright_row",
+    "smith_single_leg_split_squat",
+    "snatch",
+    "snatch_balance",
+    "snatch_deadlift",
+    "snatch_pull",
+    "snatch_shrug",
+    "snatch_from_blocks",
+    "speed_band_overhead_triceps",
+    "speed_box_squat",
+    "speed_squats",
+    "spell_caster",
+    "spider_crawl",
+    "spider_curl",
+    "spinal_stretch",
+    "split_clean",
+    "split_jerk",
+    "split_jump",
+    "split_snatch",
+    "split_squat_with_dumbbells",
+    "split_squats",
+    "squat_jerk",
+    "squat_with_bands",
+    "squat_with_chains",
+    "squat_with_plate_movers",
+    "squats_with_bands",
+    "stairmaster",
+    "standing_alternating_dumbbell_press",
+    "standing_barbell_calf_raise",
+    "standing_barbell_press_behind_neck",
+    "standing_bent_over_one_arm_dumbbell_triceps_extension",
+    "standing_bent_over_two_arm_dumbbell_triceps_extension",
+    "standing_biceps_cable_curl",
+    "standing_biceps_stretch",
+    "standing_bradford_press",
+    "standing_cable_chest_press",
+    "standing_cable_lift",
+    "standing_cable_wood_chop",
+    "standing_calf_raises",
+    "standing_concentration_curl",
+    "standing_dumbbell_reverse_curl",
+    "standing_dumbbell_straight_arm_front_delt_raise_above_head",
+    "standing_dumbbell_triceps_extension",
+    "standing_dumbbell_upright_row",
+    "standing_elevated_quad_stretch",
+    "standing_front_barbell_raise_over_head",
+    "standing_gastrocnemius_calf_stretch",
+    "standing_hamstring_and_calf_stretch",
+    "standing_hip_circles",
+    "standing_hip_flexors",
+    "standing_inner_biceps_curl",
+    "standing_lateral_stretch",
+    "standing_leg_curl",
+    "standing_long_jump",
+    "standing_low_pulley_deltoid_raise",
+    "standing_low_pulley_one_arm_triceps_extension",
+    "standing_military_press",
+    "standing_olympic_plate_hand_squeeze",
+    "standing_one_arm_cable_curl",
+    "standing_one_arm_dumbbell_curl_over_incline_bench",
+    "standing_one_arm_dumbbell_triceps_extension",
+    "standing_overhead_barbell_triceps_extension",
+    "standing_palm_in_one_arm_dumbbell_press",
+    "standing_palms_up_barbell_behind_the_back_wrist_curl",
+    "standing_pelvic_tilt",
+    "standing_rope_crunch",
+    "standing_soleus_and_achilles_stretch",
+    "standing_toe_touches",
+    "standing_towel_triceps_extension",
+    "standing_two_arm_overhead_throw",
+    "star_jump",
+    "step_up_with_knee_raise",
+    "step_mill",
+    "stiff_legged_barbell_deadlift",
+    "stiff_legged_dumbbell_deadlift",
+    "stiff_leg_barbell_good_morning",
+    "stomach_vacuum",
+    "straight_arm_dumbbell_pullover",
+    "straight_arm_pulldown",
+    "straight_bar_bench_mid_rows",
+    "straight_raises_on_incline_bench",
+    "stride_jump_crossover",
+    "sumo_deadlift",
+    "sumo_deadlift_with_bands",
+    "sumo_deadlift_with_chains",
+    "superman",
+    "supine_chest_throw",
+    "supine_one_arm_overhead_throw",
+    "supine_two_arm_overhead_throw",
+    "suspended_fallout",
+    "suspended_push_up",
+    "suspended_reverse_crunch",
+    "suspended_row",
+    "suspended_split_squat",
+    "svend_press",
+    "t_bar_row_with_handle",
+    "tate_press",
+    "the_straddle",
+    "thigh_abductor",
+    "thigh_adductor",
+    "tire_flip",
+    "toe_touchers",
+    "torso_rotation",
+    "trail_running_walking",
+    "trap_bar_deadlift",
+    "tricep_dumbbell_kickback",
+    "tricep_side_stretch",
+    "triceps_overhead_extension_with_rope",
+    "triceps_pushdown",
+    "triceps_pushdown_rope_attachment",
+    "triceps_pushdown_v_bar_attachment",
+    "triceps_stretch",
+    "tuck_crunch",
+    "two_arm_dumbbell_preacher_curl",
+    "two_arm_kettlebell_clean",
+    "two_arm_kettlebell_jerk",
+    "two_arm_kettlebell_military_press",
+    "two_arm_kettlebell_row",
+    "underhand_cable_pulldowns",
+    "upper_back_leg_grab",
+    "upper_back_stretch",
+    "upright_barbell_row",
+    "upright_cable_row",
+    "upright_row_with_bands",
+    "upward_stretch",
+    "v_bar_pulldown",
+    "v_bar_pullup",
+    "vertical_swing",
+    "weighted_ball_hyperextension",
+    "weighted_ball_side_bend",
+    "weighted_bench_dip",
+    "weighted_crunches",
+    "weighted_jump_squat",
+    "weighted_pull_ups",
+    "weighted_sissy_squat",
+    "weighted_sit_ups_with_bands",
+    "weighted_squat",
+    "wide_grip_barbell_bench_press",
+    "wide_grip_decline_barbell_bench_press",
+    "wide_grip_decline_barbell_pullover",
+    "wide_grip_lat_pulldown",
+    "wide_grip_pulldown_behind_the_neck",
+    "wide_grip_rear_pull_up",
+    "wide_grip_standing_barbell_curl",
+    "wide_stance_barbell_squat",
+    "wide_stance_stiff_legs",
+    "wind_sprints",
+    "windmills",
+    "worlds_greatest_stretch",
+    "wrist_circles",
+    "wrist_roller",
+    "wrist_rotations_with_straight_bar",
+    "yoke_walk",
+    "zercher_squats",
+    "zottman_curl",
+    "zottman_preacher_curl",
+    "back_squat",
+    "barbell_row",
+    "machine_chest_press",
+    "one_arm_row",
+    "prone_snow_angel",
+    "push_up"
+  ]
+}

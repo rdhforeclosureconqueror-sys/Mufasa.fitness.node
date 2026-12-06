@@ -1,0 +1,41 @@
+{
+  "profiles": {
+    "supported_home": {"ageBand":"65_plus","experience":"starting","focus":"legs_balance","location":"home","equipment":["chair"]},
+    "regular_home": {"ageBand":"18_64","experience":"regular","focus":"full_body","location":"home","equipment":[]},
+    "regular_gym": {"ageBand":"18_64","experience":"regular","focus":"full_body","location":"gym","equipment":["dumbbells_and_bench","cable_row","leg_press"]},
+    "supported_full_body": {"ageBand":"65_plus","experience":"regular","focus":"full_body","location":"home","equipment":["chair"]},
+    "beginner_upper": {"ageBand":"18_64","experience":"starting","focus":"upper_body","location":"home","equipment":[]},
+    "gym_legs": {"ageBand":"18_64","experience":"regular","focus":"legs_balance","location":"gym","equipment":["dumbbells_and_bench","leg_press"]},
+    "beginner_cardio": {"ageBand":"65_plus","experience":"starting","focus":"cardio","location":"home","equipment":[]},
+    "gym_cardio": {"ageBand":"18_64","experience":"regular","focus":"cardio","location":"gym","equipment":["stationary_bike","treadmill"]}
+  },
+  "sequence": [
+    ["supported_home",0], ["regular_home",2], ["regular_gym",6],
+    ["supported_home",1], ["regular_gym",0], ["regular_gym",1],
+    ["regular_gym",4], ["regular_gym",5], ["supported_full_body",1],
+    ["beginner_upper",0], ["regular_gym",7], ["regular_gym",8],
+    ["regular_gym",9], ["regular_gym",10], ["regular_gym",11],
+    ["regular_gym",12], ["gym_legs",2], ["beginner_cardio",0],
+    ["gym_cardio",0], ["gym_cardio",2]
+  ],
+  "googleTrends": {
+    "source": "https://get.pastelift.com/exercise-trends",
+    "method": "https://get.pastelift.com/trends/methodology",
+    "region": "US",
+    "start": "2025-11-30",
+    "end": "2026-11-28",
+    "anchor": "lunge",
+    "searchInterest": {
+      "front_squat": {"term":"front squat","relative":0.23,"scope":"named movement"},
+      "goblet_squat": {"term":"goblet squat","relative":0.41,"scope":"named movement"},
+      "leg_press": {"term":"leg press","relative":1.6,"scope":"exercise family"},
+      "pushups": {"term":"push ups","relative":1.2,"scope":"exercise family"},
+      "bodyweight_walking_lunge": {"term":"lunge","relative":1,"scope":"exercise family"},
+      "dumbbell_bench_press": {"term":"dumbbell bench press","relative":0.24,"scope":"named movement"},
+      "seated_cable_rows": {"term":"seated cable row","relative":0.20,"scope":"named movement"},
+      "barbell_deadlift": {"term":"deadlift","relative":2.3,"scope":"exercise family"},
+      "bench_press": {"term":"bench press","relative":2.4,"scope":"exercise family"},
+      "dumbbell_rdl": {"term":"romanian deadlift","relative":0.68,"scope":"exercise family"}
+    }
+  }
+}

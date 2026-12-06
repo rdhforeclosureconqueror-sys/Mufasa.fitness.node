@@ -1776,6 +1776,34 @@
       "createdAt": "2026-12-05T21:20:55.038Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "exercise-gif-demand-coverage",
+      "board": "launch",
+      "canonical": false,
+      "title": "Demand-led exercise GIF production and workout coverage",
+      "category": "Fitness",
+      "description": "Prioritize Rugby combine-to-job development mappings and complete Quick Workout scenario coverage before expanding shared exercise GIF production.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-06T06:02:19.475Z",
+      "source": "readiness:update",
+      "taskId": null
+    },
+    {
+      "id": "exercise-gif-auto-discovery",
+      "board": "launch",
+      "canonical": false,
+      "title": "Exercise GIF upload discovery and review gallery",
+      "category": "Fitness",
+      "description": "Discover staged animations and duplicate hashes in the frontend build and surface them for review.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-06T06:07:44.881Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

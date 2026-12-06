@@ -24,6 +24,10 @@ The rows below are work packages, not newly created canonical cards. Map each im
 
 Rugby baseline owner checks can finish alongside planning; they do not prevent independent documentation work. Work package 4 preserves the previous Rugby objective while fitness supplies shared workout access. High-impact verified failures can change this order with a recorded reason. An unrelated system is not blocked merely because it is outside this queue.
 
+### Exercise GIF production
+
+[Demand-led GIF plan](exercise-gif-demand-prioritization.md) and [generated queue](exercise-gif-demand-queue.json), tracked in [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) and Launch card `exercise-gif-demand-coverage`. Rugby combine development first, then complete Quick Workout scenarios. Review and produce the first staged batch while closing position-job links and measuring aggregate demand to fill the 100 and 300 milestones. The remaining library stays in the backlog. This planning work does not establish upload discovery release or owner acceptance.
+
 ## Current evidence and acceptance gap
 
 - #1513 implemented entry/sign-in/baseline save/readback. Rashad reported on December 1: sign-in returned correctly, dated assessment saved, refresh preserved it, HQ round trip preserved sign-in and reopening assessments preserved the result.
