@@ -96,6 +96,10 @@
   field('role','Actual role / task');field('side','Side / shoulder',['unknown','left','right','bilateral','not_applicable']);
   field('environment','Environment',['training','gym','field','match','simulator','other']);field('pressure','Pressure',['unknown','unopposed','controlled','live']);field('readiness','Reported readiness',['unknown','fresh','normal','fatigued','pain']);field('conditions','Equipment, surface, approach and setup conditions');
   if(protocol.observationKeys?.includes('development_state'))for(const key of ['prompts','behavior','decision','execution','outcome','clipRef'])field(key,words(key)+(key==='clipRef'?' (optional reference)':' · enter not assessed if unknown'));
+  if(protocol.candidateId==='reactive_tracking'){
+   const limiter=field('trackingLimiter','What broke down first?',['unclear','late_read','cut_control']);
+   limiter.replaceChildren(option('unclear','Unclear or no breakdown observed'),option('late_read','Late or incorrect first read'),option('cut_control','Correct read, lost control in the cut'));
+  }
   if(protocol.candidateSnapshot.contact){field('supervisor','Supervisor name (or not recorded)');field('supervision','Supervision evidence',['not_established','qualified_reported']);field('contactLevel','Contact level',['unknown','no_contact','walkthrough','controlled','live']);field('space','Space / equipment / environment');field('prerequisites','Prerequisites observed',['not_assessed','not_demonstrated','demonstrated']);}
  }
  function renderCorrections(){

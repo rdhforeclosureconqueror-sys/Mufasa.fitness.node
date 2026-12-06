@@ -1,7 +1,8 @@
 'use strict';
 (()=>{
- const $=id=>document.getElementById(id);let data,revision=0,busy=false,pending,athletes=[],identityRevision=0,sessionInitialized=false;
+ const $=id=>document.getElementById(id);let data,revision=0,busy=false,pending,athletes=[],identityRevision=0,sessionInitialized=false,matchFocus;
  const endpoint=id=>'/api/admin/rugby/athletes/'+encodeURIComponent(id)+'/development-priorities';
+ const reviewEndpoint=id=>endpoint(id)+(matchFocus?'?'+new URLSearchParams(matchFocus):'');
  const words=value=>String(value).replaceAll('_',' ');
  function element(tag,text){const node=document.createElement(tag);node.textContent=text;return node;}
  async function request(path,options){const identity=identityRevision;await window.RugbyWorkspaceSession.require();sessionInitialized=true;if(identity!==identityRevision)throw Error('Account changed. Reload this page.');const r=await window.MaatApiClient.request(path,options);if(identity!==identityRevision)throw Error('Account changed. Reload this page.');const status=r.response?.status??r.status;if(!r.ok||r.payload?.ok!==true)throw Error(status===401?'Please sign in.':status===403?'Verified admin access is required.':r.payload?.error?.message||'Request failed. Please retry.');return r.payload.data;}
@@ -247,9 +248,10 @@
   const tierLabel=['','Main focus','Build','Maintain'];
   const block=element('article','');
   block.append(element('h4',tierLabel[group.tier]+' · '+title));
-  for(const detail of [priority.field?.setup,priority.field?.emphasis,priority.field?.nextAction,
+  for(const detail of [priority.finding,priority.field?.setup,priority.field?.emphasis,priority.field?.nextAction,
     priority.field?.taskOptions?.join(' · '),priority.gym?.blocks.map(item=>item.exercise.displayName).join(' · '),
-    priority.retest].filter(Boolean)) block.append(element('p',detail));
+    priority.field?.score?.length?'Watch for · '+priority.field.score.join(' · '):null,
+    priority.retest?'Retest · '+priority.retest:null].filter(Boolean)) block.append(element('p',detail));
   const details=element('details','');
   details.append(element('summary','Jobs covered and supporting evidence'));
   for(const job of jobs){
@@ -266,7 +268,7 @@
    const input={
     domain:priority.domain,priorityType:'technical_execution',evidenceIds:[...new Set(jobs.map(job=>job.evidenceId))].slice(0,10),exerciseIds:[],
     finding:'Work on '+title+'.',
-    rationale:('Current coach observations support work for '+[...new Set(jobs.map(job=>job.job))].join(', ')+'.').slice(0,2000),
+    rationale:([priority.finding,'Current coach observations support work for '+[...new Set(jobs.map(job=>job.job))].join(', ')+'.'].filter(Boolean).join(' ')).slice(0,2000),
     alternative:'Review the recorded setup and repeat the job at comparable practice pressure.',
     retestPlan:(priority.retest||'Observe the same job under the same registered procedure.').slice(0,1000)
    };
@@ -275,6 +277,22 @@
    block.append(actions);
   }
   return block;
+ }
+ async function rerankCombine(result,focus){
+  const seq=revision,id=result.athlete.athleteId,previous=matchFocus;
+  matchFocus=focus;
+  $('post-combine-preview').replaceChildren(element('p','Updating the workout draft…'));
+  try{
+   const refreshed=await request(reviewEndpoint(id));
+   if(seq!==revision||data!==result)return;
+   result.postCombinePreview=refreshed.postCombinePreview;
+   renderCombinePreview(result.postCombinePreview,result);
+  }catch(error){
+   if(seq!==revision||data!==result)return;
+   matchFocus=previous;
+   renderCombinePreview(result.postCombinePreview,result);
+   $('status').textContent=error.message;
+  }
  }
  function renderCombinePreview(previews,result){
   const target=$('post-combine-preview');
@@ -286,6 +304,31 @@
   for(const preview of previews){
    const card=element('section','');
    card.append(element('h3',preview.name));
+   const jobs=result.jobCoverage?.find(entry=>entry.position===preview.position)?.jobs||[];
+   if(jobs.length){
+    const label=element('label','Match-critical job for this review');
+    const select=element('select','');
+    for(const [value,title] of [['','Rank by assessment and job coverage'],...jobs.map(job=>[job.job,job.phase+' · '+job.job])]){
+     const option=element('option',title);option.value=value;select.append(option);
+    }
+    select.value=preview.matchJob||'';
+    select.addEventListener('change',()=>{
+     if(busy||data!==result){select.value=preview.matchJob||'';return;}
+     return rerankCombine(result,select.value?{matchPosition:preview.position,matchJob:select.value}:undefined);
+    });
+    label.append(select);card.append(label);
+    if(preview.matchJob) card.append(element('p','Match emphasis · '+preview.matchJob+'. A supported Main focus for this job takes precedence.'));
+   }
+   const gaps=preview.followUps.filter(item=>item.mayChangeOrder);
+   if(gaps.length){
+    card.append(element('p','Open findings could change the order of this draft.'));
+    const list=element('ul','');
+    for(const gap of gaps){
+     const measurement=Number.isFinite(gap.measurement)?' · '+gap.measurement+' '+gap.unit:'';
+     list.append(element('li',gap.job+' · '+gap.assessment+measurement+' · '+gap.reason));
+    }
+    card.append(list);
+   }
    if(preview.state==='hold'||preview.state==='refer'){
     card.append(element('p','Review readiness before drafting training.'));
    }else{
@@ -298,7 +341,7 @@
      card.append(options);
     }
    }
-   const followUps=[...preview.followUps,...preview.unresolved];
+   const followUps=[...preview.followUps.filter(item=>!item.mayChangeOrder),...preview.unresolved];
    if(followUps.length){
     const details=element('details','');
     details.append(element('summary','Findings to review · '+followUps.length));
@@ -318,10 +361,10 @@
   $('history').replaceChildren(...result.priorities.map(priority=>priorityCard(priority,result.athlete.athleteId)));
   if(!result.priorities.length)$('history').append(element('p','No working priorities saved yet.'));$('save').disabled=!result.evidence.length;
  }
- async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('post-combine-preview').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(endpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
- window.addEventListener?.('auth:changed',()=>{if(!sessionInitialized)return;identityRevision++;revision++;clearComparison();data=undefined;pending=undefined;athletes=[];clearForm();$('workspace').hidden=true;$('sprint-comparison').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('post-combine-preview').replaceChildren();$('evidence').replaceChildren();$('athlete').replaceChildren();$('athlete').disabled=true;$('status').textContent='Account changed. Reload this page to select an authorized athlete.';});
+ async function load(){clearComparison();$('sprint-comparison').hidden=true;const id=$('athlete').value,seq=++revision;data=undefined;$('workspace').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('post-combine-preview').replaceChildren();$('evidence').replaceChildren();const query=id?'?athleteId='+encodeURIComponent(id):'';$('review-link').href='/rugby-athlete-review.html'+query;const url=new URL(location.href);if(id)url.searchParams.set('athleteId',id);else url.searchParams.delete('athleteId');window.history.replaceState(null,'',url);if(!athletes.some(a=>a.athleteId===id)){$('status').textContent='Choose an available athlete. No other account was selected.';return;}$('status').textContent='Loading current evidence…';try{const result=await request(reviewEndpoint(id));if(seq!==revision)return;render(result);$('status').textContent='Working-priority review is active.';}catch(error){if(seq===revision)$('status').textContent=error.message;}}
+ window.addEventListener?.('auth:changed',()=>{if(!sessionInitialized)return;identityRevision++;revision++;clearComparison();data=undefined;pending=undefined;matchFocus=undefined;athletes=[];clearForm();$('workspace').hidden=true;$('sprint-comparison').hidden=true;$('history').replaceChildren();$('suggestions').replaceChildren();$('combine-job-coverage').replaceChildren();$('post-combine-preview').replaceChildren();$('evidence').replaceChildren();$('athlete').replaceChildren();$('athlete').disabled=true;$('status').textContent='Account changed. Reload this page to select an authorized athlete.';});
  function clearForm(){for(const id of ['finding','rationale','alternative','retest'])$(id).value='';$('kind').value='needs_more_evidence';}
- $('athlete').addEventListener('change',()=>{pending=undefined;clearForm();load();});$('domain').addEventListener('change',domain);
+ $('athlete').addEventListener('change',()=>{pending=undefined;matchFocus=undefined;clearForm();load();});$('domain').addEventListener('change',domain);
  const selected=id=>Array.from($(id).querySelectorAll('input:checked')).map(input=>input.value);
  function suggestionCard(suggestion, result){
   const {input}=suggestion,section=element('article','');
@@ -354,7 +397,7 @@
   const fingerprint=JSON.stringify(input);if(!pending||pending.fingerprint!==fingerprint)pending={fingerprint,requestId:crypto.randomUUID()};
   busy=true;button.disabled=true;$('athlete').disabled=true;$('save').disabled=true;$('status').textContent='Saving working priority…';
   try{
-   const saved=await request(endpoint(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,requestId:pending.requestId})}),readback=await request(endpoint(id));
+   const saved=await request(endpoint(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...input,requestId:pending.requestId})}),readback=await request(reviewEndpoint(id));
    if(!current())return;
    if(!readback.priorities.some(priority=>priority.id===saved.id))throw Error('Save could not be confirmed. Retry without changing the form.');
    render(readback);pending=undefined;clearForm();$('status').textContent='Working priority saved and read back. Training and stage unchanged.';

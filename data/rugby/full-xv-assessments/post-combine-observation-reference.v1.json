@@ -21,6 +21,13 @@
       "assessmentId": "reactive_tracking",
       "scope": "Reading and tracking the runner before contact",
       "sourceIds": ["world_rugby_tracking"]
+    },
+    {
+      "positions": [11, 14],
+      "jobs": ["Chase the team’s kick in the assigned lane"],
+      "assessmentId": "sprint_40m",
+      "scope": "Straight-line speed baseline for the chase",
+      "sourceIds": ["world_rugby_conditioning"]
     }
   ],
   "sources": [

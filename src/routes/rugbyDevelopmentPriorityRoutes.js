@@ -8,7 +8,9 @@ function installRugbyDevelopmentPriorityRoutes({app,requireAuth,writeLimit,servi
    return res.status(status).json({ok:false,error:{message:status===500?'Development review unavailable':error.message}});
   }
  };
- app.get('/api/admin/rugby/athletes/:athleteId/development-priorities',requireAuth,wrap(req=>service.view(req.auth,req.params.athleteId)));
+ app.get('/api/admin/rugby/athletes/:athleteId/development-priorities',requireAuth,wrap(req=>service.view(req.auth,req.params.athleteId,{
+  position:Number(req.query?.matchPosition),job:req.query?.matchJob
+ })));
  app.post('/api/admin/rugby/athletes/:athleteId/development-priorities',requireAuth,writeLimit,wrap(req=>service.save(req.auth,req.params.athleteId,req.body),true));
  app.post('/api/admin/rugby/athletes/:athleteId/development-priorities/:priorityId/resistance-review',requireAuth,writeLimit,wrap(req=>{
   const view=service.view(req.auth,req.params.athleteId);

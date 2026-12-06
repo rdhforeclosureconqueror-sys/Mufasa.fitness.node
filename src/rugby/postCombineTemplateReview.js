@@ -100,7 +100,7 @@ function gymBlock(template, level, equipment, exclusions, season) {
   };
 }
 
-function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, exclusions, season }) {
+function chooseBlocks({ protocol, unit, job, finding, equipment, fieldResources, exclusions, season }) {
   const { domain, id } = protocol;
   const { level, limiter } = finding;
   const emphasis = library.levels[level].fieldFocus;
@@ -115,15 +115,22 @@ function chooseBlocks({ protocol, unit, finding, equipment, fieldResources, excl
     } };
   }
   if (domain === 'reactive_agility') {
+    if (finding.trackingLimiter === 'cut_control') {
+      const { name, setup, score } = library.reactiveTrackingWork.cut_control;
+      return { route: 'field', field: { name, setup, score } };
+    }
     return {
       route: 'field',
       field: { ...structuredClone(library.reactiveMiniGames[unit]), emphasis, ...reviewFieldDrills(domain, finding, fieldResources, exclusions) }
     };
   }
   if (limiter === 'skill' || limiter === 'decision' || !capacityDomains.has(domain)) {
+    const appliesToJob = domain !== 'attack_iq' ||
+      ['Hold width then time the support run', 'Run the assigned first-phase support line'].includes(job);
     return {
       route: 'field_coach_review',
       field: {
+        ...(appliesToJob ? library.coachFieldTasks[domain] : undefined),
         emphasis, taskOptions: capacityDomains.has(domain) ? [] : [...(menus.get(domain)?.exerciseFamilies || [])],
         nextAction: 'Choose a field task that matches the reviewed skill or decision, then observe the same job again.'
       }
@@ -194,6 +201,11 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
       continue;
     }
     const domain = protocol.domain;
+    if (finding.trackingLimiter !== undefined && (assessment !== 'reactive_tracking' ||
+        !Object.hasOwn(library.reactiveTrackingWork, finding.trackingLimiter))) {
+      defer('valid_tracking_observation_required');
+      continue;
+    }
     if (finding.tackleStages !== undefined &&
         (domain !== 'tackle' || !Array.isArray(finding.tackleStages) ||
           new Set(finding.tackleStages).size !== finding.tackleStages.length ||
@@ -223,7 +235,7 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
       defer('in_season_priority_limit');
       continue;
     }
-    const blocks = chooseBlocks({ protocol, unit: profile.unit, finding, equipment: availableEquipment, fieldResources: resources, exclusions: restricted, season });
+    const blocks = chooseBlocks({ protocol, unit: profile.unit, job: role.job, finding, equipment: availableEquipment, fieldResources: resources, exclusions: restricted, season });
     if (!blocks) {
       defer('compatible_template_required');
       continue;
@@ -231,12 +243,14 @@ function reviewPostCombineTemplates({ position, job, season, readiness, findings
     seen.add(key);
     const destination = rating?.tier === 3 ? maintenanceOptions : priorities;
     if (rating?.tier === 3 && blocks.gym) blocks.gym.workingSetTarget = null;
+    const tracking = library.reactiveTrackingWork[finding.trackingLimiter];
     destination.push({
       ...(rating ? { developmentRating: rating } : {}),
       domain, assessmentId: assessment, protocolVersion: protocol.version,
       assessmentRole: assessment === role.assessmentId ? 'job_guide' : 'coach_linked_supporting_evidence',
       evidenceId: finding.evidenceId, level: finding.level, ...blocks,
-      retest: menus.get(domain)?.retest || null
+      ...(tracking ? { finding: tracking.finding } : {}),
+      retest: tracking?.retest || menus.get(domain)?.retest || null
     });
   }
   // Preserve selection order for the coach. When speed and repeat effort share a

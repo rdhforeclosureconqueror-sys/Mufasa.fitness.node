@@ -11,7 +11,7 @@ const fieldEnvironments = new Set(['field', 'training', 'match']);
 const domainLimiters = { reactive_agility: 'reaction', movement: 'capacity', braking_cod: 'capacity' };
 const normalize = value => value?.trim().toLowerCase();
 
-function previewPosition(coverage, records, readiness) {
+function previewPosition(coverage, records, readiness, matchJob) {
   const jobFindings = [], developmentReferences = [], followUps = [];
   const proof = new Map(), seen = new Set();
   for (const record of records) {
@@ -26,17 +26,19 @@ function previewPosition(coverage, records, readiness) {
     seen.add(key);
     const supporting = reference.supportingLinks.find(link => link.assessmentId === assessmentId &&
       link.positions.includes(coverage.position) && link.jobs.includes(job.job));
-    const followUp = reason => followUps.push({ job: job.job, assessment: name, evidenceId: record.id, reason });
+    const followUp = (reason, extra = {}) => followUps.push({ job: job.job, assessment: name, evidenceId: record.id, reason, ...extra });
     if (record.pain !== false || !['normal', 'fresh'].includes(context.readiness)) {
       followUp('Review readiness and pain before using this finding.');
       continue;
     }
-    if (protocol.mode === 'physical') {
-      followUp('Keep this result as a baseline until there is a supported rating reference for the job and test setup.');
-      continue;
-    }
     if (job.assessmentId !== assessmentId && !supporting) {
       followUp('Confirm how this assessment relates to the job.');
+      continue;
+    }
+    if (protocol.mode === 'physical') {
+      followUp('Keep this result as a baseline until there is a supported rating reference for the job and test setup.', {
+        mayChangeOrder: true, measurement: record.value, unit: record.unit
+      });
       continue;
     }
     if (record.source !== 'admin_recorded' || !record.protocol.localProcedureReview?.actorId ||
@@ -58,6 +60,11 @@ function previewPosition(coverage, records, readiness) {
     }
     const methodId = record.protocol.id;
     const evidenceId = record.id;
+    const trackingLimiter = assessmentId === 'reactive_tracking' &&
+      ['late_read', 'cut_control'].includes(context.trackingLimiter) && reference.tiers[state] < 3 ? context.trackingLimiter : undefined;
+    if (assessmentId === 'reactive_tracking' && !trackingLimiter && reference.tiers[state] < 3) {
+      followUp('During the next tracking drill, record the first choice and the ability to control the cut separately.', { mayChangeOrder: true });
+    }
     developmentReferences.push({
       id: reference.id, version: reference.version, approved: true, type: 'observation',
       position: coverage.position, job: job.job, assessmentId, protocolVersion, methodId, tiers: reference.tiers
@@ -65,6 +72,7 @@ function previewPosition(coverage, records, readiness) {
     jobFindings.push({ job: job.job, finding: {
       assessmentId, protocolVersion, evidenceId, currentEvidence: true, qualifiedReview: true, jobLinked: true,
       level: 'beginner', limiter: domainLimiters[protocol.domain] || 'skill',
+      ...(trackingLimiter ? { trackingLimiter } : {}),
       developmentEvidence: { evidenceId, methodId, state, comparable: true }
     } });
     proof.set(evidenceId, {
@@ -75,14 +83,14 @@ function previewPosition(coverage, records, readiness) {
   }
   const draft = reviewPostCombineAcrossJobs({
     position: coverage.position, season: 'in_season', readiness, equipment: [],
-    jobFindings, developmentReferences
+    jobFindings, developmentReferences, matchJob
   });
   const attachProof = group => ({
     ...group,
     jobs: group.jobs.map(link => ({ ...link, ...proof.get(link.evidenceId) }))
   });
   return {
-    position: coverage.position, name: coverage.name, state: draft.state, reason: draft.reason,
+    position: coverage.position, name: coverage.name, state: draft.state, reason: draft.reason, matchJob,
     priorities: draft.priorities.map(attachProof), maintenance: draft.maintenance.map(attachProof),
     otherOptions: (draft.otherOptions || []).map(attachProof), followUps,
     unresolved: draft.deferred.map(item => ({
@@ -93,10 +101,13 @@ function previewPosition(coverage, records, readiness) {
   };
 }
 
-function buildPostCombineCoachPreview(coverage, evidence, readiness) {
+function buildPostCombineCoachPreview(coverage, evidence, readiness, match = {}) {
   const ordered = [...evidence].sort((a, b) => b.date.localeCompare(a.date) ||
     String(b.recordedAt || '').localeCompare(String(a.recordedAt || '')) || b.trial - a.trial);
-  return coverage.map(position => previewPosition(position, ordered, readiness));
+  return coverage.map(position => {
+    const matchJob = match.position === position.position && position.jobs.some(job => job.job === match.job) ? match.job : null;
+    return previewPosition(position, ordered, readiness, matchJob);
+  });
 }
 
 module.exports = { buildPostCombineCoachPreview };

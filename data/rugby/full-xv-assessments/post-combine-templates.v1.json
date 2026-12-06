@@ -421,6 +421,31 @@
       ]
     }
   },
+  "coachFieldTasks": {
+    "attack_iq": {
+      "name": "Read the picture and time the support line",
+      "setup": "Mark a support lane and a receiving gate. Walk through the assigned job, then have a coach vary when the ball carrier enters the gate. Observe whether the player stays available and enters on the agreed cue.",
+      "score": ["Recognises the cue", "Arrives in the assigned lane at usable depth"]
+    },
+    "breakdown": {
+      "name": "Read whether to support the breakdown or reload",
+      "setup": "Use a marked breakdown and a separate defensive or support line. The coach changes the picture before each rep. Rehearse the assigned decision with markers and no contact.",
+      "score": ["Chooses the assigned role for the picture", "Arrives in the correct lane under control"]
+    }
+  },
+  "reactiveTrackingWork": {
+    "late_read": {
+      "finding": "Late or incorrect first read",
+      "retest": "Repeat the same attacker-led setup and record the correct first choice before judging the exit."
+    },
+    "cut_control": {
+      "finding": "Correct read, lost control in the cut",
+      "name": "Practice a controlled cut and exit",
+      "setup": "Mark an approach and exit lane. Rehearse a known direction at controlled pace, aiming for a stable stop or change of direction and a clean exit. Recheck control before bringing the live cue back.",
+      "score": ["Balanced plant", "Stable exit"],
+      "retest": "Repeat the same attacker-led setup. On correct reads, record a stable exit separately from choice accuracy."
+    }
+  },
   "levels": {
     "beginner": {
       "gymFocus": "Supported or unloaded control and repeatable technique first.",

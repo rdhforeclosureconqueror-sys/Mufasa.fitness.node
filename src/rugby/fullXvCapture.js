@@ -26,11 +26,13 @@ function context(protocol,input){
  const skill=protocol.observationKeys?.includes('development_state'),contact=protocol.candidateSnapshot.contact;
  const common=['position','role','side','environment','pressure','readiness','conditions'];
  const skillFields=['prompts','behavior','decision','execution','outcome','clipRef'];
+ const tracksRunner=protocol.candidateId==='reactive_tracking';
  const contactFields=['supervisor','supervision','contactLevel','space','prerequisites'];
- const keys=[...common,...(skill?skillFields:[]),...(contact?contactFields:[])];
+ const keys=[...common,...(skill?skillFields:[]),...(contact?contactFields:[]),...(tracksRunner?['trackingLimiter']:[])];
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!keys.includes(key)))fail('Complete the structured assessment context');
  if(!Number.isInteger(input.position)||input.position<1||input.position>15||!string(input.role,1,100)||!string(input.conditions,5,1000)||!['left','right','bilateral','not_applicable','unknown'].includes(input.side)||!['gym','field','training','match','simulator','other'].includes(input.environment)||!['unopposed','controlled','live','unknown'].includes(input.pressure)||!['fresh','normal','fatigued','pain','unknown'].includes(input.readiness))fail('Position, role, side, environment, pressure, readiness and conditions are required');
  if(skill&&(!['prompts','behavior','decision','execution','outcome'].every(key=>string(input[key]))||input.clipRef!==undefined&&!string(input.clipRef,0,300)))fail('Record prompts, factual behavior, decision, execution and outcome separately');
+ if(tracksRunner&&input.trackingLimiter!==undefined&&!['unclear','late_read','cut_control'].includes(input.trackingLimiter))fail('Choose a listed tracking observation');
  if(contact&&(!string(input.supervisor,1,100)||!['qualified_reported','not_established'].includes(input.supervision)||!['no_contact','walkthrough','controlled','live','unknown'].includes(input.contactLevel)||!string(input.space,5,300)||!['demonstrated','not_demonstrated','not_assessed'].includes(input.prerequisites)))fail('Contact records need supervisor, supervision status, contact level, space and prerequisites');
  return Object.fromEntries(Object.entries(input).map(([key,value])=>[key,typeof value==='string'?value.trim():value]));
 }

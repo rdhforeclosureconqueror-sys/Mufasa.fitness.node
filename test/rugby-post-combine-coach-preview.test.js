@@ -58,7 +58,7 @@ function fixture(t) {
       }
     });
   }
-  return { record, service, store, view: athlete => service.view(admin, athlete).postCombinePreview };
+  return { record, service, store, view: (athlete, match) => service.view(admin, athlete, match).postCombinePreview };
 }
 
 test('coach captures produce two blocks covering three wing jobs and retain separate maintenance and raw sprint baseline', t => {
@@ -71,11 +71,12 @@ test('coach captures produce two blocks covering three wing jobs and retain sepa
   const [preview] = f.view('wing');
   assert.deepEqual(preview.priorities.map(group => group.tier), [1, 2]);
   assert.equal(preview.priorities[0].priority.field.name, 'Cover two gates');
+  assert.equal(preview.priorities[1].priority.field.name, 'Read the picture and time the support line');
   assert.deepEqual(preview.priorities.flatMap(group => group.jobs.map(job => job.job)), [edge, tackle, support]);
   assert.equal(preview.priorities[0].jobs[0].evidenceId, edgeResult.id);
   assert.match(preview.priorities[0].jobs[0].scope, /before contact/);
   assert.equal(preview.maintenance[0].tier, 3);
-  assert.match(preview.followUps[0].reason, /baseline/);
+  assert(preview.followUps.some(item => /baseline/.test(item.reason)));
   assert.equal(preview.trainingAuthorized, false);
   assert.deepEqual(f.view('other'), []);
 });
@@ -101,7 +102,7 @@ test('shared guide, athlete self-report and mismatched pressure cannot create ra
   assert.deepEqual(preview.priorities[0].jobs.map(job => job.job), [edge]);
   assert.equal(preview.priorities.length, 1);
   assert.deepEqual(preview.maintenance, []);
-  assert.equal(preview.followUps.length, 2);
+  assert.equal(preview.followUps.length, 3);
 });
 
 test('referral blocks the preview and only verified admins can fetch the draft', t => {
@@ -130,4 +131,55 @@ test('contact evidence needs reported qualified supervision and appropriate pres
   assert.equal(preview.priorities[0].priority.route, 'field_coach_review');
   assert.equal(preview.priorities[0].priority.field.nextAction.length > 0, true);
   assert.equal(preview.trainingAuthorized, false);
+});
+
+test('wing reads the cue but loses control in the cut, so the draft changes the work at the same tier', t => {
+  const f = fixture(t);
+  f.record('wing', 'reactive_tracking', edge, 'assisted', { trackingLimiter: 'late_read' });
+  f.record('wing', 'reactive_tracking', tackle, 'assisted', { trackingLimiter: 'cut_control' });
+  const [preview] = f.view('wing');
+  assert.deepEqual(preview.priorities.map(group => group.tier), [1, 1]);
+  assert.deepEqual(preview.priorities.map(group => group.priority.field.name), [
+    'Cover two gates', 'Practice a controlled cut and exit'
+  ]);
+  assert.deepEqual(preview.priorities.map(group => group.jobs.length), [1, 1]);
+  assert.match(preview.priorities[0].priority.retest, /first choice/i);
+  assert.match(preview.priorities[1].priority.retest, /stable exit/i);
+});
+
+test('an unbenchmarked sprint flags the overall draft while the supported field observation still ranks', t => {
+  const f = fixture(t);
+  f.record('wing', 'reactive_tracking', edge, 'assisted');
+  const sprint = f.record('wing', 'sprint_40m', 'Chase the team’s kick in the assigned lane', 5.2);
+  const unlinkedSprint = f.record('wing', 'sprint_40m', edge, 5.2);
+  const [preview] = f.view('wing');
+  assert.equal(preview.priorities.length, 1);
+  assert.equal(preview.followUps.find(item => item.evidenceId === sprint.id).mayChangeOrder, true);
+  assert.equal(preview.followUps.find(item => item.evidenceId === unlinkedSprint.id).mayChangeOrder, undefined);
+});
+
+test('a confirmed match-critical flanker job displaces a broader block when two slots are full', t => {
+  const f = fixture(t);
+  const critical = 'Secure the ball at the breakdown';
+  const defenceA = 'Cover the assigned opposition scrum exit';
+  const defenceB = 'Shift across when play moves away';
+  f.record('forward', 'attack_decision', flanker, 'assisted', { position: 6 });
+  f.record('forward', 'defence_connection', defenceA, 'assisted', { position: 6 });
+  f.record('forward', 'defence_connection', defenceB, 'assisted', { position: 6 });
+  const firstBreakdown = f.record('forward', 'breakdown_decision', critical, 'assisted', {
+    position: 6, supervisor: 'Coach', supervision: 'qualified_reported', contactLevel: 'controlled',
+    space: 'Marked field zone', prerequisites: 'demonstrated'
+  });
+  const jobs = ([preview]) => preview.priorities.flatMap(group => group.jobs.map(job => job.job));
+  const normal = f.view('forward');
+  assert.deepEqual(jobs(normal), [flanker, defenceA, defenceB]);
+  const targeted = f.view('forward', { position: 6, job: critical });
+  assert.deepEqual(jobs(targeted), [critical, defenceA, defenceB]);
+  assert.match(targeted[0].priorities[0].priority.field.setup, /no contact/);
+  assert.deepEqual(jobs(f.view('forward', { position: 11, job: critical })), jobs(normal));
+  f.record('forward', 'breakdown_decision', critical, 'independent_controlled', {
+    position: 6, supervisor: 'Coach', supervision: 'qualified_reported', contactLevel: 'controlled',
+    space: 'Marked field zone', prerequisites: 'demonstrated', supersedes: firstBreakdown.id
+  });
+  assert.deepEqual(jobs(f.view('forward', { position: 6, job: critical })), jobs(normal));
 });
