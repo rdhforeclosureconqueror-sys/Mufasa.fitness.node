@@ -20,3 +20,34 @@ test('routes install auth and rate limiting, no-store, and sanitize unexpected e
 
 test('unrelated evidence cannot save exercise justification, but can preserve an investigation question',t=>{const f=fixture(t);assert.throws(()=>f.service.save(admin,'athlete',{...f.input(),domain:'strength',exerciseIds:['bench_press']}),/selected development domain/);assert.equal(f.service.view(admin,'athlete').priorities.length,0);const saved=f.service.save(admin,'athlete',{...f.input(),domain:'strength',exerciseIds:[]});const review=f.service.view(admin,'athlete').priorities.find(p=>p.id===saved.id).exerciseIntelligence;assert.equal(review.evidenceSupportsDomain,false);assert.equal(review.decision,'HOLD');});
 test('current readiness is re-evaluated without mutating the saved trace',t=>{const f=fixture(t),saved=f.service.save(admin,'athlete',f.input());f.userStore.updateUser('athlete',user=>{user.rugbyCheckins=[{date:'2026-11-28',readiness:'pain',injuryConcern:false,teamHighLoad:false}];return user;});const p=f.service.view(admin,'athlete').priorities[0];assert.equal(p.exerciseIntelligence.decision,'REFER');assert.equal(p.exerciseIntelligence.candidates[0].decision,'REFER');assert.equal(saved.reviewSnapshot.readiness.status,'HOLD');assert.equal(f.userStore.loadUser('athlete').rugbyDevelopmentPriorities[0].exerciseIntelligence,undefined);});
+
+
+test('current numeric evidence suggests a baseline review and acceptance saves exactly one working priority',t=>{
+ const f=fixture(t),before=f.service.view(admin,'athlete');
+ assert.equal(before.priorities.length,0);
+ assert.equal(before.suggestions.length,1);
+ assert.equal(before.suggestions[0].input.domain,'acceleration');
+ assert.equal(before.suggestions[0].input.priorityType,'needs_more_evidence');
+ assert.match(before.suggestions[0].input.rationale,/2.1 seconds/);
+ assert.deepEqual(before.suggestions[0].input.exerciseIds,[]);
+ assert.deepEqual(f.service.view(admin,'other').suggestions,[]);
+ const input={...before.suggestions[0].input,requestId:randomUUID()};
+ const saved=f.service.save(admin,'athlete',input);
+ assert.equal(saved.trainingAuthorized,false);
+ assert.equal(f.service.save(admin,'athlete',input).id,saved.id);
+ assert.deepEqual(f.service.view(admin,'athlete').suggestions,[]);
+});
+
+test('observed movement faults yield a control suggestion and pain keeps it in review',t=>{
+ const f=fixture(t);
+ const record=f.capture.adminRecord(admin,'athlete',{requestId:randomUUID(),protocolId:'overhead_squat',date:'2026-11-28',trial:1,
+  pain:false,setupNotes:'Coach observed heel lift during the squat.',observations:{squat_depth:'not_assessed',arms_fall_forward:'not_observed',heels_lift:'observed',knees_collapse:'not_observed',torso_lean:'not_observed',hip_shift:'not_observed'}});
+ let move=f.service.view(admin,'athlete').suggestions.find(item=>item.input.domain==='movement');
+ assert.equal(move.input.priorityType,'movement_control');
+ assert.match(move.input.rationale,/heels lift/);
+ f.userStore.updateUser('athlete',user=>{user.rugbyAssessmentRecords.find(item=>item.id===record.id).pain=true;return user;});
+ move=f.service.view(admin,'athlete').suggestions.find(item=>item.input.domain==='movement');
+ assert.equal(move.input.priorityType,'needs_more_evidence');
+ assert.equal(move.needsSafetyReview,true);
+ assert.deepEqual(move.input.exerciseIds,[]);
+});

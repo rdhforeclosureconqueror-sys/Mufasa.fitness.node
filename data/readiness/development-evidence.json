@@ -11818,6 +11818,40 @@
       "prNumber": 1580,
       "commitSha": null,
       "timestamp": "2026-12-06T08:51:00.233Z"
+    },
+    {
+      "operationId": "389d11cc-a443-4dc0-917d-a295341f6273",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Present evidence-backed suggestions that a coach can save with one tap or edit in the existing working-priority workflow.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T17:36:33.146Z"
+    },
+    {
+      "operationId": "84ccfb1e-baf8-4bb8-98b2-79e9b087d12e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-coach-suggestions",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md",
+        "public/rugby-development-review.html",
+        "public/rugby-development-review.js",
+        "src/rugby/developmentPriorityService.js",
+        "src/rugby/developmentPrioritySuggestions.js",
+        "test/rugby-development-priorities.test.js",
+        "test/rugby-development-ui.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "81 focused tests and frontend build passed. AI-assisted technical diff review checked current evidence/version mapping, numeric-baseline wording, readiness and referral gates, same-athlete readback, no automatic writes, one-step save, edit and reuse of validated idempotent priority storage. Connected production and owner phone acceptance pending. Rollback via reviewed revert; no schema changes.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-06T17:38:51.837Z"
     }
   ]
 }

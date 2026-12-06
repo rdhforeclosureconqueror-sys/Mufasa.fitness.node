@@ -52,6 +52,14 @@ For a Tuesday start, the coached pre-practice sessions are Days 1 and 3, 8 and 1
 
 Verify both entry links, all 21 daily cards, keyboard and mobile layout, and the comparison instructions before release. Readiness card `launch-development-rugby-saq-challenge`. Revert the SAQ increment to remove the section and its entry links. The page has no athlete records or assignment writes.
 
+## Coach suggestion and one-step review
+
+After recording an assessment, open the existing Development Priorities link for that athlete. The page proposes next steps from the latest current result for each assessment and recorded context. Observed movement issues can suggest a control review. A raw time or weight suggests checking the baseline and its connection to the job. Reported pain or a referral directs review to the concern first. Numeric development tiers, workout dose and athlete assignment require the later qualified review flow.
+
+Choose **Use suggestion and save** to save the shown working priority in one step. Choose **Edit suggestion** to put the same draft and supporting record into the existing form, or fill out the form independently. The server still checks that the evidence belongs to the current athlete and has not been corrected. A saved suggestion leaves the suggestion list and appears in the priority history.
+
+Phone acceptance uses one athlete with a saved result and another athlete for isolation. Verify the suggestion appears without a save, the direct action saves and reads back, editing preserves the linked assessment, and switching athletes clears the previous suggestions. Revert the PR to roll back the suggestions. Saved working priorities use the existing record format and remain readable. Readiness card `launch-development-rugby-coach-suggestions`.
+
 ## Delivery and acceptance
 
 - Implementation is `src/rugby/postCombineTemplateReview.js` and the versioned library is `data/rugby/full-xv-assessments/post-combine-templates.v1.json`. The selector shares the existing job map, combine definitions, catalog and retest references.

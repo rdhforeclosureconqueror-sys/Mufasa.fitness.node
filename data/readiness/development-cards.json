@@ -1804,6 +1804,20 @@
       "createdAt": "2026-12-06T08:28:18.532Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-coach-suggestions",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby coach development suggestions",
+      "category": "RUGBY HQ",
+      "description": "Present evidence-backed suggestions that a coach can save with one tap or edit in the existing working-priority workflow.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-06T17:36:33.146Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
