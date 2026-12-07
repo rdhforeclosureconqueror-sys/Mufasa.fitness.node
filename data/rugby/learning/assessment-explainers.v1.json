@@ -120,7 +120,12 @@
           "purpose": "Practise staying connected to the real cue instead of guessing early."
         }
       ],
-      "diagram": "tracking"
+      "diagram": "tracking",
+      "illustration": {
+        "src": "/exercise-demos/gifs/attacker_led_tracking/444attacker_led_tracking.gif",
+        "width": 640,
+        "height": 384
+      }
     },
     "cmj": {
       "what": "Height reached in a countermovement jump using the chosen measurement method.",
@@ -157,7 +162,7 @@
     "lower_strength": {
       "what": "Load completed in a specific familiar lower-body lift and repetition scheme.",
       "why": "Force capacity can support running, lifting and contact when technique allows the player to use it.",
-      "limits": "Front squat, back squat, box squat, deadlift, 1RM and submaximal tests are separate protocols. Absolute load and load relative to body mass answer different questions.",
+      "limits": "A result applies to the exact lift, range and repetition protocol used. Compare like for like. A load-to-body-mass ratio describes relative performance for that protocol.",
       "training": [
         {
           "name": "Coach-selected squat",
@@ -168,7 +173,52 @@
           "purpose": "Build hip-dominant force capacity; exercise selection follows the athlete, not the jersey alone."
         }
       ],
-      "diagram": "strength"
+      "diagram": "strength",
+      "liftSelection": {
+        "intro": "Choose one lift the player already knows. Agree on the equipment, required range and a repetition protocol before testing.",
+        "lifts": [
+          {
+            "id": "front_squat",
+            "name": "Front squat",
+            "imageWidth": 284,
+            "imageHeight": 222,
+            "focus": "Lower-body strength and trunk control",
+            "watch": "Front-rack and elbow position, agreed depth, and knee tracking."
+          },
+          {
+            "id": "back_squat",
+            "name": "Back squat",
+            "imageWidth": 304,
+            "imageHeight": 222,
+            "focus": "Lower-body force capacity",
+            "watch": "Agreed depth, balance through the feet, and a controlled bar path."
+          },
+          {
+            "id": "box_squat",
+            "name": "Box squat",
+            "imageWidth": 293,
+            "imageHeight": 222,
+            "focus": "Strength at a standardized depth",
+            "watch": "Controlled descent, consistent box contact, and stability. Record the box height."
+          },
+          {
+            "id": "deadlift",
+            "name": "Conventional deadlift",
+            "imageWidth": 288,
+            "imageHeight": 222,
+            "focus": "Hip and knee extension strength",
+            "watch": "Spinal position, bar proximity, and a controlled lockout."
+          }
+        ],
+        "protocol": "1RM, 3RM and 5RM describe repetition-maximum protocols. Choose the lift separately. A coach may use a technique-limited submaximal protocol when maximal testing is inappropriate.",
+        "record": [
+          "Selected lift, equipment and testing protocol.",
+          "Required range or depth, completed repetitions and valid load.",
+          "Athlete’s body mass and any technique observations.",
+          "Absolute load and load divided by body mass, using the same units."
+        ],
+        "example": "A 180 lb athlete lifting 270 lb on a valid squat has a load-to-body-mass ratio of 1.50. Label the result with the lift and protocol before comparing it with another result."
+      }
     },
     "upper_push": {
       "what": "Pushing capacity in the chosen press and repetition scheme.",

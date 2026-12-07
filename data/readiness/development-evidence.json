@@ -12232,6 +12232,55 @@
       "prNumber": 1582,
       "commitSha": null,
       "timestamp": "2026-12-06T20:14:43.455Z"
+    },
+    {
+      "operationId": "6b5c4c7c-5546-4d87-afc5-43fb0798074a",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": "lower-strength-coach-selection",
+      "files": [],
+      "automated": null,
+      "evidence": "Replace the lower-strength guide illustration with four coach-selected lift assets.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T15:16:52.187Z"
+    },
+    {
+      "operationId": "60b54329-ded1-4d32-8653-da3fe04a4c44",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": "lower-strength-coach-selection",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T15:16:52.401Z"
+    },
+    {
+      "operationId": "ae34266d-78ea-4dd0-8358-a6125bf685d9",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": "lower-strength-coach-selection",
+      "files": [
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "public/rugby-assessment-guides/lower_strength.html",
+        "public/rugby-learning.css",
+        "scripts/build-rugby-learning-guides.js",
+        "test/rugby-learning-guides.test.js",
+        "public/rugby-learning-assets/lower-strength/front_squat.png",
+        "public/rugby-learning-assets/lower-strength/back_squat.png",
+        "public/rugby-learning-assets/lower-strength/box_squat.png",
+        "public/rugby-learning-assets/lower-strength/deadlift.png"
+      ],
+      "automated": "PASS",
+      "evidence": "Generated all 73 learning outputs and ran seven focused guide tests. Verified HTTP 200 for lower_strength and all four lift images over a local server. Preserved the existing reactive-tracking GIF mapping in generated output. Browser viewport QA was unavailable locally; owner phone acceptance follows release.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T15:18:59.335Z"
     }
   ]
 }

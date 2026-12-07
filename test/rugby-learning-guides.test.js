@@ -28,6 +28,13 @@ test('observation guide has no invented numerical pass score and preserves conta
 });
 test('strength reference labels relative 1RM separately from generic load capture',()=>{
  const html=outputs().get('public/rugby-assessment-guides/lower_strength.html');assert.match(html,/1\.84/);assert.match(html,/relative 1RM metric, not kg/);assert.match(html,/squat 1RM \/ body mass/);
+ const strengthImages=[...html.matchAll(/src="\/rugby-learning-assets\/lower-strength\/([a-z_]+)\.png"/g)].map(match=>match[1]);
+ assert.deepEqual(strengthImages,['front_squat','back_squat','box_squat','deadlift']);
+ assert.doesNotMatch(html,/strength\.svg/);
+ assert.match(html,/1RM, 3RM and 5RM describe repetition-maximum protocols/);
+ assert.match(html,/candidateId=lower_strength/);
+ assert.match(outputs().get('public/rugby-assessment-guides/reactive_tracking.html'),/444attacker_led_tracking\.gif/);
+
 });
 test('guide search and population controls do not leak hidden cohorts into display',()=>{
  const cards=[{textContent:'505 turn left',hidden:false},{textContent:'10 m acceleration',hidden:false}],status={},input={value:'',handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},closest(){return section;}};
