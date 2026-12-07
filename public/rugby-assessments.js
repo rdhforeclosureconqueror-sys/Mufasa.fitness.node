@@ -62,7 +62,8 @@
   $('candidate-validity').replaceChildren(...candidate.validityCriteria.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
   $('candidate-stop').textContent=candidate.stopRule;
   const bindings=catalog.protocols.filter(item=>item.candidateId===candidate.id);
-  $('candidate-bindings').textContent=bindings.length?bindings.length+' local capture procedure(s) registered. Select one in the test dropdown below.':'No exact local procedure registered. Existing similarly named tests do not establish procedure equivalence.';
+  const hasStandardPresses=candidate.id==='upper_push'&&catalog.protocols.some(item=>item.pressMeasurement);
+  $('candidate-bindings').textContent=hasStandardPresses?'Choose a familiar press from the Test dropdown. Each exercise has its own performance records.':bindings.length?bindings.length+' local capture procedure(s) registered. Select one in the test dropdown below.':'No exact local procedure registered. Existing similarly named tests do not establish procedure equivalence.';
   $('binding-form').hidden=!catalog.canConfigure;
   const draft=$('strength-procedure-draft');
   if(draft)draft.hidden=!catalog.canConfigure||candidate.id!=='lower_strength';
@@ -114,7 +115,13 @@
  $('method-enabled').addEventListener('change',renderMethod);
  function renderProtocol(){
   const protocol=catalog.protocols.find(item=>item.id===$('capture-protocol').value);if(!protocol)return;
-  const movement=protocol.category!=='physical';$('protocol-setup').textContent=protocol.setup+(protocol.candidateSnapshot?' '+protocol.candidateSnapshot.validityCriteria.join(' ')+' '+protocol.candidateSnapshot.stopRule:'');$('physical-fields').hidden=movement;$('movement-fields').hidden=!movement;$('capture-value').required=!movement;$('capture-value').disabled=movement;$('capture-value').value='';$('capture-unit').textContent=protocol.unit||'';
+  const movement=protocol.category!=='physical';$('protocol-setup').textContent=protocol.setup+(protocol.candidateSnapshot?' '+protocol.candidateSnapshot.validityCriteria.join(' ')+' '+protocol.candidateSnapshot.stopRule:'');$('physical-fields').hidden=movement;$('movement-fields').hidden=!movement;$('capture-value').required=!movement;$('capture-value').disabled=movement;$('capture-value').value='';$('capture-unit').textContent=protocol.pressMeasurement||('Measurement ('+(protocol.unit||'')+')');
+  $('capture-value').step=protocol.unit==='reps'?'1':'any';
+  $('press-guide-return').hidden=!protocol.pressMeasurement;
+  const pressFields=[['press-reps',protocol.pressMeasurement&&protocol.unit==='kg'],['press-side',protocol.pressMeasurement&&protocol.unit==='reps']];
+  for(const [id,enabled] of pressFields){
+   $(id+'-label').hidden=!enabled;$(id).disabled=!enabled;$(id).required=Boolean(enabled);$(id).value='';
+  }
   $('movement-fields').replaceChildren();
   for(const key of protocol.observationKeys||[]){const label=document.createElement('label'),select=document.createElement('select');label.textContent=words(key);select.dataset.observation=key;for(const value of protocol.observationValues?.[key]||['not_assessed','observed','not_observed'])select.append(option(value,words(value)));label.append(select);$('movement-fields').append(label);}
   renderMethod();renderContext(protocol);
@@ -124,7 +131,10 @@
   const combine=catalog.combines.find(item=>item.id===$('capture-combine').value);
   $('session-label').hidden=!combine;$('capture-session').required=!!combine;if(!combine)$('capture-session').value='';
   const relevant=relevantIds();
-  $('capture-protocol').replaceChildren(...catalog.protocols.filter(item=>combine?combine.protocolIds.includes(item.id):!item.candidateId||relevant.has(item.candidateId)).map(item=>option(item.id,item.name+' · '+item.category)));renderProtocol();
+  const previousPress=catalog.protocols.find(item=>item.id===$('capture-protocol').value&&item.pressMeasurement);
+  $('capture-protocol').replaceChildren(...catalog.protocols.filter(item=>combine?combine.protocolIds.includes(item.id):!item.candidateId||relevant.has(item.candidateId)).map(item=>option(item.id,item.name+' · '+item.category)));
+  if(previousPress&&(!combine||combine.protocolIds.includes(previousPress.id)))$('capture-protocol').value=previousPress.id;
+  renderProtocol();
  }
  async function loadCatalog(){
   catalog=await api('/api/me/rugby/assessment-catalog');
@@ -142,7 +152,9 @@
  }
  function describe(record){
   const result=record.protocol.category==='physical'?record.value+' '+record.unit:Object.entries(record.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
-  return [record.date,record.protocol.name,result,'trial '+record.trial,words(record.source),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.combine?record.combine.name+' / '+record.combine.sessionName:'Standalone assessment',record.setupNotes,record.protocol.id==='sprint_10m'?(record.methodSnapshot?.schemaVersion===1&&record.methodSnapshot.context?.timingMethod?'Recorded sprint procedure: '+words(record.methodSnapshot.context.timingMethod)+' · declared, not independently verified':'Sprint procedure identity not recorded'):'',...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value))].join(' · ');
+  const press=record.pressDetails;
+  const detail=press?(press.side?press.side+' arm':press.validReps+' valid reps'):'';
+  return [record.date,record.protocol.name,result,detail,'trial '+record.trial,words(record.source),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.combine?record.combine.name+' / '+record.combine.sessionName:'Standalone assessment',record.setupNotes,record.protocol.id==='sprint_10m'?(record.methodSnapshot?.schemaVersion===1&&record.methodSnapshot.context?.timingMethod?'Recorded sprint procedure: '+words(record.methodSnapshot.context.timingMethod)+' · declared, not independently verified':'Sprint procedure identity not recorded'):'',...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value))].filter(Boolean).join(' · ');
  }
  async function history(){
   const selected=++revision,path=endpoint();$('capture-history').replaceChildren();$('baseline-status').textContent='Checking saved results…';
@@ -166,6 +178,8 @@
   $('capture-date').value=record.date;$('capture-trial').value=String(record.trial);$('capture-pain').value=record.pain===null?'unknown':record.pain?'yes':'no';$('capture-notes').value=record.setupNotes;
   clearMethod();if(record.methodSnapshot?.schemaVersion===1&&record.methodSnapshot.context){$('method-enabled').checked=true;for(const key of methodKeys)$('method-'+key).value=record.methodSnapshot.context[key];renderMethod();}
   if(record.protocol.category==='physical')$('capture-value').value=String(record.value);
+  if(record.pressDetails?.side)$('press-side').value=record.pressDetails.side;
+  if(record.pressDetails?.validReps!==undefined)$('press-reps').value=String(record.pressDetails.validReps);
   for(const select of $('movement-fields').querySelectorAll('select'))select.value=record.observations?.[select.dataset.observation]||'not_assessed';
   for(const [key,input] of Object.entries(contextInputs))input.value=String(record.context?.[key]??'');
  });
@@ -192,6 +206,9 @@
    if(protocol.category==='physical')body.value=Number($('capture-value').value);
    else body.observations=Object.fromEntries([...$('movement-fields').querySelectorAll('select')].map(select=>[select.dataset.observation,select.value]));
    if(protocol.id==='sprint_10m'&&!protocol.candidateId&&$('method-enabled').checked)body.methodContext=Object.fromEntries(methodKeys.map(key=>[key,$('method-'+key).value]));
+   if(protocol.pressMeasurement)body.pressDetails=protocol.unit==='reps'
+    ?{side:$('press-side').value}
+    :{validReps:$('press-reps').value===''?null:Number($('press-reps').value)};
    if(protocol.candidateId)body.context=Object.fromEntries(Object.entries(contextInputs).map(([key,control])=>[key,key==='position'?Number(control.value):control.value]));
    if($('capture-correction').value)body.supersedes=$('capture-correction').value;
    if($('capture-combine').value){body.combineId=$('capture-combine').value;body.sessionName=$('capture-session').value;}
@@ -231,7 +248,19 @@
     if(requested&&(params.getAll('athleteId').length!==1||!athletes.some(athlete=>athlete.athleteId===target)))throw Error('Requested athlete is unavailable or not authorized. Return to Rugby HQ or athlete review and choose an available athlete. No other account was selected.');
     if(requested)$('capture-athlete').value=target;
    }else if(requested)throw Error('Verified admin access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
-   syncAthleteLinks();await loadPositions();await history();$('workspace').hidden=false;$('status').textContent='Movement, physical and rugby-skill capture is active.';
+   const pressId=params.get('press');
+   if(params.has('press')){
+    const press=catalog.protocols.find(item=>item.id===pressId&&item.pressMeasurement);
+    if(params.getAll('press').length!==1||params.get('candidateId')!=='upper_push'||!press)throw Error('The requested press is unavailable. Return to the Familiar Upper-Body Press Test and choose an exercise again.');
+    guidedCandidateId='upper_push';
+   }
+   syncAthleteLinks();await loadPositions();
+   if(pressId){
+    $('framework-candidate').value='upper_push';renderCandidate();
+    $('capture-protocol').value=pressId;renderProtocol();
+   }
+   await history();$('workspace').hidden=false;$('status').textContent='Movement, physical and rugby-skill capture is active.';
+   if(pressId&&location.hash==='#capture-form')$('capture-form').scrollIntoView();
   }catch(error){$('status').textContent=error.message;}
  })();
 })();

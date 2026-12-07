@@ -7,4 +7,12 @@ test('signed-in workspace reuses the current session without redirecting',async(
 test('temporary authentication failures do not create sign-in loops',async()=>{const p=session({reason:'auth_unavailable'});await assert.rejects(p.window.RugbyWorkspaceSession.require(),/retry/);assert.equal(p.redirects.length,0);});
 test('workspace waits for canonical session initialization',async()=>{let ready;const p=session({authenticated:true,whenReady:()=>new Promise(resolve=>{ready=resolve;})});let finished=false;const result=p.window.RugbyWorkspaceSession.require().then(()=>{finished=true;});await Promise.resolve();assert.equal(finished,false);ready({ok:true});await result;assert.equal(finished,true);});
 test('customer Rugby HQ retains self-assessments and routes administrative destinations through Admin Home',()=>{const player=read('rugby-player.html');assert.ok(player.includes('href="/rugby-assessments.html"'));assert.ok(player.includes('/workspace-navigation.js'));assert.ok(!player.includes('href="/rugby-development-review.html"'));const catalog=require('../src/config/adminWorkspaceCatalog');for(const destination of ['/rugby-development-review.html','/rugby-acceptance-checklist.html']){assert.ok(catalog.some(tool=>tool.href===destination));assert.ok(read('rugby-assessments.html').includes('href="'+destination+'"'));}});
-test('all protected workspaces load canonical auth and session guard before their entry script',()=>{for(const name of ['rugby-assessments','rugby-athlete-review','rugby-development-review']){const html=read(name+'.html'),scripts=Array.from(html.matchAll(/<script src="([^"]+)" defer>/g),match=>match[1]);assert.ok(scripts.indexOf('/auth-state-runtime.js')<scripts.indexOf('/auth-navigation.js'));assert.ok(scripts.indexOf('/auth-navigation.js')<scripts.indexOf('/rugby-workspace-session.js'));assert.ok(scripts.indexOf('/rugby-workspace-session.js')<scripts.indexOf('/'+name+'.js'));assert.ok(read(name+'.js').includes('await window.RugbyWorkspaceSession.require();'));}});
+test('all protected workspaces load canonical auth and session guard before their entry script',()=>{
+ for(const name of ['rugby-assessments','rugby-athlete-review','rugby-development-review']){
+  const html=read(name+'.html');
+  const scripts=Array.from(html.matchAll(/<script src="([^"]+)" defer>/g),match=>match[1].split('?')[0]);
+  const expected=['/auth-state-runtime.js','/auth-navigation.js','/rugby-workspace-session.js','/'+name+'.js'];
+  assert.deepEqual(scripts.filter(script=>expected.includes(script)),expected);
+  assert.ok(read(name+'.js').includes('await window.RugbyWorkspaceSession.require();'));
+ }
+});

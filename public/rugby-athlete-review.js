@@ -113,7 +113,9 @@
    for(const item of data.developmentAssessments||[]){
     const result=item.protocol.category==='physical'?item.value+' '+item.unit:Object.entries(item.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
     const context=Object.entries(item.context||{}).map(([key,value])=>words(key)+': '+words(value)).join('; ');
-    assessments.push(item.date+' · '+item.protocol.name+' · '+result+' · '+words(item.source)+' · pain: '+(item.pain===null?'unknown':item.pain?'yes':'no')+'. '+(item.combine?item.combine.name+' / '+item.combine.sessionName+'. ':'')+item.setupNotes+(context?' Context: '+context+'. Review required.':''));
+    const press=item.pressDetails;
+    const pressDetail=press?(press.side?' · '+press.side+' arm':' · '+press.validReps+' valid reps'):'';
+    assessments.push(item.date+' · '+item.protocol.name+' · '+result+pressDetail+' · '+words(item.source)+' · pain: '+(item.pain===null?'unknown':item.pain?'yes':'no')+'. '+(item.combine?item.combine.name+' / '+item.combine.sessionName+'. ':'')+item.setupNotes+(context?' Context: '+context+'. Review required.':''));
    }
    $('capture-link').href='/rugby-assessments.html?athleteId='+encodeURIComponent(data.athlete.athleteId);
    priorityLink.href='/rugby-development-review.html?athleteId='+encodeURIComponent(data.athlete.athleteId);

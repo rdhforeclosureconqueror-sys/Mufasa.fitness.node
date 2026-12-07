@@ -6,8 +6,8 @@ const {createAuthorizationResolver,parseAuthorizationConfig}=require('../src/lib
 const source=fs.readFileSync(require.resolve('../public/rugby-assessments.js'),'utf8');
 const html=fs.readFileSync(require.resolve('../public/rugby-assessments.html'),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function page({denied=false,failReadback=false}={}){
- const elements={},users={owner:{userId:'owner'},athlete:{userId:'athlete',rugbyProfile:{position:'wing'}}},requests=[];
+function page({denied=false,failReadback=false,search='',users={owner:{userId:'owner'},athlete:{userId:'athlete',rugbyProfile:{position:'wing'}}}}={}){
+ const elements={},requests=[];
  const actor={userId:'owner',email:'admin@example.test',provider:'firebase',providerVerified:true};
  const service=createAssessmentCapture({userStore:{listUsers:()=>Object.values(users),loadUser:id=>structuredClone(users[id]||{userId:id}),updateUser(id,fn){users[id]=fn(structuredClone(users[id]||{userId:id}));}},authorizationResolver:createAuthorizationResolver(parseAuthorizationConfig({ADMIN_EMAILS:actor.email})),now:()=>new Date().toISOString()});
  function element(tag='div'){
@@ -44,7 +44,7 @@ function page({denied=false,failReadback=false}={}){
    return {ok:true,payload:{ok:true,data}};
   }catch(error){return {ok:false,status:error.status||500,payload:{error:{message:error.message}}};}
  }}};
- vm.runInNewContext(source,{document,window,Date,URLSearchParams,location:{search:''},crypto:{randomUUID}});
+ vm.runInNewContext(source,{document,window,Date,URLSearchParams,location:{search},crypto:{randomUUID}});
  return {elements,users,requests,service,actor,setReadbackFailure(value){failReadback=value;},submit:async id=>{await elements[id].handlers.submit({preventDefault(){},currentTarget:elements[id]});await tick();}};
 }
 test('physical and movement capture save through the actual service and read back into history',async()=>{
@@ -154,4 +154,51 @@ test('admin loads the first strength procedure draft and registers it through th
  assert.equal(definition.captureOnly,true);
  assert.equal(definition.criteriaApproved,false);
  assert.ok(e['capture-protocol'].children.some(option=>option.value===definition.id));
+});
+
+test('each familiar press link preselects its procedure and persists distinct results in the existing athlete ledger',async()=>{
+ const presses=require('../data/rugby/learning/upper-presses.v1.json');
+ const guide=fs.readFileSync(require.resolve('../public/rugby-assessment-guides/upper_push.html'),'utf8');
+ const links=[...guide.matchAll(/href="(\/rugby-assessments.html\?candidateId=upper_push&amp;press=[^"]+)"/g)]
+  .map(match=>new URL(match[1].replaceAll('&amp;','&'),'https://example.test'));
+ assert.equal(links.length,4);
+ const users={owner:{userId:'owner'},athlete:{userId:'athlete',rugbyAssessmentPositions:{primary:11}}};
+ for(const [index,press] of presses.entries()){
+  const params=links[index].searchParams;
+  assert.equal(params.get('press'),press.id);
+  params.set('athleteId','athlete');
+  const p=page({users,search:'?'+params});await tick();const e=p.elements;
+  assert.equal(e.workspace.hidden,false);assert.equal(e['framework-candidate'].value,'upper_push');
+  assert.equal(e['capture-protocol'].value,press.id);assert.equal(e['press-guide-return'].hidden,false);
+  assert.equal(e['capture-athlete'].value,'athlete');
+  const unloaded=press.unit==='reps';
+  assert.equal(e['press-side'].required,unloaded);assert.equal(e['press-reps'].required,!unloaded);
+  e['capture-value'].value=unloaded?'5':'20';
+  e['capture-notes'].value='Agreed range, equipment, rep target and rest recorded.';
+  await p.submit('capture-form');assert.match(e['capture-save-status'].textContent,/Assessment not saved/);
+  if(unloaded)e['press-side'].value='left';else e['press-reps'].value='5';
+  await p.submit('capture-form');assert.match(e['capture-save-status'].textContent,/saved and read back/);
+  const result=users.athlete.rugbyAssessmentRecords.at(-1);
+  assert.equal(result.protocol.id,press.id);assert.equal(result.protocol.criteriaApproved,false);
+  assert.deepEqual(result.pressDetails,unloaded?{side:'left'}:{validReps:5});
+  assert.match(e['capture-history'].children[0].textContent,unloaded?/left arm/:/5 valid reps/);
+  assert.equal(e['capture-correction'].children.length,2);
+ }
+ const reopened=page({users,search:'?athleteId=athlete'});
+ await tick();
+ assert.equal(reopened.elements['capture-history'].children.length,4);
+ assert.equal(new Set(users.athlete.rugbyAssessmentRecords.map(record=>record.protocol.id)).size,4);
+ assert.equal(users.owner.rugbyAssessmentRecords,undefined);
+ const last=users.athlete.rugbyAssessmentRecords.at(-1);
+ assert.throws(()=>reopened.service.record(reopened.actor,'athlete',{
+  requestId:randomUUID(),date:last.date,pain:false,trial:1,setupNotes:last.setupNotes,
+  protocolId:presses[0].id,value:20,pressDetails:{validReps:5},supersedes:last.id
+ }),/same athlete and procedure/);
+});
+test('an unavailable press link cannot silently fall back to a different test',async()=>{
+ const p=page({search:'?candidateId=upper_push&press=unavailable'});
+ await tick();
+ assert.equal(p.elements.workspace.hidden,true);
+ assert.match(p.elements.status.textContent,/requested press is unavailable/);
+ assert.equal(p.requests.some(request=>request.options?.method==='POST'),false);
 });

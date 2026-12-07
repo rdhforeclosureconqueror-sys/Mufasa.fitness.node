@@ -1,0 +1,36 @@
+[
+  {
+    "id": "upper_push_barbell_bench_press",
+    "name": "Barbell bench press",
+    "unit": "kg",
+    "measurement": "Total barbell load, including the bar (kg)",
+    "setup": "Use a flat bench, safeties and a spotter. Agree on grip, touch point, range and rep target. Lower under control and press through the agreed range without a bounce or spotter assistance.",
+    "infographic": "barbell_bench_press/F6D95334-5A9A-41EE-BEC6-8F98B008D257.png",
+    "gif": "/exercise-demos/gifs/bench_press/4C360882-C5A8-44A7-AD06-07BBC9DCF36C.gif"
+  },
+  {
+    "id": "upper_push_flat_dumbbell_bench_press",
+    "name": "Flat dumbbell bench press",
+    "unit": "kg",
+    "measurement": "Load of one dumbbell (kg)",
+    "setup": "Use a flat bench and equal dumbbells. Agree on grip, depth and rep target. Count reps when both dumbbells move through the agreed range under control. Record the load of one dumbbell.",
+    "infographic": "CC83126A-2590-4D0C-9BB7-BC739E5847FA.png"
+  },
+  {
+    "id": "upper_push_single_arm_pushup",
+    "name": "Single-arm push-up",
+    "unit": "reps",
+    "measurement": "Valid repetitions on the tested arm",
+    "setup": "Agree on hand position, foot width, surface and depth. Use the same setup on each side. Count controlled reps that meet the agreed depth and return to the start without excessive trunk rotation. Record each arm as a separate trial.",
+    "infographic": "C282F070-F35E-4B0F-B281-20E47357F27D.png",
+    "mediaNote": "Use the agreed depth standard. The angle label on this illustration is incorrect."
+  },
+  {
+    "id": "upper_push_seated_dumbbell_shoulder_press",
+    "name": "Seated dumbbell shoulder press",
+    "unit": "kg",
+    "measurement": "Load of one dumbbell (kg)",
+    "setup": "Record the seat and backrest settings and use equal dumbbells. Agree on grip, range and rep target. Press overhead under control with natural shoulder blade movement. Count reps that meet the agreed range without excessive back extension.",
+    "infographic": "seated_dumbbell_shoulder_press/C5D4FC1A-E335-4083-8899-3F6F132D0E73.png"
+  }
+]

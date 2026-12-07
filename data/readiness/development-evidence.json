@@ -12331,7 +12331,148 @@
       "timestamp": "2026-12-07T18:00:31.693Z"
     },
     {
-      "operationId": "751cabd1-9459-4e6f-a66b-148e793fe157",
+      "operationId": "9e1feb85-a7e7-407c-b615-4af9ff1a593d",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Resume PR #1587. Consolidate four selectable presses, exercise-library media, instructions and independent raw record readback in the existing guide and capture route.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:19:55.987Z"
+    },
+    {
+      "operationId": "09ce0eda-8c5b-4244-b52a-fa483e73e62a",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Current increment for Familiar Upper-Body Press Test.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:19:56.198Z"
+    },
+    {
+      "operationId": "eb8c5a41-9dfc-4c59-8ee6-46efcc929aab",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Verify four independent upper-body procedure IDs save and read back through the existing assessment ledger.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:20:57.166Z"
+    },
+    {
+      "operationId": "6f4b3ce7-a2aa-4e90-aa88-562d0c123395",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "data/rugby/learning/upper-presses.v1.json"
+      ],
+      "automated": "PASS",
+      "evidence": "Generated 73 guide/illustration files without drift. Existing jump GIFs and lower-strength illustrations preserved. Four upper press infographics and review-library link checked; inspected unidentified GIF frames and found only the known barbell match. Frontend static build and relevant automated tests passed. Browser device and owner acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:24:36.875Z"
+    },
+    {
+      "operationId": "9773ba71-d9e6-4efd-b03e-5aede5e16b2e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "data/rugby/learning/upper-presses.v1.json"
+      ],
+      "automated": "PASS",
+      "evidence": "73 targeted regressions passed. UI-to-service fixtures verified four deep links, exercise-specific load/reps or arm, independent athlete readback, cross-procedure correction rejection and invalid-link handling. Owner authenticated production and device acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:24:37.109Z"
+    },
+    {
+      "operationId": "f4a7a260-4639-45ef-b5d6-a76229043ff5",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "browser_technical",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "data/rugby/learning/upper-presses.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "test/rugby-workspace-navigation.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Local mobile Chromium verified four expandable cards, full-size previews, PNG downloads, matched GIF, exercise preselection, save/readback after refresh and return to guide using a disposable fixture. Confirmed review inventory coverage. Broader local baseline regressions passed 112/112 after auth-script ordering assertion was updated to accept versioned URLs. Physical phone and authenticated production acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": "d65832b9174e59c1beca75fbba15a4f937113ed1",
+      "timestamp": "2026-12-07T22:26:56.905Z"
+    },
+    {
+      "operationId": "98b44df1-28ad-48a4-89f7-cd9512ff4629",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "browser_technical",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "data/rugby/learning/upper-presses.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "test/rugby-workspace-navigation.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Local mobile Chromium verified four expandable cards, full-size previews, PNG downloads, matched GIF, exercise preselection, save/readback after refresh and return to guide using a disposable fixture. Confirmed review inventory coverage. Broader local baseline regressions passed 112/112 after auth-script ordering assertion was updated to accept versioned URLs. Physical phone and authenticated production acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": "d65832b9174e59c1beca75fbba15a4f937113ed1",
+      "timestamp": "2026-12-07T22:26:57.131Z"
+    },
+    {
+      "operationId": "59180661-58a6-4517-ae76-73c7c2b9991f",
       "board": "launch",
       "cardId": "launch-development-push-up-mastery-level-0",
       "sourceType": "card_creation",
@@ -12339,12 +12480,12 @@
       "files": [],
       "automated": null,
       "evidence": "Deliver the written Level 0 course, baseline, scaled A/B/C workouts, private progress and Fitness/Rugby entry. Media optional; owner phone acceptance required.",
-      "prNumber": null,
+      "prNumber": 1588,
       "commitSha": null,
-      "timestamp": "2026-12-07T22:17:17.373Z"
+      "timestamp": "2026-12-07T22:34:06.142Z"
     },
     {
-      "operationId": "cdccba92-b1b5-4ecf-8c51-37e0f29801bd",
+      "operationId": "d1d434da-ee49-496c-99b2-7f6c23052331",
       "board": "launch",
       "cardId": "launch-development-push-up-mastery-level-0",
       "sourceType": "implementation",
@@ -12364,12 +12505,12 @@
       ],
       "automated": "PASS",
       "evidence": "Level 0 implementation and adjacent Journal HTTP checks passed. Local mobile Chromium verified Fitness and Rugby entry/return, baseline scaling, lost-response retry without duplicate, refresh and account isolation. Route inventory mismatches are unchanged from main. Deployment and authorized owner phone verification are pending.",
-      "prNumber": null,
+      "prNumber": 1588,
       "commitSha": null,
-      "timestamp": "2026-12-07T22:22:40.631Z"
+      "timestamp": "2026-12-07T22:34:06.387Z"
     },
     {
-      "operationId": "ce853590-8761-4989-a7f7-bc2193f89a8d",
+      "operationId": "2525fffe-f512-4f6a-970a-22ac01268c28",
       "board": "launch",
       "cardId": "launch-development-push-up-mastery-level-0",
       "sourceType": "implementation",
@@ -12391,10 +12532,10 @@
       "evidence": "Implementation review and separate AI-assisted technical review are recorded in PR #1588. Local HTTP, mobile Chromium round trips and readiness checks passed. Release and authorized owner acceptance are pending.",
       "prNumber": 1588,
       "commitSha": "289c8add026bf276ab261a340eb04abbee229599",
-      "timestamp": "2026-12-07T22:24:24.128Z"
+      "timestamp": "2026-12-07T22:34:06.613Z"
     },
     {
-      "operationId": "db0ba7c6-bea0-44a3-bfbb-29ea63f5e883",
+      "operationId": "aac4f044-3d06-4abe-9ab9-da7c17246acf",
       "board": "launch",
       "cardId": "launch-development-push-up-mastery-level-1",
       "sourceType": "card_creation",
@@ -12402,12 +12543,12 @@
       "files": [],
       "automated": null,
       "evidence": "Submit a Level 0 graduation attempt, review it through the assigned trainer workspace and unlock the Level 1 course with independent training history. Owner requests combined Phase 0 and Phase 1 phone acceptance.",
-      "prNumber": null,
+      "prNumber": 1588,
       "commitSha": null,
-      "timestamp": "2026-12-07T22:26:59.215Z"
+      "timestamp": "2026-12-07T22:34:06.844Z"
     },
     {
-      "operationId": "e084febd-add4-48cf-b4cf-0e7ca710e984",
+      "operationId": "56560723-cf9f-437c-8caa-7374c026b106",
       "board": "launch",
       "cardId": "launch-development-push-up-mastery-level-1",
       "sourceType": "implementation",
@@ -12431,10 +12572,10 @@
       "evidence": "Combined pilot mobile Chromium passed both entry routes, feedback/retest, assigned-trainer approval, Level 1 unlock and separate history. Five focused HTTP tests passed. Production deployment and both human phone checks are pending.",
       "prNumber": 1588,
       "commitSha": null,
-      "timestamp": "2026-12-07T22:31:51.820Z"
+      "timestamp": "2026-12-07T22:34:07.057Z"
     },
     {
-      "operationId": "022a0d0b-00a9-498d-8bb0-809f0ab8ce74",
+      "operationId": "7bfbdb92-e2ad-4526-b63c-98302f25e9d1",
       "board": "launch",
       "cardId": "launch-development-push-up-mastery-level-0",
       "sourceType": "implementation",
@@ -12450,7 +12591,7 @@
       "evidence": "Level 0 regression and both mobile entry/return routes passed on the Phase 1 increment. Owner requested combined acceptance after both phases. Human acceptance and deployment pending.",
       "prNumber": 1588,
       "commitSha": null,
-      "timestamp": "2026-12-07T22:31:52.067Z"
+      "timestamp": "2026-12-07T22:34:07.264Z"
     }
   ]
 }
