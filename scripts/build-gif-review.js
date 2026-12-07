@@ -31,12 +31,13 @@ function build(output){
  for(const item of items){
   item.label=labels.get(item.url)||item.label;
   const parts=item.url.split("/");const id=parts.at(-2);
-  item.group=burpees.includes(id)?"Burpee progressions":id==="approach_brake_reload"?"Tactical field drills":"Other exercises";
+  item.group=burpees.includes(id)?"Burpee progressions":"Other exercises";
   item.progression=burpees.indexOf(id)+1;
   item.status="Pending technique review; not published";
   const dir=path.join(root,...parts.slice(3,-1).map(decodeURIComponent));
   const routes=fs.readdirSync(dir,{withFileTypes:true}).filter(e=>e.isFile()&&/_route\.png$/i.test(e.name));
-  if(id==="approach_brake_reload"&&routes.length===1)item.route=parts.slice(0,-1).join("/")+"/"+encodeURIComponent(routes[0].name);
+  const matching=routes.filter(e=>e.name===item.name.replace(/\.gif$/i,"_route.png"));
+  if(parts.length>4 && (matching.length===1 || (routes.length===1 && items.filter(x=>x.url.split("/").slice(0,-1).join("/")===parts.slice(0,-1).join("/")).length===1))){item.route=parts.slice(0,-1).join("/")+"/"+encodeURIComponent((matching[0]||routes[0]).name);item.group="Tactical field drills";}
  }
  const groups=["Tactical field drills","Burpee progressions","Other exercises"];
  const cards=groups.map(group=>'<section><h2>'+group+'</h2><div class="gallery">'+items.filter(x=>x.group===group).sort((a,b)=>a.progression-b.progression).map(x=>'<article><h3>'+escape(x.label)+'</h3><img loading="lazy" src="'+escape(x.url)+'" alt="'+escape(x.label)+'"><p>'+escape(x.name)+'</p><p>'+escape(x.status)+(x.duplicate?' — duplicate content':'')+'</p><a href="'+escape(x.url)+'">Open animation</a>'+(x.route?'<h4>Static route illustration</h4><a href="'+escape(x.route)+'"><img loading="lazy" src="'+escape(x.route)+'" alt="Static tactical route"></a>':'')+'</article>').join("")+'</div></section>').join("");
