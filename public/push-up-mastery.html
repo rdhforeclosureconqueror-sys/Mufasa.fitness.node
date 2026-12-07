@@ -9,7 +9,7 @@
   <script defer src="/runtime-config.js"></script>
   <script defer src="/api-client.js"></script>
   <script defer src="/auth-state-runtime.js"></script>
-  <script defer src="/push-up-mastery.js"></script>
+  <script defer src="/push-up-mastery.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the course</a>
@@ -18,14 +18,15 @@
     <section class="intro">
       <p class="eyebrow">The Milele Way · Intentional Movement</p>
       <h1>Push-Up Mastery</h1>
-      <p>Level 0 · Assisted Foundation</p>
+      <p id="level-heading">Level 0 · Assisted Foundation</p>
+      <a id="level-zero-link" href="/push-up-mastery.html" hidden>Open Level 0</a>
     </section>
     <p id="access-status" role="status">Checking your pilot access…</p>
     <a id="sign-in" class="button" href="/login.html" hidden>Sign in to continue</a>
     <button id="retry" type="button" hidden>Reload progress</button>
     <div id="course" hidden>
       <p id="next-step" class="panel" aria-live="polite"></p>
-      <details class="panel" open>
+      <details class="panel" id="assisted-lesson" open>
         <summary>Learn the assisted push-up</summary>
         <ol>
           <li><strong>Set up.</strong> Plant your hands close to shoulder width. Use a fixed wall or a kneeling position. In kneeling, make a straight line from shoulders through hips to knees.</li>
@@ -33,6 +34,15 @@
           <li><strong>Press.</strong> Push back to straight arms with your head in line. Repeat at the same range and pace.</li>
         </ol>
         <p>Practice on nonconsecutive days if you can recover between sessions. Use an easier setup or shorter range when you lose control. Stop the current movement if it causes pain.</p>
+      </details>
+      <details class="panel" id="bilateral-lesson" open hidden>
+        <summary>Learn the two-hand push-up</summary>
+        <ol>
+          <li><strong>Set up.</strong> Place your hands near shoulder width and plant the toes. Line up shoulders, hips and ankles.</li>
+          <li><strong>Lower.</strong> Keep your torso moving as a unit. Bring your chest toward the floor and use a consistent depth you control.</li>
+          <li><strong>Press.</strong> Return to straight arms with the same alignment. End the set when you lose depth or control.</li>
+        </ol>
+        <p>Use the shorter range when you need it. Let your technique and recovery guide when to increase the range or reps.</p>
       </details>
       <form id="baseline-form" class="panel">
         <h2>Your baseline</h2>
@@ -63,10 +73,22 @@
         <p id="session-count"></p>
         <ol id="sessions"></ol>
       </section>
-      <details class="panel">
-        <summary>What graduation will require</summary>
+      <details class="panel" id="graduation-guide">
+        <summary id="graduation-heading">Level 0 graduation</summary>
         <p>Practice toward 60 seconds of continuous, controlled kneeling push-ups. Keep a consistent range, finish each rep with straight arms, and maintain alignment from shoulders to knees. Full-plank readiness will also be checked.</p>
-        <p>Coach verification opens in a later sprint. The challenge is locked during this starter pilot.</p>
+        <p id="graduation-default-message">The challenge is locked during the starter pilot.</p>
+        <section id="graduation-workspace" hidden>
+          <p id="graduation-status" role="status"></p>
+          <p id="graduation-feedback" hidden></p>
+          <a class="button" id="level-one-link" href="/push-up-mastery.html?level=1" hidden>Open Level 1</a>
+          <form id="graduation-form" hidden>
+            <p>Ask your assigned trainer to observe the test and check your full plank. Record the number of clean kneeling reps you completed in 60 seconds.</p>
+            <label for="graduation-reps">Valid reps in 60 seconds</label>
+            <input id="graduation-reps" type="number" min="1" max="100" step="1" required>
+            <button type="submit">Send to my trainer</button>
+          </form>
+          <button type="button" id="graduation-reload">Refresh graduation status</button>
+        </section>
       </details>
     </div>
   </main>

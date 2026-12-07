@@ -1832,6 +1832,22 @@
       "createdAt": "2026-12-07T22:17:17.373Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-push-up-mastery-level-1",
+      "board": "launch",
+      "canonical": false,
+      "title": "Push-Up Mastery verified graduation and Level 1",
+      "category": "Fitness",
+      "description": "Submit a Level 0 graduation attempt, review it through the assigned trainer workspace and unlock the Level 1 course with independent training history. Owner requests combined Phase 0 and Phase 1 phone acceptance.",
+      "priority": "NORMAL",
+      "dependsOn": [
+        "launch-development-push-up-mastery-level-0"
+      ],
+      "humanRequired": true,
+      "createdAt": "2026-12-07T22:26:59.215Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

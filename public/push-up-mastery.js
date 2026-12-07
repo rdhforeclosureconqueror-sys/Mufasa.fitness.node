@@ -2,7 +2,9 @@
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const endpoint = "/api/me/push-up-mastery";
+  const baseEndpoint = "/api/me/push-up-mastery";
+  const levelOne = new URLSearchParams(location.search).get("level") === "1";
+  const endpoint = levelOne ? baseEndpoint + "/level-1" : baseEndpoint;
   const fromRugby = new URLSearchParams(location.search).get("from") === "rugby";
   const auth = window.AuthStateRuntime;
   const identity = () => {
@@ -15,6 +17,23 @@
   let data = null;
   let pending = null;
   let ready = false;
+  let graduationVersion = 0;
+  let graduationDraft = null;
+  const courseUrl = level => "/push-up-mastery.html?" + new URLSearchParams({ from: fromRugby ? "rugby" : "fitness", level });
+
+  $("level-one-link").href = courseUrl(1);
+  $("level-zero-link").href = courseUrl(0);
+  if (levelOne) {
+    $("level-heading").textContent = "Level 1 · Bilateral Mastery";
+    $("level-zero-link").hidden = false;
+    $("assisted-lesson").hidden = true;
+    $("bilateral-lesson").hidden = false;
+    $("graduation-heading").textContent = "Level 1 graduation practice";
+    $("graduation-guide").querySelector("p").textContent =
+      "Practice 60 seconds of continuous two-hand push-ups with consistent depth, a controlled trunk, and full extension. Formal Level 1 verification opens later.";
+    $("setup").replaceChildren(new Option("Choose a setup", ""), new Option("Two-hand push-up · shorter range", "bilateral-short"),
+      new Option("Two-hand push-up · full controlled range", "bilateral"));
+  }
 
   if (fromRugby) {
     $("return-link").href = "/rugby-player.html";
@@ -24,6 +43,12 @@
 
   function clear() {
     generation++;
+    graduationVersion++;
+    graduationDraft = null;
+    $("graduation-workspace").hidden = true;
+    $("graduation-form").reset();
+    $("graduation-form").querySelector("button").disabled = false;
+    $("graduation-reload").disabled = false;
     data = null;
     pending = null;
     $("course").hidden = true;
@@ -45,8 +70,8 @@
     return version === generation && latest.token === active.token && latest.userId === active.userId;
   };
 
-  async function request(suffix = "", method = "GET", body) {
-    const result = await window.MaatApiClient.request(endpoint + suffix, {
+  async function request(suffix = "", method = "GET", body, route = endpoint) {
+    const result = await window.MaatApiClient.request(route + suffix, {
       auth: false, method, body, headers: { Authorization: "Bearer " + active.token }
     });
     if (!result.ok) {
@@ -120,6 +145,7 @@
       if (!current(version)) return;
       data = result;
       render();
+      loadGraduation();
     } catch (error) {
       if (current(version)) showUnavailable(error.message, error.status);
     }
@@ -138,6 +164,7 @@
       pending = null;
       render();
       message.textContent = success;
+      if (suffix === "/baseline") loadGraduation();
     } catch (error) {
       if (!current(version)) return;
       if (error.status === 401 || error.status === 403) {
@@ -152,6 +179,77 @@
       if (current(version)) buttons.forEach(button => { button.disabled = false; });
     }
   }
+
+  function renderGraduation(result) {
+    const attempt = result.attempt;
+    const status = attempt?.status;
+    $("graduation-workspace").hidden = false;
+    $("graduation-guide").open ||= Boolean(status);
+    $("level-one-link").hidden = !result.level1Unlocked;
+    $("graduation-form").hidden = !result.baselineReady || status === "pending" || status === "approved";
+    $("graduation-feedback").textContent = attempt?.feedback || "";
+    $("graduation-feedback").hidden = !attempt?.feedback;
+    $("graduation-status").textContent = status === "approved" ? "Level 0 verified. Level 1 is open." :
+      status === "pending" ? `${attempt.reps} valid reps reported. Waiting for your trainer’s review.` :
+      status === "revise" ? "Practice using your trainer’s feedback, then submit a fresh attempt." :
+      result.baselineReady ? "Ready to record an observed graduation attempt." : "Save a baseline with a controlled rep to begin.";
+  }
+
+  async function loadGraduation() {
+    if (levelOne || graduationDraft) return;
+    const accountVersion = generation;
+    const version = ++graduationVersion;
+    try {
+      const result = await request("/graduation", "GET", undefined, baseEndpoint);
+      if (current(accountVersion) && version === graduationVersion) renderGraduation(result);
+    } catch (error) {
+      if (current(accountVersion) && version === graduationVersion) {
+        $("graduation-workspace").hidden = error.status === 403;
+        $("graduation-form").hidden = true;
+        $("level-one-link").hidden = true;
+        $("graduation-feedback").hidden = true;
+        $("graduation-status").textContent = error.message;
+      }
+    }
+  }
+
+  $("graduation-reload").addEventListener("click", () => {
+    graduationDraft = null;
+    loadGraduation();
+  });
+  $("graduation-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const accountVersion = generation;
+    const version = ++graduationVersion;
+    const reps = $("graduation-reps").valueAsNumber;
+    if (graduationDraft && graduationDraft.reps !== reps) {
+      $("graduation-status").textContent = "Retry with the original rep count, or refresh to check the previous submission.";
+      return;
+    }
+    graduationDraft ||= { id: crypto.randomUUID(), reps, seconds: 60 };
+    const button = event.target.querySelector("button");
+    button.disabled = true;
+    $("graduation-reload").disabled = true;
+    $("graduation-status").textContent = "Sending for review…";
+    try {
+      const result = await request("/graduation", "POST", graduationDraft, baseEndpoint);
+      if (current(accountVersion) && version === graduationVersion) {
+        graduationDraft = null;
+        $("graduation-form").reset();
+        renderGraduation(result);
+      }
+    } catch (error) {
+      if (current(accountVersion) && version === graduationVersion) {
+        if (error.status === 400 || error.status === 409) graduationDraft = null;
+        $("graduation-status").textContent = error.message;
+      }
+    } finally {
+      if (current(accountVersion) && version === graduationVersion) {
+        button.disabled = false;
+        $("graduation-reload").disabled = false;
+      }
+    }
+  });
 
   $("baseline-form").addEventListener("submit", event => {
     event.preventDefault();

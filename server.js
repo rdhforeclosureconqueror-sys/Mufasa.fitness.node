@@ -153,6 +153,7 @@ const { createGuidedExperienceService } = require("./src/services/guidedExperien
 const { createLaunchReadinessService } = require("./src/services/launchReadinessService");
 const { createIndependentWorkoutJournalService } = require("./src/services/independentWorkoutJournalService");
 const { createPushUpMasteryService } = require("./src/services/pushUpMasteryService");
+const { createPushUpGraduationService } = require("./src/services/pushUpGraduationService");
 const { validateFileInput: validateWorkoutFileInput } = require("./src/services/workoutFileInput");
 const { createWorkoutTextInterpreter, validateInput: validateWorkoutTextInput } = require("./src/services/workoutTextInterpreter");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
@@ -3503,6 +3504,34 @@ function createApp(options = {}) {
     ok(res, req.requestId, pushUpMastery.saveBaseline(req.auth.userId, req.body))));
   app.post("/api/me/push-up-mastery/sessions", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpMastery.saveSession(req.auth.userId, req.body))));
+
+  const pushUpGraduation = createPushUpGraduationService({ userStore });
+  const pushUpLevelOne = createPushUpMasteryService({ userStore, level: 1 });
+  function requirePushUpPhaseOne(req, res, next) {
+    res.set("Cache-Control", "private, no-store");
+    const participantId = req.params.clientUserId || req.auth.userId;
+    if (req.params.clientUserId) trainerWorkspaceService.requireAccess(req.auth.userId, participantId);
+    if (env.ENABLE_PUSH_UP_MASTERY_PILOT !== "true" ||
+        env.ENABLE_PUSH_UP_MASTERY_GRADUATION !== "true" || !pushUpPilotAccounts.has(participantId)) {
+      return next(new ApiError("PILOT_UNAVAILABLE", "Push-Up Mastery graduation is unavailable.", 403));
+    }
+    return next();
+  }
+  app.get("/api/me/push-up-mastery/graduation", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpGraduation.read(req.auth.userId))));
+  app.post("/api/me/push-up-mastery/graduation", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpGraduation.submit(req.auth.userId, req.body))));
+  app.get("/api/me/push-up-mastery/level-1", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpLevelOne.read(req.auth.userId))));
+  app.put("/api/me/push-up-mastery/level-1/baseline", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpLevelOne.saveBaseline(req.auth.userId, req.body))));
+  app.post("/api/me/push-up-mastery/level-1/sessions", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpLevelOne.saveSession(req.auth.userId, req.body))));
+  const pushUpTrainerGuard = [requireAuth, permission(authorizationResolver.PERMISSIONS.TRAINER_CLIENTS_READ), requirePushUpPhaseOne];
+  app.get("/api/trainer/clients/:clientUserId/push-up-mastery", ...pushUpTrainerGuard, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpGraduation.read(req.params.clientUserId))));
+  app.post("/api/trainer/clients/:clientUserId/push-up-mastery", trainerWriteLimit, ...pushUpTrainerGuard, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpGraduation.review(req.params.clientUserId, req.auth.userId, req.body))));
 
   const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService, nutritionService });
   const workoutTextInterpreter = createWorkoutTextInterpreter({ env, fetchImpl: options.workoutTextFetch });
