@@ -17,6 +17,8 @@
 
 The rank 4 and 5 files decoded and looped locally. The branch discovery script matched both staging IDs, and their tags were verified in the GIF comments. The two media IDs are proposed for the existing coach tasks, with owner upload, technique review and customer-facing mapping pending. Ranks 7 and 8 decoded locally and paired with their exact route filenames in the current main gallery check. Owner upload and review are pending.
 
+Ranks 16 and 17 have staged GIF and route pairs for [in-in, out-out ladder](../../public/exercise-demos/gifs/ladder_in_in_out_out/README.md) and [lateral two-in ladder](../../public/exercise-demos/gifs/ladder_lateral_two_in/README.md). Each shows a six-square course, color-coded feet and numbered contacts. The lateral clip demonstrates both travel directions. The current main gallery paired both files under Tactical field drills in a local check. Owner upload and technique review are pending.
+
 ### What sets the order
 
 1. Demonstrate the rugby movement and decision first. Give priority to a direct match task with a distinct observed issue and a repeatable checkpoint. Separate a late or incorrect read from a correct read with a loss of braking or exit control. Use ladder clips for footwork preparation.
