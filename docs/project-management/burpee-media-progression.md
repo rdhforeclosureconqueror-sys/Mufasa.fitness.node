@@ -1,0 +1,3 @@
+# Burpee media progression
+
+Owner direction: retain step-back candidate for beginner general fitness, not as primary rugby explosive demonstration. Proposed media progression: step-back burpee; explosive two-foot plank hop-out/hop-in to stand; burpee with vertical jump; burpee to tuck jump; burpee to broad jump. Tuck and broad jump are distinct power directions. Existing rugby_burpee catalog permits beginner step-back option; do not silently change prescription eligibility. Proposed primary athletic media under rugby_burpee.gif requires simultaneous two-foot hop back and forward, controlled plank, return to stand. Separate beginner asset and new variation IDs require catalog reconciliation before publication. Owner technique approval required.
