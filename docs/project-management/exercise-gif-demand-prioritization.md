@@ -6,9 +6,14 @@
 
 **Resume here.** Use [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) and its Launch cards `exercise-gif-demand-coverage` and `exercise-gif-auto-discovery`. Begin with the late-read versus lost-cut scenarios in [the post-combine acceptance plan](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md). Then confirm the support-line, breakdown and chase briefs with the coach and review the existing squat and row clips. After the review, update the existing generator and demand queue on the PR and prepare the first five eligible new field demos. Retain this checkpoint if work is interrupted and update it with the last validated rank, clip status and next unresolved action. Readiness and approvals stay on the existing cards.
 
-### First production batch — ready for owner upload
+### Production checkpoint — ranks 1, 2, 3 and 6
 
-Rashad authorized starting the first batch. Ranks 1 and 2 were produced as illustrated candidates with dedicated [tracking](../../public/exercise-demos/gifs/attacker_led_tracking/README.md) and [acceleration](../../public/exercise-demos/gifs/field_sprint_mechanics/README.md) folders. Both 640 × 384 animations decoded and looped. The current PR discovery script matched both filenames, folder identities and hashes in a local check. Owner upload and coach technique review are pending. After review, map the approved assets and verify playback on the intended Rugby HQ surfaces before counting live coverage. Rank 3, cone brake, cut and exit, is the next unproduced registered movement.
+- Rank 1, [attacker-led tracking](../../public/exercise-demos/gifs/attacker_led_tracking/README.md), has a top-down candidate that Rashad approved visually. Upload and live mapping are tracked separately.
+- Rank 2, [field sprint mechanics](../../public/exercise-demos/gifs/field_sprint_mechanics/README.md), is **video required**. Rashad deferred the GIF. Keep the drill ID and resume this row when real sideline footage is available.
+- Rank 3, [cone brake, cut and exit](../../public/exercise-demos/gifs/cone_brake_cut_exit/README.md), has a top-down GIF candidate showing the planned cut to both sides.
+- Rank 6, [standing broad jump](../../public/exercise-demos/gifs/standing_long_jump/README.md), has a six-picture side-view GIF candidate with extra time to inspect the landing.
+
+Both new GIFs loop and matched their canonical destination in local discovery. Coach review, owner upload and live mapping are pending. Ranks 4, 5 and 7 still need identity decisions. Rank 8, controlled approach, stop and reload, is the next registered movement.
 
 ### What sets the order
 
@@ -27,7 +32,7 @@ Each number is the overall queue rank. Field ranks 1–17 lead the production or
 
 | Rank | Lane | Demo and ID | Rugby transfer or assessment |
 | --- | --- | --- | --- |
-| 2 | Field | First three accelerating steps · `field_sprint_mechanics` | First steps into a support lane or out to cover. Recheck the same 10 m or 20 m timing protocol and observe the launch in the assigned lane. SAQ 2/21. |
+| 2 | Field | First three accelerating steps · `field_sprint_mechanics` · **Video required** | First steps into a support lane or out to cover. Recheck the same 10 m or 20 m timing protocol and observe the launch in the assigned lane. SAQ 2/21. |
 | 4 | Field | Read and time a support line · **Map** | Coach varies ball-carrier timing. Observe cue recognition, lane and usable depth. This is a live support decision and uses its own field observation. |
 | 7 | Field | Straight-line chase or cover run · **Map** | Show the upright chase phase and hold the chase lane. For a genuine speed gap, repeat the same longer sprint protocol under comparable conditions and review the chase separately. |
 | 19 | Gym | Dumbbell Romanian deadlift · `dumbbell_rdl` | Hinge capacity for acceleration and chase. Review sprint and strength evidence before selecting it. Gym 12. |
