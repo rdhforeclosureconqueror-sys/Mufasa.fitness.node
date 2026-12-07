@@ -5,6 +5,38 @@
   "activePhase": 1,
   "stopAfter": 100,
   "notes": "Quick Workout variants first; catalog aliases reconciled by normalized ID; remaining catalog in source order. Review alias mapping before activation. Generated, uploaded, technique approved, integrated and live verified are separate gates. No automatic production publication. Create group folders before delivery. Resume earliest pending ID; never count duplicate or failed generation.",
+  "tacticalScenarios": [
+    {
+      "id": "defense_reload_and_reconnect",
+      "folder": "public/exercise-demos/gifs/defense_reload_and_reconnect/",
+      "filename": "defense_reload_and_reconnect.gif",
+      "tags": [
+        "tactical",
+        "defense",
+        "wing_sets_line",
+        "inside_cover",
+        "late_support",
+        "ruck_turnover",
+        "counterattack",
+        "recycle",
+        "rugby_hq"
+      ],
+      "sha256": "ba1767e56c70656c40922dc53bfe51d23e0da415453af4ccd62517250e4b862f",
+      "review": {
+        "status": "owner_approved",
+        "date": "2026-12-07",
+        "scope": "Animation and corrected reload route"
+      },
+      "integration": {
+        "surface": "Rugby IQ Test",
+        "scenarioId": "defense_reload_and_reconnect",
+        "status": "implemented"
+      },
+      "deployment": {
+        "status": "pending_verification"
+      }
+    }
+  ],
   "entries": [
     {
       "id": "leg_press",

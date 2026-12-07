@@ -12281,6 +12281,54 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-07T15:18:59.335Z"
+    },
+    {
+      "operationId": "2d2c1159-7046-40b8-9ba0-2bdf64d48eb0",
+      "board": "launch",
+      "cardId": "milele-rugby-iq-test",
+      "sourceType": "implementation",
+      "taskId": "rugby-iq-defense-reload",
+      "files": [],
+      "automated": null,
+      "evidence": "Extend the existing Rugby IQ Test with the approved defense reload replay and scored decision questions.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T17:56:59.443Z"
+    },
+    {
+      "operationId": "a9ab85b3-93d6-43e2-b72d-72b224cca3ae",
+      "board": "launch",
+      "cardId": "milele-rugby-iq-test",
+      "sourceType": "implementation",
+      "taskId": "rugby-iq-defense-reload",
+      "files": [],
+      "automated": null,
+      "evidence": "Current local development task.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T17:56:59.759Z"
+    },
+    {
+      "operationId": "53e90587-02d0-4241-bdf3-3e47766c3eed",
+      "board": "launch",
+      "cardId": "milele-rugby-iq-test",
+      "sourceType": "implementation",
+      "taskId": "rugby-iq-defense-reload",
+      "files": [
+        "public/rugby-iq-data.js",
+        "public/rugby-iq-quiz.js",
+        "public/rugby-iq-quiz.css",
+        "public/exercise-demos/gifs/defense_reload_and_reconnect/defense_reload_and_reconnect.gif",
+        "public/exercise-demos/gifs/defense_reload_and_reconnect/README.md",
+        "test/rugby-iq.test.js",
+        "docs/rugby-iq-test.md",
+        "docs/project-management/exercise-gif-production-manifest.json"
+      ],
+      "automated": "PASS",
+      "evidence": "Four ordered defense reads, tracked owner-approved GIF, and replay gated to completed results. Four Node tests passed; Chromium at 390px and 1280px passed score, locking, reveal, GIF decode, close, retry and legacy attack navigation. Production and physical-device acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T18:00:31.693Z"
     }
   ]
 }

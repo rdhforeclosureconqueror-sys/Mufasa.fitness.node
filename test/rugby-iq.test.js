@@ -21,3 +21,24 @@ test('new attempt shuffles copies without changing the catalog or answer key',()
  const before=JSON.stringify(quiz.questions),shuffled=quiz.shuffled(quiz.questions,()=>0);
  assert.equal(JSON.stringify(quiz.questions),before);assert.notEqual(shuffled,quiz.questions);assert.equal(shuffled.length,6);assert.deepEqual(new Set(shuffled),new Set(quiz.questions));assert.notEqual(shuffled[0].id,quiz.questions[0].id);
 });
+
+test('defense reload scores four chronological reads and points to the approved GIF',()=>{
+ const {readFileSync}=require('node:fs');
+ const {join}=require('node:path');
+ const {createHash}=require('node:crypto');
+ const scenario=quiz.defenseReload;
+ assert.deepEqual(scenario.questions.map(q=>q.id),['reload-line','edge-tackle','read-turnover','reload-behind']);
+ assert.equal(new Set([...quiz.questions,...scenario.questions].map(q=>q.id)).size,10);
+ for(const q of scenario.questions){
+  assert.equal(q.options.filter(o=>o.accepted).length,1);
+  assert.equal(new Set(q.options.map(o=>o.id)).size,q.options.length);
+  assert.deepEqual(Object.keys(q.markers).sort(),['9','C','D','P','R','S','W','X','ball']);
+  for(const o of q.options)assert.deepEqual(quiz.evaluate(q.id,o.id),{correct:o.accepted,feedback:o.why,option:o});
+ }
+ const manifest=require('../docs/project-management/exercise-gif-production-manifest.json');
+ const media=manifest.tacticalScenarios.find(m=>m.id===scenario.id);
+ assert.equal(scenario.replay,'/'+(media.folder+media.filename).replace(/^public\//,''));
+ const bytes=readFileSync(join(__dirname,'../public',scenario.replay));
+ assert.equal(bytes.subarray(0,6).toString(),'GIF89a');
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),media.sha256);
+});

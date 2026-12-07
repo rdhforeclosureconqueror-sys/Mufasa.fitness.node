@@ -27,8 +27,30 @@ const questions=[
   {id:'read',play:'m08',receiver:'carry',label:'Trail Connector — keep the supported carry if the lane stays closed',accepted:true,why:'This is also a sound read: the deeper connection remains an option, but the carrier retains when the defense does not commit.'},
   {id:'force',play:'m07',receiver:'3',label:'Four-Way Read — force the wing pass because four attackers guarantee space',accepted:false,why:'Four attackers do not guarantee a spare player. Width is only useful when the receiver has time, space and support.'}]}
 ];
-function getQuestion(id){const q=questions.find(q=>q.id===id);if(!q)throw new Error('Unknown question');return q;}
+const defenseReload={
+ id:'defense_reload_and_reconnect',
+ title:'Defend, win it, then reload on attack',
+ replay:'/exercise-demos/gifs/defense_reload_and_reconnect/defense_reload_and_reconnect.gif',
+ questions:[
+  {id:'reload-line',skill:'Rebuild the line',cue:'X has made the first tackle. The opposition 9 is set at the breakdown. D is ahead of P and W (the wing).',prompt:'What should D and P do before 9 plays the ball?',markers:{X:[414,171],D:[437,237],P:[465,320],W:[465,430],C:[395,220],9:[360,249],R:[299,408],S:[354,196],ball:[367,249]},options:[
+   {id:'align',accepted:true,label:'Realign off W and hold until the ball is out.',why:'W has the edge view and sets the line in this system. With X tied up at the tackle, D, P and W reconnect so they can move together once 9 plays the ball.'},
+   {id:'rush',accepted:false,label:'Send D at 9 while the ball is still in.',why:'Early pressure risks crossing the breakdown offside line. Keep the three defenders connected until the ball is out.'},
+   {id:'fold',accepted:false,label:'Have P and W both fold in toward X.',why:'That opens the edge before the next pass. Keep the wing in position and let the inside defenders align off that reference.'}]},
+  {id:'edge-tackle',skill:'Protect the cutback',cue:'9 has passed wide to R. The wing is outside P, and R still has an inside cut available.',prompt:'How should W and P divide the work?',markers:{X:[414,171],D:[453,246],P:[443,320],W:[436,426],C:[395,220],9:[361,264],R:[327,409],S:[345,220],ball:[320,392]},options:[
+   {id:'edge',accepted:true,label:'W takes R. P matches the play from inside and covers the cutback.',why:'With W in position to make the edge tackle, P stays connected on the inside shoulder. That covers a cutback and leaves P available for the next decision.'},
+   {id:'double',accepted:false,label:'W and P both commit to R immediately.',why:'A double tackle would leave the inside seam open in this picture. P can protect that seam while W closes the carrier.'},
+   {id:'wait',accepted:false,label:'P chases across to tackle while W stays on the touchline.',why:'W already has the outside tackle angle. P chasing across gives up inside cover and can leave both defenders tracking the same lane.'}]},
+  {id:'read-turnover',skill:'Recognize the turnover window',cue:'W has tackled R. The opposing 9 is at the ball, and S is moving toward the breakdown but is still several strides away.',prompt:'What is the best read for P and D here?',markers:{X:[414,171],D:[430,388],P:[395,400],W:[395,439],C:[395,220],9:[371,400],R:[374,424],S:[315,288],ball:[386,402]},options:[
+   {id:'counterruck',accepted:true,label:'Enter from their own side on their feet and counter-ruck together while 9 is isolated.',why:'The late support leaves 9 alone against two available defenders. A legal, on-feet counter-ruck gives them a chance to win the ball. D can collect once it is out.'},
+   {id:'reach',accepted:false,label:'Reach in for the ball after the ruck has formed.',why:'After the ruck forms, use a legal counter-ruck in this picture. The ball can be picked up after it comes out.'},
+   {id:'side',accepted:false,label:'Cut in from the touchline side to reach 9 first.',why:'The shorter route takes P in from the side. Enter from the team’s own side so the contest stays legal.'}]},
+  {id:'reload-behind',skill:'Reload from depth',cue:'The ball is out on Milele’s side. D is ready to collect and counterattack left toward midfield. Gold P has just cleared the ruck.',prompt:'Where should P move when D takes the ball?',markers:{X:[414,171],D:[408,394],P:[357,400],W:[395,440],C:[395,220],9:[327,405],R:[374,424],S:[301,331],ball:[415,414]},options:[
+   {id:'depth',accepted:true,label:'Peel sideways, drop behind D, then trail the carry into the next breakdown.',why:'P first makes room for D, then gets behind the ball and follows the carry. When D goes into contact, P is close enough to protect the next ball while D recovers to play as 9.'},
+   {id:'lead',accepted:false,label:'Sprint left ahead of D toward the next contact.',why:'Left is now forward. Getting ahead of D takes P out of the immediate support picture. P needs depth to arrive from Milele’s side at the next breakdown.'},
+   {id:'stay',accepted:false,label:'Stay at the turnover spot and watch D carry.',why:'The job changes as soon as possession is won. Staying at the old breakdown leaves the next carrier without close support.'}]}
+ ]};
+function getQuestion(id){const q=questions.find(q=>q.id===id)||defenseReload.questions.find(q=>q.id===id);if(!q)throw new Error('Unknown question');return q;}
 function evaluate(questionId,optionId){const q=getQuestion(questionId),option=q.options.find(o=>o.id===optionId);if(!option)throw new Error('Unknown call');return {correct:option.accepted,feedback:option.why,option};}
 function shuffled(items,random=Math.random){const copy=items.slice();for(let i=copy.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
-return {version:'milele-iq-v1',questions,getQuestion,evaluate,shuffled};
+return {version:'milele-iq-v2',questions,defenseReload,getQuestion,evaluate,shuffled};
 });
