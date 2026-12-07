@@ -12418,6 +12418,58 @@
       "prNumber": 1587,
       "commitSha": null,
       "timestamp": "2026-12-07T22:24:37.109Z"
+    },
+    {
+      "operationId": "f4a7a260-4639-45ef-b5d6-a76229043ff5",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "browser_technical",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "data/rugby/learning/upper-presses.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "test/rugby-workspace-navigation.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Local mobile Chromium verified four expandable cards, full-size previews, PNG downloads, matched GIF, exercise preselection, save/readback after refresh and return to guide using a disposable fixture. Confirmed review inventory coverage. Broader local baseline regressions passed 112/112 after auth-script ordering assertion was updated to accept versioned URLs. Physical phone and authenticated production acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": "d65832b9174e59c1beca75fbba15a4f937113ed1",
+      "timestamp": "2026-12-07T22:26:56.905Z"
+    },
+    {
+      "operationId": "98b44df1-28ad-48a4-89f7-cd9512ff4629",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "browser_technical",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "data/rugby/learning/upper-presses.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "test/rugby-workspace-navigation.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Local mobile Chromium verified four expandable cards, full-size previews, PNG downloads, matched GIF, exercise preselection, save/readback after refresh and return to guide using a disposable fixture. Confirmed review inventory coverage. Broader local baseline regressions passed 112/112 after auth-script ordering assertion was updated to accept versioned URLs. Physical phone and authenticated production acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": "d65832b9174e59c1beca75fbba15a4f937113ed1",
+      "timestamp": "2026-12-07T22:26:57.131Z"
     }
   ]
 }
