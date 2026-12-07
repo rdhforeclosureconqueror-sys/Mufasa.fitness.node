@@ -59,3 +59,12 @@ test('upper-body guide links all four infographics and the one matched exercise-
  assert.match(demos[0],/^\/exercise-demos\/gifs\/bench_press\//);
  assert.match(html,/href="\/exercise-gif-review.html"/);
 });
+
+test('overhead squat guide uses existing assessment media and preserves capture',()=>{
+ const html=outputs().get('public/rugby-assessment-guides/overhead_squat.html');
+ assert.ok(html.includes('src="/exercise-demos/gifs/overhead_squat_assessment/56AB2734-5580-4DF4-9CA0-BAAE6BD9EBB9.png"'));
+ assert.ok(html.includes('src="/exercise-demos/gifs/overhead_squat_assessment/DE02A120-DE5E-421F-AD4B-A394DE6C0873.gif"'));
+ assert.doesNotMatch(html,/src="\/rugby-learning-assets\/squat\.svg"/);
+ assert.match(html,/candidateId=overhead_squat/);
+ assert.match(html,/no universal professional number/);
+});
