@@ -107,6 +107,13 @@ module.exports = Object.freeze([
     "description": "Review delivery requirements and acceptance evidence."
   },
   {
+    "id": "push-up-recorded-review",
+    "label": "Push-Up Graduation",
+    "href": "/push-up-recorded-graduation.html?view=staff",
+    "category": "Operations and delivery",
+    "description": "Review recorded one-arm push-up attempts and verify graduation."
+  },
+  {
     "id": "tool-15",
     "label": "Avatar development",
     "href": "/admin-avatar-development.html",

@@ -100,17 +100,11 @@ function snapshot(user, course) {
 
 function createPushUpMasteryService({ userStore, level = 0 }) {
   const course = courses[level];
-  function ensureCourseAccess(user) {
-    if (level === 1 && user.pushUpMasteryGraduation?.at(-1)?.status !== "approved") {
-      throw new ApiError("COURSE_LOCKED", "Level 1 opens after a trainer approves your Level 0 assessment.", 403);
-    }
-    return user;
-  }
   function saveBaseline(userId, input) {
     checkFields(input, ["setup", "reps"]);
     check(typeof input.setup === "string" && Object.hasOwn(course.setups, input.setup) && within(input.reps, 0, 100), "Choose a setup and enter 0 to 100 controlled reps.");
     return snapshot(userStore.updateUser(userId, user => {
-      const current = progress(ensureCourseAccess(user), course);
+      const current = progress(user, course);
       if (current.baseline?.setup === input.setup && current.baseline.reps === input.reps) return user;
       user[course.field] = { ...current, baseline: { setup: input.setup, label: course.setups[input.setup], reps: input.reps, savedAt: Math.max(Date.now(), (current.baseline?.savedAt ?? 0) + 1) } };
       return user;
@@ -130,7 +124,7 @@ function createPushUpMasteryService({ userStore, level = 0 }) {
     });
     check(performed.some(item => item.amount > 0), "Enter at least one completed exercise.");
     return snapshot(userStore.updateUser(userId, user => {
-      const current = progress(ensureCourseAccess(user), course);
+      const current = progress(user, course);
       const previous = current.sessions.find(item => item.id === idempotencyKey);
       if (previous) {
         check(previous.workoutId === workoutId && previous.baselineAt === baselineAt &&
@@ -145,7 +139,7 @@ function createPushUpMasteryService({ userStore, level = 0 }) {
     }), course);
   }
 
-  return { read: userId => snapshot(ensureCourseAccess(userStore.loadUser(userId)), course), saveBaseline, saveSession };
+  return { read: userId => snapshot(userStore.loadUser(userId), course), saveBaseline, saveSession };
 }
 
 module.exports = { createPushUpMasteryService };

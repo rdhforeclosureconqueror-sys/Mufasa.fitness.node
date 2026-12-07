@@ -154,6 +154,7 @@ const { createLaunchReadinessService } = require("./src/services/launchReadiness
 const { createIndependentWorkoutJournalService } = require("./src/services/independentWorkoutJournalService");
 const { createPushUpMasteryService } = require("./src/services/pushUpMasteryService");
 const { createPushUpGraduationService } = require("./src/services/pushUpGraduationService");
+const { createPushUpRecordedGraduationService } = require("./src/services/pushUpRecordedGraduationService");
 const { validateFileInput: validateWorkoutFileInput } = require("./src/services/workoutFileInput");
 const { createWorkoutTextInterpreter, validateInput: validateWorkoutTextInput } = require("./src/services/workoutTextInterpreter");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
@@ -3491,9 +3492,11 @@ function createApp(options = {}) {
 
   const pushUpMastery = createPushUpMasteryService({ userStore });
   const pushUpPilotAccounts = new Set(String(env.PUSH_UP_MASTERY_PILOT_USER_IDS || "").split(",").map(id => id.trim()).filter(Boolean));
+  const pushUpAvailable = userId => env.ENABLE_PUSH_UP_MASTERY_PILOT !== "false" &&
+    (!pushUpPilotAccounts.size || pushUpPilotAccounts.has(userId));
   function requirePushUpPilot(req, res, next) {
     res.set("Cache-Control", "private, no-store");
-    if (env.ENABLE_PUSH_UP_MASTERY_PILOT !== "true" || !pushUpPilotAccounts.has(req.auth.userId)) {
+    if (!pushUpAvailable(req.auth.userId)) {
       return next(new ApiError("PILOT_UNAVAILABLE", "The Level 0 pilot is unavailable for this account.", 403));
     }
     return next();
@@ -3511,8 +3514,7 @@ function createApp(options = {}) {
     res.set("Cache-Control", "private, no-store");
     const participantId = req.params.clientUserId || req.auth.userId;
     if (req.params.clientUserId) trainerWorkspaceService.requireAccess(req.auth.userId, participantId);
-    if (env.ENABLE_PUSH_UP_MASTERY_PILOT !== "true" ||
-        env.ENABLE_PUSH_UP_MASTERY_GRADUATION !== "true" || !pushUpPilotAccounts.has(participantId)) {
+    if (env.ENABLE_PUSH_UP_MASTERY_GRADUATION === "false" || !pushUpAvailable(participantId)) {
       return next(new ApiError("PILOT_UNAVAILABLE", "Push-Up Mastery graduation is unavailable.", 403));
     }
     return next();
@@ -3521,17 +3523,45 @@ function createApp(options = {}) {
     ok(res, req.requestId, pushUpGraduation.read(req.auth.userId))));
   app.post("/api/me/push-up-mastery/graduation", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpGraduation.submit(req.auth.userId, req.body))));
-  app.get("/api/me/push-up-mastery/level-1", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+  app.get("/api/me/push-up-mastery/level-1", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpLevelOne.read(req.auth.userId))));
-  app.put("/api/me/push-up-mastery/level-1/baseline", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+  app.put("/api/me/push-up-mastery/level-1/baseline", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpLevelOne.saveBaseline(req.auth.userId, req.body))));
-  app.post("/api/me/push-up-mastery/level-1/sessions", requireAuth, requirePushUpPhaseOne, asyncHandler(async (req, res) =>
+  app.post("/api/me/push-up-mastery/level-1/sessions", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpLevelOne.saveSession(req.auth.userId, req.body))));
   const pushUpTrainerGuard = [requireAuth, permission(authorizationResolver.PERMISSIONS.TRAINER_CLIENTS_READ), requirePushUpPhaseOne];
   app.get("/api/trainer/clients/:clientUserId/push-up-mastery", ...pushUpTrainerGuard, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpGraduation.read(req.params.clientUserId))));
   app.post("/api/trainer/clients/:clientUserId/push-up-mastery", trainerWriteLimit, ...pushUpTrainerGuard, asyncHandler(async (req, res) =>
     ok(res, req.requestId, pushUpGraduation.review(req.params.clientUserId, req.auth.userId, req.body))));
+
+  const recordedPushUp = createPushUpRecordedGraduationService({ userStore });
+  const recordedPushUpLimit = createRateLimiter({ name: "recorded-push-up-graduation", max: 30, windowMs: 60000 });
+  function requireRecordedPushUp(req, res, next) {
+    res.set("Cache-Control", "private, no-store");
+    if (env.ENABLE_PUSH_UP_MASTERY_PILOT === "false" || env.ENABLE_PUSH_UP_MASTERY_GRADUATION === "false") {
+      return next(new ApiError("COURSE_UNAVAILABLE", "Recorded graduation is paused.", 403));
+    }
+    return next();
+  }
+  app.get("/api/me/push-up-mastery/recorded", requireAuth, asyncHandler(async (req, res) =>
+    ok(res.set("Cache-Control", "private, no-store"), req.requestId, {
+      ...recordedPushUp.read(req.auth.userId),
+      paused: !pushUpAvailable(req.auth.userId) || env.ENABLE_PUSH_UP_MASTERY_GRADUATION === "false"
+    })));
+  app.post("/api/me/push-up-mastery/recorded", requireAuth, recordedPushUpLimit, requirePushUpPilot, requireRecordedPushUp, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, recordedPushUp.submit(req.auth.userId, req.body))));
+  app.delete("/api/me/push-up-mastery/recorded/:attemptId", requireAuth, recordedPushUpLimit, asyncHandler(async (req, res) =>
+    ok(res.set("Cache-Control", "private, no-store"), req.requestId, recordedPushUp.withdraw(req.auth.userId, req.params.attemptId))));
+  app.get("/api/push-up-mastery/community-review", requireAuth, recordedPushUpLimit, requireRecordedPushUp, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, { attempts: recordedPushUp.queue(req.auth.userId) })));
+  app.post("/api/push-up-mastery/community-review/:attemptId", requireAuth, recordedPushUpLimit, requireRecordedPushUp, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, recordedPushUp.review(req.auth.userId, req.params.attemptId, req.body))));
+  const recordedPushUpAdmin = [requireAuth, permission(authorizationResolver.PERMISSIONS.OPS_MANAGE_ENFORCEMENT), requireRecordedPushUp];
+  app.get("/api/admin/push-up-mastery/recorded", ...recordedPushUpAdmin, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, { attempts: recordedPushUp.queue(req.auth.userId, true) })));
+  app.post("/api/admin/push-up-mastery/recorded/:attemptId", ...recordedPushUpAdmin, trainerWriteLimit, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, recordedPushUp.review(req.auth.userId, req.params.attemptId, req.body, true))));
 
   const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService, nutritionService });
   const workoutTextInterpreter = createWorkoutTextInterpreter({ env, fetchImpl: options.workoutTextFetch });
