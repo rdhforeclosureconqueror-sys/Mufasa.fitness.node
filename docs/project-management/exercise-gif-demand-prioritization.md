@@ -6,6 +6,10 @@
 
 **Resume here.** Use [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) and its Launch cards `exercise-gif-demand-coverage` and `exercise-gif-auto-discovery`. Begin with the late-read versus lost-cut scenarios in [the post-combine acceptance plan](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md). Then confirm the support-line, breakdown and chase briefs with the coach and review the existing squat and row clips. After the review, update the existing generator and demand queue on the PR and prepare the first five eligible new field demos. Retain this checkpoint if work is interrupted and update it with the last validated rank, clip status and next unresolved action. Readiness and approvals stay on the existing cards.
 
+### First production batch — ready for owner upload
+
+Rashad authorized starting the first batch. Ranks 1 and 2 were produced as illustrated candidates with dedicated [tracking](../../public/exercise-demos/gifs/attacker_led_tracking/README.md) and [acceleration](../../public/exercise-demos/gifs/field_sprint_mechanics/README.md) folders. Both 640 × 384 animations decoded and looped. The current PR discovery script matched both filenames, folder identities and hashes in a local check. Owner upload and coach technique review are pending. After review, map the approved assets and verify playback on the intended Rugby HQ surfaces before counting live coverage. Rank 3, cone brake, cut and exit, is the next unproduced registered movement.
+
 ### What sets the order
 
 1. Demonstrate the rugby movement and decision first. Give priority to a direct match task with a distinct observed issue and a repeatable checkpoint. Separate a late or incorrect read from a correct read with a loss of braking or exit control. Use ladder clips for footwork preparation.
