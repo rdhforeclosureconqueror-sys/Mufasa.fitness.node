@@ -17,7 +17,9 @@
 
 The rank 4 and 5 files decoded and looped locally. The branch discovery script matched both staging IDs, and their tags were verified in the GIF comments. The two media IDs are proposed for the existing coach tasks, with owner upload, technique review and customer-facing mapping pending. Ranks 7 and 8 decoded locally and paired with their exact route filenames in the current main gallery check. Owner upload and review are pending.
 
-Ranks 16 and 17 have staged GIF and route pairs for [in-in, out-out ladder](../../public/exercise-demos/gifs/ladder_in_in_out_out/README.md) and [lateral two-in ladder](../../public/exercise-demos/gifs/ladder_lateral_two_in/README.md). Each shows a six-square course, color-coded feet and numbered contacts. The lateral clip demonstrates both travel directions. The current main gallery paired both files under Tactical field drills in a local check. Owner upload and technique review are pending.
+Ranks 16 and 17, ladder footwork, are deferred at Rashad's direction. Preserve the existing candidates as references. The active batch focuses on rugby decisions players make in a match.
+
+The forwards variant of rank 1, [reload to the open lane](../../public/exercise-demos/gifs/reload_to_open_lane/README.md), has a staged top-down GIF and matching route PNG. It shows the coach opening either support lane and the player arriving balanced and at usable depth. The current main gallery paired the files in a local check. Owner upload and review are pending.
 
 ### What sets the order
 
