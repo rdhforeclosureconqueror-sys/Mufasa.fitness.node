@@ -2,12 +2,23 @@
 
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
+  ...[["GET", "/api/me/push-up-mastery/recorded"], ["POST", "/api/me/push-up-mastery/recorded"], ["DELETE", "/api/me/push-up-mastery/recorded/:attemptId"],
+    ["GET", "/api/push-up-mastery/community-review"], ["POST", "/api/push-up-mastery/community-review/:attemptId"],
+    ["GET", "/api/admin/push-up-mastery/recorded"], ["POST", "/api/admin/push-up-mastery/recorded/:attemptId"]].map(([method, path]) => {
+    const admin = path.startsWith("/api/admin/");
+    return { method, path, authentication: "required", allowedRoles: admin ? ["admin", "super_admin"] : [],
+      requiredPermissions: admin ? ["ops.manage_enforcement"] : [], membership: "not-required",
+      ownership: admin ? "privileged" : path.startsWith("/api/me/") ? "authenticated-user-self" : "explicitly-shared-pending-attempts",
+      featureFlag: method === "DELETE" ? null : "ENABLE_PUSH_UP_MASTERY_GRADUATION",
+      publicOutput: "recorded-graduation-review", rateLimit: admin ? (method === "POST" ? "trainer-write-limit" : null) :
+        (method === "GET" && path.startsWith("/api/me/") ? null : "recorded-push-up-graduation"), compatibility: null, publicWrite: null };
+  }),
   ...[["GET", "/api/me/push-up-mastery/graduation"], ["POST", "/api/me/push-up-mastery/graduation"],
     ["GET", "/api/me/push-up-mastery/level-1"], ["PUT", "/api/me/push-up-mastery/level-1/baseline"],
     ["POST", "/api/me/push-up-mastery/level-1/sessions"]].map(([method, path]) => ({
     method, path, authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "not-required",
-    ownership: "authenticated-user-self", featureFlag: "ENABLE_PUSH_UP_MASTERY_GRADUATION",
-    publicOutput: "pilot-account-scoped-assessment-and-training", rateLimit: null, compatibility: null, publicWrite: null
+    ownership: "authenticated-user-self", featureFlag: path.includes("/level-1") ? "ENABLE_PUSH_UP_MASTERY_PILOT" : "ENABLE_PUSH_UP_MASTERY_GRADUATION",
+    publicOutput: "private-assessment-and-training", rateLimit: null, compatibility: null, publicWrite: null
   })),
   ...["GET", "POST"].map(method => ({
     method, path: "/api/trainer/clients/:clientUserId/push-up-mastery", authentication: "required",

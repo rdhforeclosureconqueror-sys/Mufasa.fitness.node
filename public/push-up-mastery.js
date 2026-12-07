@@ -23,14 +23,18 @@
 
   $("level-one-link").href = courseUrl(1);
   $("level-zero-link").href = courseUrl(0);
+  $("start-level-one").href = courseUrl(1);
+  $(levelOne ? "start-level-one" : "level-zero-link").setAttribute("aria-current", "page");
   if (levelOne) {
     $("level-heading").textContent = "Level 1 · Bilateral Mastery";
     $("level-zero-link").hidden = false;
     $("assisted-lesson").hidden = true;
     $("bilateral-lesson").hidden = false;
-    $("graduation-heading").textContent = "Level 1 graduation practice";
+    $("graduation-heading").textContent = "Level 1 graduation · recorded one-arm push-ups";
+    $("graduation-default-message").hidden = true;
+    $("recorded-graduation-link").hidden = false;
     $("graduation-guide").querySelector("p").textContent =
-      "Practice 60 seconds of continuous two-hand push-ups with consistent depth, a controlled trunk, and full extension. Formal Level 1 verification opens later.";
+      "Eligibility for Level 2 requires one continuous, recorded minute of clean one-arm push-ups on both arms and a final approval from Milele Fit.";
     $("setup").replaceChildren(new Option("Choose a setup", ""), new Option("Two-hand push-up · shorter range", "bilateral-short"),
       new Option("Two-hand push-up · full controlled range", "bilateral"));
   }

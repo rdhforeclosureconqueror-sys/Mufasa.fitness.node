@@ -9,7 +9,7 @@
   <script defer src="/runtime-config.js"></script>
   <script defer src="/api-client.js"></script>
   <script defer src="/auth-state-runtime.js"></script>
-  <script defer src="/push-up-mastery.js?v=2"></script>
+  <script defer src="/push-up-mastery.js?v=3"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the course</a>
@@ -19,9 +19,13 @@
       <p class="eyebrow">The Milele Way · Intentional Movement</p>
       <h1>Push-Up Mastery</h1>
       <p id="level-heading">Level 0 · Assisted Foundation</p>
-      <a id="level-zero-link" href="/push-up-mastery.html" hidden>Open Level 0</a>
+      <nav aria-label="Training levels" class="actions">
+        <a id="level-zero-link" class="button secondary" href="/push-up-mastery.html?level=0">Level 0 · Assisted</a>
+        <a id="start-level-one" class="button secondary" href="/push-up-mastery.html?level=1">Level 1 · Two-hand</a>
+      </nav>
+      <p>Start at Level 0 if you need assistance. If you can do controlled two-hand push-ups, start at Level 1.</p>
     </section>
-    <p id="access-status" role="status">Checking your pilot access…</p>
+    <p id="access-status" role="status">Checking your sign-in…</p>
     <a id="sign-in" class="button" href="/login.html" hidden>Sign in to continue</a>
     <button id="retry" type="button" hidden>Reload progress</button>
     <div id="course" hidden>
@@ -76,7 +80,11 @@
       <details class="panel" id="graduation-guide">
         <summary id="graduation-heading">Level 0 graduation</summary>
         <p>Practice toward 60 seconds of continuous, controlled kneeling push-ups. Keep a consistent range, finish each rep with straight arms, and maintain alignment from shoulders to knees. Full-plank readiness will also be checked.</p>
-        <p id="graduation-default-message">The challenge is locked during the starter pilot.</p>
+        <p id="graduation-default-message">Level 0 is optional. You can start Level 1 whenever you can do controlled two-hand push-ups.</p>
+        <div id="recorded-graduation-link" hidden>
+          <p>Build toward one-arm pressing with hand-elevated or assisted reps and controlled lateral weight shifts. Practice both arms before attempting the timed test.</p>
+          <a class="button" href="/push-up-recorded-graduation.html">Submit or check your video</a>
+        </div>
         <section id="graduation-workspace" hidden>
           <p id="graduation-status" role="status"></p>
           <p id="graduation-feedback" hidden></p>

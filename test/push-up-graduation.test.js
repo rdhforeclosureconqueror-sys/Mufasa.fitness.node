@@ -10,7 +10,7 @@ const { createApp } = require("../server");
 const { createAuthTokenLib } = require("../src/lib/authToken");
 const { createTrainerWorkspaceStore } = require("../src/repositories/trainerWorkspaceStore");
 
-test("assigned trainer feedback, approval and retries govern a private, persistent Level 1 unlock", async t => {
+test("optional Level 0 trainer assessment and direct Level 1 history remain independent", async t => {
   const secret = "push-up-readiness-test-secret-with-sufficient-length";
   const env = {
     NODE_ENV: "test", AUTH_TOKEN_SECRET: secret, AUTHZ_TRAINER_USER_IDS: "trainer,unassigned",
@@ -52,8 +52,8 @@ test("assigned trainer feedback, approval and retries govern a private, persiste
   assert.equal((await request(graduate, null)).status, 401);
   assert.equal((await request(review, "athlete")).status, 403);
   assert.equal((await request(review, "unassigned")).status, 403);
-  assert.equal((await request(level1, "athlete")).status, 403);
-  assert.equal((await request(level1 + "/baseline", "athlete", "PUT", { setup: "bilateral", reps: 7 })).status, 403);
+  assert.equal((await request(level1, "athlete")).status, 200);
+  assert.equal((await request(level1 + "/baseline", "athlete", "PUT", { setup: "bilateral", reps: 7 })).status, 200);
   assert.equal((await request(graduate, "athlete", "POST", attempt)).status, 409);
   assert.equal((await request(course + "/baseline", "athlete", "PUT", { setup: "kneeling", reps: 10 })).status, 200);
   assert.equal((await request(graduate, "athlete", "POST", { ...attempt, seconds: 59 })).status, 400);
@@ -62,7 +62,7 @@ test("assigned trainer feedback, approval and retries govern a private, persiste
   assert.equal(submitted.data.attempt.status, "pending");
   assert.equal((await request(graduate, "athlete", "POST", attempt)).data.attempt.id, attempt.id);
   assert.equal((await request(graduate, "athlete", "POST", { ...attempt, id: randomUUID() })).status, 409);
-  assert.equal((await request(level1, "athlete")).status, 403);
+  assert.equal((await request(level1, "athlete")).status, 200);
   assert.equal((await request(graduate, "other-athlete")).data.attempt, null);
 
   const pending = await request(review, "trainer");
@@ -82,7 +82,7 @@ test("assigned trainer feedback, approval and retries govern a private, persiste
   assert.equal(approved.data.level1Unlocked, true);
   assert.equal((await request(review, "trainer", "POST", approval)).data.attempt.reviewedAt, approved.data.attempt.reviewedAt);
   assert.equal((await request(graduate, "athlete")).data.level1Unlocked, true);
-  assert.equal((await request(level1, "other-athlete")).status, 403);
+  assert.equal((await request(level1, "other-athlete")).status, 200);
 
   const baseline = await request(level1 + "/baseline", "athlete", "PUT", { setup: "bilateral", reps: 8 });
   assert.equal(baseline.data.workouts.length, 3);
@@ -96,6 +96,6 @@ test("assigned trainer feedback, approval and retries govern a private, persiste
   assignments.deactivateAssignment(assignment.id, "admin");
   assert.equal((await request(review, "trainer")).status, 403);
   env.ENABLE_PUSH_UP_MASTERY_GRADUATION = "false";
-  assert.equal((await request(level1, "athlete")).status, 403);
+  assert.equal((await request(level1, "athlete")).status, 200);
   assert.equal((await request(course, "athlete")).status, 200);
 });

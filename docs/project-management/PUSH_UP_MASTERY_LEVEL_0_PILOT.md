@@ -10,7 +10,7 @@ Starter targets vary with the member's baseline. The course includes wall, short
 
 ## Controlled release and rollback
 
-The backend flag `ENABLE_PUSH_UP_MASTERY_PILOT=true` and a comma-separated `PUSH_UP_MASTERY_PILOT_USER_IDS` limit access to approved existing accounts. The frontend shell and navigation links can be published with the feature off. The course API rejects non-cohort accounts, regardless of route. Course responses are private and non-cacheable. Both pilot services need version checks after deployment, followed by owner phone testing. Validate the cohort through the established configuration workflow. No account IDs belong in source.
+The signed-in course is open when the account allowlist is empty and the course flag is unset or enabled. If configured, `PUSH_UP_MASTERY_PILOT_USER_IDS` restricts course access to those accounts. Explicit `ENABLE_PUSH_UP_MASTERY_PILOT=false` pauses the course. Course responses are private and non-cacheable. Both pilot services need version checks after deployment, followed by owner phone testing. Validate the cohort through the established configuration workflow. No account IDs belong in source.
 
 Disable the backend flag to stop access while preserving course data. If rollback of the shell or navigation is required, revert the release commit through a reviewed PR and redeploy both affected surfaces. There is no storage migration. Keep records on the existing user store and verify that Fitness, Rugby HQ and Independent Journal still work.
 
@@ -20,22 +20,37 @@ Disable the backend flag to stop access while preserving course data. If rollbac
 2. Save a kneeling or wall baseline. Check that workouts A, B and C are available, each with different movements and specific targets.
 3. Enter actual amounts in a test workout, save, and refresh. Check the displayed workout, exact amounts and setup. Confirm the next workout advances and the challenge stays locked.
 4. Return to My Fitness. Open Push-Up Mastery from My Rugby HQ using the same account and confirm the same baseline and workout appear. Test return to My Rugby HQ.
-5. Switch to a separate approved test account and confirm its progress starts empty. A signed-in account outside the cohort must receive an unavailable message. An unsigned session should offer sign-in.
+5. Switch to a separate approved test account and confirm its progress starts empty. If a cohort is configured, an account outside it receives an unavailable message. An unsigned session should offer sign-in.
 
 Readiness card `launch-development-push-up-mastery-level-0` tracks implementation, test evidence and owner acceptance. Physical-device and coaching acceptance belong to authorized human reviewers.
 
 ## Phase 1. Verified Level 0 graduation and Level 1 course
 
-The member submits the valid reps from an observed 60-second kneeling test. The assigned trainer opens the participant in Trainer Workspace and verifies clean continuous performance and full-plank readiness. The trainer can approve both checks or give specific feedback for another attempt. The server retains submitted attempts and their decisions on the participant record. Only approval opens the Level 1 read/write routes and a separate bilateral training record. The Level 1 course includes written coaching, a baseline, scaled A/B/C workouts, history and graduation practice.
+The member submits the valid reps from an observed 60-second kneeling test. The assigned trainer opens the participant in Trainer Workspace and verifies clean continuous performance and full-plank readiness. The trainer can approve both checks or give specific feedback for another attempt. The server retains submitted attempts and their decisions on the participant record. The optional Level 0 review remains independent of direct Level 1 entry and the separate bilateral training record. The Level 1 course includes written coaching, a baseline, scaled A/B/C workouts, history and graduation practice.
 
-Set `ENABLE_PUSH_UP_MASTERY_GRADUATION=true` alongside the existing pilot flags to expose Phase 1 to the approved cohort. Use an existing active trainer-to-participant assignment. Switch off the graduation flag to pause Phase 1 while preserving both levels' data and leaving Phase 0 available. Revert Phase 1 if code rollback is needed. If both phases ship in a single squash, disable the Phase 1 flag for a Phase 1-only rollback, or revert the release commit for a full rollback.
+The graduation flag is enabled by default. Optional Level 0 review uses an existing active trainer-to-participant assignment. Set `ENABLE_PUSH_UP_MASTERY_GRADUATION=false` to pause reviews while preserving both training levels and their data. Revert Phase 1 if code rollback is needed. If both phases ship in a single squash, disable the Phase 1 flag for a Phase 1-only rollback, or revert the release commit for a full rollback.
 
 ### Combined phone acceptance continuation
 
-6. With the participant signed in, expand **Level 0 graduation** and submit a designated test result. Confirm pending status and direct Level 1 access stays locked.
+6. With the participant signed in, expand **Level 0 graduation** and submit a designated test result. Confirm pending status.
 7. Sign in as the assigned trainer, open the same participant in Trainer Workspace and select **Review Push-Up Mastery graduation**. Send one coaching note for another attempt. On the participant account, refresh graduation status and confirm the note appears.
 8. Submit a second test result. Verify approval requires both checks. Approve as the assigned trainer, then refresh the participant view and open Level 1.
-9. Save a distinct Level 1 baseline and workout. Reload and verify the new record, then open Level 0 and verify its original history. On a second approved participant account, confirm Level 1 remains locked.
+9. Save a distinct Level 1 baseline and workout. Reload and verify the new record, then open Level 0 and verify its original history. On a second signed-in participant account, confirm its separate Level 1 history starts empty.
 10. Review release evidence for both cards. Owner phone acceptance is distinct from the trainer approval made on designated test data.
 
 Phase 1 readiness card is `launch-development-push-up-mastery-level-1`, dependent on the Level 0 foundation. Rashad requested one phone verification session covering both phases.
+
+## Open entry and recorded Level 1 graduation
+
+Members choose optional Level 0 or direct Level 1. Level 2 eligibility comes from an approved recorded graduation and never from a baseline, workout history, or an optional Level 0 assessment. Practice both arms during Level 1. One continuous unedited 60-second clip must show the full body, a timer, both arms used and a valid switching format. Alternate after each valid rep or switch after five valid reps. Staff check floor depth, controlled lockout and torso, and a stance no wider than shoulder-width. No fixed rep minimum applies beyond clean reps on both arms.
+
+The member submits a watchable YouTube or Vimeo link through the course. Staff-only is the default. Opt-in community sharing shows the video link and attempt details to signed-in reviewers, without returning the account ID in the community response. The community route requires at least one peer review before staff approval. The staff route can proceed directly. **Admin Home → Push-Up Graduation** opens the final review queue. The member can withdraw a pending entry to remove its link from the queues. Video hosting and its sharing permissions remain on the chosen provider. The platform logs only the human decision, without pose scoring. Approved displays Level 2 eligibility. Advanced training pages and challenge scoring are separate.
+
+### Additional phone acceptance
+
+1. Sign in and start Level 1 directly. Save a Level 1 baseline and check that Level 2 eligibility remains unavailable.
+2. Submit a designated, unedited video as staff-only. Confirm it stays out of the community queue and appears in Admin Home for a second authorized account.
+3. Use another designated attempt for opt-in community review. Verify one peer member can respond once, and eligibility stays locked until Milele Fit staff approval. Confirm that withdrawal removes a pending shared clip.
+4. As staff, watch the matching full clip and either return it with feedback or verify the requirements. Refresh as the member and confirm the status and feedback.
+
+Use `ENABLE_PUSH_UP_MASTERY_GRADUATION=false` to pause review queues and new review writes. Pending withdrawals remain available. Set `ENABLE_PUSH_UP_MASTERY_PILOT=false` to pause training access as well. Reverting the reviewed release requires no storage migration.

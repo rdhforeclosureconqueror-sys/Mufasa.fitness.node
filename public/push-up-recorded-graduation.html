@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Push-Up Graduation | Milele Fit</title>
+  <link rel="stylesheet" href="/fitness-home.css?v=1">
+  <script defer src="/runtime-config.js"></script>
+  <script defer src="/api-client.js"></script>
+  <script defer src="/auth-state-runtime.js"></script>
+  <script defer src="/push-up-recorded-graduation.js"></script>
+</head>
+<body>
+  <header><a class="brand" href="/push-up-mastery.html?level=1">MILELE FIT · LEVEL 1</a></header>
+  <main>
+    <h1 id="title">Recorded push-up graduation</h1>
+    <nav aria-label="Graduation tools" class="actions">
+      <a href="/push-up-recorded-graduation.html">My submission</a>
+      <a href="/push-up-recorded-graduation.html?view=community">Community review</a>
+    </nav>
+    <p id="status" role="status">Checking your sign-in…</p>
+    <a id="sign-in" href="/login.html" hidden>Sign in to continue</a>
+    <button id="refresh" type="button" class="secondary" hidden>Refresh</button>
+    <section class="panel" id="instructions" hidden>
+      <h2>Film one continuous minute</h2>
+      <p>Keep your whole body and a timer visible in a single unedited recording. Keep your feet no wider than your shoulders and your torso controlled. Lower until your chest touches the floor, then return to full controlled elbow extension.</p>
+      <p>Alternate after every valid rep or switch after each block of five valid reps. Perform clean reps with both arms. Keep the clock running through switches.</p>
+      <p>Upload the clip to YouTube or Vimeo using a link your reviewers can open. Use an unlisted video if you want to limit discovery. Choose staff-only review or opt in to share the link with signed-in Milele Fit members for feedback before staff approval.</p>
+    </section>
+    <section id="submission" class="panel" hidden>
+      <h2>Your submission</h2>
+      <p id="attempt"></p>
+      <button id="withdraw" type="button" class="secondary" hidden>Withdraw pending attempt</button>
+      <form id="send" hidden>
+        <p><label>Video link <input type="url" name="url" required maxlength="500" placeholder="https://"></label></p>
+        <p><label>Valid left-arm reps <input type="number" name="left" min="1" max="100" required></label></p>
+        <p><label>Valid right-arm reps <input type="number" name="right" min="1" max="100" required></label></p>
+        <p><label>Switching format
+          <select name="format" required><option value="alternate">Alternate each valid rep</option><option value="five">Switch after five valid reps</option></select>
+        </label></p>
+        <p><label>Who can review your clip?
+          <select name="audience" required><option value="staff">Milele Fit staff only</option><option value="community">Share with signed-in members, then staff</option></select>
+        </label></p>
+        <p><label><input type="checkbox" name="confirmed" required> I chose who can see this link and confirm it shows my full, unedited 60-second attempt.</label></p>
+        <button type="submit">Submit for review</button>
+      </form>
+    </section>
+    <div id="queue"></div>
+  </main>
+</body>
+</html>

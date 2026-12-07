@@ -12592,6 +12592,46 @@
       "prNumber": 1588,
       "commitSha": null,
       "timestamp": "2026-12-07T22:34:07.264Z"
+    },
+    {
+      "operationId": "bc07e9df-4fef-4167-89db-5c18e958611b",
+      "board": "launch",
+      "cardId": "launch-development-push-up-recorded-graduation",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Open optional Level 0 and direct Level 1 entry. Require a recorded 60-second one-arm attempt and final human approval for Level 2 eligibility, with optional community review.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:54:03.669Z"
+    },
+    {
+      "operationId": "4a63fb58-98aa-4d6b-b745-afa895e0a700",
+      "board": "launch",
+      "cardId": "launch-development-push-up-recorded-graduation",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/fitness-f1.yml",
+        "config/route-authorization-contract.js",
+        "docs/project-management/PUSH_UP_MASTERY_LEVEL_0_PILOT.md",
+        "public/push-up-mastery.html",
+        "public/push-up-mastery.js",
+        "public/push-up-recorded-graduation.html",
+        "public/push-up-recorded-graduation.js",
+        "server.js",
+        "src/config/adminWorkspaceCatalog.js",
+        "src/services/pushUpMasteryService.js",
+        "src/services/pushUpRecordedGraduationService.js",
+        "test/push-up-graduation.test.js",
+        "test/push-up-recorded-graduation.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Eight focused tests and a phone-sized Chromium flow passed for direct Level 1 entry, video submission, opt-in peer review and final staff approval. Production activation and owner phone acceptance are pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:59:07.573Z"
     }
   ]
 }

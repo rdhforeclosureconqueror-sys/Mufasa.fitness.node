@@ -1848,6 +1848,22 @@
       "createdAt": "2026-12-07T22:26:59.215Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-push-up-recorded-graduation",
+      "board": "launch",
+      "canonical": false,
+      "title": "Push-Up Mastery open entry and recorded graduation",
+      "category": "Fitness",
+      "description": "Open optional Level 0 and direct Level 1 entry. Require a recorded 60-second one-arm attempt and final human approval for Level 2 eligibility, with optional community review.",
+      "priority": "NORMAL",
+      "dependsOn": [
+        "launch-development-push-up-mastery-level-1"
+      ],
+      "humanRequired": true,
+      "createdAt": "2026-12-07T22:54:03.669Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }
