@@ -23,6 +23,19 @@ Ranks 16 and 17, ladder footwork, are deferred at Rashad's direction. Preserve t
 
 Rank 9, [lateral step and stick](../../public/exercise-demos/gifs/lateral_step_and_stick/README.md), has a staged defensive-line application. The player reads the carrier's sideways movement, closes the gap with one step and finishes balanced with the line. Both directions are shown. The current main gallery paired the GIF and route PNG locally. Owner upload and review are pending.
 
+### Coaching notes for tactical demos
+
+Every match-tactical demo includes a short coaching brief in its media folder. Give the player the game situation, the action or decision, the reason, and the observation to score. Describe any match lead-in that the GIF starts after.
+
+- [Attacker-led tracking](../../public/exercise-demos/gifs/attacker_led_tracking/README.md#coaching-notes)
+- [Cone brake, cut and exit](../../public/exercise-demos/gifs/cone_brake_cut_exit/README.md#coaching-notes)
+- [Time the support line](../../public/exercise-demos/gifs/support_line_timing/README.md#coaching-notes)
+- [Support the breakdown or reload](../../public/exercise-demos/gifs/breakdown_support_or_reload/README.md#coaching-notes)
+- [Straight-line chase or cover](../../public/exercise-demos/gifs/straight_line_chase_or_cover/README.md#coaching-notes)
+- [Approach, stop and reload](../../public/exercise-demos/gifs/approach_brake_reload/README.md#coaching-notes)
+- [Reload after the tackle](../../public/exercise-demos/gifs/reload_to_open_lane/README.md#coaching-notes)
+- [Lateral step and stick](../../public/exercise-demos/gifs/lateral_step_and_stick/README.md#coaching-notes)
+
 ### What sets the order
 
 1. Demonstrate the rugby movement and decision first. Give priority to a direct match task with a distinct observed issue and a repeatable checkpoint. Separate a late or incorrect read from a correct read with a loss of braking or exit control. Use ladder clips for footwork preparation.
