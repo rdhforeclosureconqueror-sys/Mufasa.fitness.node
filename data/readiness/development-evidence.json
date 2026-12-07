@@ -12470,6 +12470,128 @@
       "prNumber": 1587,
       "commitSha": "d65832b9174e59c1beca75fbba15a4f937113ed1",
       "timestamp": "2026-12-07T22:26:57.131Z"
+    },
+    {
+      "operationId": "59180661-58a6-4517-ae76-73c7c2b9991f",
+      "board": "launch",
+      "cardId": "launch-development-push-up-mastery-level-0",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Deliver the written Level 0 course, baseline, scaled A/B/C workouts, private progress and Fitness/Rugby entry. Media optional; owner phone acceptance required.",
+      "prNumber": 1588,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:34:06.142Z"
+    },
+    {
+      "operationId": "d1d434da-ee49-496c-99b2-7f6c23052331",
+      "board": "launch",
+      "cardId": "launch-development-push-up-mastery-level-0",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/fitness-f1.yml",
+        "config/route-authorization-contract.js",
+        "server.js",
+        "src/services/pushUpMasteryService.js",
+        "public/fitness.html",
+        "public/rugby-player.html",
+        "public/push-up-mastery.html",
+        "public/push-up-mastery.css",
+        "public/push-up-mastery.js",
+        "test/push-up-mastery.test.js",
+        "docs/project-management/PUSH_UP_MASTERY_LEVEL_0_PILOT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Level 0 implementation and adjacent Journal HTTP checks passed. Local mobile Chromium verified Fitness and Rugby entry/return, baseline scaling, lost-response retry without duplicate, refresh and account isolation. Route inventory mismatches are unchanged from main. Deployment and authorized owner phone verification are pending.",
+      "prNumber": 1588,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:34:06.387Z"
+    },
+    {
+      "operationId": "2525fffe-f512-4f6a-970a-22ac01268c28",
+      "board": "launch",
+      "cardId": "launch-development-push-up-mastery-level-0",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/fitness-f1.yml",
+        "config/route-authorization-contract.js",
+        "server.js",
+        "src/services/pushUpMasteryService.js",
+        "public/fitness.html",
+        "public/rugby-player.html",
+        "public/push-up-mastery.html",
+        "public/push-up-mastery.css",
+        "public/push-up-mastery.js",
+        "test/push-up-mastery.test.js",
+        "docs/project-management/PUSH_UP_MASTERY_LEVEL_0_PILOT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Implementation review and separate AI-assisted technical review are recorded in PR #1588. Local HTTP, mobile Chromium round trips and readiness checks passed. Release and authorized owner acceptance are pending.",
+      "prNumber": 1588,
+      "commitSha": "289c8add026bf276ab261a340eb04abbee229599",
+      "timestamp": "2026-12-07T22:34:06.613Z"
+    },
+    {
+      "operationId": "aac4f044-3d06-4abe-9ab9-da7c17246acf",
+      "board": "launch",
+      "cardId": "launch-development-push-up-mastery-level-1",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Submit a Level 0 graduation attempt, review it through the assigned trainer workspace and unlock the Level 1 course with independent training history. Owner requests combined Phase 0 and Phase 1 phone acceptance.",
+      "prNumber": 1588,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:34:06.844Z"
+    },
+    {
+      "operationId": "56560723-cf9f-437c-8caa-7374c026b106",
+      "board": "launch",
+      "cardId": "launch-development-push-up-mastery-level-1",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        ".github/workflows/fitness-f1.yml",
+        "config/route-authorization-contract.js",
+        "server.js",
+        "src/services/pushUpGraduationService.js",
+        "src/services/pushUpMasteryService.js",
+        "public/push-up-mastery.html",
+        "public/push-up-mastery.js",
+        "public/push-up-mastery-coach.html",
+        "public/push-up-mastery-coach.js",
+        "public/trainer.html",
+        "public/trainer.js",
+        "test/push-up-graduation.test.js",
+        "docs/project-management/PUSH_UP_MASTERY_LEVEL_0_PILOT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Combined pilot mobile Chromium passed both entry routes, feedback/retest, assigned-trainer approval, Level 1 unlock and separate history. Five focused HTTP tests passed. Production deployment and both human phone checks are pending.",
+      "prNumber": 1588,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:34:07.057Z"
+    },
+    {
+      "operationId": "7bfbdb92-e2ad-4526-b63c-98302f25e9d1",
+      "board": "launch",
+      "cardId": "launch-development-push-up-mastery-level-0",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/push-up-mastery.html",
+        "public/push-up-mastery.js",
+        "src/services/pushUpMasteryService.js",
+        "test/push-up-mastery.test.js",
+        "docs/project-management/PUSH_UP_MASTERY_LEVEL_0_PILOT.md"
+      ],
+      "automated": "PASS",
+      "evidence": "Level 0 regression and both mobile entry/return routes passed on the Phase 1 increment. Owner requested combined acceptance after both phases. Human acceptance and deployment pending.",
+      "prNumber": 1588,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:34:07.264Z"
     }
   ]
 }

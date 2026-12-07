@@ -2,6 +2,25 @@
 
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
+  ...[["GET", "/api/me/push-up-mastery/graduation"], ["POST", "/api/me/push-up-mastery/graduation"],
+    ["GET", "/api/me/push-up-mastery/level-1"], ["PUT", "/api/me/push-up-mastery/level-1/baseline"],
+    ["POST", "/api/me/push-up-mastery/level-1/sessions"]].map(([method, path]) => ({
+    method, path, authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "not-required",
+    ownership: "authenticated-user-self", featureFlag: "ENABLE_PUSH_UP_MASTERY_GRADUATION",
+    publicOutput: "pilot-account-scoped-assessment-and-training", rateLimit: null, compatibility: null, publicWrite: null
+  })),
+  ...["GET", "POST"].map(method => ({
+    method, path: "/api/trainer/clients/:clientUserId/push-up-mastery", authentication: "required",
+    allowedRoles: ["trainer", "admin", "super_admin"], requiredPermissions: ["trainer.clients.read"], membership: "not-required",
+    ownership: "active-assigned-trainer-only", featureFlag: "ENABLE_PUSH_UP_MASTERY_GRADUATION",
+    publicOutput: "minimum-necessary-assessment", rateLimit: method === "POST" ? "trainer-write-limit" : null,
+    compatibility: null, publicWrite: null
+  })),
+  ...[["GET", "/api/me/push-up-mastery"], ["PUT", "/api/me/push-up-mastery/baseline"], ["POST", "/api/me/push-up-mastery/sessions"]].map(([method, path]) => ({
+    method, path, authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "not-required",
+    ownership: "authenticated-user-self", featureFlag: "ENABLE_PUSH_UP_MASTERY_PILOT", publicOutput: "pilot-account-scoped-course-progress",
+    rateLimit: null, compatibility: null, publicWrite: null
+  })),
   { method:"POST", path:"/api/me/quick-workout/preview", authentication:"required", allowedRoles:[], requiredPermissions:[], membership:"required", ownership:"authenticated-user-self", featureFlag:null, publicOutput:"private-quick-workout-preview-no-write", rateLimit:null, compatibility:null, publicWrite:null },
   {method:"GET",path:"/api/admin/workspace",authentication:"required",allowedRoles:["admin","super_admin"],requiredPermissions:[],membership:"not-required",ownership:"administrator-navigation-only",featureFlag:null,publicOutput:"no-private-records",rateLimit:null,compatibility:null,publicWrite:null},
   ...["insights", "library", "component-options"].map(feature => ({ method:"GET", path:`/api/me/independent-workouts/${feature}`, authentication:"required", allowedRoles:[], requiredPermissions:[], membership:"required", ownership:"authenticated-user-self", featureFlag:null, publicOutput:"owner-scoped-independent-workout-analysis", rateLimit:null, compatibility:null, publicWrite:null })),

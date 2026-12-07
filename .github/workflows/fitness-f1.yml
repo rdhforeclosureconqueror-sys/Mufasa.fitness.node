@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - 'public/fitness.html'
+      - 'public/push-up-mastery*'
+      - 'public/trainer.html'
+      - 'public/trainer.js'
+      - 'src/services/pushUpGraduationService.js'
+      - 'test/push-up-graduation.test.js'
+      - 'public/rugby-player.html'
+      - 'src/services/pushUpMasteryService.js'
+      - 'test/push-up-mastery.test.js'
       - 'public/rugby-backgrounds.*'
       - 'scripts/rugby-background-build.js'
       - 'public/fitness-home.*'
@@ -56,7 +64,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --test test/quick-workout-http.test.js test/fitness-f1-http.test.js test/independent-workout-api.test.js test/independent-workout-journal.test.js test/independent-workout-insights.test.js test/rugby-review-journal-http.test.js test/auth-navigation.test.js
+      - run: node --test test/push-up-graduation.test.js test/push-up-mastery.test.js test/quick-workout-http.test.js test/fitness-f1-http.test.js test/independent-workout-api.test.js test/independent-workout-journal.test.js test/independent-workout-insights.test.js test/rugby-review-journal-http.test.js test/auth-navigation.test.js
       - run: node --test test/exercise-motion-draft.test.js test/motion-lab-camera-draft.test.js
       - run: node --test test/motion-lab-supported-mini-squat.test.js
       - run: node --test --test-name-pattern="Motion Lab flag fails closed|launch bridge rejects|authorized launch creates|workout demo publication" test/motion-lab.test.js

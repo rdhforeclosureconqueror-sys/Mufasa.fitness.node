@@ -1,0 +1,6 @@
+#course summary { cursor: pointer; font-weight: 700; font-size: 1.15rem; }
+#course label { display: block; font-weight: 700; margin-top: 12px; }
+#course select { display: block; max-width: 100%; min-height: 48px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; }
+#course form button { display: flex; margin-top: 18px; }
+#course .movement { padding: 14px 0; border-bottom: 1px solid var(--line); }
+#course .movement p { margin: 4px 0; }

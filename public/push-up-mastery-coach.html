@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review Push-Up Mastery | Milele Fit</title>
+  <link rel="stylesheet" href="/fitness-home.css?v=1">
+  <script defer src="/runtime-config.js"></script>
+  <script defer src="/api-client.js"></script>
+  <script defer src="/auth-state-runtime.js"></script>
+  <script defer src="/push-up-mastery-coach.js"></script>
+</head>
+<body>
+  <header><strong class="brand">MILELE FIT</strong><a href="/trainer.html">Back to Trainer Workspace</a></header>
+  <main>
+    <h1>Review Level 0 graduation</h1>
+    <p id="review-status" role="status">Checking trainer access…</p>
+    <button type="button" id="reload-review">Refresh assessment</button>
+    <section id="review-assessment" class="panel" hidden>
+      <h2 id="review-athlete"></h2>
+      <p id="review-attempt"></p>
+      <p id="review-feedback"></p>
+      <form id="review-form" hidden>
+        <fieldset>
+          <legend>Observed checks</legend>
+          <p><label><input type="checkbox" name="formVerified"> The athlete performed continuous clean kneeling push-ups for 60 seconds.</label></p>
+          <p><label><input type="checkbox" name="plankVerified"> The athlete demonstrated full-plank readiness.</label></p>
+        </fieldset>
+        <p><label>Feedback for the athlete<br><textarea name="feedback" rows="4" cols="32" minlength="3" maxlength="600" required></textarea></label></p>
+        <div class="actions">
+          <button type="submit" value="approved">Approve and unlock Level 1</button>
+          <button type="submit" value="revise" class="secondary">Send feedback for another attempt</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
