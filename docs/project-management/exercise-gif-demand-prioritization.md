@@ -12,9 +12,10 @@
 - Rank 2, [field sprint mechanics](../../public/exercise-demos/gifs/field_sprint_mechanics/README.md), remains **video required**. Rank 6, [standing broad jump](../../public/exercise-demos/gifs/standing_long_jump/README.md), retains its review candidate.
 - Rank 4, [time the support line](../../public/exercise-demos/gifs/support_line_timing/README.md), has a top-down GIF candidate showing the support runner waiting for the carrier to reach the cue gate.
 - Rank 5, [support the breakdown or reload](../../public/exercise-demos/gifs/breakdown_support_or_reload/README.md), has a no-contact top-down GIF candidate showing the two coach cues and both paths.
-- Rank 8, controlled approach, stop and reload, already has a GIF and route reference in main. Reuse it for review.
+- Rank 7, [straight-line chase or cover](../../public/exercise-demos/gifs/straight_line_chase_or_cover/README.md), has a tactical GIF and matching route PNG staged under a proposed media ID. The clip shows lanes and spacing. Rank 2 still calls for real footage of sprint mechanics.
+- Rank 8, [controlled approach, stop and reload](../../public/exercise-demos/gifs/approach_brake_reload/README.md), has a corrective GIF and route PNG. The player brakes, stops, scans and reconnects in a new defensive gap. The previously rejected main-branch candidate remains in the review history.
 
-The rank 4 and 5 files decoded and looped locally. The branch discovery script matched both staging IDs, and their tags were verified in the GIF comments. The two media IDs are proposed for the existing coach tasks, with owner upload, technique review and customer-facing mapping pending. Rank 7, straight-line chase or cover, is the next unproduced tactical brief.
+The rank 4 and 5 files decoded and looped locally. The branch discovery script matched both staging IDs, and their tags were verified in the GIF comments. The two media IDs are proposed for the existing coach tasks, with owner upload, technique review and customer-facing mapping pending. Ranks 7 and 8 decoded locally and paired with their exact route filenames in the current main gallery check. Owner upload and review are pending.
 
 ### What sets the order
 
