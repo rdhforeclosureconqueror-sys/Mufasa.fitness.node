@@ -6,7 +6,7 @@
 #rugby-job-browser button:focus-visible{outline:3px solid #e4c887;outline-offset:3px}
 #rugby-job-browser a+button,#rugby-job-browser button+button:not(.rugby-job-cards button){margin-top:12px}
 </style>
-<script src="/runtime-config.js" defer></script><script src="/api-client.js" defer></script><script src="/auth-state-runtime.js" defer></script><script src="/auth-navigation.js" defer></script><script src="/rugby-workspace-session.js" defer></script><script src="/rugby-journey-links.js" defer></script><script src="/rugby-position-jobs.js?v=1" defer></script><script src="/rugby-job-browser.js?v=1" defer></script><script src="/rugby-assessments.js" defer></script><link rel="stylesheet" href="/workspace-navigation.css?v=1">
+<script src="/runtime-config.js" defer></script><script src="/api-client.js" defer></script><script src="/auth-state-runtime.js" defer></script><script src="/auth-navigation.js" defer></script><script src="/rugby-workspace-session.js" defer></script><script src="/rugby-journey-links.js" defer></script><script src="/rugby-position-jobs.js?v=1" defer></script><script src="/rugby-job-browser.js?v=1" defer></script><script src="/rugby-assessments.js?v=2" defer></script><link rel="stylesheet" href="/workspace-navigation.css?v=1">
 <script defer src="/workspace-navigation.js?v=1"></script>
 </head><body data-workspace-context="customer" data-workspace-page="customer"><main>
 <nav><a data-rugby-journey href="/rugby-player.html">Rugby HQ</a> · <a id="athlete-review-link" href="/rugby-athlete-review.html" hidden>Admin athlete review</a> · <a id="development-review-link" href="/rugby-development-review.html" hidden>Development priorities</a> · <a href="/rugby-acceptance-checklist.html">Your testing checklist</a></nav>
@@ -20,10 +20,12 @@
 <form id="binding-form" hidden><label>Local test name<input id="binding-name" minlength="2" maxlength="100" required></label><label>Exact local procedure and review note<textarea id="binding-setup" minlength="5" maxlength="1000" required placeholder="Specify the chosen method, population, setup and conditions. This registers raw capture, not a validated score."></textarea></label><button type="submit">Register procedure for capture</button></form></details>
 <form id="capture-form"><label>Combine battery<select id="capture-combine"><option value="">Standalone assessment</option></select></label>
 <label id="session-label" hidden>Combine session name<input id="capture-session" maxlength="100" placeholder="Quins pre-season · session one"></label>
-<label>Test<select id="capture-protocol" required></select></label><p id="protocol-setup"></p>
+<label>Test<select id="capture-protocol" required></select></label><p id="protocol-setup"></p><p id="press-guide-return" hidden><a href="/rugby-assessment-guides/upper_push.html#press-variations">Back to the Familiar Upper-Body Press Test</a></p>
 <label>New result or correction<select id="capture-correction"><option value="">New result</option></select></label>
 <label>Test date<input id="capture-date" type="date" required></label><label>Trial number<input id="capture-trial" type="number" min="1" max="20" value="1" required></label>
-<div id="physical-fields"><label>Measurement (<span id="capture-unit"></span>)<input id="capture-value" type="number" min="0" max="1000000" step="any"></label></div>
+<div id="physical-fields"><label><span id="capture-unit">Measurement</span><input id="capture-value" type="number" min="0" max="1000000" step="any"></label>
+<label id="press-reps-label" hidden>Valid repetitions completed<input id="press-reps" type="number" min="0" max="1000000" step="1" disabled></label>
+<label id="press-side-label" hidden>Tested arm<select id="press-side" disabled><option value="">Choose arm</option><option value="left">Left</option><option value="right">Right</option></select></label></div>
 <div id="movement-fields" hidden></div>
 <div id="context-fields" hidden></div>
 <details id="sprint-procedure" hidden><summary>Optional · record the 10 m sprint procedure</summary><p>Use actual procedure details so a coach can review a later comparison. These declarations are not an independently validated protocol. Leave this off when details are unknown; older results remain unchanged.</p><label><input id="method-enabled" type="checkbox">Record procedure details for this result</label><div id="method-fields" hidden>

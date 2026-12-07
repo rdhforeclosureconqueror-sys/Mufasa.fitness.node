@@ -28,8 +28,9 @@ test('observation guide has no invented numerical pass score and preserves conta
 });
 test('strength reference labels relative 1RM separately from generic load capture',()=>{
  const html=outputs().get('public/rugby-assessment-guides/lower_strength.html');assert.match(html,/1\.84/);assert.match(html,/relative 1RM metric, not kg/);assert.match(html,/squat 1RM \/ body mass/);
- const strengthImages=[...html.matchAll(/src="\/rugby-learning-assets\/lower-strength\/([a-z_]+)\.png"/g)].map(match=>match[1]);
- assert.deepEqual(strengthImages,['front_squat','back_squat','box_squat','deadlift']);
+ const strengthImages=[...html.matchAll(/<img src="(\/rugby-learning-assets\/lower-strength\/[^"]+\.png)" alt="Front and side views of the ([^"]+)"/g)];
+ assert.deepEqual(strengthImages.map(match=>match[2]),['front squat','back squat','box squat','conventional deadlift']);
+ for(const [,src] of strengthImages)assert.ok(html.includes('href="'+src+'" download'));
  assert.doesNotMatch(html,/strength\.svg/);
  assert.match(html,/1RM, 3RM and 5RM describe repetition-maximum protocols/);
  assert.match(html,/candidateId=lower_strength/);
@@ -46,4 +47,15 @@ test('guide search and population controls do not leak hidden cohorts into displ
  input.value='505';input.handlers.input();assert.equal(cards[0].hidden,false);assert.equal(cards[1].hidden,true);assert.equal(status.textContent,'1 guide shown.');
  input.value='unknown';input.handlers.input();assert.ok(cards.every(c=>c.hidden));assert.equal(status.textContent,'0 guides shown.');
  filter.value='Women';filter.handlers.change();assert.equal(cohorts[0].hidden,false);assert.equal(cohorts[1].hidden,true);filter.value='all';filter.handlers.change();assert.ok(cohorts.every(c=>!c.hidden));
+});
+
+test('upper-body guide links all four infographics and the one matched exercise-library GIF',()=>{
+ const html=outputs().get('public/rugby-assessment-guides/upper_push.html');
+ assert.equal((html.match(/assessment infographic"/g)||[]).length,4);
+ assert.equal((html.match(/>Enlarge image</g)||[]).length,4);
+ assert.equal((html.match(/>Save image</g)||[]).length,4);
+ const demos=[...html.matchAll(/src="(\/exercise-demos\/gifs\/[^"]+\.gif)"/g)].map(match=>match[1]);
+ assert.equal(demos.length,1);
+ assert.match(demos[0],/^\/exercise-demos\/gifs\/bench_press\//);
+ assert.match(html,/href="\/exercise-gif-review.html"/);
 });
