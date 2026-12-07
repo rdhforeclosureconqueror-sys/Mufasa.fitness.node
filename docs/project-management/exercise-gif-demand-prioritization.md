@@ -36,6 +36,24 @@ Every match-tactical demo includes a short coaching brief in its media folder. G
 - [Reload after the tackle](../../public/exercise-demos/gifs/reload_to_open_lane/README.md#coaching-notes)
 - [Lateral step and stick](../../public/exercise-demos/gifs/lateral_step_and_stick/README.md#coaching-notes)
 
+### Rugby IQ quiz follow-up
+
+Queue two new formative situations for the existing [Rugby IQ Test](../rugby-iq-test.md). This is a content handoff for a later quiz increment. The current quiz already locks the player's call before showing feedback and replay. Reuse that flow. For these situations, render a labeled decision-frame still with no answer route, collect a call and a short reason, lock the response, then show the coach's explanation and offer the GIF reveal. Start playback only after the response is locked. Preserve the existing score, replay and restart behavior for the six current questions. The new cases should use the same supported-call scoring rules and teach decisions without adding a permanent athlete rating.
+
+#### Attack · who takes first receiver?
+
+- **Freeze** just after the tackle, with the team retaining possession. Nine is approaching the ball. Give one explicit picture per rep. In the first, the original first receiver is already set and Nine is ready to pass. In the second, Gold can arrive at usable depth and call first early enough for the other attacker to shift wider.
+- **Ask** which receiving role Gold should take and what cue tells them. With a first receiver already set, Gold reloads behind them as the inside switch runner. With time, depth and an early call, Gold can take the first pass and the other attacker can run the switch. Grade against the stated picture.
+- **Reveal** `attack_reload_after_tackle.gif` for support from depth or `attack_reload_first_receiver.gif` for Gold calling first. After the reveal, point out the carrier attacking the gap, both defenders committing wide, and the support runner timing the inside switch.
+
+#### Defense · what is P's next job?
+
+- **Freeze** as the pass heads wide. X made the first tackle and stays there. W set the reset line, D and P matched its depth, and the opposing support runner is still short.
+- **Ask** what P should do as W closes on the carrier. Supported call: protect the inside cut, let W complete the tackle, then contest with D if the ball and numbers permit. A player who chases the wide tackle early leaves the inside open.
+- **Reveal** `defense_reload_and_reconnect.gif`. Show the late attacking support leaving Nine alone against P and D, D collecting after the ball emerges and carrying diagonally toward midfield, P protecting the next breakdown, and D recycling behind it as acting Nine.
+
+When implementation starts, add media-backed questions in the existing bank at `public/rugby-iq-data.js` and support the reveal in `public/rugby-iq-quiz.js`. Preserve the scenario-engine replay path for current questions. Verify that pre-answer stills contain no answer cues, keyboard and phone players can submit and replay, each call scores once, and restart clears feedback and media. Keep the files tied to the known media IDs. No quiz runtime, launch setting, or public media mapping changes in this planning increment.
+
 ### What sets the order
 
 1. Demonstrate the rugby movement and decision first. Give priority to a direct match task with a distinct observed issue and a repeatable checkpoint. Separate a late or incorrect read from a correct read with a loss of braking or exit control. Use ladder clips for footwork preparation.
