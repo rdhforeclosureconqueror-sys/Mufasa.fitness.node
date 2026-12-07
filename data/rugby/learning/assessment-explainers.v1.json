@@ -141,7 +141,10 @@
           "purpose": "A coach selects strength or faster force work based on the whole profile."
         }
       ],
-      "diagram": "vertical"
+      "diagram": "vertical",
+      "illustration": {
+        "src": "/exercise-demos/gifs/countermovement_jump/C5F344A2-30D4-4B3B-8C1C-4FD8D3EFB91E.gif"
+      }
     },
     "broad_jump": {
       "what": "Horizontal distance from a standing two-foot take-off to the nearest heel on landing.",
@@ -157,7 +160,10 @@
           "purpose": "Develop appropriate lower-body capacity alongside skill practice."
         }
       ],
-      "diagram": "broad"
+      "diagram": "broad",
+      "illustration": {
+        "src": "/exercise-demos/gifs/standing_long_jump/2C358D5C-ADD2-4D54-ADC3-EBFB11A0005F.gif"
+      }
     },
     "lower_strength": {
       "what": "Load completed in a specific familiar lower-body lift and repetition scheme.",
@@ -183,7 +189,8 @@
             "imageWidth": 284,
             "imageHeight": 222,
             "focus": "Lower-body strength and trunk control",
-            "watch": "Front-rack and elbow position, agreed depth, and knee tracking."
+            "watch": "Front-rack and elbow position, agreed depth, and knee tracking.",
+            "fullImage": "403525B9-E996-418A-84BF-8D4B2603D889.png"
           },
           {
             "id": "back_squat",
@@ -191,7 +198,8 @@
             "imageWidth": 304,
             "imageHeight": 222,
             "focus": "Lower-body force capacity",
-            "watch": "Agreed depth, balance through the feet, and a controlled bar path."
+            "watch": "Agreed depth, balance through the feet, and a controlled bar path.",
+            "fullImage": "F60140FC-D613-48FE-9C29-99BAEEDBB7C0.png"
           },
           {
             "id": "box_squat",
@@ -199,7 +207,8 @@
             "imageWidth": 293,
             "imageHeight": 222,
             "focus": "Strength at a standardized depth",
-            "watch": "Controlled descent, consistent box contact, and stability. Record the box height."
+            "watch": "Controlled descent, consistent box contact, and stability. Record the box height.",
+            "fullImage": "EE9D9E89-AAE9-4D20-8514-0B48C2A1F64B.png"
           },
           {
             "id": "deadlift",
@@ -207,7 +216,8 @@
             "imageWidth": 288,
             "imageHeight": 222,
             "focus": "Hip and knee extension strength",
-            "watch": "Spinal position, bar proximity, and a controlled lockout."
+            "watch": "Spinal position, bar proximity, and a controlled lockout.",
+            "fullImage": "4F72BD76-CE9D-419B-83A2-28BCA35AC95F.png"
           }
         ],
         "protocol": "1RM, 3RM and 5RM describe repetition-maximum protocols. Choose the lift separately. A coach may use a technique-limited submaximal protocol when maximal testing is inappropriate.",
@@ -217,7 +227,8 @@
           "Athlete’s body mass and any technique observations.",
           "Absolute load and load divided by body mass, using the same units."
         ],
-        "example": "A 180 lb athlete lifting 270 lb on a valid squat has a load-to-body-mass ratio of 1.50. Label the result with the lift and protocol before comparing it with another result."
+        "example": "A 180 lb athlete lifting 270 lb on a valid squat has a load-to-body-mass ratio of 1.50. Label the result with the lift and protocol before comparing it with another result.",
+        "mediaNote": "Green joint overlays and angle labels are illustrative, not measured MoveNet results or required joint angles."
       }
     },
     "upper_push": {

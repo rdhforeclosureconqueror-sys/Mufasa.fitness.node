@@ -12329,6 +12329,95 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-07T18:00:31.693Z"
+    },
+    {
+      "operationId": "9e1feb85-a7e7-407c-b615-4af9ff1a593d",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Resume PR #1587. Consolidate four selectable presses, exercise-library media, instructions and independent raw record readback in the existing guide and capture route.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:19:55.987Z"
+    },
+    {
+      "operationId": "09ce0eda-8c5b-4244-b52a-fa483e73e62a",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Current increment for Familiar Upper-Body Press Test.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:19:56.198Z"
+    },
+    {
+      "operationId": "eb8c5a41-9dfc-4c59-8ee6-46efcc929aab",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Verify four independent upper-body procedure IDs save and read back through the existing assessment ledger.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:20:57.166Z"
+    },
+    {
+      "operationId": "6f4b3ce7-a2aa-4e90-aa88-562d0c123395",
+      "board": "launch",
+      "cardId": "launch-development-rugby-learning-guides",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "data/rugby/learning/upper-presses.v1.json"
+      ],
+      "automated": "PASS",
+      "evidence": "Generated 73 guide/illustration files without drift. Existing jump GIFs and lower-strength illustrations preserved. Four upper press infographics and review-library link checked; inspected unidentified GIF frames and found only the known barbell match. Frontend static build and relevant automated tests passed. Browser device and owner acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:24:36.875Z"
+    },
+    {
+      "operationId": "9773ba71-d9e6-4efd-b03e-5aede5e16b2e",
+      "board": "launch",
+      "cardId": "launch-development-rugby-assessment-capture",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/assessment-explainers.v1.json",
+        "public/rugby-assessment-guides/upper_push.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js",
+        "data/rugby/learning/upper-presses.v1.json"
+      ],
+      "automated": "PASS",
+      "evidence": "73 targeted regressions passed. UI-to-service fixtures verified four deep links, exercise-specific load/reps or arm, independent athlete readback, cross-procedure correction rejection and invalid-link handling. Owner authenticated production and device acceptance pending.",
+      "prNumber": 1587,
+      "commitSha": null,
+      "timestamp": "2026-12-07T22:24:37.109Z"
     }
   ]
 }
