@@ -25,6 +25,7 @@ function injectRuntimeConfig(html,cacheToken){
 if(!browserKey)throw new Error("VITE_GOOGLE_MAPS_BROWSER_API_KEY is required for the frontend production build");
 fs.rmSync(output,{recursive:true,force:true});
 fs.cpSync(source,output,{recursive:true});
+require('./build-gif-review').build(output);
 // The static host can retain deleted asset URLs. Overwrite the retired module
 // with inert bytes so old tabs and CDN paths cannot recover its former UI.
 fs.writeFileSync(path.join(output,"rugby-ravens-protected.js"),'"use strict";\n// Retired module. Use the current Milele Fit Rugby HQ.\n');
