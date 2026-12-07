@@ -126,3 +126,7 @@ Rashad requested phased self-service workout selection with simulated member sce
 ## Affiliate program — independent planning increment (December 5)
 
 Owner completed eight questionnaire sections. [AFP-01 requirements baseline](../affiliate/AFP-01-REQUIREMENTS.md) records approved policy, source conflicts, outstanding decisions and AFP-01–13 sequence. Planning only; no commercial activation. Complete source reconciliation and canonical readiness validation before AFP-02 implementation. Existing fitness/Rugby priorities and human gates remain unchanged.
+
+## Push-Up Mastery — independent planning increment (December 7)
+
+[PUM-01 sprint roadmap](PUSH_UP_MASTERY.md) records the ordered releases and the Level 0 Starter Pilot acceptance criteria. PUM-02 first verifies Level 0 exercise IDs and reuse of existing assets, then the implementing contributor selects or creates the applicable readiness card before runtime changes. The pilot starts with learning, a baseline, three scalable workouts and saved progress from Fitness and Rugby HQ. Verified graduation and challenge scoring follow in separate increments. Existing Fitness, Rugby and Arena work retains its own scope and readiness status.
