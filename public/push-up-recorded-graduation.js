@@ -57,8 +57,9 @@
     $("instructions").hidden = false;
     $("submission").hidden = false;
     $("withdraw").hidden = !attemptId;
-    form.hidden = !data.baselineReady || Boolean(attemptId) || data.level2Eligible;
+    form.hidden = data.paused || !data.baselineReady || Boolean(attemptId) || data.level2Eligible;
     $("status").textContent = data.level2Eligible ? "Graduation approved. You’ve earned Level 2 eligibility." :
+      data.paused ? "Graduation is paused. You can still withdraw a pending entry." :
       entry?.status === "revise" ? "Review the feedback and submit a fresh attempt." :
       attemptId ? "Your video is pending final Milele Fit verification." :
       data.baselineReady ? "Submit a recorded attempt when you’re ready." : "Save a Level 1 baseline with a controlled rep before submitting.";
@@ -78,10 +79,6 @@
       card.append(el("h2", entry.participant ? "Participant · " + entry.participant : "One-arm push-up attempt"), link,
         el("p", `${entry.left} left · ${entry.right} right · ${entry.format === "five" ? "Switch every five" : "Alternate each rep"}`),
         el("p", `Community feedback · ${entry.community.passes} passes, ${entry.community.concerns} concerns`));
-      if (!staff && entry.alreadyReviewed) {
-        card.append(el("p", "Your review was recorded."));
-        return card;
-      }
       const controls = document.createElement("form");
       const feedback = document.createElement("textarea");
       const verified = document.createElement("input");

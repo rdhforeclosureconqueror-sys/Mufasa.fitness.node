@@ -9,7 +9,7 @@ module.exports = Object.freeze([
     return { method, path, authentication: "required", allowedRoles: admin ? ["admin", "super_admin"] : [],
       requiredPermissions: admin ? ["ops.manage_enforcement"] : [], membership: "not-required",
       ownership: admin ? "privileged" : path.startsWith("/api/me/") ? "authenticated-user-self" : "explicitly-shared-pending-attempts",
-      featureFlag: method === "DELETE" ? null : "ENABLE_PUSH_UP_MASTERY_GRADUATION",
+      featureFlag: method === "DELETE" || (method === "GET" && path.startsWith("/api/me/")) ? null : "ENABLE_PUSH_UP_MASTERY_GRADUATION",
       publicOutput: "recorded-graduation-review", rateLimit: admin ? (method === "POST" ? "trainer-write-limit" : null) :
         (method === "GET" && path.startsWith("/api/me/") ? null : "recorded-push-up-graduation"), compatibility: null, publicWrite: null };
   }),

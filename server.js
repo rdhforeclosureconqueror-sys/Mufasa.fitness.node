@@ -3544,8 +3544,11 @@ function createApp(options = {}) {
     }
     return next();
   }
-  app.get("/api/me/push-up-mastery/recorded", requireAuth, requirePushUpPilot, requireRecordedPushUp, asyncHandler(async (req, res) =>
-    ok(res, req.requestId, recordedPushUp.read(req.auth.userId))));
+  app.get("/api/me/push-up-mastery/recorded", requireAuth, asyncHandler(async (req, res) =>
+    ok(res.set("Cache-Control", "private, no-store"), req.requestId, {
+      ...recordedPushUp.read(req.auth.userId),
+      paused: !pushUpAvailable(req.auth.userId) || env.ENABLE_PUSH_UP_MASTERY_GRADUATION === "false"
+    })));
   app.post("/api/me/push-up-mastery/recorded", requireAuth, recordedPushUpLimit, requirePushUpPilot, requireRecordedPushUp, asyncHandler(async (req, res) =>
     ok(res, req.requestId, recordedPushUp.submit(req.auth.userId, req.body))));
   app.delete("/api/me/push-up-mastery/recorded/:attemptId", requireAuth, recordedPushUpLimit, asyncHandler(async (req, res) =>

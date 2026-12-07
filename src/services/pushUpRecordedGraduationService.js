@@ -82,11 +82,10 @@ function createPushUpRecordedGraduationService({ userStore }) {
     return userStore.listUsers()
       .filter(user => user.userId !== reviewer)
       .map(user => ({ participant: user.userId, entry: current(user) }))
-      .filter(({ entry }) => entry?.status === "pending" && (staff || entry.audience === "community"))
+      .filter(({ entry }) => entry?.status === "pending" && (staff || (entry.audience === "community" && !entry.community.some(vote => vote.reviewer === reviewer))))
       .sort((a, b) => a.entry.submittedAt - b.entry.submittedAt)
       .slice(0, 30)
-      .map(({ participant, entry }) => ({ ...view(entry), ...(staff ? { participant } : {}),
-        alreadyReviewed: entry.community.some(vote => vote.reviewer === reviewer) }));
+      .map(({ participant, entry }) => ({ ...view(entry), ...(staff ? { participant } : {}) }));
   }
 
   function review(reviewer, id, input, staff = false) {

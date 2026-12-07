@@ -70,6 +70,7 @@ test("open Level 1 and video graduation require staff approval, while community 
   await req(peer + "/" + shared.id, "peer", "POST", { verdict: "pass" });
   await req(peer + "/" + shared.id, "peer", "POST", { verdict: "pass" });
   assert.equal((await req(recorded, "shared")).data.attempt.community.passes, 1);
+  assert.equal((await req(peer, "peer")).data.attempts.length, 0);
   assert.equal((await req(recorded, "shared")).data.level2Eligible, false);
   assert.equal((await req(admin + "/" + shared.id, "review-admin", "POST", { ...decision, verified: false })).status, 400);
   assert.equal((await req(admin + "/" + shared.id, "review-admin", "POST", decision)).status, 200);
@@ -78,7 +79,29 @@ test("open Level 1 and video graduation require staff approval, while community 
 
   await req(baseline, "withdraws", "PUT", { setup: "bilateral", reps: 7 });
   const last = (await req(recorded, "withdraws", "POST", sharedInput)).data.attempt;
+  env.ENABLE_PUSH_UP_MASTERY_GRADUATION = "false";
+  const paused = await req(recorded, "withdraws");
+  assert.equal(paused.status, 200);
+  assert.equal(paused.data.paused, true);
+  assert.equal(paused.data.attempt.id, last.id);
+  assert.equal((await req(peer, "peer")).status, 403);
+  assert.equal((await req(admin, "review-admin")).status, 403);
+  assert.equal((await req(recorded, "withdraws", "POST", { ...sharedInput, id: randomUUID() })).status, 403);
   assert.equal((await req(recorded + "/" + last.id, "peer", "DELETE")).status, 409);
   assert.equal((await req(recorded + "/" + last.id, "withdraws", "DELETE")).data.attempt, null);
+  env.ENABLE_PUSH_UP_MASTERY_GRADUATION = "true";
   assert.equal((await req(peer, "peer")).data.attempts.length, 0);
+});
+
+test("already-reviewed attempts do not crowd unreviewed clips out of a full community queue", () => {
+  const { createPushUpRecordedGraduationService } = require("../src/services/pushUpRecordedGraduationService");
+  const records = Array.from({ length: 31 }, (_, i) => ({
+    userId: "member-" + i,
+    pushUpRecordedGraduation: [{ id: randomUUID(), audience: "community", status: "pending", submittedAt: i,
+      community: i < 30 ? [{ reviewer: "peer", verdict: "pass" }] : [] }]
+  }));
+  const service = createPushUpRecordedGraduationService({ userStore: { listUsers: () => records } });
+  assert.deepEqual(service.queue("peer").map(item => item.id), [records[30].pushUpRecordedGraduation[0].id]);
+  assert.equal(service.queue("new-reviewer").length, 30);
+  assert.equal(service.queue("staff", true).length, 30);
 });
