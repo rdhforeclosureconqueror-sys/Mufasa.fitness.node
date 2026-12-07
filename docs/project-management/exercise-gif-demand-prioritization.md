@@ -19,7 +19,7 @@ The rank 4 and 5 files decoded and looped locally. The branch discovery script m
 
 Ranks 16 and 17, ladder footwork, are deferred at Rashad's direction. Preserve the existing candidates as references. The active batch focuses on rugby decisions players make in a match.
 
-The forwards variant of rank 1, [reload to the open lane](../../public/exercise-demos/gifs/reload_to_open_lane/README.md), has a staged top-down GIF and matching route PNG. It shows the coach opening either support lane and the player arriving balanced and at usable depth. The current main gallery paired the files in a local check. Owner upload and review are pending.
+[Reload after the tackle](../../public/exercise-demos/gifs/reload_to_open_lane/README.md) supersedes the earlier coach-call animation in that folder. The player closes in, a teammate makes the tackle first, and the player fans into an open gap and reconnects facing the opposition. The revised GIF and route PNG paired in the local gallery check. Owner upload and review are pending.
 
 ### What sets the order
 
