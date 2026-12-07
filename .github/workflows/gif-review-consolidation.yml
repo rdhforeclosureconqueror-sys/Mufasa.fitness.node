@@ -1,0 +1,17 @@
+name: GIF Review Lab regression
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-gif-review.js'
+      - 'scripts/build-frontend.js'
+      - 'test/gif-review-consolidation.test.js'
+      - '.github/workflows/gif-review-consolidation.yml'
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/gif-review-consolidation.test.js
