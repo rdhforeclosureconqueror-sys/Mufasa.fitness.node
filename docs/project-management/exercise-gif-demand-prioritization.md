@@ -21,6 +21,8 @@ Ranks 16 and 17, ladder footwork, are deferred at Rashad's direction. Preserve t
 
 [Reload after the tackle](../../public/exercise-demos/gifs/reload_to_open_lane/README.md) supersedes the earlier coach-call animation in that folder. The player closes in, a teammate makes the tackle first, and the player fans into an open gap and reconnects facing the opposition. The revised GIF and route PNG paired in the local gallery check. Owner upload and review are pending.
 
+Rank 9, [lateral step and stick](../../public/exercise-demos/gifs/lateral_step_and_stick/README.md), has a staged defensive-line application. The player reads the carrier's sideways movement, closes the gap with one step and finishes balanced with the line. Both directions are shown. The current main gallery paired the GIF and route PNG locally. Owner upload and review are pending.
+
 ### What sets the order
 
 1. Demonstrate the rugby movement and decision first. Give priority to a direct match task with a distinct observed issue and a repeatable checkpoint. Separate a late or incorrect read from a correct read with a loss of braking or exit control. Use ladder clips for footwork preparation.
@@ -52,7 +54,7 @@ Each number is the overall queue rank. Field ranks 1–17 lead the production or
 | 3 | Field | Cone brake, cut and exit · `cone_brake_cut_exit` | Correct read followed by loss of control. Show the known route, plant and exit on both sides before adding a live cue. Repeat the matching braking or attacker-led test. SAQ 19/21, including partner cues on Days 17 and 19. |
 | 5 | Field | Read whether to support the breakdown or reload · proposed media ID `breakdown_support_or_reload` | A forward reads a changing picture and reaches the correct lane under control. Use markers and no contact. Score choice and arrival separately. |
 | 8 | Field | Controlled approach, stop and reload · `approach_brake_reload` | Rehearse braking and resetting into the assigned lane. Observe control before increasing task complexity. |
-| 9 | Field | Lateral step and stick · **Map** | Grounded progression for side-to-side braking. Quiet landing and stable finish on both sides. SAQ 3/21. |
+| 9 | Field | Lateral step and stick · proposed media ID `lateral_step_and_stick` | Grounded progression for side-to-side braking. Quiet landing and stable finish on both sides. SAQ 3/21. |
 | 10 | Field | Controlled single-leg squat · `single_leg_squat` | Foot placement and lowering control. Verify that the shallow SAQ variant shares the approved clip or needs separate treatment. SAQ shallow variant 2/21. |
 | 16 | Field | In-in, out-out ladder · `ladder_in_in_out_out` | Footwork rhythm and clean contacts. Same six-rung check on Days 1 and 21. SAQ 13/21. |
 | 17 | Field | Lateral two-in ladder · `ladder_lateral_two_in` | Side-on coordination in both directions as preparation for field movement. SAQ 8/21. |
