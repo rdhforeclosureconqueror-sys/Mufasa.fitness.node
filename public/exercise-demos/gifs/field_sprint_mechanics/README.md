@@ -1,7 +1,7 @@
 # First three accelerating steps
 
-Upload `field_sprint_mechanics.gif` to this folder. Side-view acceleration walkthrough. Review the staggered start, opposite-arm action, and three accelerating contacts.
+Upload `field_sprint_mechanics.gif` to this folder. The current candidate is a six-frame, realistic side-view photo sequence. Review the staggered start, visible forward knee drive, opposite-arm action and transition through the first steps.
 
-The illustrated candidate was generated and decoded locally. Owner upload and coach technique review are pending. The review build can discover the upload for inspection. Customer rotation requires the reviewed media mapping and release verification.
+The photo sequence replaces the illustrated sprint candidate after Rashad's feedback. GIF decoding, looping and review discovery passed locally. Owner upload and coach technique review are pending. Customer rotation follows the reviewed media mapping and release verification.
 
-Candidate SHA-256 `2e368e5c04a6f33759e5b70cdc610f0b1747971e67c7c2c6789f14bd9dd4c5c3`.
+Current candidate SHA-256 `ef12842864030528458eb2991cdbb8a61ec9606e7c6928c90d8ddc00de86def3`.
