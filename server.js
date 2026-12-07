@@ -152,6 +152,7 @@ const { createGarveyLaunchHandler } = require("./src/youth-fitness/integration/g
 const { createGuidedExperienceService } = require("./src/services/guidedExperienceService");
 const { createLaunchReadinessService } = require("./src/services/launchReadinessService");
 const { createIndependentWorkoutJournalService } = require("./src/services/independentWorkoutJournalService");
+const { createPushUpMasteryService } = require("./src/services/pushUpMasteryService");
 const { validateFileInput: validateWorkoutFileInput } = require("./src/services/workoutFileInput");
 const { createWorkoutTextInterpreter, validateInput: validateWorkoutTextInput } = require("./src/services/workoutTextInterpreter");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
@@ -3486,6 +3487,22 @@ function createApp(options = {}) {
     });
     return ok(res, req.requestId, result, 201);
   }));
+
+  const pushUpMastery = createPushUpMasteryService({ userStore });
+  const pushUpPilotAccounts = new Set(String(env.PUSH_UP_MASTERY_PILOT_USER_IDS || "").split(",").map(id => id.trim()).filter(Boolean));
+  function requirePushUpPilot(req, res, next) {
+    res.set("Cache-Control", "private, no-store");
+    if (env.ENABLE_PUSH_UP_MASTERY_PILOT !== "true" || !pushUpPilotAccounts.has(req.auth.userId)) {
+      return next(new ApiError("PILOT_UNAVAILABLE", "The Level 0 pilot is unavailable for this account.", 403));
+    }
+    return next();
+  }
+  app.get("/api/me/push-up-mastery", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpMastery.read(req.auth.userId))));
+  app.put("/api/me/push-up-mastery/baseline", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpMastery.saveBaseline(req.auth.userId, req.body))));
+  app.post("/api/me/push-up-mastery/sessions", requireAuth, requirePushUpPilot, asyncHandler(async (req, res) =>
+    ok(res, req.requestId, pushUpMastery.saveSession(req.auth.userId, req.body))));
 
   const independentWorkoutJournalService = createIndependentWorkoutJournalService({ userStore, userDataService, nutritionService });
   const workoutTextInterpreter = createWorkoutTextInterpreter({ env, fetchImpl: options.workoutTextFetch });

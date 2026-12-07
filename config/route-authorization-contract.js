@@ -2,6 +2,11 @@
 
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
+  ...[["GET", "/api/me/push-up-mastery"], ["PUT", "/api/me/push-up-mastery/baseline"], ["POST", "/api/me/push-up-mastery/sessions"]].map(([method, path]) => ({
+    method, path, authentication: "required", allowedRoles: [], requiredPermissions: [], membership: "not-required",
+    ownership: "authenticated-user-self", featureFlag: "ENABLE_PUSH_UP_MASTERY_PILOT", publicOutput: "pilot-account-scoped-course-progress",
+    rateLimit: null, compatibility: null, publicWrite: null
+  })),
   { method:"POST", path:"/api/me/quick-workout/preview", authentication:"required", allowedRoles:[], requiredPermissions:[], membership:"required", ownership:"authenticated-user-self", featureFlag:null, publicOutput:"private-quick-workout-preview-no-write", rateLimit:null, compatibility:null, publicWrite:null },
   {method:"GET",path:"/api/admin/workspace",authentication:"required",allowedRoles:["admin","super_admin"],requiredPermissions:[],membership:"not-required",ownership:"administrator-navigation-only",featureFlag:null,publicOutput:"no-private-records",rateLimit:null,compatibility:null,publicWrite:null},
   ...["insights", "library", "component-options"].map(feature => ({ method:"GET", path:`/api/me/independent-workouts/${feature}`, authentication:"required", allowedRoles:[], requiredPermissions:[], membership:"required", ownership:"authenticated-user-self", featureFlag:null, publicOutput:"owner-scoped-independent-workout-analysis", rateLimit:null, compatibility:null, publicWrite:null })),
