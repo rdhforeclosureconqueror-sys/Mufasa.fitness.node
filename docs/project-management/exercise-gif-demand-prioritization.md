@@ -1,6 +1,92 @@
 # Demand-led exercise GIF production
 
-## Paused pending Rugby post-combine workouts
+## Current checkpoint — Rugby-first production review
+
+**December 6, 2026 · Planning and design.** This is the proposed order for the first 30 Rugby HQ demos in the 100-movement pilot. The rankings below supersede the old Rugby menu and next-ten order for planning. The generated demand queue remains the historical baseline until the updated ranking is wired into its generator. Preserve every existing GIF, upload, candidate ID and review decision. The existing production and upload-discovery pause remains in effect pending coach review. This checkpoint records the ranking for that review.
+
+**Resume here.** Use [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) and its Launch cards `exercise-gif-demand-coverage` and `exercise-gif-auto-discovery`. Begin with the late-read versus lost-cut scenarios in [the post-combine acceptance plan](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md). Then confirm the support-line, breakdown and chase briefs with the coach and review the existing squat and row clips. After the review, update the existing generator and demand queue on the PR and prepare the first five eligible new field demos. Retain this checkpoint if work is interrupted and update it with the last validated rank, clip status and next unresolved action. Readiness and approvals stay on the existing cards.
+
+### What sets the order
+
+1. Demonstrate the rugby movement and decision first. Give priority to a direct match task with a distinct observed issue and a repeatable checkpoint. Separate a late or incorrect read from a correct read with a loss of braking or exit control. Use ladder clips for footwork preparation.
+2. Follow with gym exercises for a documented capacity or movement-control gap. Count an exercise once per domain × unit × starting-level template across preparation, main and support. There are 48 gym scenarios across eight domains, two units and three levels. The `Gym` counts below are authored template coverage. Runtime options depend on job evidence, readiness, competency, restrictions, equipment and season. The combined draft may deduplicate exercises and add eligible catalog alternatives.
+3. Use repeat SAQ appearances, reusable Quick Workout coverage and the prior Google Trends family snapshot to inform ordering within comparable roles. No athlete prescription or completion counts were measured. Quick Workout numbers below identify synthetic fixture coverage from the existing queue. Direct role fit can outrank raw appearances. For example, dead bug appears in 24 scenarios and is the first main entry in two. Dumbbell RDL appears in 12 and is first main in seven.
+4. When two surfaces use the same motion, reuse one reviewed asset after confirming identity. Retain distinct technique and equipment variants. The coach assigns the appropriate exercise and retest for the individual.
+
+Source baseline `2250b4a0bfc384319fa503bd92c7606792e7e9d0`. [Post-combine templates](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/data/rugby/full-xv-assessments/post-combine-templates.v1.json) · [Field drill registry](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/data/rugby/full-xv-assessments/field-drills.v1.json) · [Field selector](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/src/rugby/postCombineFieldDrills.js) · [Session assembly](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/src/rugby/postCombineSessionDraft.js) · [SAQ schedule](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/public/rugby-saq.js) · [Development links](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/data/rugby/full-xv-assessments/development-links.v1.json) · [Quick Workout planner](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/src/workouts/quickWorkout.js) · [PR #1580](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1580) · [PR #1581](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1581) · [PR #1582](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1582)
+
+### First 30 by training goal
+
+Each number is the overall queue rank. Field ranks 1–17 lead the production order, followed by gym ranks 18–30. The first two gym rows marked **Review existing** can be reviewed alongside field planning. For a verified ID, use `public/exercise-demos/gifs/<id>/<id>.gif`. Stage new folders individually with the existing upload standard. A brief marked **Map** needs an identity decision before naming or staging. Its rank indicates where the brief belongs, while eligible rows can proceed around it once production resumes.
+
+#### Increased speed
+
+| Rank | Lane | Demo and ID | Rugby transfer or assessment |
+| --- | --- | --- | --- |
+| 2 | Field | First three accelerating steps · `field_sprint_mechanics` | First steps into a support lane or out to cover. Recheck the same 10 m or 20 m timing protocol and observe the launch in the assigned lane. SAQ 2/21. |
+| 4 | Field | Read and time a support line · **Map** | Coach varies ball-carrier timing. Observe cue recognition, lane and usable depth. This is a live support decision and uses its own field observation. |
+| 7 | Field | Straight-line chase or cover run · **Map** | Show the upright chase phase and hold the chase lane. For a genuine speed gap, repeat the same longer sprint protocol under comparable conditions and review the chase separately. |
+| 19 | Gym | Dumbbell Romanian deadlift · `dumbbell_rdl` | Hinge capacity for acceleration and chase. Review sprint and strength evidence before selecting it. Gym 12. |
+| 22 | Gym | Single-leg glute bridge · `single_leg_glute_bridge` | Hip extension and pelvic control for speed preparation. Reuse for movement control when indicated. Gym 9. |
+
+#### Increased agility
+
+| Rank | Lane | Demo and ID | Rugby transfer or assessment |
+| --- | --- | --- | --- |
+| 1 | Field | Attacker-led tracking without contact · `attacker_led_tracking` | Late or incorrect first read. Open with the backs' two-gate setup and verify the forwards' cued reload setup separately. Score first choice and exit control separately on the same setup. |
+| 3 | Field | Cone brake, cut and exit · `cone_brake_cut_exit` | Correct read followed by loss of control. Show the known route, plant and exit on both sides before adding a live cue. Repeat the matching braking or attacker-led test. SAQ 19/21, including partner cues on Days 17 and 19. |
+| 5 | Field | Read whether to support the breakdown or reload · **Map** | A forward reads a changing picture and reaches the correct lane under control. Use markers and no contact. Score choice and arrival separately. |
+| 8 | Field | Controlled approach, stop and reload · `approach_brake_reload` | Rehearse braking and resetting into the assigned lane. Observe control before increasing task complexity. |
+| 9 | Field | Lateral step and stick · **Map** | Grounded progression for side-to-side braking. Quiet landing and stable finish on both sides. SAQ 3/21. |
+| 10 | Field | Controlled single-leg squat · `single_leg_squat` | Foot placement and lowering control. Verify that the shallow SAQ variant shares the approved clip or needs separate treatment. SAQ shallow variant 2/21. |
+| 16 | Field | In-in, out-out ladder · `ladder_in_in_out_out` | Footwork rhythm and clean contacts. Same six-rung check on Days 1 and 21. SAQ 13/21. |
+| 17 | Field | Lateral two-in ladder · `ladder_lateral_two_in` | Side-on coordination in both directions as preparation for field movement. SAQ 8/21. |
+| 20 | Gym | Dumbbell squat to a bench · `dumbbell_squat_to_a_bench` | Controlled lowering for a braking or squat-capacity gap. Recheck plant and exit on the original field task. Gym 12. Quick Workout fixture 3. |
+
+#### Increased strength
+
+| Rank | Lane | Demo and ID | Rugby transfer or assessment |
+| --- | --- | --- | --- |
+| 14 | Field | Bodyweight bear crawl · `bear_crawl` | Supporting drill for coordinated trunk control and reload patterns. Review the intended stage and the same field observation. |
+| 15 | Field | Bodyweight burpee · `rugby_burpee` | Supporting ground-to-feet reset for reload. Show the step-back and step-in option. |
+| 18 | Gym | Bodyweight squat · `bodyweight_squat` · **Review existing** | Foundational lowering control and lower-body preparation across five domains. Gym 30. Quick Workout fixtures 15 and 17. |
+| 21 | Gym | Dead bug · `dead_bug` | Trunk control across lower strength, pressing, pulling and movement review. Gym 24. |
+| 24 | Gym | Barbell deadlift · `barbell_deadlift` | Forwards' lower-body force capacity when the evidence supports it. Recheck the same strength protocol and separately observe the first-step task. Gym 6. |
+| 26 | Gym | Floor push-up · `pushups` | Upper-push capacity with trunk control. Keep the existing wall push-up candidate distinct. Gym 6. Quick Workout fixture 2. |
+| 27 | Gym | Resistance-band row · `band_row` | Upper-pull capacity and a lower-equipment option when suitable. First main entry in all six upper-pull scenarios. Gym 6. |
+| 28 | Gym | Dumbbell bench press · `dumbbell_bench_press` | Loaded upper-push option. Recheck the same upper-push assessment. Gym 6. Quick Workout fixture 3. |
+| 29 | Gym | Seated cable row · `seated_cable_rows` · **Review existing** | Gym upper-pull alternative. Verify the existing candidate against the plural canonical ID. Gym 6. Quick Workout fixtures 5 and 12. |
+| 30 | Gym | Barbell bench press · `bench_press` | Forwards' upper-push template option. Keep separate from the dumbbell press. Gym 3. |
+
+#### Increased power
+
+| Rank | Lane | Demo and ID | Rugby transfer or assessment |
+| --- | --- | --- | --- |
+| 6 | Field | Standing broad jump · `standing_long_jump` | Horizontal takeoff and controlled landing for the field power block. Compare broad-jump results under the same protocol and review transfer in the support run separately. |
+| 11 | Field | Single-leg hop to balance · `single_leg_hop_to_balance` | Introductory unilateral landing control. Show the grounded step-and-stick option. SAQ 2/21. |
+| 12 | Field | Two-foot lateral jump and stick · `side_standing_long_jump` | Coach progression for lateral force and landing before unilateral bounds. |
+| 13 | Field | Single-leg lateral bound to balance · `single_leg_lateral_bound_to_balance` | Advanced lateral push-off and stable landing. Verify the same approved setup before sharing with the SAQ station. SAQ 2/21. |
+| 23 | Gym | Front squat · `front_squat` | Force-capacity support in forwards' power and acceleration templates. Gym 6. |
+| 25 | Gym | Dumbbell squat · `dumbbell_squat` | Lower-body capacity in backs' power and forwards' braking templates. Gym 6. Quick Workout fixture 8. |
+
+### SAQ inventory and items beyond this checkpoint
+
+The 21 daily sessions contain 21 ladder slots and 21 cone/sprint slots. All four registered main-station IDs appear above. Eight named balance stations account for 21 more slots. Single-leg stand appears five days and single-leg reach four days. Put those two next among SAQ support candidates once their exact identities and any existing clips are reconciled. Reverse lunge to balance appears twice, and split-lunge switch once. Preserve the step-based variants and its coach-checked landing prerequisite. All 21 days offer dynamic warm-up or Warrior flow and a pattern walkthrough. Audit walk/march, ankle rocks, reverse lunge with optional twist, calf raises, optional pogo hops on eight practice days, and the Warrior flow as warm-up assets. Preserve the existing calf-raise and related candidate evidence.
+
+The field registry contains 22 stable IDs. Carry the remainder into the 31–100 assessment, including sand and incline variants, pistol squat, single-leg broad jump and advanced crawl/burpee progressions. Check the forwards' vertical jump and controlled landing as a separate brief. Repeat-effort and conditioning templates have field descriptions and need their own demand and identity review. Review Quick Workout gaps with the existing first-20 fixture order once the first Rugby blocks are covered. Keep the pilot cap at 100 unique movements. The completed top-100 cross-surface ranking remains a later increment.
+
+### SDLC and release checkpoints
+
+| Phase | Completion evidence |
+| --- | --- |
+| Plan · recorded | Pin main and the paused PR. Retain the old manifest, existing files and approvals. Define the goal as coverage of coached rugby needs across speed, agility, strength and power. |
+| Design · recorded for review | Use the 30 ranked rows above. Check field tasks against backs and forwards examples, exact assessment findings, setup, equipment, readiness and retest. Observe a wing who reads late versus a wing who reads correctly and loses the cut. Rehearse the forward breakdown/reload decision. For the gym lane verify beginner, intermediate and advanced options and main versus supporting roles. |
+| Develop · pending | After coach review, update the existing generator and generated demand queue and keep prior ordering as history. Resolve the four briefs marked Map and evaluate the three unidentified rail files. Create one named folder per confirmed target. Deliver approved-for-review candidates in batches of five eligible new movements, following rank and recording skipped rows and reasons. |
+| Test · planning checks recorded | Five existing SAQ tests passed at the pinned revision. The audit checked contiguous ranks, exact IDs, candidate reuse and template/SAQ counts. For production check identity, exact filename, image decode, clean loop, movement framing, both sides where applicable, drill setup and the recorded technique decision. Leave visual and phone approval to Rashad and coach review to the authorized reviewer. |
+| Deploy · pending | Use the existing discovery and media resolver path through reviewed PRs. Verify exact clip identity, playback, fallback and return navigation on mobile from Rugby HQ development review and SAQ, plus Quick Workout, Exercise Hub and saved or logged workout views where the movement is shared. Revert the affected asset mapping or release commit and redeploy if verification fails. The plan itself has no athlete data or runtime changes. |
+| Maintain · pending | Record candidate, upload, technique approval, integration and live verification separately. Track covered approved Rugby links and complete Quick Workout fixtures. Use aggregate presentation, adoption and completion counts with date windows and denominators when available. Keep ranking version, source revision, acceptance evidence and next rank on the existing cards. |
+
+## Previous pause record and broader program
 
 The [Rugby field drill GIF catalog](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/843efdf1b196fb94f0878704e8a3593eb13b1d7d/data/rugby/full-xv-assessments/field-drills.v1.json) in [PR #1580](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1580) reserves exact filenames for 22 drills, including grass and sand ladder work, cone changes of direction, levee drills, and bodyweight progressions. The canonical movement ID is also the production folder ID. Reconcile existing exercise assets where the catalog links an exact ID. Use the coach-reviewed drill choices to integrate these candidates into the demand queue after the pause.
 
@@ -10,7 +96,7 @@ Rashad paused GIF production and upload-discovery rollout on December 6, 2026. P
 
 **Ownership.** The implementing contributor owns identity matching, rankings, automation and technical QA. Rashad owns technique and device acceptance. Rugby HQ coaches verify the job connection and whether a candidate is appropriate. [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) contains the upload discovery work and this production plan. Readiness is tracked on Launch under `exercise-gif-demand-coverage`.
 
-## Production order
+## Prior cross-surface production method
 
 1. **Rugby HQ combine and position jobs.** First priority goes to confirmed job → assessment or combine protocol → observed gap → eligible exercise links. Rank the existing combine development menu exercises in the same priority tier, with direct job links ahead when documented. Retain the job, assessment, training rationale, coach review and retest in the evidence record. Recommendation availability and measured recommendation frequency are different data fields.
 2. **Quick Workout.** Close the gaps in the first three ordered scenarios, then the first 20. Finish the movements for a session together where possible. Include supported adults, home and gym equipment, strength and balance, and easy cardio. Continue through the planner's observed rotations and verified alternatives. Track eligibility, default selections and simulated selections as distinct signals.
@@ -25,7 +111,7 @@ The [production queue](exercise-gif-demand-queue.json) is the actionable ranking
 
 There are 48 evidence-backed priorities so far. The Quick Workout run covered 1,024 synthetic age × experience × focus × equipment profiles and 20 rotations per profile, or 20,480 outputs. It identified 41 distinct movements, with 38 appearing in the first 20 scenarios below. The run gives every equipment combination equal weight and uses ready inputs with a 30-minute budget. Actual user selection shares and completed-workout frequency remain unknown. The inventory holds 12 repository GIF candidates, nine with provisional identities and three rail assets under review.
 
-### Rugby HQ first
+### Previous Rugby HQ menu ranking
 
 | Queue | Exercise | Verified development menu | Assessment starting point |
 | --- | --- | --- | --- |
@@ -110,7 +196,7 @@ Measure coverage as exercise occurrences with approved, live GIFs divided by all
 
 Use a shared measurement window and retain only aggregate results in production-planning evidence. The first measurement should report availability, denominator and sample size for each surface.
 
-## First production batch and handoff
+## Previous staging batch and historical handoff
 
 Bodyweight squat is first for review because a candidate already exists. Resolve the three unidentified rail candidates before duplicating a supported movement. Check any owner-held export for an exact match before ordering new production. The first ten open production slots have dedicated staging folders. Reverse flyes follows these ten to close the gym bundle's remaining non-rail gap.
 
