@@ -6,14 +6,15 @@
 
 **Resume here.** Use [PR #1579](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1579) and its Launch cards `exercise-gif-demand-coverage` and `exercise-gif-auto-discovery`. Begin with the late-read versus lost-cut scenarios in [the post-combine acceptance plan](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/blob/2250b4a0bfc384319fa503bd92c7606792e7e9d0/docs/rugby/RUGBY_POST_COMBINE_WORKOUT_TEMPLATES.md). Then confirm the support-line, breakdown and chase briefs with the coach and review the existing squat and row clips. After the review, update the existing generator and demand queue on the PR and prepare the first five eligible new field demos. Retain this checkpoint if work is interrupted and update it with the last validated rank, clip status and next unresolved action. Readiness and approvals stay on the existing cards.
 
-### Production checkpoint — ranks 1, 2, 3 and 6
+### Tactical production checkpoint
 
-- Rank 1, [attacker-led tracking](../../public/exercise-demos/gifs/attacker_led_tracking/README.md), has a top-down candidate that Rashad approved visually. Upload and live mapping are tracked separately.
-- Rank 2, [field sprint mechanics](../../public/exercise-demos/gifs/field_sprint_mechanics/README.md), is **video required**. Rashad deferred the GIF. Keep the drill ID and resume this row when real sideline footage is available.
-- Rank 3, [cone brake, cut and exit](../../public/exercise-demos/gifs/cone_brake_cut_exit/README.md), has a top-down GIF candidate showing the planned cut to both sides.
-- Rank 6, [standing broad jump](../../public/exercise-demos/gifs/standing_long_jump/README.md), has a six-picture side-view GIF candidate with extra time to inspect the landing.
+- Ranks 1 and 3, attacker-led tracking and cone brake, cut and exit, have GIF files in the main-branch folders. Their top-down field diagrams are the visual reference for tactical decisions.
+- Rank 2, [field sprint mechanics](../../public/exercise-demos/gifs/field_sprint_mechanics/README.md), remains **video required**. Rank 6, [standing broad jump](../../public/exercise-demos/gifs/standing_long_jump/README.md), retains its review candidate.
+- Rank 4, [time the support line](../../public/exercise-demos/gifs/support_line_timing/README.md), has a top-down GIF candidate showing the support runner waiting for the carrier to reach the cue gate.
+- Rank 5, [support the breakdown or reload](../../public/exercise-demos/gifs/breakdown_support_or_reload/README.md), has a no-contact top-down GIF candidate showing the two coach cues and both paths.
+- Rank 8, controlled approach, stop and reload, already has a GIF and route reference in main. Reuse it for review.
 
-Both new GIFs loop and matched their canonical destination in local discovery. Coach review, owner upload and live mapping are pending. Ranks 4, 5 and 7 still need identity decisions. Rank 8, controlled approach, stop and reload, is the next registered movement.
+The rank 4 and 5 files decoded and looped locally. The branch discovery script matched both staging IDs, and their tags were verified in the GIF comments. The two media IDs are proposed for the existing coach tasks, with owner upload, technique review and customer-facing mapping pending. Rank 7, straight-line chase or cover, is the next unproduced tactical brief.
 
 ### What sets the order
 
@@ -33,7 +34,7 @@ Each number is the overall queue rank. Field ranks 1–17 lead the production or
 | Rank | Lane | Demo and ID | Rugby transfer or assessment |
 | --- | --- | --- | --- |
 | 2 | Field | First three accelerating steps · `field_sprint_mechanics` · **Video required** | First steps into a support lane or out to cover. Recheck the same 10 m or 20 m timing protocol and observe the launch in the assigned lane. SAQ 2/21. |
-| 4 | Field | Read and time a support line · **Map** | Coach varies ball-carrier timing. Observe cue recognition, lane and usable depth. This is a live support decision and uses its own field observation. |
+| 4 | Field | Read and time a support line · proposed media ID `support_line_timing` | Coach varies ball-carrier timing. Observe cue recognition, lane and usable depth. This is a live support decision and uses its own field observation. |
 | 7 | Field | Straight-line chase or cover run · **Map** | Show the upright chase phase and hold the chase lane. For a genuine speed gap, repeat the same longer sprint protocol under comparable conditions and review the chase separately. |
 | 19 | Gym | Dumbbell Romanian deadlift · `dumbbell_rdl` | Hinge capacity for acceleration and chase. Review sprint and strength evidence before selecting it. Gym 12. |
 | 22 | Gym | Single-leg glute bridge · `single_leg_glute_bridge` | Hip extension and pelvic control for speed preparation. Reuse for movement control when indicated. Gym 9. |
@@ -44,7 +45,7 @@ Each number is the overall queue rank. Field ranks 1–17 lead the production or
 | --- | --- | --- | --- |
 | 1 | Field | Attacker-led tracking without contact · `attacker_led_tracking` | Late or incorrect first read. Open with the backs' two-gate setup and verify the forwards' cued reload setup separately. Score first choice and exit control separately on the same setup. |
 | 3 | Field | Cone brake, cut and exit · `cone_brake_cut_exit` | Correct read followed by loss of control. Show the known route, plant and exit on both sides before adding a live cue. Repeat the matching braking or attacker-led test. SAQ 19/21, including partner cues on Days 17 and 19. |
-| 5 | Field | Read whether to support the breakdown or reload · **Map** | A forward reads a changing picture and reaches the correct lane under control. Use markers and no contact. Score choice and arrival separately. |
+| 5 | Field | Read whether to support the breakdown or reload · proposed media ID `breakdown_support_or_reload` | A forward reads a changing picture and reaches the correct lane under control. Use markers and no contact. Score choice and arrival separately. |
 | 8 | Field | Controlled approach, stop and reload · `approach_brake_reload` | Rehearse braking and resetting into the assigned lane. Observe control before increasing task complexity. |
 | 9 | Field | Lateral step and stick · **Map** | Grounded progression for side-to-side braking. Quiet landing and stable finish on both sides. SAQ 3/21. |
 | 10 | Field | Controlled single-leg squat · `single_leg_squat` | Foot placement and lowering control. Verify that the shallow SAQ variant shares the approved clip or needs separate treatment. SAQ shallow variant 2/21. |
