@@ -51,6 +51,13 @@ module.exports = Object.freeze([
     "description": "Choose a member in the directory to open their private detail page."
   },
   {
+    "id": "rugby-club-setup",
+    "label": "Rugby club account setup",
+    "href": "/rugby-club-admin.html?view=setup",
+    "category": "Rugby",
+    "description": "Create a club coaching account or replace its coaching password."
+  },
+  {
     "id": "tool-7",
     "label": "Trainer assignments",
     "href": "/admin-trainer-assignments.html",

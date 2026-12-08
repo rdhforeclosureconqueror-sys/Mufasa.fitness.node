@@ -1,5 +1,7 @@
 "use strict";
 
+const { clubProvider, reservedIdentity } = require("../rugby/clubAccess");
+
 const ROLES = Object.freeze({
   SUPER_ADMIN: "super_admin",
   ADMIN: "admin",
@@ -85,6 +87,15 @@ function createAuthorizationResolver(config = parseAuthorizationConfig(process.e
         permissions: ROLE_PERMISSIONS[ROLES.USER],
         isBootstrapSuperAdmin: false,
         resolutionReason: "anonymous_user"
+      };
+    }
+
+    if (clubProvider(auth.provider) || reservedIdentity(auth.userId)) {
+      return {
+        role: ROLES.USER,
+        permissions: ROLE_PERMISSIONS[ROLES.USER],
+        isBootstrapSuperAdmin: false,
+        resolutionReason: "rugby_club_identity"
       };
     }
 

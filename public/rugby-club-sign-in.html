@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Club sign-in | Milele Fit Rugby HQ</title>
+  <link rel="stylesheet" href="/rugby-club.css">
+  <script src="/runtime-config.js"></script>
+  <script defer src="/api-client.js"></script>
+  <script defer src="/auth-state-runtime.js"></script>
+  <script defer src="/auth-navigation.js"></script>
+  <script defer src="/rugby-club-sign-in.js"></script>
+</head>
+<body>
+  <main>
+    <header><a href="/rugby.html">Milele Fit Rugby HQ</a></header>
+    <section>
+      <h1 id="title">Club sign-in</h1>
+      <form id="sign-in">
+        <label id="username-label">Coaching username <input id="username" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></label>
+        <label id="secret-label">Coaching password <input id="secret" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>

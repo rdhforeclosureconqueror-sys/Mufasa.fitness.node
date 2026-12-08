@@ -221,7 +221,7 @@
    const records=await history();
    if(!records.some(record=>record.id===saved.id))throw Error('The result did not appear in saved results.');
    pendingSubmission=null;
-   saveStatus.textContent=$('status').textContent='Assessment saved and read back from the athlete record. It is available in the admin athlete review.';
+   saveStatus.textContent=$('status').textContent='Assessment saved and read back from the athlete record. It is available in athlete evidence review.';
   }catch(error){
    $('status').textContent=error.message;
    if(!saveReturned&&[400,401,403,404,409,429].includes(error.status)){
@@ -244,10 +244,10 @@
  const today=new Date();$('capture-date').value=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
  (async()=>{
   try{await loadCatalog();const params=new URLSearchParams(location.search),requested=params.has('athleteId'),target=params.get('athleteId');
-   if(catalog.canConfigure){const athletes=await api('/api/admin/rugby/athlete-reviews');for(const athlete of athletes)$('capture-athlete').append(option(athlete.athleteId,athlete.name+' · admin recording'));
+   if(catalog.canConfigure){const athletes=await api('/api/admin/rugby/athlete-reviews');for(const athlete of athletes)$('capture-athlete').append(option(athlete.athleteId,athlete.name+' · coach recording'));
     if(requested&&(params.getAll('athleteId').length!==1||!athletes.some(athlete=>athlete.athleteId===target)))throw Error('Requested athlete is unavailable or not authorized. Return to Rugby HQ or athlete review and choose an available athlete. No other account was selected.');
     if(requested)$('capture-athlete').value=target;
-   }else if(requested)throw Error('Verified admin access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
+   }else if(requested)throw Error('Verified coaching access or platform admin access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
    const pressId=params.get('press');
    if(params.has('press')){
     const press=catalog.protocols.find(item=>item.id===pressId&&item.pressMeasurement);

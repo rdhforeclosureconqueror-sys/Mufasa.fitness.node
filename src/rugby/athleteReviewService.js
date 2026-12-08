@@ -8,19 +8,20 @@ const {reviewCandidate}=require('./beastModeCandidateReview');
 const {currentCapturedAssessments}=require('./assessmentCapture');
 const {assessmentSourceContext}=require('./assessmentSourceTrace');
 const {feedbackForCheckin,saveCheckinFeedback}=require('./checkinFeedback');
+const {isClubCoach,requireRugbyCoach}=require('./clubAccess');
 
 // Read-only adapter. Identities, measurements and safety come from server stores.
-function createAthleteReviewService({userStore,authorizationResolver,now=()=>new Date().toISOString()}){
- function authorize(auth){
-  if(!auth?.userId||auth.providerVerified!==true||auth.provider==='pilot_bypass'||auth.identityClass==='pilot_bypass'||!['admin','super_admin'].includes(authorizationResolver.resolveRole(auth).role))throw Error('Admin required');
+function createAthleteReviewService({userStore,authorizationResolver,clubs,now=()=>new Date().toISOString()}){
+ function authorize(auth,athleteId){
+  requireRugbyCoach(auth,authorizationResolver,clubs,athleteId);
  }
  const hasRugby=user=>Boolean(user.rugbyProfile)||Boolean(user.rugbyAssessmentPositions)||['rugbyAssessments','rugbyCheckins','rugbyEvidence','rugbyAssessmentRecords'].some(key=>Array.isArray(user[key])&&user[key].length);
  const label=user=>({athleteId:user.userId,name:String(user.displayName||user.name||user.userId).slice(0,120)});
- function list(auth){authorize(auth);return userStore.listUsers().filter(hasRugby).map(label);}
+ function list(auth){authorize(auth);if(isClubCoach(auth))return clubs.roster(auth.rugbyClub.slug).players;return userStore.listUsers().filter(hasRugby).map(label);}
  function read(auth,athleteId,stageId){
-  authorize(auth);
+  authorize(auth,athleteId);
   if(typeof athleteId!=='string'||!athleteId||!/^BM-0[1-7]$/.test(stageId))throw Error('Invalid review selection');
-  const user=userStore.listUsers().find(user=>user.userId===athleteId&&hasRugby(user));
+  const user=isClubCoach(auth)?userStore.loadUser(athleteId):userStore.listUsers().find(user=>user.userId===athleteId&&hasRugby(user));
   if(!user)throw Error('Athlete unavailable');
   const at=now(),today=at.slice(0,10),policy=defaultPolicy(),stage=policy.stages.find(stage=>stage.id===stageId);
   const rawHistory=user.rugbyEvidence||[];
@@ -59,9 +60,9 @@ function createAthleteReviewService({userStore,authorizationResolver,now=()=>new
   return {athlete:label(user),positions:structuredClone(user.rugbyAssessmentPositions||{primary:null,secondary:null}),reviewActive:true,reviewedAt:at,reviewTargetStage:stageId,assignedStage:null,criteria:{...stage,approved:false},assessments,developmentAssessments,assessmentSourceContext:assessmentSourceContext(developmentAssessments),legacyAssessmentCount:Math.max(0,(user.rugbyAssessments||[]).length-assessments.filter(item=>item.measurement).length),readiness:safety.readiness,checkinFeedback:feedbackForCheckin(user,athleteId,safety.readiness),eligibility:safety.eligibility,candidate,gaps,summary,competency:summarizeCompetency({assessments,developmentAssessments,readiness:safety.readiness,positions:user.rugbyAssessmentPositions}),stageChangeAuthorized:false};
  }
  function saveFeedback(auth,athleteId,input){
-  authorize(auth);
+  authorize(auth,athleteId);
   if(typeof athleteId!=='string'||!athleteId)throw Error('Invalid review selection');
-  if(!userStore.listUsers().some(user=>user.userId===athleteId&&hasRugby(user)))throw Error('Athlete unavailable');
+  if(!isClubCoach(auth)&&!userStore.listUsers().some(user=>user.userId===athleteId&&hasRugby(user)))throw Error('Athlete unavailable');
   return saveCheckinFeedback(userStore,athleteId,auth.userId,now(),input);
  }
  return {list,read,saveFeedback};

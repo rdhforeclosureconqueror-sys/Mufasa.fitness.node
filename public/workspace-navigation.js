@@ -5,7 +5,7 @@
  const $=id=>doc.getElementById(id),state=()=>global.AuthStateRuntime?.getCanonicalAuthState?.();
  const bar=doc.createElement('nav');bar.className='workspace-switch';bar.hidden=true;bar.setAttribute('aria-label','Workspace view');doc.body.prepend(bar);
  function status(text){if($('workspace-status'))$('workspace-status').textContent=text;}
- function clear(){verified=false;tools=[];bar.hidden=true;bar.replaceChildren();if($('admin-tools'))$('admin-tools').replaceChildren();if($('admin-directory'))$('admin-directory').hidden=true;doc.body.dataset.workspaceContext=home||legacy?'pending':'customer';}
+ function clear(){doc.querySelectorAll('[data-rugby-admin-only]').forEach(element=>{element.hidden=true;});verified=false;tools=[];bar.hidden=true;bar.replaceChildren();if($('admin-tools'))$('admin-tools').replaceChildren();if($('admin-directory'))$('admin-directory').hidden=true;doc.body.dataset.workspaceContext=home||legacy?'pending':'customer';}
  function link(label,href,current){const a=doc.createElement('a');a.textContent=label;a.href=href;if(current)a.setAttribute('aria-current','page');return a;}
  function directory(){
   const query=($('admin-search')?.value||'').trim().toLowerCase(),category=$('admin-category')?.value||'';
@@ -16,6 +16,15 @@
  async function refresh(){
   const run=++generation;controller?.abort();clear();if($('workspace-retry'))$('workspace-retry').hidden=true;
   const auth=state();if(!auth?.isAuthenticated||!auth.token){status('Sign in to access administration.');if(home||legacy){bar.append(link('Sign in','/login.html?returnTo='+encodeURIComponent(location.pathname+(legacy?'?workspace=admin':''))));bar.hidden=false;}return;}
+  const club=auth.user?.rugbyClub;
+  if(club?.role==='coach' && /^\/(?:rugby(?:-player|-assessments|-athlete-review|-development-review)?|fitness|nutrition)\.html$/.test(location.pathname)){
+   bar.append(link('Rugby HQ','/rugby.html',location.pathname==='/rugby.html'),
+    link('Coaching Admin','/rugby-club-admin.html?club='+encodeURIComponent(club.slug)),
+    link('Fitness Lab','/fitness.html',location.pathname==='/fitness.html'),
+    link('Nutrition Lab','/nutrition.html',location.pathname==='/nutrition.html'));
+   bar.hidden=false;
+   return;
+  }
   const roles=[auth.user?.role,...(auth.user?.roles||[])];if(!roles.some(r=>['admin','super_admin'].includes(r))){status('Administrator access is required. Use the customer experience with your current account.');return;}
   const token=auth.token,userId=auth.user?.id||auth.user?.userId;controller=new AbortController();const requestController=controller;const timeout=setTimeout(()=>requestController.abort(),12000);
   try{
@@ -24,7 +33,7 @@
    if(!response.ok)throw Error(response.status===403?'Administrator access is required.':response.status===401?'Your session needs to be verified again. Sign in and retry.':'Administration is unavailable. Retry the access check.');
    if(result?.ok!==true||result.data?.userId!==userId||!['admin','super_admin'].includes(result.data.role)||!Array.isArray(result.data.tools))throw Error('Administration verification failed.');
    // Fixed local navigation only, even if a malformed server response is received.
-   tools=result.data.tools.filter(t=>typeof t.href==='string'&&/^\/(?!\/)[a-zA-Z0-9/_?=.-]+$/.test(t.href));verified=true;
+   tools=result.data.tools.filter(t=>typeof t.href==='string'&&/^\/(?!\/)[a-zA-Z0-9/_?=.-]+$/.test(t.href));verified=true;doc.querySelectorAll('[data-rugby-admin-only]').forEach(element=>{element.hidden=false;});
    if(!tools.some(t=>t.href==='/exercise-gif-review.html'))tools.push({label:'GIF Review Lab',href:'/exercise-gif-review.html',category:'Exercise Management',description:'Inspect uploaded exercise animations and verify movement identity before publication.'});
    const admin=home||legacy||doc.body.dataset.workspacePage==='admin-tool'||(location.pathname==='/rugby-assessments.html'&&new URLSearchParams(location.search).has('athleteId'));doc.body.dataset.workspaceContext=admin?'admin':'customer';
    const label=doc.createElement('strong');label.textContent=admin?'Admin view':'Customer view';bar.append(label,link('Admin Home','/admin-home.html',home),link('Customer view','/community-hub.html',!admin));

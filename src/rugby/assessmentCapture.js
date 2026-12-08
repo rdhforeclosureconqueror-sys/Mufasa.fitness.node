@@ -1,4 +1,5 @@
 'use strict';
+const {isClubCoach,isRugbyAdmin,requireRugbyCoach,reservedIdentity}=require('./clubAccess');
 const {randomUUID,createHash}=require('node:crypto');
 const fullXv=require('./fullXvCapture');
 const upperPresses=require('../../data/rugby/learning/upper-presses.v1.json');
@@ -32,7 +33,6 @@ function object(input,keys){if(!input||typeof input!=='object'||Array.isArray(in
 function text(value,min,max){return typeof value==='string'&&value.trim().length>=min&&value.trim().length<=max;}
 function date(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;}
 function requireVerified(auth){if(!auth?.userId||auth.providerVerified!==true||auth.provider==='pilot_bypass'||auth.identityClass==='pilot_bypass'){const error=Error('Verified sign-in required');error.status=403;throw error;}}
-function requireAdmin(auth,resolver){requireVerified(auth);if(!['admin','super_admin'].includes(resolver.resolveRole(auth).role)){const error=Error('Admin required');error.status=403;throw error;}}
 
 function readCapturedAssessments(user,athleteId){
  const records=user.rugbyAssessmentRecords||[];
@@ -43,15 +43,21 @@ function currentCapturedAssessments(user,athleteId){
  const records=readCapturedAssessments(user,athleteId),superseded=new Set(records.map(record=>record.supersedes).filter(Boolean));
  return records.filter(record=>!superseded.has(record.id));
 }
-function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Date().toISOString()}){
- const configurations=()=>userStore.listUsers().flatMap(user=>user.rugbyAssessmentConfig?[user.rugbyAssessmentConfig]:[]);
+function createAssessmentCapture({userStore,authorizationResolver,clubs,now=()=>new Date().toISOString()}){
+ const configurations=auth=>{
+  const users=auth.rugbyClub&&clubs
+   ? [userStore.loadUser(clubs.coachId(auth.rugbyClub.slug))]
+   : userStore.listUsers().filter(user=>!reservedIdentity(user.userId));
+  return users.flatMap(user=>user.rugbyAssessmentConfig?[user.rugbyAssessmentConfig]:[]);
+ };
+ const authorize=(auth,athleteId)=>requireRugbyCoach(auth,authorizationResolver,clubs,athleteId);
  function catalog(auth){
   requireVerified(auth);
-  const configs=configurations();
-  return structuredClone({protocols:[...builtins,...configs.flatMap(config=>config.protocols||[])],combines:configs.flatMap(config=>config.combines||[]),canConfigure:['admin','super_admin'].includes(authorizationResolver.resolveRole(auth).role),...fullXv.menu()});
+  const configs=configurations(auth);
+  return structuredClone({protocols:[...builtins,...configs.flatMap(config=>config.protocols||[])],combines:configs.flatMap(config=>config.combines||[]),canConfigure:isRugbyAdmin(auth,authorizationResolver)||isClubCoach(auth),...fullXv.menu()});
  }
  function configure(auth,input){
-  requireAdmin(auth,authorizationResolver);
+  authorize(auth);
   object(input,['kind','name','setup','unit','protocolIds','candidateId']);
   if(!['physical_test','combine','candidate_capture'].includes(input.kind)||!text(input.name,2,100)||!text(input.setup,5,1000))invalid('A name and test procedure are required');
   if(input.kind!=='candidate_capture'&&input.candidateId!==undefined)invalid('Candidate ID requires framework registration');
@@ -76,21 +82,21 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   return structuredClone(entry);
  }
  function read(auth,athleteId){
-  requireVerified(auth);if(athleteId!==auth.userId)requireAdmin(auth,authorizationResolver);
+  requireVerified(auth);if(athleteId!==auth.userId)authorize(auth,athleteId);
   return readCapturedAssessments(userStore.loadUser(athleteId),athleteId);
  }
  function getPositions(auth,athleteId){
-  requireVerified(auth);if(athleteId!==auth.userId)requireAdmin(auth,authorizationResolver);
+  requireVerified(auth);if(athleteId!==auth.userId)authorize(auth,athleteId);
   return structuredClone(userStore.loadUser(athleteId).rugbyAssessmentPositions||{primary:null,secondary:null});
  }
  function savePositions(auth,athleteId,input){
-  requireVerified(auth);if(athleteId!==auth.userId)requireAdmin(auth,authorizationResolver);
+  requireVerified(auth);if(athleteId!==auth.userId)authorize(auth,athleteId);
   if(athleteId!==auth.userId&&!userStore.listUsers().some(user=>user.userId===athleteId)){const error=Error('Athlete unavailable');error.status=404;throw error;}
   const value={...fullXv.positions(input),recordedBy:auth.userId,recordedAt:now(),source:athleteId===auth.userId?'athlete_self_report':'admin_recorded',participationAuthorized:false};
   userStore.updateUser(athleteId,user=>{user.rugbyAssessmentPositions=value;return user;});return structuredClone(value);
  }
  function record(auth,athleteId,input){
-  requireVerified(auth);if(athleteId!==auth.userId)requireAdmin(auth,authorizationResolver);
+  requireVerified(auth);if(athleteId!==auth.userId)authorize(auth,athleteId);
   if(typeof athleteId!=='string'||!athleteId)invalid('Athlete required');
   if(athleteId!==auth.userId&&!userStore.listUsers().some(user=>user.userId===athleteId)){const error=Error('Athlete unavailable');error.status=404;throw error;}
   object(input,['protocolId','date','value','observations','pain','setupNotes','combineId','sessionName','trial','requestId','context','supersedes','methodContext','pressDetails']);
@@ -147,14 +153,14 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   return compareSprints(athleteId,baseline,retest);
  }
  function adminCompare(auth,athleteId,baselineId,retestId){
-  requireAdmin(auth,authorizationResolver);
+  authorize(auth,athleteId);
   const user=userStore.loadUser(athleteId);
   const result=selectedComparison(user,athleteId,baselineId,retestId);
   const reviewNotes=(user.rugbySprintComparisonNotes||[]).filter(note=>note.baselineId===baselineId&&note.retestId===retestId);
   return {...result,reviewNotes:structuredClone(reviewNotes)};
  }
  function saveComparisonNote(auth,athleteId,input){
-  requireAdmin(auth,authorizationResolver);
+  authorize(auth,athleteId);
   object(input,['baselineId','retestId','requestId','note']);
   if(!text(input.baselineId,1,100)||!text(input.retestId,1,100)||!text(input.note,5,1500))invalid('Choose both results and enter a review note of 5 to 1500 characters.');
   if(typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))invalid('A valid submission ID is required');
@@ -179,10 +185,10 @@ function createAssessmentCapture({userStore,authorizationResolver,now=()=>new Da
   return structuredClone(saved);
  }
  return {catalog,configure,read,record,getPositions,savePositions,adminCompare,saveComparisonNote,
-  adminGetPositions:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return getPositions(auth,athleteId);},
-  adminSavePositions:(auth,athleteId,input)=>{requireAdmin(auth,authorizationResolver);return savePositions(auth,athleteId,input);},
-  adminRead:(auth,athleteId)=>{requireAdmin(auth,authorizationResolver);return read(auth,athleteId);},
-  adminRecord:(auth,athleteId,input)=>{requireAdmin(auth,authorizationResolver);return record(auth,athleteId,input);}};
+  adminGetPositions:(auth,athleteId)=>{authorize(auth,athleteId);return getPositions(auth,athleteId);},
+  adminSavePositions:(auth,athleteId,input)=>{authorize(auth,athleteId);return savePositions(auth,athleteId,input);},
+  adminRead:(auth,athleteId)=>{authorize(auth,athleteId);return read(auth,athleteId);},
+  adminRecord:(auth,athleteId,input)=>{authorize(auth,athleteId);return record(auth,athleteId,input);}};
 }
 function getBuiltinProtocol(id){const protocol=builtins.find(item=>item.id===id);return protocol?structuredClone(protocol):null;}
 module.exports={createAssessmentCapture,readCapturedAssessments,currentCapturedAssessments,getBuiltinProtocol};

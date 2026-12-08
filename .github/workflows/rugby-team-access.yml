@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'src/routes/rugbyPlaybookRoutes.js'
+      - 'src/routes/rugbyClubRoutes.js'
+      - 'src/repositories/rugbyClubStore.js'
+      - 'src/rugby/clubAccess.js'
+      - 'test/rugby-club-access-http.test.js'
       - 'public/rugby-playbook-data.js'
       - 'src/middleware/auth.js'
       - 'test/rugby-original-playbook.test.js'
@@ -21,5 +25,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test original catalog authorization and retired routes
-        run: npm ci --ignore-scripts && node --test test/rugby-original-playbook.test.js
+      - name: Test playbook access, club sign-in and roster isolation
+        run: npm ci --ignore-scripts && node --test test/rugby-original-playbook.test.js test/rugby-club-access-http.test.js

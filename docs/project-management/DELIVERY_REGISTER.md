@@ -126,3 +126,7 @@ Rashad requested phased self-service workout selection with simulated member sce
 ## Affiliate program — independent planning increment (December 5)
 
 Owner completed eight questionnaire sections. [AFP-01 requirements baseline](../affiliate/AFP-01-REQUIREMENTS.md) records approved policy, source conflicts, outstanding decisions and AFP-01–13 sequence. Planning only; no commercial activation. Complete source reconciliation and canonical readiness validation before AFP-02 implementation. Existing fitness/Rugby priorities and human gates remain unchanged.
+
+## Rugby HQ club coaching access
+
+Rashad approved a shared Quinns staff account with club-scoped Rugby authority, access to Fitness and Nutrition, and player accounts using a coach-managed team code. The [club coaching release and phone checks](../rugby/RUGBY_CLUB_COACHING_ACCESS.md) track this increment under `launch-development-rugby-club-coaching`. The boundary check requires an isolated second club, direct denial of platform-admin tools, and proof that rotating a code invalidates player sessions. Manual playbook curation continues while coach playbook authoring is deferred.
