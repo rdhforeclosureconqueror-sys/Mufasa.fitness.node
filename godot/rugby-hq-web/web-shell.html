@@ -113,6 +113,7 @@ window.visualViewport?.addEventListener('resize',resizeCanvas);
 async function startGame(guided){
  if(started)return;
  started=true;start.disabled=true;guidedStart.disabled=true;
+ if(guided)document.body.dataset.rugbyScene='playbook';
  const args=guided?['res://playbook/playbook_arena.tscn']:[];
  const userArgs=[];
  if(guided)userArgs.push('--guided-iq');

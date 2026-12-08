@@ -79,6 +79,9 @@ func _exit_tree() -> void:
 func _resize_mobile_playbook() -> void:
 	var window := get_window()
 	var portrait := window.size.x < window.size.y
+	if OS.has_feature("web"):
+		# The shell keeps Training at 16:9, so its canvas can initially be landscape on a portrait phone.
+		portrait = bool(JavaScriptBridge.eval("window.matchMedia('(orientation: portrait)').matches", true))
 	# Keep touch targets legible on the taller portrait field.
 	window.content_scale_size = Vector2i(640, 360) if portrait else _default_scale_size
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if portrait else _default_scale_aspect

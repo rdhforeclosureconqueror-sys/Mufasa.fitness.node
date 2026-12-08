@@ -12968,6 +12968,30 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-08T19:31:42.495Z"
+    },
+    {
+      "operationId": "f6f54909-d29e-47d3-a573-ee8908155c1e",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [
+        ".github/workflows/rugby-godot-web-build.yml",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "godot/rugby-hq-web/scripts/game/web_status.gd",
+        "godot/rugby-hq-web/scripts/ui/mobile_card_layer.gd",
+        "godot/rugby-hq-web/web-shell.html",
+        "public/game/rugby-hq/build-manifest.json",
+        "public/game/rugby-hq/index.html",
+        "public/game/rugby-hq/index.pck",
+        "scripts/rugby-background-build.js",
+        "test/rugby-godot-web.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Added narrow-phone launch correction after Chromium at 320 px exposed the initial training canvas orientation race. Initial app launch now uses the portrait canvas immediately, and viewport scaling follows browser orientation. Broader exploratory suite reproduced the same nine legacy failures on main. Physical iPhone and production acceptance are pending.",
+      "prNumber": 1599,
+      "commitSha": "657be56b98332111e6d8f3adee49ccfd324ef88f",
+      "timestamp": "2026-12-08T19:36:11.323Z"
     }
   ]
 }
