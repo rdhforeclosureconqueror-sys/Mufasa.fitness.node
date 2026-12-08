@@ -1892,6 +1892,20 @@
       "createdAt": "2026-12-08T15:01:51.153Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-guided-rugby-iq-s01",
+      "board": "launch",
+      "canonical": false,
+      "title": "RIQ-S01 Guided Rugby IQ foundation",
+      "category": "RUGBY HQ",
+      "description": "Reuse Godot decision controls for five guided tactical lessons; preserve Free Play and existing IQ. Acceptance and release gates: docs/rugby/GUIDED-RUGBY-IQ-S01.md. Runtime and owner acceptance pending.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-08T16:47:00.000Z",
+      "source": "readiness:update",
+      "taskId": "RIQ-S01"
     }
   ]
 }
