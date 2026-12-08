@@ -346,8 +346,8 @@ func _draw_premium_pitch() -> void:
 		var a := horizon * i / 24.0
 		var b := horizon * (i + 1) / 24.0
 		premium_pitch.draw_line(_premium_point(_reaction_carrier_at(a)), _premium_point(_reaction_carrier_at(b)), Color("#79dfb9"), 3, true)
-		var support_a := _pass_support_at(a) if reaction_finish == 0 else Vector3(reaction_lane, 0.03, 11.0 - 2.75 * a)
-		var support_b := _pass_support_at(b) if reaction_finish == 0 else Vector3(reaction_lane, 0.03, 11.0 - 2.75 * b)
+		var support_a := _pass_support_at(a) if reaction_finish == 0 else Vector3(_reaction_carrier_at(a).x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * a)
+		var support_b := _pass_support_at(b) if reaction_finish == 0 else Vector3(_reaction_carrier_at(b).x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * b)
 		premium_pitch.draw_line(_premium_point(support_a), _premium_point(support_b), Color("#79dfb9"), 3, true)
 	reaction_lane = old_lane
 	reaction_draw = old_draw
@@ -371,6 +371,7 @@ var premium_review: RichTextLabel
 var premium_next: Button
 var premium_countdown: Label
 var premium_pending := false
+var premium_transition: Tween
 
 func _premium_label(parent: Control, value: String, font_size: int, tint: Color) -> Label:
 	var label := Label.new()
@@ -501,6 +502,11 @@ func _premium_execute() -> void:
 	if playing or previewing_defense or premium_pending:
 		return
 	premium_pending = true
+	if is_instance_valid(premium_transition):
+		premium_transition.kill()
+	premium_transition = create_tween()
+	premium_transition.tween_property(premium_card, "modulate:a", 0.0, 0.22)
+	await premium_transition.finished
 	premium_card.hide()
 	premium_countdown.show()
 	for n in [3, 2, 1]:
@@ -523,7 +529,12 @@ func _sync_execution_hud() -> void:
 		var show_card := guided_mode and not active
 		if show_card and not premium_card.visible:
 			_refresh_premium_card()
-		premium_card.visible = show_card
+			premium_card.modulate.a = 0.0
+			premium_card.show()
+			premium_transition = create_tween()
+			premium_transition.tween_property(premium_card, "modulate:a", 1.0, 0.25)
+		elif not show_card and not premium_pending:
+			premium_card.hide()
 
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
