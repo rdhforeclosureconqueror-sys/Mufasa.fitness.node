@@ -242,12 +242,28 @@ func _position_camera() -> void:
 	print("[PLAYBOOK CAMERA] Mode: ", camera_mode)
 
 
+func _tactical_style(fill: Color, edge: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = edge
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	return style
+
 func _button(parent: Control, title_value: String, action: Callable) -> Button:
 	var button := Button.new()
 
 	button.text = title_value
 	button.custom_minimum_size = Vector2(115, 42)
 	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_stylebox_override("normal", _tactical_style(Color("#102b23ed"), Color("#477b65")))
+	button.add_theme_stylebox_override("hover", _tactical_style(Color("#245d43"), Color("#d8c28b")))
+	button.add_theme_stylebox_override("pressed", _tactical_style(Color("#31694e"), Color("#d8c28b")))
+	button.add_theme_color_override("font_color", Color("#e4f3e9"))
 	button.pressed.connect(action)
 
 	parent.add_child(button)
@@ -263,7 +279,8 @@ func _build_hud() -> void:
 	panel.position = Vector2(20, 15)
 
 	var title := Label.new()
-	title.text = "MILELE FIT | ORIGINAL PLAYBOOK"
+	title.text = "MILELE FIT // RUGBY INTELLIGENCE"
+	title.add_theme_color_override("font_color", Color("#e4cf96"))
 	title.add_theme_font_size_override("font_size", 24)
 	panel.add_child(title)
 
@@ -315,12 +332,18 @@ func _build_hud() -> void:
 	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
 	guided_question = Label.new()
 	guided_question.custom_minimum_size.x = 280
-	guided_question.add_theme_font_size_override("font_size", 18)
+	guided_question.add_theme_font_size_override("font_size", 26)
+	guided_question.add_theme_color_override("font_color", Color("#f5e2ad"))
 	guided_question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guided_question.text = ""
 	panel.add_child(guided_question)
 	guided_question.hide()
+	guided_mode_button.add_theme_stylebox_override("normal", _tactical_style(Color("#194e38"), Color("#e4cf96")))
+	guided_mode_button.add_theme_font_size_override("font_size", 26)
+	guided_mode_button.custom_minimum_size.y = 70
 	guided_next = _button(panel, "NEXT LESSON", _advance_guided_lesson)
+	guided_next.custom_minimum_size.y = 70
+	guided_next.add_theme_font_size_override("font_size", 26)
 	guided_next.hide()
 	if MobileCardLayer.is_mobile():
 		_setup_mobile_playbook(panel, controls, selector, ribbons_button, training_button)
