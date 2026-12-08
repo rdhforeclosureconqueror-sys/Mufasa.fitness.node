@@ -110,7 +110,7 @@ func _activate(action: Callable) -> void:
 
 func close_card() -> void:
 	_shade.hide()
-	if is_instance_valid(_focus_return) and _focus_return.is_visible_in_tree():
+	if is_instance_valid(_focus_return) and _focus_return.is_visible_in_tree() and _focus_return.focus_mode != Control.FOCUS_NONE:
 		_focus_return.grab_focus()
 	_focus_return = null
 	card_closed.emit()

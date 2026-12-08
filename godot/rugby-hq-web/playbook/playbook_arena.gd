@@ -7,6 +7,9 @@ var _mobile_cards: MobileCardLayer
 var _mobile_phase_selector: OptionButton
 var _mobile_decision_button: Button
 var _mobile_review_button: Button
+var _mobile_watch_button: Button
+var _default_scale_size: Vector2i
+var _default_scale_aspect: Window.ContentScaleAspect
 var guided_mode := false
 var guided_question: Label
 var guided_mode_button: Button
@@ -55,10 +58,35 @@ func _ready() -> void:
 	_load_phase(0)
 	_verify_avatars()
 	_position_camera()
+	if OS.has_feature("web") and "--guided-iq" in OS.get_cmdline_user_args() and not get_tree().has_meta("guided_iq_launched"):
+		get_tree().set_meta("guided_iq_launched", true)
+		_toggle_guided_mode()
 
 	print("[PLAYBOOK] Arena initialized")
 	print("[PLAYBOOK] Attackers: ", attackers.size())
 	print("[PLAYBOOK] Defenders: ", defenders.size())
+
+
+func _exit_tree() -> void:
+	if not is_instance_valid(_mobile_cards):
+		return
+	var window := get_tree().root
+	if is_instance_valid(window):
+		window.content_scale_size = _default_scale_size
+		window.content_scale_aspect = _default_scale_aspect
+
+
+func _resize_mobile_playbook() -> void:
+	var window := get_window()
+	var portrait := window.size.x < window.size.y
+	if OS.has_feature("web"):
+		# The shell keeps Training at 16:9, so its canvas can initially be landscape on a portrait phone.
+		portrait = bool(JavaScriptBridge.eval("window.matchMedia('(orientation: portrait)').matches", true))
+	# Keep touch targets legible on the taller portrait field.
+	window.content_scale_size = Vector2i(640, 360) if portrait else _default_scale_size
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND if portrait else _default_scale_aspect
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
+	tactical_top_panel.size.x = clampf(get_viewport().get_visible_rect().size.x - 40.0, 0.0, 1080.0)
 
 
 func _build_environment() -> void:
@@ -274,6 +302,8 @@ var tactical_top_panel: VBoxContainer
 
 func _sync_execution_hud() -> void:
 	var active := playing or previewing_defense
+	if active and is_instance_valid(_mobile_cards) and _mobile_cards.is_open():
+		_mobile_cards.close_card()
 	if is_instance_valid(tactical_top_panel):
 		tactical_top_panel.visible = not active
 	if is_instance_valid(reaction_panel):
@@ -313,7 +343,7 @@ func _build_hud() -> void:
 	selector.item_selected.connect(_load_phase)
 	free_phase_selector = selector
 
-	_button(controls, "WATCH", func():
+	_mobile_watch_button = _button(controls, "WATCH", func():
 		if _is_reaction_phase():
 			_start_reaction()
 			return
@@ -439,6 +469,7 @@ func _load_phase(index: int) -> void:
 		reaction_support_choice.select(0)
 	reaction_panel.visible = reaction
 	if is_instance_valid(_mobile_decision_button):
+		_mobile_watch_button.visible = not reaction
 		_mobile_decision_button.visible = reaction
 		_mobile_review_button.hide()
 	reaction_ball.visible = reaction
@@ -1207,7 +1238,6 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	reaction_space_outside.scale = Vector3.ONE * (1.25 if best_side == "OUTSIDE" else 0.7)
 	if is_instance_valid(_mobile_cards):
 		_mobile_review_button.show()
-		_open_mobile_review()
 	else:
 		(reaction_feedback.get_parent() as Control).show()
 
@@ -1258,9 +1288,12 @@ func _setup_mobile_playbook(panel: VBoxContainer, controls: HBoxContainer, selec
 	panel.add_child(row)
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 6)
-	panel.custom_minimum_size.x = 0
-	panel.size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0)
-	get_viewport().size_changed.connect(func(): panel.size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0))
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var window := get_window()
+	_default_scale_size = window.content_scale_size
+	_default_scale_aspect = window.content_scale_aspect
+	window.size_changed.connect(_resize_mobile_playbook, CONNECT_DEFERRED)
+	_resize_mobile_playbook()
 	guided_pick_button = _button(row, "PICK PLAY", _open_mobile_playbook_menu)
 	_button(row, "VIEW SETTINGS", _open_mobile_view_settings)
 	_button(row, "TRAINING", func(): training_button.pressed.emit())
