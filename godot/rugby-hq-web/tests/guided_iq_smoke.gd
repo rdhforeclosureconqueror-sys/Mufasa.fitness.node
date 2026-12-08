@@ -42,8 +42,8 @@ func _run() -> void:
 		check(arena.defense_look == lesson["look"], "defense")
 		arena._preview_new_defense()
 		check(arena.defense_look == lesson["look"], "fixed preview")
-	arena._sync_execution_hud()
-	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during preview")
+		arena._sync_execution_hud()
+		check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during preview")
 		arena.previewing_defense = false
 		arena.reaction_finish_choice.select(0)
 		arena._start_reaction()
