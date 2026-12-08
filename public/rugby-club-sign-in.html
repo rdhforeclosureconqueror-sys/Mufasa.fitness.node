@@ -17,13 +17,14 @@
   <main>
     <header><a href="/rugby.html">Milele Fit Rugby HQ</a></header>
     <section>
-      <h1 id="title">Club sign-in</h1>
+      <h1 id="title">Coach sign-in</h1>
       <form id="sign-in">
-        <label id="username-label">Coaching username <input id="username" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></label>
-        <label id="secret-label">Coaching password <input id="secret" type="password" autocomplete="current-password" required maxlength="256"></label>
+        <label id="username-label"><span>Club name</span><input id="username" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></label>
+        <label id="secret-label"><span>Password</span><input id="secret" type="password" autocomplete="current-password" required maxlength="256"></label>
         <button type="submit">Sign in</button>
       </form>
-      <p id="status" role="status"></p>
+      <p id="status" class="form-status" role="status"></p>
+      <p><a href="/login.html?returnTo=%2Frugby.html">Sign in to your regular account</a></p>
     </section>
   </main>
 </body>

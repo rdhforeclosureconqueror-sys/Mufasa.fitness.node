@@ -8,6 +8,16 @@ const { ApiError } = require('../lib/apiResponse');
 const { CLUB_COACH, CLUB_PLAYER } = require('../rugby/clubAccess');
 
 const slugPattern = /^[a-z0-9][a-z0-9-]{1,39}$/;
+const quinnsSlug = 'quinns';
+const quinnsClubName = 'dallasharlequins';
+
+function normalizeCoachClub(value) {
+  if (typeof value !== 'string' || value.length > 64) return null;
+  const name = value.trim().toLowerCase();
+  if (name.replaceAll(/\s/g, '') === quinnsClubName) return quinnsSlug;
+  return slugPattern.test(name) ? name : null;
+}
+
 const playerKeyPattern = /^[A-Za-z0-9_-]{24}$/;
 const sessionRevision = () => randomBytes(18).toString('base64url');
 const digest = secret => createHash('sha256').update(secret).digest('hex');
@@ -79,14 +89,34 @@ function createRugbyClubStore({ directory, userStore }) {
     return club;
   }
 
+  function clubRecord(slug) {
+    return read(slug) || { slug, coachId: 'rugby-club-coach-' + randomUUID(), players: [], teamCode: null };
+  }
+
+  function activateQuinns(verifier) {
+    if (!verifier) return;
+    const match = /^([a-f0-9]{32}):([a-f0-9]{128})$/.exec(verifier);
+    if (!match) throw new Error('Invalid Quinns coach password verifier format');
+    const club = clubRecord(quinnsSlug);
+    if (club.quinnsActivationComplete) return;
+    const [, salt, hash] = match;
+    Object.assign(club, {
+      name: 'Dallas Harlequins',
+      coachUsername: quinnsClubName,
+      coachSecret: { salt, hash, rev: sessionRevision() },
+      quinnsActivationComplete: true
+    });
+    write(club);
+  }
+
   function configure({ slug, name, coachUsername, password }) {
-    if (typeof slug !== 'string' || !slugPattern.test(slug) ||
+    if (typeof slug !== 'string' || !slugPattern.test(slug) || slug === quinnsClubName ||
         typeof name !== 'string' || !name.trim() || name.trim().length > 100 ||
         typeof coachUsername !== 'string' || !/^[a-z0-9][a-z0-9._-]{2,39}$/.test(coachUsername) ||
         !validSecret(password)) {
       throw clubError('INVALID_CLUB', 'Enter a valid club, coach username and password of at least 15 characters.');
     }
-    const club = read(slug) || { slug, coachId: 'rugby-club-coach-' + randomUUID(), players: [], teamCode: null };
+    const club = clubRecord(slug);
     if (club.teamCode && matchesSecret(password, club.teamCode)) {
       throw clubError('REUSED_CREDENTIAL', 'Choose a password different from the player team code.');
     }
@@ -143,15 +173,18 @@ function createRugbyClubStore({ directory, userStore }) {
     return publicClub(club);
   }
 
-  async function authenticate({ slug, role, username, secret }) {
-    if (typeof secret !== 'string' || Buffer.byteLength(secret) > 256 ||
-        typeof username !== 'string' || username.length > 64) return null;
-    const club = read(slug);
+  async function authenticate({ slug, role, username, clubName, secret }) {
+    if (typeof secret !== 'string' || Buffer.byteLength(secret) > 256) return null;
     if (role === 'coach') {
-      if (!(await verifyLoginSecret(secret, club?.coachSecret)) || username.trim().toLowerCase() !== club.coachUsername) return null;
-      return { userId: club.coachId, provider: CLUB_COACH, providerSubject: slug + ':' + club.coachSecret.rev };
+      const byClubName = clubName !== undefined;
+      const club = read(byClubName ? normalizeCoachClub(clubName) : slug);
+      if (!(await verifyLoginSecret(secret, club?.coachSecret))) return null;
+      if (!byClubName && (typeof username !== 'string' || username.length > 64 ||
+          username.trim().toLowerCase() !== club.coachUsername)) return null;
+      return { userId: club.coachId, provider: CLUB_COACH, providerSubject: club.slug + ':' + club.coachSecret.rev };
     }
-    if (role !== 'player') return null;
+    if (role !== 'player' || typeof username !== 'string') return null;
+    const club = read(slug);
     const keyHash = playerKeyPattern.test(username) ? digest(username) : null;
     const player = keyHash && club?.players.find(item => item.keyHash === keyHash);
     if (!(await verifyLoginSecret(secret, club?.teamCode)) || !player) return null;
@@ -174,9 +207,9 @@ function createRugbyClubStore({ directory, userStore }) {
     return null;
   }
 
-  return { configure, roster, addPlayer, resetPlayerKey, setTeamCode, authenticate, identity,
+  return { configure, activateQuinns, roster, addPlayer, resetPlayerKey, setTeamCode, authenticate, identity,
     coachId: slug => requiredClub(slug).coachId,
     hasPlayer: (slug, athleteId) => Boolean(read(slug)?.players.some(player => player.athleteId === athleteId)) };
 }
 
-module.exports = { createRugbyClubStore };
+module.exports = { createRugbyClubStore, normalizeCoachClub };

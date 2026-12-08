@@ -12835,6 +12835,45 @@
       "prNumber": 1592,
       "commitSha": "1fd6195042c6b49f728a0d00b484db0d25f747b9",
       "timestamp": "2026-12-08T03:20:55.290Z"
+    },
+    {
+      "operationId": "5254db4d-839c-4ef1-b6af-ea382e7fd72f",
+      "board": "launch",
+      "cardId": "launch-development-rugby-club-coaching",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T04:33:44.368Z"
+    },
+    {
+      "operationId": "024f94c6-b401-4e68-8ad7-a9bce3ed8730",
+      "board": "launch",
+      "cardId": "launch-development-rugby-club-coaching",
+      "sourceType": "implementation_review",
+      "taskId": "rugby-club-coaching",
+      "files": [
+        "docs/rugby/RUGBY_CLUB_COACHING_ACCESS.md",
+        "public/rugby-club-admin.html",
+        "public/rugby-club-sign-in.html",
+        "public/rugby-club-sign-in.js",
+        "public/rugby-club.css",
+        "public/rugby.html",
+        "public/rugby-player.html",
+        "scripts/acceptance-browser-admin-workspace.js",
+        "server.js",
+        "src/repositories/rugbyClubStore.js",
+        "src/routes/rugbyClubRoutes.js",
+        "test/rugby-club-access-http.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Owner reported club activation and both screens unusable. Restored the missing stylesheet, added coach entry to both HQ routes, and verified case-insensitive club sign-in, in-place one-time activation, roster and code preservation, and later credential rotation. 12 targeted HTTP/unit checks and 13 isolated browser scenarios passed. Production and phone acceptance remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T04:36:29.431Z"
     }
   ]
 }

@@ -30,3 +30,11 @@ Coaching passwords and team codes are salted and hashed. Private player IDs are 
 Deploy the static frontend and Node backend from the same reviewed merge. Verify both service commit identities, open the published club sign-in shell, and confirm the unauthenticated roster API denies access. Production credentials are provisioned separately in the authenticated administrator workspace. Record owner acceptance on the launch card after phone verification.
 
 If rollback is needed, revert the merge via a rollback PR and redeploy both services. Preserve the club records in the backend's persistent OPS directory and athlete records in the canonical user store. Rollback removes club sign-in and coaching routes until re-release. Existing member login and Rugby behavior use their established paths. The club file store targets one backend writer on the mounted disk.
+
+## Quinns activation and coach entry update
+
+Rugby HQ and My Rugby HQ now offer **Coach sign-in** alongside regular member entry. For Dallas Harlequins, the club name is `DallasHarlequins` and its capitalization may vary. Existing club links still open the new form, and player links still use the player ID and team code. The owner can open Dallas Harlequins directly from Club account setup and continue creating future clubs there.
+
+Production startup may apply a one-time salted password verifier from `RUGBY_QUINNS_COACH_VERIFIER`. It creates the canonical Quinns club when needed and otherwise retains its identifier, roster and player codes. It rotates existing coach sessions once. Later owner password changes survive restarts. Clear the deployment input after verified activation. Never include the verifier or password in the repository. For rollback, clear the deployment input and revert the release. The canonical club store retains the activated credential and all records for deliberate owner management.
+
+Owner follow-up is to open Rugby HQ as a regular member, choose **Coach sign-in**, use the club name and private password, and verify **Coaching Admin** and the Quinns roster on the phone.

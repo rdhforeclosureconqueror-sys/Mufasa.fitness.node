@@ -1,6 +1,7 @@
 'use strict';
 
 const { ApiError, ok } = require('../lib/apiResponse');
+const { normalizeCoachClub } = require('../repositories/rugbyClubStore');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { clubProvider, reservedIdentity, isClubCoach, isRugbyAdmin } = require('../rugby/clubAccess');
 
@@ -40,7 +41,8 @@ function installRugbyClubRoutes({ app, clubs, requireAuth, authorizationResolver
   const loginLimit = createRateLimiter({ name: 'rugby-club-login', max: 20, key: req => req.ip });
   const clubLoginLimit = createRateLimiter({
     name: 'rugby-club-login-club', max: 80,
-    key: req => /^[a-z0-9][a-z0-9-]{1,39}$/.test(req.body?.slug || '') ? req.body.slug : 'invalid'
+    key: req => normalizeCoachClub(req.body?.role === 'coach' && req.body?.clubName !== undefined
+      ? req.body.clubName : req.body?.slug) || 'invalid'
   });
   const wrap = (handler, status = 200) => asyncHandler(async (req, res) => {
     res.set('Cache-Control', 'private, no-store');

@@ -71,17 +71,28 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
   await currentPage.evaluate(()=>{if(!document.getElementById('pocketptMirrorDebugLauncher')){const button=document.createElement('button');button.id='pocketptMirrorDebugLauncher';button.textContent='Debug';document.body.append(button);}});
   assert.equal(await currentPage.locator('#pocketptMirrorDebugLauncher').isVisible(),false);
  }
- await step('club-sign-in-hides-debug-launcher',async()=>{
+ await step('club-name-sign-in-from-rugby-hq',async()=>{
   const signInPage=await c.newPage();
   try {
-   await signInPage.goto(base+'/rugby-club-sign-in.html?club=quinns');
-   await signInPage.getByRole('heading',{name:'Quinns coaching staff sign-in'}).waitFor();
+   const provision = await fetch(base+'/api/admin/rugby-clubs/quinns',{method:'PUT',headers:{authorization:'Bearer '+admin.token,'content-type':'application/json'},body:JSON.stringify({name:'Dallas Harlequins',coachUsername:'quinns-coaches',password:'isolated-browser-coach-password'})});
+   assert.equal(provision.status,200);
+   await signInPage.setViewportSize({width:390,height:844});
+   await signInPage.goto(base+'/rugby.html');
+   await signInPage.getByRole('link',{name:'Coach sign-in',exact:true}).click();
+   await signInPage.getByRole('heading',{name:'Coach sign-in',exact:true}).waitFor();
    await assertDebugLauncherHidden(signInPage);
+   assert.equal(await signInPage.evaluate(()=>getComputedStyle(document.querySelector('#sign-in')).display),'grid');
+   await signInPage.getByLabel('Club name',{exact:true}).fill('DallasHARLEQUINS');
+   await signInPage.getByLabel('Password',{exact:true}).fill('isolated-browser-coach-password');
+   await signInPage.getByRole('button',{name:'Sign in',exact:true}).click();
+   await signInPage.getByRole('link',{name:'Coaching Admin',exact:true}).click();
+   await signInPage.getByRole('heading',{name:'Dallas Harlequins · Coaching Admin',exact:true}).waitFor();
   } finally { await signInPage.close(); }
  });
  await step('club-setup-hides-debug-launcher',async()=>{
   await page.getByRole('link',{name:/Rugby club account setup/}).click();
   await page.getByRole('heading',{name:'Club account setup'}).waitFor();
   await assertDebugLauncherHidden(page);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('#setup-form')).display),'grid');
  });
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();if(server)await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});for(const[k,v]of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;console.log(JSON.stringify({kind:'AdminWorkspaceAcceptance',checks,productionVerified:false,physicalDeviceVerified:false,humanAcceptance:false},null,2));}})();
