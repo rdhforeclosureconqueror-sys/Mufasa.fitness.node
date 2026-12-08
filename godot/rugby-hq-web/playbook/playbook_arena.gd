@@ -7,6 +7,11 @@ var _mobile_cards: MobileCardLayer
 var _mobile_phase_selector: OptionButton
 var _mobile_decision_button: Button
 var _mobile_review_button: Button
+var guided_mode := false
+var guided_question: Label
+var guided_mode_button: Button
+var free_phase_selector: OptionButton
+var free_state: Dictionary = {}
 
 var attackers: Array[Node3D] = []
 var defenders: Array[Node3D] = []
@@ -268,6 +273,7 @@ func _build_hud() -> void:
 	selector.custom_minimum_size = Vector2(175, 42)
 	controls.add_child(selector)
 	selector.item_selected.connect(_load_phase)
+	free_phase_selector = selector
 
 	_button(controls, "WATCH", func():
 		if _is_reaction_phase():
@@ -295,11 +301,51 @@ func _build_hud() -> void:
 	)
 
 	_setup_reaction_hud(hud)
+	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
+	guided_question = Label.new()
+	guided_question.custom_minimum_size.x = 280
+	guided_question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guided_question.text = "2v1 | Carrier rush: How will you use your support runner when the defender commits to the carrier?"
+	panel.add_child(guided_question)
+	guided_question.hide()
 	if MobileCardLayer.is_mobile():
 		_setup_mobile_playbook(panel, controls, selector, ribbons_button, training_button)
 
 
+func _toggle_guided_mode() -> void:
+	if playing or previewing_defense:
+		return
+	if not guided_mode:
+		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected}
+		guided_mode = true
+		free_phase_selector.disabled = true
+		free_phase_selector.select(TWO_V_ONE_PHASE)
+		_load_phase(TWO_V_ONE_PHASE)
+		defense_look = DefenseLook.PRESS
+		guided_mode_button.text = "RETURN TO FREE PLAY"
+		guided_question.show()
+	else:
+		guided_mode = false
+		free_phase_selector.disabled = false
+		var previous_phase: int = free_state["phase"]
+		free_phase_selector.select(previous_phase)
+		_load_phase(previous_phase)
+		defense_look = free_state["look"]
+		defense_deck.assign(free_state["deck"])
+		reaction_support_choice.select(free_state["support"])
+		reaction_draw_choice.select(free_state["draw"])
+		reaction_finish_choice.select(free_state["finish"])
+		pass_timing_choice.select(free_state["timing"])
+		reaction_lane = [4.0, -4.0, 0.0][reaction_support_choice.selected]
+		reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
+		reaction_finish = reaction_finish_choice.selected
+		_load_phase(previous_phase)
+		guided_mode_button.text = "GUIDED RUGBY IQ"
+		guided_question.hide()
+
 func _load_phase(index: int) -> void:
+	if guided_mode and index != TWO_V_ONE_PHASE:
+		return
 	if index != phase:
 		defense_look = -1
 		defense_deck.clear()
@@ -710,7 +756,10 @@ func _deal_defense() -> void:
 	defense_look = defense_deck.pop_back()
 
 func _preview_new_defense() -> void:
-	_deal_defense()
+	if guided_mode:
+		defense_look = DefenseLook.PRESS
+	else:
+		_deal_defense()
 	_load_phase(phase)
 	previewing_defense = true
 	status.text = _reaction_title() + " | Read the first steps"
@@ -1160,7 +1209,7 @@ func _mobile_playbook_idle() -> bool:
 	return not playing and not previewing_defense
 
 func _open_mobile_playbook_menu() -> void:
-	if not _mobile_playbook_idle():
+	if guided_mode or not _mobile_playbook_idle():
 		return
 	var entries: Array[Dictionary] = [
 		{"label": "Seam Runner — 3v3", "action": _mobile_select_phase.bind(0)},
@@ -1176,7 +1225,7 @@ func _open_mobile_phase_group(heading: String, first: int, last: int) -> void:
 	_mobile_cards.open_card(heading, entries)
 
 func _mobile_select_phase(index: int) -> void:
-	if not _mobile_playbook_idle():
+	if guided_mode or not _mobile_playbook_idle():
 		return
 	_mobile_phase_selector.select(index)
 	_mobile_phase_selector.item_selected.emit(index)
