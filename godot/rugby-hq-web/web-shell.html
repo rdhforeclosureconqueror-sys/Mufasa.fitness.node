@@ -31,7 +31,7 @@ body.immersive #exit-immersive{display:block;position:absolute;z-index:4;bottom:
  #game-stage{grid-template:minmax(0,1fr)/minmax(0,1fr)}
 }
 @media(pointer:coarse) and (orientation:portrait){
- #canvas,body.immersive #canvas{height:auto;aspect-ratio:16/9;max-height:100%}
+ #canvas,body.immersive #canvas{width:100%;max-width:100%;height:auto;aspect-ratio:16/9;max-height:100%;justify-self:center;align-self:center}
 }
 </style>$GODOT_HEAD_INCLUDE</head><body>
 <header><a href="/rugby.html">← Rugby HQ</a><strong>QUIN NATION · RUGBY HQ</strong><button id="fullscreen" type="button" aria-pressed="false">Fullscreen</button><p id="controls">WASD / arrows: run · Shift: walk · Space / PASS: pass · R: reset · Right-drag: camera</p><span id="hint">Click the field to focus keyboard controls. Press R after a tackle.</span></header>
@@ -54,7 +54,7 @@ function renderDimensions(width,height,dpr,mobile){
 }
 function resizeCanvas(){
  const mobile=matchMedia('(pointer: coarse)').matches;
- const {w,h}=renderDimensions(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,mobile);
+ const {w,h}=renderDimensions(canvas.getBoundingClientRect().width,canvas.getBoundingClientRect().height,window.devicePixelRatio,mobile);
  if(canvas.width!==w)canvas.width=w;
  if(canvas.height!==h)canvas.height=h;
 } new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
