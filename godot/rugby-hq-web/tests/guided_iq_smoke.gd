@@ -11,11 +11,15 @@ func check(condition: bool, label: String) -> void:
 		push_error("GUIDED IQ: " + label)
 
 func finish_play(arena) -> void:
+	arena._sync_execution_hud()
+	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during execution")
 	for step in range(600):
 		if not arena.playing:
 			break
 		arena._update_reaction(1.0 / 60.0)
 	check(not arena.playing, "simulation reaches terminal outcome")
+	arena._sync_execution_hud()
+	check(arena.tactical_top_panel.visible and arena.reaction_panel.visible, "controls restored after execution")
 	check(arena.reaction_feedback.text.contains("LESSON"), "lesson feedback generated")
 	check(arena.reaction_feedback.text.contains("IQ"), "engine feedback generated")
 
@@ -38,6 +42,8 @@ func _run() -> void:
 		check(arena.defense_look == lesson["look"], "defense")
 		arena._preview_new_defense()
 		check(arena.defense_look == lesson["look"], "fixed preview")
+		arena._sync_execution_hud()
+		check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during preview")
 		arena.previewing_defense = false
 		arena.reaction_finish_choice.select(0)
 		arena._start_reaction()
