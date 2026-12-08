@@ -56,7 +56,19 @@ func _process(delta: float) -> void:
 			"guided": scene.guided_mode, "lesson": scene.guided_index,
 			"question": scene.guided_question.text,
 			"previewing": scene.previewing_defense, "top_hud": scene.tactical_top_panel.visible,
-			"reaction_hud": scene.reaction_panel.visible}
+			"reaction_hud": scene.reaction_panel.visible, "decision_card": scene.premium_card.visible,
+			"countdown": scene.premium_countdown.text if scene.premium_countdown.visible else "",
+			"field_controls": scene.premium_field_controls.visible, "camera_mode": scene.camera_mode,
+			"draw": scene.reaction_draw, "support": scene.reaction_lane, "finish": scene.reaction_finish,
+			"routes": scene.ribbons.visible, "report": scene.premium_review.get_parsed_text() if scene.reaction_report_ready else "",
+			"arrow_clock": scene.premium_route_clock, "columns_stacked": scene.premium_columns.vertical}
+		if scene._is_reaction_phase():
+			var visible_rect := get_viewport().get_visible_rect()
+			state["participants_in_frame"] = true
+			for point: Vector3 in scene._reaction_frame_points():
+				if scene.camera.is_position_behind(point) or not visible_rect.has_point(scene.camera.unproject_position(point)):
+					state["participants_in_frame"] = false
+					break
 	var controls: Array = []
 	for control in scene.find_children("*", "BaseButton", true, false):
 		if not control.is_visible_in_tree():

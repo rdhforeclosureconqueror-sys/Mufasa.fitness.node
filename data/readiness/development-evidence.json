@@ -13053,6 +13053,53 @@
       "prNumber": 1600,
       "commitSha": "c27fa0d04126c66ddfaf961c4b63199c840bd71b",
       "timestamp": "2026-12-08T19:52:14.485Z"
+    },
+    {
+      "operationId": "59566422-3a64-430f-bfff-3c2f3f39357e",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "UI-04A-G",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T21:28:54.533Z"
+    },
+    {
+      "operationId": "326ebffc-b6e0-404a-8c9a-8dd48263d822",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "UI-04A-G",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T21:28:54.772Z"
+    },
+    {
+      "operationId": "23695e9a-632b-453b-a2ef-be3b5c0f57b9",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "UI-04A-G",
+      "files": [
+        ".github/workflows/rugby-godot-web-build.yml",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "godot/rugby-hq-web/scripts/game/web_status.gd",
+        "godot/rugby-hq-web/tests/guided_iq_smoke.gd",
+        "public/game/rugby-hq/build-manifest.json",
+        "public/game/rugby-hq/index.html",
+        "public/game/rugby-hq/index.pck"
+      ],
+      "automated": "PASS",
+      "evidence": "UI-04A through G against live rollback 78a3d7c270fecb4b4a7d3321ef446eced1d73224. Inventory and parity cover finish, pass target, draw, supported timing, defender looks, camera and arrows, reset, training, next and Free Play. Engine coaching report available on both touch and desktop. Godot parity regression and package checks pass. Touch Chromium confirms portrait countdown/rep, coach report and landscape transition. Final production and owner visual acceptance pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T21:34:45.177Z"
     }
   ]
 }
