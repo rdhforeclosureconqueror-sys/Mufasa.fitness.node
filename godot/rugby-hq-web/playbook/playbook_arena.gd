@@ -7,6 +7,22 @@ var _mobile_cards: MobileCardLayer
 var _mobile_phase_selector: OptionButton
 var _mobile_decision_button: Button
 var _mobile_review_button: Button
+var guided_mode := false
+var guided_question: Label
+var guided_mode_button: Button
+var free_phase_selector: OptionButton
+var free_state: Dictionary = {}
+var guided_index := 0
+var guided_next: Button
+var guided_preview_button: Button
+var guided_pick_button: Button
+const GUIDED_LESSONS := [
+	{"phase": 4, "look": 0, "question": "2v1 | Carrier rush: How will you use your support runner?", "review": "Compare the defender's commitment with the space available to the receiver."},
+	{"phase": 4, "look": 3, "question": "2v1 | Hold the pass lane: How can you threaten available space?", "review": "Compare carrying and passing when the defender protects the passing lane."},
+	{"phase": 3, "look": 2, "question": "2v2 | Outside drift: How can you create an inside opportunity?", "review": "Compare inside and outside support against the moving defensive line."},
+	{"phase": 5, "look": 0, "question": "3v2 | Press and cover: How will you create and use the overlap?", "review": "Compare target selection and release timing with the defenders' commitment."},
+	{"phase": 5, "look": 1, "question": "3v2 | Double blitz: How will you adapt your response?", "review": "Compare early release, later release and other finishes against closing pressure."}
+]
 
 var attackers: Array[Node3D] = []
 var defenders: Array[Node3D] = []
@@ -268,6 +284,7 @@ func _build_hud() -> void:
 	selector.custom_minimum_size = Vector2(175, 42)
 	controls.add_child(selector)
 	selector.item_selected.connect(_load_phase)
+	free_phase_selector = selector
 
 	_button(controls, "WATCH", func():
 		if _is_reaction_phase():
@@ -295,11 +312,76 @@ func _build_hud() -> void:
 	)
 
 	_setup_reaction_hud(hud)
+	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
+	guided_question = Label.new()
+	guided_question.custom_minimum_size.x = 280
+	guided_question.add_theme_font_size_override("font_size", 18)
+	guided_question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guided_question.text = ""
+	panel.add_child(guided_question)
+	guided_question.hide()
+	guided_next = _button(panel, "NEXT LESSON", _advance_guided_lesson)
+	guided_next.hide()
 	if MobileCardLayer.is_mobile():
 		_setup_mobile_playbook(panel, controls, selector, ribbons_button, training_button)
 
 
+func _toggle_guided_mode() -> void:
+	if playing or previewing_defense:
+		return
+	if not guided_mode:
+		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected}
+		guided_mode = true
+		free_phase_selector.disabled = true
+		guided_preview_button.text = "PREVIEW DEFENSE"
+		if is_instance_valid(guided_pick_button):
+			guided_pick_button.disabled = true
+		guided_index = 0
+		_load_guided_lesson()
+		guided_mode_button.text = "RETURN TO FREE PLAY"
+		guided_question.show()
+	else:
+		guided_mode = false
+		free_phase_selector.disabled = false
+		guided_preview_button.text = "NEW LOOK / PREVIEW"
+		if is_instance_valid(guided_pick_button):
+			guided_pick_button.disabled = false
+		var previous_phase: int = free_state["phase"]
+		free_phase_selector.select(previous_phase)
+		_load_phase(previous_phase)
+		defense_look = free_state["look"]
+		defense_deck.assign(free_state["deck"])
+		reaction_support_choice.select(free_state["support"])
+		reaction_draw_choice.select(free_state["draw"])
+		reaction_finish_choice.select(free_state["finish"])
+		pass_timing_choice.select(free_state["timing"])
+		reaction_lane = [4.0, -4.0, 0.0][reaction_support_choice.selected]
+		reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
+		reaction_finish = reaction_finish_choice.selected
+		pass_timing = pass_timing_choice.selected if previous_phase == THREE_V_TWO_PHASE and reaction_finish == 0 else 0
+		_load_phase(previous_phase)
+		guided_mode_button.text = "GUIDED RUGBY IQ"
+		guided_question.hide()
+		guided_next.hide()
+
+func _load_guided_lesson() -> void:
+	var lesson: Dictionary = GUIDED_LESSONS[guided_index]
+	var lesson_phase: int = lesson["phase"]
+	free_phase_selector.select(lesson_phase)
+	_load_phase(lesson_phase)
+	defense_look = lesson["look"]
+	guided_question.text = "%d/%d | %s" % [guided_index + 1, GUIDED_LESSONS.size(), lesson["question"]]
+	guided_next.hide()
+
+func _advance_guided_lesson() -> void:
+	if not guided_mode or playing or previewing_defense or guided_index + 1 >= GUIDED_LESSONS.size():
+		return
+	guided_index += 1
+	_load_guided_lesson()
+
 func _load_phase(index: int) -> void:
+	if guided_mode and index != int(GUIDED_LESSONS[guided_index]["phase"]):
+		return
 	if index != phase:
 		defense_look = -1
 		defense_deck.clear()
@@ -654,7 +736,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	reaction_panel.add_child(actions)
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
-	_button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
+	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
 	_button(actions, "PLAY / REPLAY", _start_reaction)
 	reaction_ball = MeshInstance3D.new()
 	var mesh := SphereMesh.new()
@@ -710,7 +792,10 @@ func _deal_defense() -> void:
 	defense_look = defense_deck.pop_back()
 
 func _preview_new_defense() -> void:
-	_deal_defense()
+	if guided_mode:
+		defense_look = GUIDED_LESSONS[guided_index]["look"]
+	else:
+		_deal_defense()
 	_load_phase(phase)
 	previewing_defense = true
 	status.text = _reaction_title() + " | Read the first steps"
@@ -746,6 +831,8 @@ func _start_reaction() -> void:
 	reaction_finish = reaction_finish_choice.selected
 	pass_timing = pass_timing_choice.selected if phase == THREE_V_TWO_PHASE and reaction_finish == 0 else 0
 	_load_phase(phase)
+	if guided_mode:
+		guided_next.hide()
 	playing = true
 	status.text = _reaction_title() + " | Defense steps up"
 
@@ -1072,6 +1159,11 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
+	if guided_mode:
+		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
+		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
+		if guided_index + 1 == GUIDED_LESSONS.size():
+			reaction_feedback.text += "\nFinal lesson reached. Replay or return to Free Play."
 	var marker_origin := focus + Vector3(0, 0.02, -3.0)
 	reaction_space_inside.position = marker_origin + Vector3(-4.0, 0, 0)
 	reaction_space_outside.position = marker_origin + Vector3(4.0, 0, 0)
@@ -1134,7 +1226,7 @@ func _setup_mobile_playbook(panel: VBoxContainer, controls: HBoxContainer, selec
 	row.add_theme_constant_override("v_separation", 6)
 	panel.custom_minimum_size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0)
 	get_viewport().size_changed.connect(func(): panel.custom_minimum_size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0))
-	_button(row, "PICK PLAY", _open_mobile_playbook_menu)
+	guided_pick_button = _button(row, "PICK PLAY", _open_mobile_playbook_menu)
 	_button(row, "VIEW SETTINGS", _open_mobile_view_settings)
 	_button(row, "TRAINING", func(): training_button.pressed.emit())
 	_mobile_decision_button = _button(row, "DECISIONS", _open_mobile_decisions)
@@ -1160,7 +1252,7 @@ func _mobile_playbook_idle() -> bool:
 	return not playing and not previewing_defense
 
 func _open_mobile_playbook_menu() -> void:
-	if not _mobile_playbook_idle():
+	if guided_mode or not _mobile_playbook_idle():
 		return
 	var entries: Array[Dictionary] = [
 		{"label": "Seam Runner — 3v3", "action": _mobile_select_phase.bind(0)},
@@ -1176,7 +1268,7 @@ func _open_mobile_phase_group(heading: String, first: int, last: int) -> void:
 	_mobile_cards.open_card(heading, entries)
 
 func _mobile_select_phase(index: int) -> void:
-	if not _mobile_playbook_idle():
+	if guided_mode or not _mobile_playbook_idle():
 		return
 	_mobile_phase_selector.select(index)
 	_mobile_phase_selector.item_selected.emit(index)
