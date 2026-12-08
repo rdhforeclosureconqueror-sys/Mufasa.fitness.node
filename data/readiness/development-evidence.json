@@ -13100,6 +13100,22 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-08T21:34:45.177Z"
+    },
+    {
+      "operationId": "a9662984-de5c-4cb9-8352-55ff08012ac3",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "browser_review",
+      "taskId": "UI-04G",
+      "files": [
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "godot/rugby-hq-web/tests/guided_iq_smoke.gd"
+      ],
+      "automated": null,
+      "evidence": "Responsive browser parity passed at 320/390px and desktop; exact candidate mobile Guided IQ and Free Play passed. Separate Training navigation reproduced a stale deferred resize reading detached 3D nodes. Guard scene exit and exercise callbacks after detachment before republishing.",
+      "prNumber": 1602,
+      "commitSha": "61a68292c72fa2dd50538f25371c6f6481ae5f5e",
+      "timestamp": "2026-12-08T21:41:03.830Z"
     }
   ]
 }

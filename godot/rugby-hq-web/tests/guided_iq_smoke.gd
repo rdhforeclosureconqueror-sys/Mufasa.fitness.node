@@ -124,5 +124,11 @@ func _run() -> void:
 	check(arena.reaction_support_choice.selected == 1, "restore support")
 	check(arena.pass_timing_choice.selected == 2 and arena.pass_timing == 2, "restore timing")
 	check(not arena.free_phase_selector.disabled, "restore selection")
+	# Deferred resize work can arrive after scene navigation removes the arena.
+	root.remove_child(arena)
+	arena._resize_mobile_playbook()
+	arena._layout_premium_card()
+	arena._frame_reaction_camera()
+	arena.free()
 	print("GUIDED IQ regression failures: ", failures)
 	quit(1 if failures else 0)

@@ -81,6 +81,9 @@ func _exit_tree() -> void:
 
 
 func _resize_mobile_playbook() -> void:
+	# The window may still deliver a deferred resize while switching back to Training.
+	if not is_inside_tree() or not camera.is_inside_tree():
+		return
 	var window := get_window()
 	var portrait := window.size.x < window.size.y
 	if OS.has_feature("web"):
@@ -235,6 +238,8 @@ func _reaction_frame_points() -> PackedVector3Array:
 
 
 func _frame_reaction_camera(delta: float = 0.0) -> void:
+	if not camera.is_inside_tree():
+		return
 	var points := _reaction_frame_points()
 	if points.is_empty():
 		return
@@ -607,6 +612,8 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 
 
 func _layout_premium_card() -> void:
+	if not is_inside_tree():
+		return
 	premium_columns.vertical = get_viewport().get_visible_rect().size.x < 850.0
 
 
