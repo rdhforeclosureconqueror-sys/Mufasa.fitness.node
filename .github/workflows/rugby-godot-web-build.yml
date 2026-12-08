@@ -75,6 +75,12 @@ jobs:
             godot --headless --path godot/rugby-hq-web --quit-after 120 "$scene" 2>&1 | tee "$RUNNER_TEMP/scene.log"
             if grep -Ei 'SCRIPT ERROR|Parse Error|Failed to load script|ERROR: Failed loading resource' "$RUNNER_TEMP/scene.log"; then exit 1; fi
           done
+      - name: Run Guided Rugby IQ scene regression
+        run: |
+          set -euo pipefail
+          godot --headless --path godot/rugby-hq-web --script res://tests/guided_iq_smoke.gd 2>&1 | tee "$RUNNER_TEMP/guided-iq.log"
+          grep -q 'GUIDED IQ regression failures: 0' "$RUNNER_TEMP/guided-iq.log"
+          ! grep -E 'SCRIPT ERROR|Parse Error|GUIDED IQ:' "$RUNNER_TEMP/guided-iq.log"
       - name: Export Web candidate to temporary directory
         shell: bash
         run: |
