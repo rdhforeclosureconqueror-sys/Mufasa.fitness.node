@@ -302,14 +302,243 @@ func _button(parent: Control, title_value: String, action: Callable) -> Button:
 
 var tactical_top_panel: VBoxContainer
 
+var premium_pitch: Control
+var premium_route_clock := 0.0
+var premium_selectors: Array[OptionButton] = []
+
+func _premium_point(p: Vector3) -> Vector2:
+	return Vector2(premium_pitch.size.x * (0.5 + p.x / 24.0), premium_pitch.size.y * (0.48 + p.z / 32.0))
+
+func _premium_marker(p: Vector3, number: String, tint: Color) -> void:
+	var point := _premium_point(p)
+	for radius in [30.0, 25.0, 20.0]:
+		premium_pitch.draw_circle(point, radius, Color(tint, 0.07))
+	premium_pitch.draw_circle(point, 16, Color("#091b14"))
+	premium_pitch.draw_arc(point, 16, 0, TAU, 48, tint, 3, true)
+	var font := ThemeDB.fallback_font
+	var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	premium_pitch.draw_string(font, point + Vector2(-width / 2, 6), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+
+func _draw_premium_pitch() -> void:
+	var w := premium_pitch.size.x
+	var h := premium_pitch.size.y
+	for i in range(24):
+		premium_pitch.draw_rect(Rect2(0, h * i / 24.0, w, h / 24.0 + 1), Color("#102b21").lerp(Color("#235b3b"), i / 23.0))
+	for i in range(1, 7):
+		premium_pitch.draw_line(Vector2(0, h * i / 7.0), Vector2(w, h * i / 7.0), Color("#557c65"), 1, true)
+	premium_pitch.draw_string(ThemeDB.fallback_font, Vector2(12, 22), "TACTICAL VIEW  /  " + _reaction_title(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#bed6c8"))
+	if not guided_mode or not _is_reaction_phase():
+		return
+	# Sample the same pre-release movement functions used by the simulator.
+	# Receiver exit is intentionally not predicted: it depends on live defense.
+	var old_lane := reaction_lane
+	var old_draw := reaction_draw
+	var old_finish := reaction_finish
+	var old_timing := pass_timing
+	reaction_lane = [4.0, -4.0, 0.0][reaction_support_choice.selected]
+	reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
+	reaction_finish = reaction_finish_choice.selected
+	pass_timing = pass_timing_choice.selected if phase == THREE_V_TWO_PHASE and reaction_finish == 0 else 0
+	var horizon := minf(_pass_release_time(), 1.1)
+	for i in range(24):
+		if (i + int(premium_route_clock * 8)) % 4 >= 2:
+			continue
+		var a := horizon * i / 24.0
+		var b := horizon * (i + 1) / 24.0
+		premium_pitch.draw_line(_premium_point(_reaction_carrier_at(a)), _premium_point(_reaction_carrier_at(b)), Color("#79dfb9"), 3, true)
+		var support_a := _pass_support_at(a) if reaction_finish == 0 else Vector3(_reaction_carrier_at(a).x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * a)
+		var support_b := _pass_support_at(b) if reaction_finish == 0 else Vector3(_reaction_carrier_at(b).x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * b)
+		premium_pitch.draw_line(_premium_point(support_a), _premium_point(support_b), Color("#79dfb9"), 3, true)
+	reaction_lane = old_lane
+	reaction_draw = old_draw
+	reaction_finish = old_finish
+	pass_timing = old_timing
+	_premium_marker(attackers[REACTION_CARRIER].position, str(REACTION_CARRIER + 1), Color("#65e3b0"))
+	_premium_marker(_selected_support().position, str(REACTION_SUPPORT + 1), Color("#65e3b0"))
+	if phase == THREE_V_TWO_PHASE:
+		_premium_marker(_other_support().position, str(EXTRA_SUPPORT + 1), Color("#65e3b0"))
+	for defender in _reaction_defenders():
+		_premium_marker(defender.position, str(defenders.find(defender) + 1), Color("#ef7777"))
+	premium_pitch.draw_circle(_premium_point(reaction_ball.position), 4, Color.WHITE)
+
+
+var premium_card: PanelContainer
+var premium_question: Label
+var premium_progress: ProgressBar
+var premium_counter: Label
+var premium_choices: Array[Button] = []
+var premium_review: RichTextLabel
+var premium_next: Button
+var premium_execute_button: Button
+var premium_countdown: Label
+var premium_pending := false
+var premium_transition: Tween
+
+func _premium_label(parent: Control, value: String, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	parent.add_child(label)
+	return label
+
+func _build_premium_card(hud: CanvasLayer) -> void:
+	premium_card = PanelContainer.new()
+	hud.add_child(premium_card)
+	premium_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	premium_card.offset_left = 16
+	premium_card.offset_right = -16
+	premium_card.offset_top = 16
+	premium_card.offset_bottom = -16
+	var style := _tactical_style(Color("#091b14"), Color("#557c65"))
+	style.set_corner_radius_all(24)
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 16
+	style.content_margin_bottom = 16
+	premium_card.add_theme_stylebox_override("panel", style)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	premium_card.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 12)
+	scroll.add_child(content)
+	_premium_label(content, "MILELE FIT", 24, Color("#e5c77d"))
+	_premium_label(content, "RUGBY INTELLIGENCE", 32, Color.WHITE)
+	premium_pitch = Control.new()
+	premium_pitch.custom_minimum_size.y = 240
+	premium_pitch.draw.connect(_draw_premium_pitch)
+	content.add_child(premium_pitch)
+	premium_counter = _premium_label(content, "GUIDED RUGBY IQ", 22, Color("#d8bc79"))
+	premium_progress = ProgressBar.new()
+	premium_progress.max_value = GUIDED_LESSONS.size()
+	premium_progress.show_percentage = false
+	premium_progress.custom_minimum_size.y = 8
+	premium_progress.add_theme_stylebox_override("fill", _tactical_style(Color("#d8bc79"), Color("#d8bc79")))
+	content.add_child(premium_progress)
+	_premium_label(content, "Read the defense.", 32, Color.WHITE)
+	premium_question = _premium_label(content, "", 25, Color("#c6d9cf"))
+	for i in range(4):
+		var button := _button(content, ["Pass", "Run", "Dummy", "Kick and chase"][i], _premium_select.bind(i))
+		button.custom_minimum_size.y = 68
+		button.add_theme_font_size_override("font_size", 26)
+		premium_choices.append(button)
+	var execute := _button(content, "EXECUTE PLAY", _premium_execute)
+	premium_execute_button = execute
+	execute.custom_minimum_size.y = 76
+	execute.add_theme_font_size_override("font_size", 26)
+	execute.add_theme_stylebox_override("normal", _tactical_style(Color("#d8bc79"), Color("#f5e2ad")))
+	execute.add_theme_color_override("font_color", Color("#10271b"))
+	_button(content, "PREVIEW DEFENSE", _preview_new_defense)
+	for source in [reaction_support_choice, reaction_draw_choice, pass_timing_choice]:
+		var choice := OptionButton.new()
+		for i in range(source.item_count):
+			choice.add_item(source.get_item_text(i))
+		choice.select(source.selected)
+		choice.item_selected.connect(func(index: int):
+			if not source.is_item_disabled(index):
+				source.select(index)
+				source.item_selected.emit(index)
+		)
+		content.add_child(choice)
+		premium_selectors.append(choice)
+	premium_review = RichTextLabel.new()
+	premium_review.bbcode_enabled = true
+	premium_review.fit_content = true
+	premium_review.scroll_active = false
+	premium_review.add_theme_font_size_override("normal_font_size", 20)
+	content.add_child(premium_review)
+	premium_next = _button(content, "NEXT LESSON", _advance_guided_lesson)
+	_button(content, "RETURN TO FREE PLAY", _toggle_guided_mode)
+	premium_card.hide()
+	premium_countdown = Label.new()
+	hud.add_child(premium_countdown)
+	premium_countdown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	premium_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	premium_countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	premium_countdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	premium_countdown.add_theme_font_size_override("font_size", 100)
+	premium_countdown.add_theme_color_override("font_color", Color("#e5c77d"))
+	premium_countdown.hide()
+
+func _premium_select(index: int) -> void:
+	reaction_finish_choice.select(index)
+	reaction_finish_choice.item_selected.emit(index)
+	_refresh_premium_card()
+
+func _premium_advanced() -> void:
+	if is_instance_valid(_mobile_cards):
+		_open_mobile_decisions()
+	else:
+		premium_card.hide()
+		tactical_top_panel.show()
+		reaction_panel.show()
+
+func _refresh_premium_card() -> void:
+	if not is_instance_valid(premium_card) or not guided_mode:
+		return
+	premium_counter.text = "GUIDED RUGBY IQ     %02d / %02d" % [guided_index + 1, GUIDED_LESSONS.size()]
+	premium_progress.value = guided_index + 1
+	premium_question.text = GUIDED_LESSONS[guided_index]["question"]
+	for i in range(premium_choices.size()):
+		var selected := reaction_finish_choice.selected == i
+		var style := _tactical_style(Color("#235b43") if selected else Color("#172f27"), Color("#d8bc79") if selected else Color("#345547"))
+		style.set_corner_radius_all(18)
+		premium_choices[i].add_theme_stylebox_override("normal", style)
+	for j in range(premium_selectors.size()):
+		var source: OptionButton = [reaction_support_choice, reaction_draw_choice, pass_timing_choice][j]
+		var target := premium_selectors[j]
+		for i in range(source.item_count):
+			target.set_item_text(i, source.get_item_text(i))
+			target.set_item_disabled(i, source.is_item_disabled(i))
+		target.select(source.selected)
+		if j == 2:
+			target.visible = phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0
+	premium_review.text = reaction_feedback.text if reaction_feedback.get_parent().visible else ""
+	premium_review.visible = not premium_review.text.is_empty()
+	premium_next.visible = guided_next.visible
+
+func _premium_execute() -> void:
+	if playing or previewing_defense or premium_pending:
+		return
+	premium_pending = true
+	premium_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if is_instance_valid(premium_transition):
+		premium_transition.kill()
+	premium_transition = create_tween()
+	premium_transition.tween_property(premium_card, "modulate:a", 0.0, 0.22)
+	await premium_transition.finished
+	premium_card.hide()
+	premium_countdown.show()
+	for n in [3, 2, 1]:
+		premium_countdown.text = str(n)
+		await get_tree().create_timer(1.0).timeout
+	premium_countdown.hide()
+	premium_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	premium_pending = false
+	_start_reaction()
+
+
 func _sync_execution_hud() -> void:
-	var active := playing or previewing_defense
+	var active := playing or previewing_defense or premium_pending
 	if active and is_instance_valid(_mobile_cards) and _mobile_cards.is_open():
 		_mobile_cards.close_card()
 	if is_instance_valid(tactical_top_panel):
-		tactical_top_panel.visible = not active
+		tactical_top_panel.visible = not active and not guided_mode
 	if is_instance_valid(reaction_panel):
-		reaction_panel.visible = not active and _is_reaction_phase()
+		reaction_panel.visible = not active and _is_reaction_phase() and not guided_mode
+	if is_instance_valid(premium_card):
+		var show_card := guided_mode and not active
+		if show_card and not premium_card.visible:
+			_refresh_premium_card()
+			premium_card.modulate.a = 0.0
+			premium_card.show()
+			premium_transition = create_tween()
+			premium_transition.tween_property(premium_card, "modulate:a", 1.0, 0.25)
+		elif not show_card and not premium_pending:
+			premium_card.hide()
 
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
@@ -389,6 +618,7 @@ func _build_hud() -> void:
 	guided_next.hide()
 	if MobileCardLayer.is_mobile():
 		_setup_mobile_playbook(panel, controls, selector, ribbons_button, training_button)
+	_build_premium_card(hud)
 
 
 func _toggle_guided_mode() -> void:
@@ -428,6 +658,7 @@ func _toggle_guided_mode() -> void:
 		guided_mode_button.text = "GUIDED RUGBY IQ"
 		guided_question.hide()
 		guided_next.hide()
+	_sync_execution_hud()
 
 func _load_guided_lesson() -> void:
 	var lesson: Dictionary = GUIDED_LESSONS[guided_index]
@@ -437,6 +668,7 @@ func _load_guided_lesson() -> void:
 	defense_look = lesson["look"]
 	guided_question.text = "%d/%d | %s" % [guided_index + 1, GUIDED_LESSONS.size(), lesson["question"]]
 	guided_next.hide()
+	_refresh_premium_card()
 
 func _advance_guided_lesson() -> void:
 	if not guided_mode or playing or previewing_defense or guided_index + 1 >= GUIDED_LESSONS.size():
@@ -569,6 +801,9 @@ func _draw_ribbon(origin: Vector3, destination: Vector3, color: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(premium_pitch) and premium_card.visible:
+		premium_route_clock += delta
+		premium_pitch.queue_redraw()
 	_sync_execution_hud()
 	if _is_reaction_phase():
 		if previewing_defense:
