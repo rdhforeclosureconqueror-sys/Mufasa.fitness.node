@@ -821,6 +821,8 @@ func _start_reaction() -> void:
 	reaction_finish = reaction_finish_choice.selected
 	pass_timing = pass_timing_choice.selected if phase == THREE_V_TWO_PHASE and reaction_finish == 0 else 0
 	_load_phase(phase)
+	if guided_mode:
+		guided_next.hide()
 	playing = true
 	status.text = _reaction_title() + " | Defense steps up"
 
@@ -1147,6 +1149,11 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
+	if guided_mode:
+		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
+		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
+		if guided_index + 1 == GUIDED_LESSONS.size():
+			reaction_feedback.text += "\nFinal lesson reached. Replay or return to Free Play."
 	var marker_origin := focus + Vector3(0, 0.02, -3.0)
 	reaction_space_inside.position = marker_origin + Vector3(-4.0, 0, 0)
 	reaction_space_outside.position = marker_origin + Vector3(4.0, 0, 0)
