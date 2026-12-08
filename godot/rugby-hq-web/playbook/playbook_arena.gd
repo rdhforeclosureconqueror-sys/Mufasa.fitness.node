@@ -369,6 +369,7 @@ var premium_counter: Label
 var premium_choices: Array[Button] = []
 var premium_review: RichTextLabel
 var premium_next: Button
+var premium_execute_button: Button
 var premium_countdown: Label
 var premium_pending := false
 var premium_transition: Tween
@@ -425,6 +426,7 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 		button.add_theme_font_size_override("font_size", 26)
 		premium_choices.append(button)
 	var execute := _button(content, "EXECUTE PLAY", _premium_execute)
+	premium_execute_button = execute
 	execute.custom_minimum_size.y = 76
 	execute.add_theme_font_size_override("font_size", 26)
 	execute.add_theme_stylebox_override("normal", _tactical_style(Color("#d8bc79"), Color("#f5e2ad")))
@@ -502,6 +504,7 @@ func _premium_execute() -> void:
 	if playing or previewing_defense or premium_pending:
 		return
 	premium_pending = true
+	premium_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if is_instance_valid(premium_transition):
 		premium_transition.kill()
 	premium_transition = create_tween()
@@ -513,6 +516,7 @@ func _premium_execute() -> void:
 		premium_countdown.text = str(n)
 		await get_tree().create_timer(1.0).timeout
 	premium_countdown.hide()
+	premium_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	premium_pending = false
 	_start_reaction()
 
