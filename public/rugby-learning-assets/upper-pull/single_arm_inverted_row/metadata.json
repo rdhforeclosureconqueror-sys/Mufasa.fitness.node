@@ -2,12 +2,13 @@
   "assessment": "upper_pull",
   "exercise": "single_arm_inverted_row",
   "asset_id": "UP-04",
-  "media_status": "awaiting_upload",
-  "infographic_filename": "single_arm_inverted_row.png",
+  "media_status": "uploaded",
+  "infographic_filename": "9E6A406B-A59E-4822-9C4C-8CB3DA7A99F1.png",
   "tags": [
     "horizontal_pull",
     "unilateral_strength",
     "relative_strength",
     "strength_assessment"
-  ]
+  ],
+  "gif_filename": "51EC4F8E-EAF7-4CE6-97B4-69647AB1658A.gif"
 }

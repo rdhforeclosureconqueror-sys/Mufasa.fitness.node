@@ -202,3 +202,60 @@ test('an unavailable press link cannot silently fall back to a different test',a
  assert.match(p.elements.status.textContent,/requested press is unavailable/);
  assert.equal(p.requests.some(request=>request.options?.method==='POST'),false);
 });
+
+test('each pull guide link records a distinct procedure and unilateral sides remain independent',async()=>{
+ const pulls=require('../data/rugby/learning/upper-pulls.v1.json');
+ const guide=fs.readFileSync(require.resolve('../public/rugby-assessment-guides/upper_pull.html'),'utf8');
+ const links=[...guide.matchAll(/href="(\/rugby-assessments.html\?candidateId=upper_pull&amp;pull=[^"]+)"/g)]
+  .map(match=>new URL(match[1].replaceAll('&amp;','&'),'https://example.test'));
+ assert.equal(links.length,4);
+ const users={owner:{userId:'owner'},athlete:{userId:'athlete',rugbyAssessmentPositions:{primary:11}}};
+ for(const [index,pull] of pulls.entries()){
+  const params=links[index].searchParams;
+  params.set('athleteId','athlete');
+  const pageUnderTest=page({users,search:'?'+params});
+  await tick();
+  const e=pageUnderTest.elements;
+  assert.equal(e.workspace.hidden,false);
+  assert.equal(e['capture-protocol'].value,pull.id);
+  assert.equal(e['capture-athlete'].value,'athlete');
+  assert.equal(e['pull-guide-return'].hidden,false);
+  assert.equal(e['press-guide-return'].hidden,true);
+  e['capture-value'].value=pull.unit==='reps'?'8':'25';
+  e['capture-notes'].value='Agreed equipment, range, body angle and rest.';
+  await pageUnderTest.submit('capture-form');
+  assert.match(e['capture-save-status'].textContent,/Assessment not saved/);
+  const inputs={side:'left',validReps:'5',bodyMassKg:'82.5',grip:'pronated',assistance:'none'};
+  for(const field of pull.fields)e['pull-'+field].value=inputs[field];
+  if(pull.fields.includes('validReps')){
+   e['pull-validReps'].value='4';
+   await pageUnderTest.submit('capture-form');
+   assert.match(e['capture-save-status'].textContent,/five valid repetitions/);
+   e['pull-validReps'].value='5';
+  }
+  await pageUnderTest.submit('capture-form');
+  assert.match(e['capture-save-status'].textContent,/saved and read back/);
+  const result=users.athlete.rugbyAssessmentRecords.at(-1);
+  assert.equal(result.protocol.id,pull.id);
+  assert.equal(result.protocol.criteriaApproved,false);
+  assert.deepEqual(Object.keys(result.pullDetails),pull.fields);
+  if(pull.fields.includes('side')){
+   e['pull-side'].value='right';
+   e['capture-value'].value=pull.unit==='reps'?'6':'22.5';
+   await pageUnderTest.submit('capture-form');
+   assert.match(e['capture-save-status'].textContent,/saved and read back/);
+   assert.equal(users.athlete.rugbyAssessmentRecords.at(-1).pullDetails.side,'right');
+   assert.equal(result.pullDetails.side,'left');
+  }
+ }
+ const reopened=page({users,search:'?athleteId=athlete'});
+ await tick();
+ assert.equal(reopened.elements['capture-history'].children.length,6);
+ assert.ok(reopened.elements['capture-history'].children.some(row=>/82.5 kg body mass.*grip: pronated.*assistance: none/.test(row.textContent)));
+ assert.equal(users.owner.rugbyAssessmentRecords,undefined);
+ assert.equal(new Set(users.athlete.rugbyAssessmentRecords.map(record=>record.protocol.id)).size,4);
+ const invalid=page({search:'?candidateId=upper_pull&pull=unavailable'});
+ await tick();
+ assert.equal(invalid.elements.workspace.hidden,true);
+ assert.match(invalid.elements.status.textContent,/requested pull is unavailable/);
+});

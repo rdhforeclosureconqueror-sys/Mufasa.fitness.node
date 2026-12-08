@@ -1,0 +1,62 @@
+[
+  {
+    "id": "upper_pull_strict_pull_up",
+    "assetId": "UP-01",
+    "name": "Strict pull-up",
+    "unit": "reps",
+    "protocol": "Maximum valid consecutive repetitions",
+    "measurement": "Valid consecutive repetitions",
+    "setup": "Use a fixed bar and grip. Begin each repetition at the agreed dead-hang position, clear the bar with the chin and return under control. End the set when range or control fails. Record body mass, grip and any assistance separately. Compare unassisted results only with unassisted results.",
+    "fields": [
+      "bodyMassKg",
+      "grip",
+      "assistance"
+    ],
+    "infographic": "strict_pull_up/554DFE37-82AD-49D3-BCF6-17FEE4A5D2E3.png",
+    "gif": "strict_pull_up/5C31C88A-A6FE-4B57-B717-B965E779177E.gif"
+  },
+  {
+    "id": "upper_pull_barbell_bent_over_row",
+    "assetId": "UP-02",
+    "name": "Barbell bent-over row",
+    "unit": "kg",
+    "protocol": "Five-repetition maximum for prepared athletes",
+    "measurement": "Total barbell load, including the bar (kg)",
+    "setup": "Use the agreed torso angle, grip and bar touchpoint throughout. Count five controlled repetitions through the same range without heaving or changing torso angle. Record the total barbell load.",
+    "fields": [
+      "validReps"
+    ],
+    "infographic": "barbell_bent_over_row/EE83856C-ACE8-4062-9FF7-BCFA8E0C6F75.png",
+    "gif": "barbell_bent_over_row/98B21C56-121C-4509-A076-FD60983D660D.gif"
+  },
+  {
+    "id": "upper_pull_single_arm_dumbbell_row",
+    "assetId": "UP-03",
+    "name": "Single-arm dumbbell row",
+    "unit": "kg",
+    "protocol": "Supported five-repetition maximum per side",
+    "measurement": "Dumbbell load on the tested side (kg)",
+    "setup": "Use the same bench support and range on each side. Drive the elbow toward the lower ribs without twisting the trunk. Count five controlled repetitions and record each arm separately.",
+    "fields": [
+      "side",
+      "validReps"
+    ],
+    "infographic": "single_arm_dumbbell_row/227BBFF6-5DDA-45A6-8178-AC55BA2B8B18.png",
+    "gif": "single_arm_dumbbell_row/8DA26587-C31D-4E97-987E-43CD665956E8.gif",
+    "mediaNote": "Step 3 of this infographic shows the dumbbell lowered. At peak contraction, the elbow is bent and the dumbbell is beside the lower ribs. Watch the animation for that position."
+  },
+  {
+    "id": "upper_pull_single_arm_inverted_row",
+    "assetId": "UP-04",
+    "name": "Single-arm inverted row",
+    "unit": "reps",
+    "protocol": "Valid repetitions per side",
+    "measurement": "Valid repetitions on the tested arm",
+    "setup": "Use a rated anchor. Record body angle, foot position, anchor height and handle setup. Keep a straight body line and count controlled reps through the same agreed range. Record each arm separately.",
+    "fields": [
+      "side"
+    ],
+    "infographic": "single_arm_inverted_row/9E6A406B-A59E-4822-9C4C-8CB3DA7A99F1.png",
+    "gif": "single_arm_inverted_row/51EC4F8E-EAF7-4CE6-97B4-69647AB1658A.gif"
+  }
+]

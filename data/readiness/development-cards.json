@@ -1878,6 +1878,20 @@
       "createdAt": "2026-12-08T02:30:38.818Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-upper-pull",
+      "board": "launch",
+      "canonical": false,
+      "title": "Familiar upper-body pull assessment integration",
+      "category": "RUGBY HQ",
+      "description": "Wire eight uploaded pull assets and four independently recorded procedures into the existing Rugby guide and assessment capture.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-08T15:01:51.153Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

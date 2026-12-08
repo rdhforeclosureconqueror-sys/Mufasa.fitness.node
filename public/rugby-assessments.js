@@ -2,6 +2,7 @@
 (()=>{
  const $=id=>document.getElementById(id);let catalog,revision=0,pendingSubmission=null,positionRevision=0,contextInputs={},savedRecords=[],bindingCandidateId=null;
  let guidedCandidateId = null;
+ const pullKeys=['side','validReps','bodyMassKg','grip','assistance'];
  const jobs = window.RugbyPositionJobs && window.createRugbyJobBrowser?.($('rugby-job-browser'), openJobCapture);
  const strengthProcedureDraft={
   name:'Goblet box squat · 5 controlled reps · v1',
@@ -63,7 +64,8 @@
   $('candidate-stop').textContent=candidate.stopRule;
   const bindings=catalog.protocols.filter(item=>item.candidateId===candidate.id);
   const hasStandardPresses=candidate.id==='upper_push'&&catalog.protocols.some(item=>item.pressMeasurement);
-  $('candidate-bindings').textContent=hasStandardPresses?'Choose a familiar press from the Test dropdown. Each exercise has its own performance records.':bindings.length?bindings.length+' local capture procedure(s) registered. Select one in the test dropdown below.':'No exact local procedure registered. Existing similarly named tests do not establish procedure equivalence.';
+  const hasStandardPulls=candidate.id==='upper_pull'&&catalog.protocols.some(item=>item.pullMeasurement);
+  $('candidate-bindings').textContent=hasStandardPulls?'Choose a familiar pull from the Test dropdown. Each exercise has its own performance records.':hasStandardPresses?'Choose a familiar press from the Test dropdown. Each exercise has its own performance records.':bindings.length?bindings.length+' local capture procedure(s) registered. Select one in the test dropdown below.':'No exact local procedure registered. Existing similarly named tests do not establish procedure equivalence.';
   $('binding-form').hidden=!catalog.canConfigure;
   const draft=$('strength-procedure-draft');
   if(draft)draft.hidden=!catalog.canConfigure||candidate.id!=='lower_strength';
@@ -115,11 +117,13 @@
  $('method-enabled').addEventListener('change',renderMethod);
  function renderProtocol(){
   const protocol=catalog.protocols.find(item=>item.id===$('capture-protocol').value);if(!protocol)return;
-  const movement=protocol.category!=='physical';$('protocol-setup').textContent=protocol.setup+(protocol.candidateSnapshot?' '+protocol.candidateSnapshot.validityCriteria.join(' ')+' '+protocol.candidateSnapshot.stopRule:'');$('physical-fields').hidden=movement;$('movement-fields').hidden=!movement;$('capture-value').required=!movement;$('capture-value').disabled=movement;$('capture-value').value='';$('capture-unit').textContent=protocol.pressMeasurement||('Measurement ('+(protocol.unit||'')+')');
+  const movement=protocol.category!=='physical';$('protocol-setup').textContent=protocol.setup+(protocol.candidateSnapshot?' '+protocol.candidateSnapshot.validityCriteria.join(' ')+' '+protocol.candidateSnapshot.stopRule:'');$('physical-fields').hidden=movement;$('movement-fields').hidden=!movement;$('capture-value').required=!movement;$('capture-value').disabled=movement;$('capture-value').value='';$('capture-unit').textContent=protocol.pullMeasurement||protocol.pressMeasurement||('Measurement ('+(protocol.unit||'')+')');
   $('capture-value').step=protocol.unit==='reps'?'1':'any';
   $('press-guide-return').hidden=!protocol.pressMeasurement;
   const pressFields=[['press-reps',protocol.pressMeasurement&&protocol.unit==='kg'],['press-side',protocol.pressMeasurement&&protocol.unit==='reps']];
-  for(const [id,enabled] of pressFields){
+  $('pull-guide-return').hidden=!protocol.pullMeasurement;
+  const pullFields=pullKeys.map(key=>['pull-'+key,protocol.pullFields?.includes(key)]);
+  for(const [id,enabled] of [...pressFields,...pullFields]){
    $(id+'-label').hidden=!enabled;$(id).disabled=!enabled;$(id).required=Boolean(enabled);$(id).value='';
   }
   $('movement-fields').replaceChildren();
@@ -131,9 +135,9 @@
   const combine=catalog.combines.find(item=>item.id===$('capture-combine').value);
   $('session-label').hidden=!combine;$('capture-session').required=!!combine;if(!combine)$('capture-session').value='';
   const relevant=relevantIds();
-  const previousPress=catalog.protocols.find(item=>item.id===$('capture-protocol').value&&item.pressMeasurement);
+  const previousVariant=catalog.protocols.find(item=>item.id===$('capture-protocol').value&&(item.pressMeasurement||item.pullMeasurement));
   $('capture-protocol').replaceChildren(...catalog.protocols.filter(item=>combine?combine.protocolIds.includes(item.id):!item.candidateId||relevant.has(item.candidateId)).map(item=>option(item.id,item.name+' · '+item.category)));
-  if(previousPress&&(!combine||combine.protocolIds.includes(previousPress.id)))$('capture-protocol').value=previousPress.id;
+  if(previousVariant&&(!combine||combine.protocolIds.includes(previousVariant.id)))$('capture-protocol').value=previousVariant.id;
   renderProtocol();
  }
  async function loadCatalog(){
@@ -153,7 +157,11 @@
  function describe(record){
   const result=record.protocol.category==='physical'?record.value+' '+record.unit:Object.entries(record.observations).map(([key,value])=>words(key)+': '+words(value)).join('; ');
   const press=record.pressDetails;
-  const detail=press?(press.side?press.side+' arm':press.validReps+' valid reps'):'';
+  const pull=record.pullDetails;
+  const detail=pull?[
+   pull.side&&pull.side+' arm',pull.validReps&&pull.validReps+' valid reps',
+   pull.bodyMassKg&&pull.bodyMassKg+' kg body mass',pull.grip&&'grip: '+pull.grip,pull.assistance&&'assistance: '+pull.assistance
+  ].filter(Boolean).join(' · '):press?(press.side?press.side+' arm':press.validReps+' valid reps'):'';
   return [record.date,record.protocol.name,result,detail,'trial '+record.trial,words(record.source),'pain: '+(record.pain===null?'unknown':record.pain?'yes':'no'),record.combine?record.combine.name+' / '+record.combine.sessionName:'Standalone assessment',record.setupNotes,record.protocol.id==='sprint_10m'?(record.methodSnapshot?.schemaVersion===1&&record.methodSnapshot.context?.timingMethod?'Recorded sprint procedure: '+words(record.methodSnapshot.context.timingMethod)+' · declared, not independently verified':'Sprint procedure identity not recorded'):'',...Object.entries(record.context||{}).map(([key,value])=>words(key)+': '+words(value))].filter(Boolean).join(' · ');
  }
  async function history(){
@@ -180,6 +188,7 @@
   if(record.protocol.category==='physical')$('capture-value').value=String(record.value);
   if(record.pressDetails?.side)$('press-side').value=record.pressDetails.side;
   if(record.pressDetails?.validReps!==undefined)$('press-reps').value=String(record.pressDetails.validReps);
+  for(const [key,value] of Object.entries(record.pullDetails||{}))if(pullKeys.includes(key))$('pull-'+key).value=String(value);
   for(const select of $('movement-fields').querySelectorAll('select'))select.value=record.observations?.[select.dataset.observation]||'not_assessed';
   for(const [key,input] of Object.entries(contextInputs))input.value=String(record.context?.[key]??'');
  });
@@ -209,6 +218,10 @@
    if(protocol.pressMeasurement)body.pressDetails=protocol.unit==='reps'
     ?{side:$('press-side').value}
     :{validReps:$('press-reps').value===''?null:Number($('press-reps').value)};
+   if(protocol.pullFields)body.pullDetails=Object.fromEntries(protocol.pullFields.map(key=>{
+    const value=$('pull-'+key).value;
+    return [key,key==='validReps'||key==='bodyMassKg'?(value===''?null:Number(value)):value];
+   }));
    if(protocol.candidateId)body.context=Object.fromEntries(Object.entries(contextInputs).map(([key,control])=>[key,key==='position'?Number(control.value):control.value]));
    if($('capture-correction').value)body.supersedes=$('capture-correction').value;
    if($('capture-combine').value){body.combineId=$('capture-combine').value;body.sessionName=$('capture-session').value;}
@@ -248,19 +261,23 @@
     if(requested&&(params.getAll('athleteId').length!==1||!athletes.some(athlete=>athlete.athleteId===target)))throw Error('Requested athlete is unavailable or not authorized. Return to Rugby HQ or athlete review and choose an available athlete. No other account was selected.');
     if(requested)$('capture-athlete').value=target;
    }else if(requested)throw Error('Verified coaching access or platform admin access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
-   const pressId=params.get('press');
-   if(params.has('press')){
-    const press=catalog.protocols.find(item=>item.id===pressId&&item.pressMeasurement);
-    if(params.getAll('press').length!==1||params.get('candidateId')!=='upper_push'||!press)throw Error('The requested press is unavailable. Return to the Familiar Upper-Body Press Test and choose an exercise again.');
-    guidedCandidateId='upper_push';
+   const variants=[['press','upper_push'],['pull','upper_pull']].filter(([key])=>params.has(key));
+   let variantId;
+   if(variants.length){
+    const [key,candidate]=variants[0];
+    variantId=params.get(key);
+    const protocol=catalog.protocols.find(item=>item.id===variantId&&item[key+'Measurement']);
+    if(variants.length!==1||params.getAll(key).length!==1||params.get('candidateId')!==candidate||!protocol)
+     throw Error('The requested '+key+' is unavailable. Return to its assessment guide and choose an exercise again.');
+    guidedCandidateId=candidate;
    }
    syncAthleteLinks();await loadPositions();
-   if(pressId){
-    $('framework-candidate').value='upper_push';renderCandidate();
-    $('capture-protocol').value=pressId;renderProtocol();
+   if(variantId){
+    $('framework-candidate').value=guidedCandidateId;renderCandidate();
+    $('capture-protocol').value=variantId;renderProtocol();
    }
    await history();$('workspace').hidden=false;$('status').textContent='Movement, physical and rugby-skill capture is active.';
-   if(pressId&&location.hash==='#capture-form')$('capture-form').scrollIntoView();
+   if(variantId&&location.hash==='#capture-form')$('capture-form').scrollIntoView();
   }catch(error){$('status').textContent=error.message;}
  })();
 })();

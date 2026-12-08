@@ -3,6 +3,7 @@ const {isClubCoach,isRugbyAdmin,requireRugbyCoach,reservedIdentity}=require('./c
 const {randomUUID,createHash}=require('node:crypto');
 const fullXv=require('./fullXvCapture');
 const upperPresses=require('../../data/rugby/learning/upper-presses.v1.json');
+const upperPulls=require('../../data/rugby/learning/upper-pulls.v1.json');
 const {methodSnapshot,compareSprints}=require('./sprintProcedure');
 const faultKeys=['squat_depth','arms_fall_forward','heels_lift','knees_collapse','torso_lean','hip_shift'];
 const builtins=[
@@ -13,6 +14,24 @@ const builtins=[
 builtins.push({id:'overhead_squat',name:'Overhead squat movement screen',category:'movement',version:1,observationKeys:faultKeys,observationValues:{squat_depth:['not_assessed','described_in_notes']},setup:'Describe squat depth in the notes and record observed compensations. This is descriptive observation capture, not diagnosis or a validated automatic score.'});
 for(const {id,name,unit,setup,measurement} of upperPresses){
  builtins.push({id,name,unit,setup,category:'physical',version:1,pressMeasurement:measurement,captureOnly:true,criteriaApproved:false});
+}
+for(const {id,name,unit,setup,measurement,fields} of upperPulls){
+ builtins.push({id,name,unit,setup,category:'physical',version:1,pullMeasurement:measurement,pullFields:fields,captureOnly:true,criteriaApproved:false});
+}
+function pullSnapshot(protocol,input){
+ const fields=protocol.pullFields;
+ if(!fields){
+  if(input!==undefined)invalid('Pull details require a familiar upper-body pull test.');
+  return undefined;
+ }
+ object(input,fields);
+ if(fields.includes('side')&&!['left','right'].includes(input.side))invalid('Choose the tested arm.');
+ if(fields.includes('validReps')&&input.validReps!==5)invalid('The five-repetition procedure requires five valid repetitions.');
+ if(fields.includes('bodyMassKg')){
+  if(!Number.isFinite(input.bodyMassKg)||input.bodyMassKg<=0||input.bodyMassKg>1000)invalid('Enter the athlete’s body mass in kg.');
+  if(!text(input.grip,1,100)||!text(input.assistance,1,100))invalid('Record grip and any assistance. Enter none if unassisted.');
+ }
+ return Object.fromEntries(fields.map(key=>[key,typeof input[key]==='string'?input[key].trim():input[key]]));
 }
 function pressSnapshot(protocol,input){
  if(!protocol.pressMeasurement){
@@ -99,7 +118,7 @@ function createAssessmentCapture({userStore,authorizationResolver,clubs,now=()=>
   requireVerified(auth);if(athleteId!==auth.userId)authorize(auth,athleteId);
   if(typeof athleteId!=='string'||!athleteId)invalid('Athlete required');
   if(athleteId!==auth.userId&&!userStore.listUsers().some(user=>user.userId===athleteId)){const error=Error('Athlete unavailable');error.status=404;throw error;}
-  object(input,['protocolId','date','value','observations','pain','setupNotes','combineId','sessionName','trial','requestId','context','supersedes','methodContext','pressDetails']);
+  object(input,['protocolId','date','value','observations','pain','setupNotes','combineId','sessionName','trial','requestId','context','supersedes','methodContext','pressDetails','pullDetails']);
   if(typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))invalid('A valid submission ID is required');
   const at=now();
   // A date is local to the test venue. Allow the UTC+14 edge without accepting arbitrary future days.
@@ -121,6 +140,8 @@ function createAssessmentCapture({userStore,authorizationResolver,clubs,now=()=>
   }
   const pressDetails=pressSnapshot(protocol,input.pressDetails);
   if(pressDetails)measurement.pressDetails=pressDetails;
+  const pullDetails=pullSnapshot(protocol,input.pullDetails);
+  if(pullDetails)measurement.pullDetails=pullDetails;
   let combine=null;
   if(input.combineId){
    const definition=available.combines.find(combine=>combine.id===input.combineId);
