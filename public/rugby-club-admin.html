@@ -20,10 +20,11 @@
     <p id="status" role="status">Checking your session…</p>
     <section id="setup" hidden>
       <h2>Club account setup</h2>
+      <p><a href="/rugby-club-sign-in.html?club=quinns">Open Dallas Harlequins coach sign-in</a></p>
       <form id="setup-form">
-        <label>Club link name <input name="slug" value="quinns" required pattern="[a-z0-9][a-z0-9\-]{1,39}" autocapitalize="none"></label>
-        <label>Club display name <input name="name" value="Dallas Harlequins" required maxlength="100"></label>
-        <label>Shared coaching username <input name="coachUsername" value="quinns-coaches" required minlength="3" maxlength="40" autocapitalize="none" autocomplete="username"></label>
+        <label>Club sign-in name <input name="slug" placeholder="club-name" required pattern="[a-z0-9][a-z0-9\-]{1,39}" autocapitalize="none"></label>
+        <label>Club display name <input name="name" required maxlength="100"></label>
+        <label>Shared coaching username <input name="coachUsername" required minlength="3" maxlength="40" autocapitalize="none" autocomplete="username"></label>
         <label>Coaching password <input name="password" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>
         <p>Use at least 15 characters. Saving an existing account replaces its coaching password and signs out coaching sessions for that club.</p>
         <button type="submit">Save coaching account</button>

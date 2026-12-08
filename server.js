@@ -471,6 +471,7 @@ function createApp(options = {}) {
   const youthProgramService = createYouthProgramService({ repository: youthProgramRepository });
   const youthCsrf = createYouthCsrf({ secret: (options.env || process.env).YOUTH_CSRF_SECRET || (options.env || process.env).AUTH_TOKEN_SECRET });
   const rugbyClubs = createRugbyClubStore({ directory: path.join(OPS_DIR, "rugby-clubs"), userStore });
+  rugbyClubs.activateQuinns((options.env || process.env).RUGBY_QUINNS_COACH_VERIFIER);
   app.locals.rugbyClubs = rugbyClubs;
   const authCredentialStore = createAuthCredentialStore({ filePath: options.authCredentialPath || path.join(OPS_DIR, "auth-credentials.json") });
   const steppingService = createSteppingIntoGreatnessService({ userStore });

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomBytes, randomUUID, scryptSync } = require('node:crypto');
 
 test('club sign-in isolates coaching and player records through capture, review, priorities and rotation', async t => {
   const env = {
@@ -21,10 +21,11 @@ test('club sign-in isolates coaching and player records through capture, review,
   Object.assign(process.env, env);
   const { createWorldBridgeApp } = require('../world-bridge-server');
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'milele-club-'));
+  let activationVerifier;
   let server;
   let base;
   async function start() {
-    server = createWorldBridgeApp({ dataDir }).listen(0, '127.0.0.1');
+    server = createWorldBridgeApp({ dataDir, env: { ...process.env, RUGBY_QUINNS_COACH_VERIFIER: activationVerifier } }).listen(0, '127.0.0.1');
     await new Promise((resolve, reject) => server.once('listening', resolve).once('error', reject));
     base = 'http://127.0.0.1:' + server.address().port;
   }
@@ -155,4 +156,34 @@ test('club sign-in isolates coaching and player records through capture, review,
   await request('/api/auth/me', { token: coach, expected: 401 });
   const newCoach = (await request(clubLogin, { body: { ...coachLogin, secret: 'replacement coaching password' } })).token;
   assert.deepEqual((await request('/api/rugby/club/roster', { token: newCoach })).players, list);
+
+  // A deploy activates the existing club in place. Rotating the password later
+  // must survive a subsequent start with the same deployment configuration.
+  const activationPassword = 'temporary-test-credential';
+  const salt = randomBytes(16).toString('hex');
+  activationVerifier = salt + ':' + scryptSync(activationPassword, salt, 64, {
+    N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024
+  }).toString('hex');
+  await stop();
+  await start();
+  await request('/api/auth/me', { token: newCoach, expected: 401 });
+  const activeLogin = { role: 'coach', clubName: 'DALLASharleQUINS', secret: activationPassword };
+  const activeCoach = (await request(clubLogin, { body: activeLogin })).token;
+  const switched = await request('/api/auth/me', { token: activeCoach });
+  assert.equal(switched.user.id, me.user.id);
+  assert.deepEqual((await request('/api/rugby/club/roster', { token: activeCoach })).players, list);
+  assert.equal((await request('/api/me/rugby/assessment-records', { token: renewed }))[0].id, saved.id);
+  await request('/api/admin/workspace', { token: activeCoach, expected: 403 });
+  await request(clubLogin, { body: { ...activeLogin, secret: activationPassword.toUpperCase() }, expected: 401 });
+  await request('/api/admin/rugby-clubs/quinns', {
+    token: owner, body: { ...config, password: 'post-activation coaching password' }, method: 'PUT'
+  });
+
+  await stop();
+  await start();
+  await request(clubLogin, { body: activeLogin, expected: 401 });
+  const rotated = (await request(clubLogin, { body: { ...activeLogin, secret: 'post-activation coaching password' } })).token;
+  assert.deepEqual((await request('/api/rugby/club/roster', { token: rotated })).players, list);
+  const otherByName = (await request(clubLogin, { body: { role: 'coach', clubName: 'OTHER-CLUB', secret: 'throwaway other staff fixture' } })).token;
+  assert.deepEqual((await request('/api/rugby/club/roster', { token: otherByName })).players, [otherPlayer].map(({ athleteId, name }) => ({ athleteId, name })));
 });
