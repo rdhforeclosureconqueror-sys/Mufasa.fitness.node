@@ -270,6 +270,15 @@ func _button(parent: Control, title_value: String, action: Callable) -> Button:
 	return button
 
 
+var tactical_top_panel: VBoxContainer
+
+func _sync_execution_hud() -> void:
+	var active := playing or previewing_defense
+	if is_instance_valid(tactical_top_panel):
+		tactical_top_panel.visible = not active
+	if is_instance_valid(reaction_panel):
+		reaction_panel.visible = not active and _is_reaction_phase()
+
 func _build_hud() -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
@@ -277,6 +286,7 @@ func _build_hud() -> void:
 	var panel := VBoxContainer.new()
 	hud.add_child(panel)
 	panel.position = Vector2(20, 15)
+	tactical_top_panel = panel
 
 	var title := Label.new()
 	title.text = "MILELE FIT // RUGBY INTELLIGENCE"
@@ -331,8 +341,8 @@ func _build_hud() -> void:
 	_setup_reaction_hud(hud)
 	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
 	guided_question = Label.new()
-	guided_question.custom_minimum_size.x = 280
-	guided_question.add_theme_font_size_override("font_size", 26)
+	guided_question.custom_minimum_size.x = 0
+	guided_question.add_theme_font_size_override("font_size", 22)
 	guided_question.add_theme_color_override("font_color", Color("#f5e2ad"))
 	guided_question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guided_question.text = ""
@@ -525,6 +535,7 @@ func _draw_ribbon(origin: Vector3, destination: Vector3, color: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	_sync_execution_hud()
 	if _is_reaction_phase():
 		if previewing_defense:
 			_update_defense_preview(delta)
@@ -1247,8 +1258,9 @@ func _setup_mobile_playbook(panel: VBoxContainer, controls: HBoxContainer, selec
 	panel.add_child(row)
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 6)
-	panel.custom_minimum_size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0)
-	get_viewport().size_changed.connect(func(): panel.custom_minimum_size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0))
+	panel.custom_minimum_size.x = 0
+	panel.size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0)
+	get_viewport().size_changed.connect(func(): panel.size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 40.0))
 	guided_pick_button = _button(row, "PICK PLAY", _open_mobile_playbook_menu)
 	_button(row, "VIEW SETTINGS", _open_mobile_view_settings)
 	_button(row, "TRAINING", func(): training_button.pressed.emit())
