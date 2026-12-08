@@ -12992,6 +12992,67 @@
       "prNumber": 1599,
       "commitSha": "657be56b98332111e6d8f3adee49ccfd324ef88f",
       "timestamp": "2026-12-08T19:36:11.323Z"
+    },
+    {
+      "operationId": "87495530-24d6-4176-878b-f361ea2028e5",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T19:49:52.150Z"
+    },
+    {
+      "operationId": "9f2d7568-ce90-43bf-b068-53ad5ff594dd",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T19:49:52.405Z"
+    },
+    {
+      "operationId": "47163517-9cee-4b7d-a5c0-64b1c50ae2a9",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [
+        ".github/workflows/rugby-godot-web-build.yml",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "godot/rugby-hq-web/tests/guided_iq_smoke.gd",
+        "public/game/rugby-hq/build-manifest.json",
+        "public/game/rugby-hq/index.html",
+        "public/game/rugby-hq/index.pck"
+      ],
+      "automated": "PASS",
+      "evidence": "Follow-up to #1599 owner iPhone screenshot. Mobile Play/Replay and Preview now live by the question, and the decisions card can execute the selected response directly. Guided smoke exercised the same button signal across all five lessons and verified restored Replay. Godot 4.5.1 export and local package tests passed. Physical iPhone acceptance and production verification pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T19:51:09.604Z"
+    },
+    {
+      "operationId": "0734ccdb-54d8-43ca-bf2e-8afbf8ee3eee",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [
+        "godot/rugby-hq-web/scripts/ui/mobile_card_layer.gd"
+      ],
+      "automated": null,
+      "evidence": "Browser tap-through after changing a response exposed a Godot input-dispatch error when a pressed card button was removed immediately. Defer card actions until the input callback ends. Replay, physical-device and live acceptance evidence is tracked in PR #1600.",
+      "prNumber": 1600,
+      "commitSha": "c27fa0d04126c66ddfaf961c4b63199c840bd71b",
+      "timestamp": "2026-12-08T19:52:14.485Z"
     }
   ]
 }
