@@ -12,6 +12,15 @@ var guided_question: Label
 var guided_mode_button: Button
 var free_phase_selector: OptionButton
 var free_state: Dictionary = {}
+var guided_index := 0
+var guided_next: Button
+const GUIDED_LESSONS := [
+	{"phase": 4, "look": 0, "question": "2v1 | Carrier rush: How will you use your support runner?", "review": "Compare the defender's commitment with the space available to the receiver."},
+	{"phase": 4, "look": 3, "question": "2v1 | Hold the pass lane: How can you threaten available space?", "review": "Compare carrying and passing when the defender protects the passing lane."},
+	{"phase": 3, "look": 2, "question": "2v2 | Outside drift: How can you create an inside opportunity?", "review": "Compare inside and outside support against the moving defensive line."},
+	{"phase": 5, "look": 0, "question": "3v2 | Press and cover: How will you create and use the overlap?", "review": "Compare target selection and release timing with the defenders' commitment."},
+	{"phase": 5, "look": 1, "question": "3v2 | Double blitz: How will you adapt your response?", "review": "Compare early release, later release and other finishes against closing pressure."}
+]
 
 var attackers: Array[Node3D] = []
 var defenders: Array[Node3D] = []
@@ -308,6 +317,8 @@ func _build_hud() -> void:
 	guided_question.text = "2v1 | Carrier rush: How will you use your support runner when the defender commits to the carrier?"
 	panel.add_child(guided_question)
 	guided_question.hide()
+	guided_next = _button(panel, "NEXT LESSON", _advance_guided_lesson)
+	guided_next.hide()
 	if MobileCardLayer.is_mobile():
 		_setup_mobile_playbook(panel, controls, selector, ribbons_button, training_button)
 
@@ -319,9 +330,8 @@ func _toggle_guided_mode() -> void:
 		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected}
 		guided_mode = true
 		free_phase_selector.disabled = true
-		free_phase_selector.select(TWO_V_ONE_PHASE)
-		_load_phase(TWO_V_ONE_PHASE)
-		defense_look = DefenseLook.PRESS
+		guided_index = 0
+		_load_guided_lesson()
 		guided_mode_button.text = "RETURN TO FREE PLAY"
 		guided_question.show()
 	else:
@@ -342,9 +352,25 @@ func _toggle_guided_mode() -> void:
 		_load_phase(previous_phase)
 		guided_mode_button.text = "GUIDED RUGBY IQ"
 		guided_question.hide()
+		guided_next.hide()
+
+func _load_guided_lesson() -> void:
+	var lesson: Dictionary = GUIDED_LESSONS[guided_index]
+	var lesson_phase: int = lesson["phase"]
+	free_phase_selector.select(lesson_phase)
+	_load_phase(lesson_phase)
+	defense_look = lesson["look"]
+	guided_question.text = "%d/%d | %s" % [guided_index + 1, GUIDED_LESSONS.size(), lesson["question"]]
+	guided_next.hide()
+
+func _advance_guided_lesson() -> void:
+	if not guided_mode or playing or previewing_defense or guided_index + 1 >= GUIDED_LESSONS.size():
+		return
+	guided_index += 1
+	_load_guided_lesson()
 
 func _load_phase(index: int) -> void:
-	if guided_mode and index != TWO_V_ONE_PHASE:
+	if guided_mode and index != int(GUIDED_LESSONS[guided_index]["phase"]):
 		return
 	if index != phase:
 		defense_look = -1
@@ -757,7 +783,7 @@ func _deal_defense() -> void:
 
 func _preview_new_defense() -> void:
 	if guided_mode:
-		defense_look = DefenseLook.PRESS
+		defense_look = GUIDED_LESSONS[guided_index]["look"]
 	else:
 		_deal_defense()
 	_load_phase(phase)
