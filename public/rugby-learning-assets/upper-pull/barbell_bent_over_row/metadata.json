@@ -2,11 +2,12 @@
   "assessment": "upper_pull",
   "exercise": "barbell_bent_over_row",
   "asset_id": "UP-02",
-  "media_status": "awaiting_upload",
-  "infographic_filename": "barbell_bent_over_row.png",
+  "media_status": "uploaded",
+  "infographic_filename": "EE83856C-ACE8-4062-9FF7-BCFA8E0C6F75.png",
   "tags": [
     "horizontal_pull",
     "bilateral_strength",
     "strength_assessment"
-  ]
+  ],
+  "gif_filename": "98B21C56-121C-4509-A076-FD60983D660D.gif"
 }

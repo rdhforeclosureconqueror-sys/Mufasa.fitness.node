@@ -68,3 +68,23 @@ test('overhead squat guide uses existing assessment media and preserves capture'
  assert.match(html,/candidateId=overhead_squat/);
  assert.match(html,/no universal professional number/);
 });
+
+test('upper pull links each approved asset pair and the exact recording procedure',()=>{
+ const pulls=require('../data/rugby/learning/upper-pulls.v1.json');
+ const html=outputs().get('public/rugby-assessment-guides/upper_pull.html');
+ assert.deepEqual(pulls.map(pull=>pull.assetId),['UP-01','UP-02','UP-03','UP-04']);
+ assert.equal((html.match(/data-pull-comparison/g)||[]).length,2);
+ assert.doesNotMatch(html,/\/rugby-learning-assets\/pull\.svg/);
+ assert.match(html,/Step 3 of this infographic shows the dumbbell lowered/);
+ for(const pull of pulls){
+  const [folder]=pull.gif.split('/');
+  const base='/rugby-learning-assets/upper-pull/';
+  const metadata=JSON.parse(fs.readFileSync(path.join(root,'public',base,folder,'metadata.json'),'utf8'));
+  assert.equal(metadata.gif_filename,path.basename(pull.gif));
+  assert.equal(metadata.infographic_filename,path.basename(pull.infographic));
+  assert.ok(html.includes('src="'+base+pull.gif+'"'));
+  assert.ok(html.includes('src="'+base+pull.infographic+'"'));
+  assert.ok(html.includes('candidateId=upper_pull&amp;pull='+pull.id+'#capture-form'));
+  assert.match(fs.readFileSync(path.join(root,'public',base,pull.gif)).subarray(0,6).toString(),/^GIF8[79]a$/);
+ }
+});

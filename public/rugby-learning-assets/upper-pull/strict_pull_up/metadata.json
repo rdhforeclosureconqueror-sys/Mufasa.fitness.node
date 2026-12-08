@@ -2,12 +2,13 @@
   "assessment": "upper_pull",
   "exercise": "strict_pull_up",
   "asset_id": "UP-01",
-  "media_status": "awaiting_upload",
-  "infographic_filename": "strict_pull_up.png",
+  "media_status": "uploaded",
+  "infographic_filename": "554DFE37-82AD-49D3-BCF6-17FEE4A5D2E3.png",
   "tags": [
     "vertical_pull",
     "bilateral_strength",
     "relative_strength",
     "strength_assessment"
-  ]
+  ],
+  "gif_filename": "5C31C88A-A6FE-4B57-B717-B965E779177E.gif"
 }

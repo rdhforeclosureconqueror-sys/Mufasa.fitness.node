@@ -12874,6 +12874,50 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-08T04:36:29.431Z"
+    },
+    {
+      "operationId": "64b806cc-7b2e-485c-ac1a-05acfc339a25",
+      "board": "launch",
+      "cardId": "launch-development-rugby-upper-pull",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Wire eight uploaded pull assets and four independently recorded procedures into the existing Rugby guide and assessment capture.",
+      "prNumber": 1591,
+      "commitSha": null,
+      "timestamp": "2026-12-08T15:01:51.153Z"
+    },
+    {
+      "operationId": "5062c3e9-b6bb-43ae-aabc-4507fb45f9e4",
+      "board": "launch",
+      "cardId": "launch-development-rugby-upper-pull",
+      "sourceType": "implementation_review",
+      "taskId": "rugby-upper-pull",
+      "files": [
+        "data/readiness/development-cards.json",
+        "data/readiness/development-evidence.json",
+        "data/rugby/learning/upper-pulls.v1.json",
+        "docs/project-management/RUGBY_UPPER_PULL_PLAN.md",
+        "public/rugby-assessment-guides/upper_pull.html",
+        "public/rugby-assessments.html",
+        "public/rugby-assessments.js",
+        "public/rugby-athlete-review.js",
+        "public/rugby-learning-assets/upper-pull/barbell_bent_over_row/metadata.json",
+        "public/rugby-learning-assets/upper-pull/single_arm_dumbbell_row/metadata.json",
+        "public/rugby-learning-assets/upper-pull/single_arm_inverted_row/metadata.json",
+        "public/rugby-learning-assets/upper-pull/strict_pull_up/metadata.json",
+        "public/rugby-learning.js",
+        "scripts/build-rugby-learning-guides.js",
+        "src/rugby/assessmentCapture.js",
+        "test/rugby-assessment-capture-ui.test.js",
+        "test/rugby-learning-guides.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Recovered merged planning/uploads and connected all four asset pairs and independent capture. 92 focused tests and deterministic generation passed. Mobile Chromium decoded all eight images and changed frames for all four GIFs. Both side calculators verified; owner visual and physical-device acceptance and production verification remain pending.",
+      "prNumber": 1591,
+      "commitSha": "3ece327e4c05a88d7dea8f8febed8aa768815dea",
+      "timestamp": "2026-12-08T15:05:18.220Z"
     }
   ]
 }

@@ -2,11 +2,12 @@
   "assessment": "upper_pull",
   "exercise": "single_arm_dumbbell_row",
   "asset_id": "UP-03",
-  "media_status": "awaiting_upload",
-  "infographic_filename": "single_arm_dumbbell_row.png",
+  "media_status": "uploaded",
+  "infographic_filename": "227BBFF6-5DDA-45A6-8178-AC55BA2B8B18.png",
   "tags": [
     "horizontal_pull",
     "unilateral_strength",
     "strength_assessment"
-  ]
+  ],
+  "gif_filename": "8DA26587-C31D-4E97-987E-43CD665956E8.gif"
 }
