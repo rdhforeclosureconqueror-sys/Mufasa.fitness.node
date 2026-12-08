@@ -10,6 +10,15 @@ func check(condition: bool, label: String) -> void:
 		failures += 1
 		push_error("GUIDED IQ: " + label)
 
+func finish_play(arena) -> void:
+	for step in range(600):
+		if not arena.playing:
+			break
+		arena._update_reaction(1.0 / 60.0)
+	check(not arena.playing, "simulation reaches terminal outcome")
+	check(arena.reaction_feedback.text.contains("LESSON"), "lesson feedback generated")
+	check(arena.reaction_feedback.text.contains("IQ"), "engine feedback generated")
+
 func _run() -> void:
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(arena)
@@ -33,12 +42,12 @@ func _run() -> void:
 		arena.reaction_finish_choice.select(0)
 		arena._start_reaction()
 		check(arena.playing and arena.reaction_finish == 0, "pass execution")
-		arena.playing = false
+		finish_play(arena)
 		arena.reaction_finish_choice.select(1)
 		arena._start_reaction()
 		check(arena.playing and arena.reaction_finish == 1, "alternate execution")
 		check(arena.defense_look == lesson["look"], "fixed replay")
-		arena.playing = false
+		finish_play(arena)
 		if i < 4:
 			arena._advance_guided_lesson()
 	arena.guided_mode_button.pressed.emit()
