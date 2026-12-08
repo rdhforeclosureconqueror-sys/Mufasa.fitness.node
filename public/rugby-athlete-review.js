@@ -14,7 +14,7 @@
   if(identity!==identityRevision||token!==window.AuthStateRuntime?.getAuthToken?.())throw Error('Account changed. Reload to verify this review.');
   const status=response.response?.status??response.status;
   if(!response.ok&&[400,409].includes(status))throw Error(response.payload?.error?.message||'Could not save feedback.');
-  if(!response.ok||response.payload?.ok!==true)throw Error(status===403?'Verified coaching access is required.':status===401?'Please sign in to review athletes.':'Could not load saved athlete records. Please retry.');
+  if(!response.ok||response.payload?.ok!==true)throw Error(status===403?'Verified coaching access or platform admin access is required.':status===401?'Please sign in to review athletes.':'Could not load saved athlete records. Please retry.');
   return response.payload.data;
  }
  const words=value=>String(value||'unknown').replaceAll('_',' ');

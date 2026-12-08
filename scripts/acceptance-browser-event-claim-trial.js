@@ -24,9 +24,11 @@ let server,browser,firstFailure=null;const checks=[];
  await step("admin-create-event",async()=>{
   const admin=await call("/api/auth/login","POST",null,{email:"isolated-event-admin@example.invalid",password:"isolated-event-admin-password"});assert.equal(admin.status,200,JSON.stringify(admin.payload));
   adminToken=admin.payload.token;
-  const created=await call("/api/admin/community/events","POST",admin.payload.token,{title:"Isolated Yoga",location:"Test Studio",type:"yoga",capacity:4,startAt:"2026-11-14T15:00:00Z",endAt:"2026-11-14T16:00:00Z"});
+  const now=Date.now();
+  const created=await call("/api/admin/community/events","POST",admin.payload.token,{title:"Isolated Yoga",location:"Test Studio",type:"yoga",capacity:4,startAt:new Date(now+3600000).toISOString(),endAt:new Date(now+7200000).toISOString()});
   assert.equal(created.status,201,JSON.stringify(created.payload));eventId=created.payload.data.event.eventId;
-  assert.equal((await call("/api/admin/community/events/"+eventId,"PATCH",admin.payload.token,{status:"confirmed"})).status,200);
+  const confirmed=await call("/api/admin/community/events/"+eventId,"PATCH",admin.payload.token,{status:"confirmed"});
+  assert.equal(confirmed.status,200,JSON.stringify(confirmed.payload));
  });
  await step("open-public-checkin",async()=>{
   // Make the disposable confirmed event active without modifying the system clock or production records.

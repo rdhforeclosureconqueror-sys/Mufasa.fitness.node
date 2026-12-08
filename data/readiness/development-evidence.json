@@ -12787,6 +12787,24 @@
       "prNumber": 1592,
       "commitSha": "e06a65e19cd871c9b9d3c25b0a0391cb0998fc7b",
       "timestamp": "2026-12-08T02:43:32.241Z"
+    },
+    {
+      "operationId": "64bc15f4-9e8d-4fb5-b4ad-fd8db5d373ab",
+      "board": "launch",
+      "cardId": "launch-development-rugby-club-coaching",
+      "sourceType": "implementation_review",
+      "taskId": "rugby-club-coaching",
+      "files": [
+        "src/rugby/athleteReviewService.js",
+        "public/rugby-athlete-review.js",
+        "public/rugby-assessments.js",
+        "scripts/acceptance-browser-event-claim-trial.js"
+      ],
+      "automated": "PASS",
+      "evidence": "CI review preserved authentication denial before review input parsing and recognized both coaches and platform admins in denial messages. The adjacent Wellness browser fixture now creates a future event before activating its disposable test data. 40 targeted tests passed locally. Hosted rerun, production and phone acceptance pending.",
+      "prNumber": 1592,
+      "commitSha": "1e4e8e533b15c4754641c9d81cf552fd6f5f4be1",
+      "timestamp": "2026-12-08T03:13:35.337Z"
     }
   ]
 }

@@ -247,7 +247,7 @@
    if(catalog.canConfigure){const athletes=await api('/api/admin/rugby/athlete-reviews');for(const athlete of athletes)$('capture-athlete').append(option(athlete.athleteId,athlete.name+' · coach recording'));
     if(requested&&(params.getAll('athleteId').length!==1||!athletes.some(athlete=>athlete.athleteId===target)))throw Error('Requested athlete is unavailable or not authorized. Return to Rugby HQ or athlete review and choose an available athlete. No other account was selected.');
     if(requested)$('capture-athlete').value=target;
-   }else if(requested)throw Error('Verified coaching access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
+   }else if(requested)throw Error('Verified coaching access or platform admin access is required to open a selected athlete. Return to Rugby HQ to open your own assessments.');
    const pressId=params.get('press');
    if(params.has('press')){
     const press=catalog.protocols.find(item=>item.id===pressId&&item.pressMeasurement);

@@ -19,8 +19,8 @@ function createAthleteReviewService({userStore,authorizationResolver,clubs,now=(
  const label=user=>({athleteId:user.userId,name:String(user.displayName||user.name||user.userId).slice(0,120)});
  function list(auth){authorize(auth);if(isClubCoach(auth))return clubs.roster(auth.rugbyClub.slug).players;return userStore.listUsers().filter(hasRugby).map(label);}
  function read(auth,athleteId,stageId){
-  if(typeof athleteId!=='string'||!athleteId||!/^BM-0[1-7]$/.test(stageId))throw Error('Invalid review selection');
   authorize(auth,athleteId);
+  if(typeof athleteId!=='string'||!athleteId||!/^BM-0[1-7]$/.test(stageId))throw Error('Invalid review selection');
   const user=isClubCoach(auth)?userStore.loadUser(athleteId):userStore.listUsers().find(user=>user.userId===athleteId&&hasRugby(user));
   if(!user)throw Error('Athlete unavailable');
   const at=now(),today=at.slice(0,10),policy=defaultPolicy(),stage=policy.stages.find(stage=>stage.id===stageId);
@@ -60,8 +60,8 @@ function createAthleteReviewService({userStore,authorizationResolver,clubs,now=(
   return {athlete:label(user),positions:structuredClone(user.rugbyAssessmentPositions||{primary:null,secondary:null}),reviewActive:true,reviewedAt:at,reviewTargetStage:stageId,assignedStage:null,criteria:{...stage,approved:false},assessments,developmentAssessments,assessmentSourceContext:assessmentSourceContext(developmentAssessments),legacyAssessmentCount:Math.max(0,(user.rugbyAssessments||[]).length-assessments.filter(item=>item.measurement).length),readiness:safety.readiness,checkinFeedback:feedbackForCheckin(user,athleteId,safety.readiness),eligibility:safety.eligibility,candidate,gaps,summary,competency:summarizeCompetency({assessments,developmentAssessments,readiness:safety.readiness,positions:user.rugbyAssessmentPositions}),stageChangeAuthorized:false};
  }
  function saveFeedback(auth,athleteId,input){
-  if(typeof athleteId!=='string'||!athleteId)throw Error('Invalid review selection');
   authorize(auth,athleteId);
+  if(typeof athleteId!=='string'||!athleteId)throw Error('Invalid review selection');
   if(!isClubCoach(auth)&&!userStore.listUsers().some(user=>user.userId===athleteId&&hasRugby(user)))throw Error('Athlete unavailable');
   return saveCheckinFeedback(userStore,athleteId,auth.userId,now(),input);
  }
