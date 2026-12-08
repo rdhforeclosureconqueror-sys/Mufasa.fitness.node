@@ -11,7 +11,8 @@ func _ready() -> void:
 	set_process(_qa)
 
 func _report_ready() -> void:
-	JavaScriptBridge.eval("window.rugbyReady && window.rugbyReady()", true)
+	var shell := JavaScriptBridge.get_interface("window")
+	shell.rugbyReady("training" if get_parent() is TrainingDrill else "playbook")
 
 func _point(control: Control) -> Array:
 	var point := get_viewport().get_screen_transform() * control.get_global_rect().get_center()
@@ -51,7 +52,11 @@ func _process(delta: float) -> void:
 			"pass_timing": scene.pass_timing, "receiver_cut": scene.receiver_cut,
 			"release": _vector(scene.reaction_release), "ball": _vector(scene.reaction_ball.position),
 			"ball_visible": scene.reaction_ball.visible, "attackers": scene.attackers.filter(func(p): return p.visible).size(),
-			"defenders": scene.defenders.filter(func(p): return p.visible).size()}
+			"defenders": scene.defenders.filter(func(p): return p.visible).size(),
+			"guided": scene.guided_mode, "lesson": scene.guided_index,
+			"question": scene.guided_question.text,
+			"previewing": scene.previewing_defense, "top_hud": scene.tactical_top_panel.visible,
+			"reaction_hud": scene.reaction_panel.visible}
 	var controls: Array = []
 	for control in scene.find_children("*", "BaseButton", true, false):
 		if not control.is_visible_in_tree():

@@ -67,3 +67,27 @@ test('mobile render density is bounded and desktop sizing remains unchanged',()=
   assert.match(html,/grid-template:minmax\(0,1fr\)\/minmax\(0,1fr\)/);
  }
 });
+
+test('the static build loads a versioned pack and retains both simulator entries', t => {
+ const output = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'rugby-web-'));
+ t.after(() => fs.rmSync(output, { recursive: true, force: true }));
+ fs.mkdirSync(path.join(output, 'assets/rugby/backgrounds'), { recursive: true });
+ const game = path.join(output, 'game/rugby-hq');
+ fs.mkdirSync(game, { recursive: true });
+ for (const name of ['index.html', 'build-manifest.json']) {
+  fs.copyFileSync(path.join(out, name), path.join(game, name));
+ }
+ require('../scripts/rugby-background-build')(output);
+ const manifest = JSON.parse(fs.readFileSync(path.join(game, 'build-manifest.json'), 'utf8'));
+ const html = fs.readFileSync(path.join(game, 'index.html'), 'utf8');
+ assert.ok(html.includes('<meta name="rugby-pack-version" content="' + manifest.files['index.pck'].sha256 + '">'));
+ const start = html.indexOf('const packVersion=');
+ const end = html.indexOf('function renderDimensions(');
+ const configuration = { fileSizes: { 'index.pck': manifest.files['index.pck'].bytes } };
+ const document = { querySelector: () => ({ content: manifest.files['index.pck'].sha256 }) };
+ require('node:vm').runInNewContext(html.slice(start, end), { configuration, document, encodeURIComponent });
+ assert.equal(configuration.mainPack, 'index.pck?v=' + manifest.files['index.pck'].sha256);
+ assert.equal(configuration.fileSizes[configuration.mainPack], manifest.files['index.pck'].bytes);
+ assert.match(html, /id="start"[^>]*>PLAY RUGBY HQ/);
+ assert.match(html, /id="start-guided"[^>]*>GUIDED RUGBY IQ/);
+});

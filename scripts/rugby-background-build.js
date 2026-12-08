@@ -14,7 +14,14 @@ function integrate(output){
   // The existing anatomy shell has an implicit head ending at its first nav.
   const marker=html.includes("</head>")?"</head>":name==="anatomy-engine/exercise-preview.html"&&html.includes("<nav")?"<nav":null;
   if(!marker)throw Error("Missing head: "+name);
-  fs.writeFileSync(file,html.replace(marker,'<link rel="stylesheet" href="/rugby-backgrounds.css"><script defer src="/rugby-backgrounds.js?v=shared-context-1"></script>'+marker));
+  let packVersion='';
+  if(name===game){
+   const manifest=JSON.parse(fs.readFileSync(path.join(output,'game/rugby-hq/build-manifest.json'),'utf8'));
+   const hash=manifest.files['index.pck'].sha256;
+   if(!/^[a-f0-9]{64}$/.test(hash))throw Error('Invalid Rugby HQ pack hash');
+   packVersion='<meta name="rugby-pack-version" content="'+hash+'">';
+  }
+  fs.writeFileSync(file,html.replace(marker,packVersion+'<link rel="stylesheet" href="/rugby-backgrounds.css"><script defer src="/rugby-backgrounds.js?v=shared-context-1"></script>'+marker));
  }
  console.log("Rugby backgrounds:",images.length,"images,",pages.length,"pages");
  return {images,pages};

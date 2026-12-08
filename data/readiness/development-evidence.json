@@ -12918,6 +12918,56 @@
       "prNumber": 1591,
       "commitSha": "3ece327e4c05a88d7dea8f8febed8aa768815dea",
       "timestamp": "2026-12-08T15:05:18.220Z"
+    },
+    {
+      "operationId": "fcac573f-70c5-4e95-a3c4-44606b6e8721",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T19:27:13.874Z"
+    },
+    {
+      "operationId": "3f5823f1-3aa2-4634-9332-df9f8eaa6dde",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T19:27:14.100Z"
+    },
+    {
+      "operationId": "b0eaad0b-fb11-4083-ae23-41b4464a5834",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [
+        ".github/workflows/rugby-godot-web-build.yml",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "godot/rugby-hq-web/scripts/game/web_status.gd",
+        "godot/rugby-hq-web/scripts/ui/mobile_card_layer.gd",
+        "godot/rugby-hq-web/web-shell.html",
+        "public/game/rugby-hq/build-manifest.json",
+        "public/game/rugby-hq/index.html",
+        "public/game/rugby-hq/index.pck",
+        "scripts/rugby-background-build.js",
+        "test/rugby-godot-web.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "UI-02B follow-up from PR #1598. Live portrait baseline showed a 390 by 219 canvas and Guided IQ behind Training settings. Godot 4.5.1 guided smoke passed all five lessons. Local touch Chromium prototype verified direct entry, clear field through preview and Play, restored controls, rotation, next lesson, Free Play and Training return. Device Safari owner acceptance and follow-up production checks are pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T19:31:42.495Z"
     }
   ]
 }

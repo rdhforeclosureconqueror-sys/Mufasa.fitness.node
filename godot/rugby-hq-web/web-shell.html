@@ -32,20 +32,25 @@ body.immersive #exit-immersive{display:block;position:absolute;z-index:4;bottom:
 }
 @media(pointer:coarse) and (orientation:portrait){
  #canvas,body.immersive #canvas{width:100%;max-width:100%;height:auto;aspect-ratio:16/9;max-height:100%;justify-self:center;align-self:center}
+ body[data-rugby-scene="playbook"] #canvas{height:100%;aspect-ratio:auto}
 }
 </style>$GODOT_HEAD_INCLUDE</head><body>
 <header><a href="/rugby.html">← Rugby HQ</a><strong>QUIN NATION · RUGBY HQ</strong><button id="fullscreen" type="button" aria-pressed="false">Fullscreen</button><p id="controls">WASD / arrows: run · Shift: walk · Space / PASS: pass · R: reset · Right-drag: camera</p><span id="hint">Click the field to focus keyboard controls. Press R after a tackle.</span></header>
 <main id="game-stage"><canvas id="canvas" tabindex="0" aria-label="Rugby HQ 3D training field"></canvas>
-<section id="overlay" aria-live="polite"><h1>Rugby HQ</h1><p id="message">Train with Rashad, a support runner and a defender. On phones, rotate to landscape and use the joystick and PASS button.</p><progress id="progress" hidden></progress><button id="start">PLAY RUGBY HQ</button><p><a href="/rugby.html">Back to Rugby HQ</a></p></section>
+<section id="overlay" aria-live="polite"><h1>Rugby HQ</h1><p id="message">Train with Rashad, a support runner and a defender. On phones, rotate to landscape and use the joystick and PASS button.</p><progress id="progress" hidden></progress><button id="start" type="button">PLAY RUGBY HQ</button><button id="start-guided" type="button">GUIDED RUGBY IQ</button><p><a href="/rugby.html">Back to Rugby HQ</a></p></section>
 <span id="rotate-hint">Rotate phone for a larger field.</span><button id="exit-immersive" type="button">Exit fullscreen</button></main>
 <noscript>Enable JavaScript to play Rugby HQ.</noscript>
 <script src="$GODOT_URL"></script><script>
 'use strict';
-const canvas=document.getElementById('canvas'),overlay=document.getElementById('overlay'),message=document.getElementById('message'),progress=document.getElementById('progress'),start=document.getElementById('start');
+const canvas=document.getElementById('canvas'),overlay=document.getElementById('overlay'),message=document.getElementById('message'),progress=document.getElementById('progress'),start=document.getElementById('start'),guidedStart=document.getElementById('start-guided');
 const configuration=$GODOT_CONFIG;
 const qa=new URLSearchParams(location.search).get('qa')==='1';
 configuration.canvas=canvas; configuration.canvasResizePolicy=0;
-configuration.args=qa?['--','--web-qa']:[];
+const packVersion=document.querySelector('meta[name="rugby-pack-version"]')?.content;
+if(packVersion){
+ configuration.mainPack='index.pck?v='+encodeURIComponent(packVersion);
+ configuration.fileSizes[configuration.mainPack]=configuration.fileSizes['index.pck'];
+}
 function renderDimensions(width,height,dpr,mobile){
  const w=Math.max(1,width),h=Math.max(1,height);
  // Bound GPU cost; preserve the same scale on both axes.
@@ -60,8 +65,8 @@ function resizeCanvas(){
 } new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
 let started=false,ready=false,watchdog;
 window.rugbyErrors=[];
-function fail(error){clearTimeout(watchdog);document.body.dataset.gameState='error';overlay.hidden=false;progress.hidden=true;message.textContent='The game could not start: '+String(error)+'. Try an up-to-date desktop Chrome, Edge or Firefox browser with WebGL 2 enabled.';start.disabled=false;start.textContent='Reload game';start.onclick=()=>location.reload();}
-window.rugbyReady=()=>{ready=true;clearTimeout(watchdog);overlay.hidden=true;document.body.dataset.gameState='ready';canvas.focus({preventScroll:true});};
+function fail(error){clearTimeout(watchdog);document.body.dataset.gameState='error';overlay.hidden=false;progress.hidden=true;message.textContent='The game could not start: '+String(error)+'. Try an up-to-date desktop Chrome, Edge or Firefox browser with WebGL 2 enabled.';guidedStart.hidden=true;start.disabled=false;start.textContent='Reload game';start.onclick=()=>location.reload();}
+window.rugbyReady=(scene)=>{if(scene)document.body.dataset.rugbyScene=scene;ready=true;clearTimeout(watchdog);overlay.hidden=true;document.body.dataset.gameState='ready';canvas.focus({preventScroll:true});};
 window.rugbyReport=(state)=>{if(qa){window.rugbySnapshot=JSON.parse(state);}};
 window.addEventListener('error',e=>{window.rugbyErrors.push(e.message);if(!ready)fail(e.message);});
 window.addEventListener('unhandledrejection',e=>{window.rugbyErrors.push(String(e.reason));if(!ready)fail(e.reason);});
@@ -105,9 +110,19 @@ document.addEventListener('fullscreenchange',()=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('immersive')&&!document.fullscreenElement)exitImmersive();});
 window.addEventListener('resize',resizeCanvas);
 window.visualViewport?.addEventListener('resize',resizeCanvas);
-start.onclick=async()=>{if(started)return;started=true;start.disabled=true;document.body.dataset.gameState='loading';progress.hidden=false;message.textContent='Loading the 3D field and avatar…';
+async function startGame(guided){
+ if(started)return;
+ started=true;start.disabled=true;guidedStart.disabled=true;
+ const args=guided?['res://playbook/playbook_arena.tscn']:[];
+ const userArgs=[];
+ if(guided)userArgs.push('--guided-iq');
+ if(qa)userArgs.push('--web-qa');
+ configuration.args=userArgs.length?[...args,'--',...userArgs]:args;
+ document.body.dataset.gameState='loading';progress.hidden=false;message.textContent='Loading the 3D field and avatar…';
 try{if(typeof Engine==='undefined')throw Error('Engine download failed');const missing=Engine.getMissingFeatures({threads:false});if(missing.length)throw Error(missing.join(', '));
 watchdog=setTimeout(()=>fail('Loading timed out. Check your connection'),120000);
 const engine=new Engine(configuration);await engine.startGame({onProgress:(current,total)=>{if(total){progress.max=total;progress.value=current;}},onPrintError:(...parts)=>{const line=parts.join(' ');window.rugbyErrors.push(line);console.error(line);if(/SCRIPT ERROR|Parse Error|Failed loading resource/.test(line))fail(line);}});
-}catch(error){fail(error);}};
+}catch(error){fail(error);}}
+start.onclick=()=>startGame(false);
+guidedStart.onclick=()=>startGame(true);
 </script></body></html>
