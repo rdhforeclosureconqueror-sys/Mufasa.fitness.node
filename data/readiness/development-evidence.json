@@ -13038,6 +13038,21 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-08T19:51:09.604Z"
+    },
+    {
+      "operationId": "0734ccdb-54d8-43ca-bf2e-8afbf8ee3eee",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-S01",
+      "files": [
+        "godot/rugby-hq-web/scripts/ui/mobile_card_layer.gd"
+      ],
+      "automated": null,
+      "evidence": "Browser tap-through after changing a response exposed a Godot input-dispatch error when a pressed card button was removed immediately. Defer card actions until the input callback ends. Replay, physical-device and live acceptance evidence is tracked in PR #1600.",
+      "prNumber": 1600,
+      "commitSha": "c27fa0d04126c66ddfaf961c4b63199c840bd71b",
+      "timestamp": "2026-12-08T19:52:14.485Z"
     }
   ]
 }

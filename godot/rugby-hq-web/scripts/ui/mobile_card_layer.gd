@@ -83,7 +83,8 @@ func open_card(heading: String, entries: Array[Dictionary], focus_return: Contro
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.disabled = not bool(entry.get("enabled", true))
 		var action: Callable = entry.get("action", Callable())
-		button.pressed.connect(_activate.bind(action))
+		# An action may replace this card. Let the button finish handling its input first.
+		button.pressed.connect(_activate.bind(action), CONNECT_DEFERRED)
 		_entries.add_child(button)
 	_shade.show()
 	(_entries.get_parent() as ScrollContainer).scroll_vertical = 0
