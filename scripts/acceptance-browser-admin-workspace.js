@@ -67,4 +67,21 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
  await step('unavailable-catalog-clears-and-explicit-retry-recovers',async()=>{await page.route('**/api/admin/workspace',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false})}));await page.goto(base+'/admin-home.html');await page.locator('#workspace-retry').waitFor();assert.equal(await page.locator('#admin-directory').isVisible(),false);assert.equal(await page.locator('.admin-tool-card').count(),0);await page.unroute('**/api/admin/workspace');await page.locator('#workspace-retry').click();await page.locator('#admin-directory').waitFor();});
  await step('member-and-forged-mode-denied-clears-directory',async()=>{await page.goto(base+'/admin-home.html');await page.locator('#admin-directory').waitFor();await page.evaluate(token=>AuthStateRuntime.setCanonicalAuthState({token,user:{id:'spoof',role:'super_admin',roles:['super_admin']}},{reason:'isolated-test'}),member.token);await page.waitForFunction(()=>document.querySelector('#admin-directory').hidden);await page.waitForTimeout(400);assert.equal(await page.locator('.admin-tool-card').count(),0);await page.evaluate(token=>{sessionStorage.setItem('maatAuthToken',token);},member.token);await page.goto(base+'/admin-home.html?workspace=admin&role=super_admin');await page.waitForFunction(()=>document.querySelector('#workspace-status').textContent.includes('Administrator access'));assert.equal(await page.locator('#admin-directory').isVisible(),false);});
  await step('layout-bounds-mobile-desktop',async()=>{await page.evaluate(token=>sessionStorage.setItem('maatAuthToken',token),admin.token);for(const width of [390,1280]){await page.setViewportSize({width,height:844});await page.goto(base+'/admin-home.html');await page.locator('#admin-directory').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);}});
+ async function assertDebugLauncherHidden(currentPage){
+  await currentPage.evaluate(()=>{if(!document.getElementById('pocketptMirrorDebugLauncher')){const button=document.createElement('button');button.id='pocketptMirrorDebugLauncher';button.textContent='Debug';document.body.append(button);}});
+  assert.equal(await currentPage.locator('#pocketptMirrorDebugLauncher').isVisible(),false);
+ }
+ await step('club-sign-in-hides-debug-launcher',async()=>{
+  const signInPage=await c.newPage();
+  try {
+   await signInPage.goto(base+'/rugby-club-sign-in.html?club=quinns');
+   await signInPage.getByRole('heading',{name:'Quinns coaching staff sign-in'}).waitFor();
+   await assertDebugLauncherHidden(signInPage);
+  } finally { await signInPage.close(); }
+ });
+ await step('club-setup-hides-debug-launcher',async()=>{
+  await page.getByRole('link',{name:/Rugby club account setup/}).click();
+  await page.getByRole('heading',{name:'Club account setup'}).waitFor();
+  await assertDebugLauncherHidden(page);
+ });
  }catch(e){console.error(e);process.exitCode=1;}finally{await browser?.close();if(server)await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});for(const[k,v]of Object.entries(old))if(v===undefined)delete process.env[k];else process.env[k]=v;console.log(JSON.stringify({kind:'AdminWorkspaceAcceptance',checks,productionVerified:false,physicalDeviceVerified:false,humanAcceptance:false},null,2));}})();
