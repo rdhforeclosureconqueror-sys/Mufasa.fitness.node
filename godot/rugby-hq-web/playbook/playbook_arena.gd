@@ -8,6 +8,8 @@ var _mobile_phase_selector: OptionButton
 var _mobile_decision_button: Button
 var _mobile_review_button: Button
 var _mobile_watch_button: Button
+var _mobile_reaction_actions: HBoxContainer
+var _reaction_play_button: Button
 var _default_scale_size: Vector2i
 var _default_scale_aspect: Window.ContentScaleAspect
 var guided_mode := false
@@ -470,6 +472,7 @@ func _load_phase(index: int) -> void:
 	reaction_panel.visible = reaction
 	if is_instance_valid(_mobile_decision_button):
 		_mobile_watch_button.visible = not reaction
+		_mobile_reaction_actions.visible = reaction
 		_mobile_decision_button.visible = reaction
 		_mobile_review_button.hide()
 	reaction_ball.visible = reaction
@@ -802,7 +805,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
-	_button(actions, "PLAY / REPLAY", _start_reaction)
+	_reaction_play_button = _button(actions, "PLAY / REPLAY", _start_reaction)
 	reaction_ball = MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.23
@@ -1307,10 +1310,16 @@ func _setup_mobile_playbook(panel: VBoxContainer, controls: HBoxContainer, selec
 				var button := child as Button
 				button.custom_minimum_size.y = 70
 				button.add_theme_font_size_override("font_size", 26)
-	# Keep Preview and Play/Replay in the original reaction area.
+	# Keep play controls beside the question so Safari's bottom chrome cannot cover them.
+	_mobile_watch_button.text = "PLAY / REPLAY"
 	(reaction_support_choice.get_parent() as Control).hide()
 	pass_timing_choice.hide()
-	for child in pass_timing_choice.get_parent().get_children():
+	_mobile_reaction_actions = pass_timing_choice.get_parent() as HBoxContainer
+	_mobile_reaction_actions.reparent(panel, false)
+	panel.move_child(_mobile_reaction_actions, row.get_index())
+	_mobile_reaction_actions.move_child(_reaction_play_button, 0)
+	_reaction_play_button.add_theme_stylebox_override("normal", _tactical_style(Color("#194e38"), Color("#e4cf96")))
+	for child in _mobile_reaction_actions.get_children():
 		if child is Button:
 			var button := child as Button
 			button.custom_minimum_size.y = 76
@@ -1358,6 +1367,7 @@ func _open_mobile_decisions() -> void:
 	if not _mobile_playbook_idle() or not _is_reaction_phase():
 		return
 	var entries: Array[Dictionary] = [
+		{"label": "PLAY THIS RESPONSE", "action": _start_reaction},
 		{"label": reaction_support_choice.get_item_text(reaction_support_choice.selected), "action": _open_mobile_decision_options.bind("SUPPORT / TARGET", reaction_support_choice)},
 		{"label": reaction_draw_choice.get_item_text(reaction_draw_choice.selected), "action": _open_mobile_decision_options.bind("DRAW", reaction_draw_choice)},
 		{"label": reaction_finish_choice.get_item_text(reaction_finish_choice.selected), "action": _open_mobile_decision_options.bind("FINISH", reaction_finish_choice)}

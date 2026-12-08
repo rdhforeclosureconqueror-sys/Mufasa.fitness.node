@@ -13,6 +13,7 @@ func check(condition: bool, label: String) -> void:
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
 	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during execution")
+	check(not arena._reaction_play_button.is_visible_in_tree(), "Play is hidden during execution")
 	for step in range(600):
 		if not arena.playing:
 			break
@@ -20,6 +21,7 @@ func finish_play(arena) -> void:
 	check(not arena.playing, "simulation reaches terminal outcome")
 	arena._sync_execution_hud()
 	check(arena.tactical_top_panel.visible and arena.reaction_panel.visible, "controls restored after execution")
+	check(arena._reaction_play_button.is_visible_in_tree(), "Play is available again for replay")
 	check(arena.reaction_feedback.text.contains("LESSON"), "lesson feedback generated")
 	check(arena.reaction_feedback.text.contains("IQ"), "engine feedback generated")
 
@@ -44,9 +46,11 @@ func _run() -> void:
 		check(arena.defense_look == lesson["look"], "fixed preview")
 		arena._sync_execution_hud()
 		check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during preview")
-		arena.previewing_defense = false
+		arena._update_defense_preview(1.15)
+		arena._sync_execution_hud()
 		arena.reaction_finish_choice.select(0)
-		arena._start_reaction()
+		check(arena._reaction_play_button.is_visible_in_tree(), "Play is available after selecting a response")
+		arena._reaction_play_button.pressed.emit()
 		check(arena.playing and arena.reaction_finish == 0, "pass execution")
 		finish_play(arena)
 		arena.reaction_finish_choice.select(1)
