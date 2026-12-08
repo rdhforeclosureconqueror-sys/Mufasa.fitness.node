@@ -12805,6 +12805,36 @@
       "prNumber": 1592,
       "commitSha": "1e4e8e533b15c4754641c9d81cf552fd6f5f4be1",
       "timestamp": "2026-12-08T03:13:35.337Z"
+    },
+    {
+      "operationId": "b74ce7b6-ebf3-4506-9f6d-ebfe834f2191",
+      "board": "launch",
+      "cardId": "launch-development-rugby-club-coaching",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-08T03:20:55.064Z"
+    },
+    {
+      "operationId": "e32a35d6-6eb9-4caa-b494-05e2702e98eb",
+      "board": "launch",
+      "cardId": "launch-development-rugby-club-coaching",
+      "sourceType": "implementation_review",
+      "taskId": "rugby-club-coaching",
+      "files": [
+        "public/rugby-club-admin.html",
+        "public/rugby-club-sign-in.html",
+        "scripts/acceptance-browser-admin-workspace.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Post-deployment browser review caught the shared Debug launcher on the club sign-in screen. Both club shells now apply the existing workspace diagnostic visibility styles. All 13 Admin Workspace browser scenarios passed locally, including both club shells. Corrective deployment and owner activation remain pending.",
+      "prNumber": 1592,
+      "commitSha": "1fd6195042c6b49f728a0d00b484db0d25f747b9",
+      "timestamp": "2026-12-08T03:20:55.290Z"
     }
   ]
 }
