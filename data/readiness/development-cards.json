@@ -1864,6 +1864,20 @@
       "createdAt": "2026-12-07T22:54:03.669Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "launch-development-rugby-club-coaching",
+      "board": "launch",
+      "canonical": false,
+      "title": "Rugby HQ club coaching access",
+      "category": "Rugby",
+      "description": "Deliver scoped Quinns coaching sign-in, team roster and player code access with existing Rugby capture, evidence and priorities, and member fitness and nutrition.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-08T02:30:38.818Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

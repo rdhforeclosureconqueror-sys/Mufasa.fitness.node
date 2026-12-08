@@ -250,14 +250,15 @@ function createWorldBridgeApp(options = {}) {
     const {createAthleteReviewService}=require('./src/rugby/athleteReviewService');
     const {installRugbyAthleteReviewRoutes}=require('./src/routes/rugbyAthleteReviewRoutes');
     const userStore=createCanonicalUserStore(options),authorizationResolver=createAuthorizationResolver(parseAuthorizationConfig(options.env||process.env));
-    const service=createAthleteReviewService({userStore,authorizationResolver});
+    const clubs=app.locals.rugbyClubs;
+    const service=createAthleteReviewService({userStore,authorizationResolver,clubs});
     installRugbyAthleteReviewRoutes({app,requireAuth,service,writeLimit:createRateLimiter({name:"rugby-checkin-feedback",windowMs:60000,max:20})});
     const {createAssessmentCapture}=require('./src/rugby/assessmentCapture');
     const {installRugbyAssessmentCaptureRoutes}=require('./src/routes/rugbyAssessmentCaptureRoutes');
-    installRugbyAssessmentCaptureRoutes({app,requireAuth,writeLimit:createRateLimiter({name:'rugby-assessment-capture',windowMs:60000,max:30}),service:createAssessmentCapture({userStore,authorizationResolver})});
+    installRugbyAssessmentCaptureRoutes({app,requireAuth,writeLimit:createRateLimiter({name:'rugby-assessment-capture',windowMs:60000,max:30}),service:createAssessmentCapture({userStore,authorizationResolver,clubs})});
     const {createDevelopmentPriorityService}=require('./src/rugby/developmentPriorityService');
     const {installRugbyDevelopmentPriorityRoutes}=require('./src/routes/rugbyDevelopmentPriorityRoutes');
-    installRugbyDevelopmentPriorityRoutes({app,requireAuth,writeLimit:createRateLimiter({name:'rugby-development-priorities',windowMs:60000,max:20}),service:createDevelopmentPriorityService({userStore,authorizationResolver})});
+    installRugbyDevelopmentPriorityRoutes({app,requireAuth,writeLimit:createRateLimiter({name:'rugby-development-priorities',windowMs:60000,max:20}),service:createDevelopmentPriorityService({userStore,authorizationResolver,clubs})});
   }
   // Isolated candidate preview only; explicit owner allowlist, no production store.
   {

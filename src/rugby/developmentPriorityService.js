@@ -1,4 +1,5 @@
 'use strict';
+const {requireRugbyCoach}=require('./clubAccess');
 const {randomUUID,createHash}=require('node:crypto');
 const {createPrioritySourceContext}=require('./prioritySourceContext');
 const {currentCapturedAssessments}=require('./assessmentCapture');
@@ -18,8 +19,8 @@ function exerciseOption(id){
  // Catalog defaults are reference content, not a rugby training dose.
  return {exerciseId:id,displayName:exercise.displayName,schemaVersion:exercise.schemaVersion,contentVersion:exercise.contentVersion,movementPattern:exercise.classification.movementPattern};
 }
-function createDevelopmentPriorityService({userStore,authorizationResolver,now=()=>new Date().toISOString(),sourceContext=createPrioritySourceContext()}){
- function authorize(auth){if(!auth?.userId||auth.providerVerified!==true||auth.provider==='pilot_bypass'||auth.identityClass==='pilot_bypass'||!['admin','super_admin'].includes(authorizationResolver.resolveRole(auth).role))fail('Admin required',403);}
+function createDevelopmentPriorityService({userStore,authorizationResolver,clubs,now=()=>new Date().toISOString(),sourceContext=createPrioritySourceContext()}){
+ function authorize(auth,athleteId){requireRugbyCoach(auth,authorizationResolver,clubs,athleteId);}
  function load(athleteId){const user=userStore.listUsers().find(user=>user.userId===athleteId);if(!user)fail('Athlete unavailable',404);return user;}
  function menus(){return development.links.map(link=>({...structuredClone(link),exerciseOptions:link.canonicalExerciseExamples.map(exerciseOption).filter(Boolean)}));}
  function gates(user,athleteId,evidence){
@@ -32,7 +33,7 @@ function createDevelopmentPriorityService({userStore,authorizationResolver,now=(
   return {readiness,reasons};
  }
  function view(auth,athleteId,match){
-  authorize(auth);const user=load(athleteId),evidence=currentCapturedAssessments(user,athleteId),currentIds=new Set(evidence.map(record=>record.id));
+  authorize(auth,athleteId);const user=load(athleteId),evidence=currentCapturedAssessments(user,athleteId),currentIds=new Set(evidence.map(record=>record.id));
   const currentGates=gates(user,athleteId,evidence);
   const priorities=(user.rugbyDevelopmentPriorities||[]).map(priority=>{
    if(priority.athleteId!==athleteId)throw Error('Invalid priority history');
@@ -45,7 +46,7 @@ function createDevelopmentPriorityService({userStore,authorizationResolver,now=(
   return {athlete:{athleteId,name:String(user.displayName||user.name||athleteId).slice(0,120)},evidence,domains:menus(),priorities,jobCoverage,postCombinePreview:buildPostCombineCoachPreview(jobCoverage,evidence,currentGates.readiness,match),suggestions:suggestDevelopmentPriorities(evidence,priorities,currentGates.readiness),...currentGates,trainingAuthorized:false,automaticPrescription:false};
  }
  function save(auth,athleteId,input){
-  authorize(auth);load(athleteId);
+  authorize(auth,athleteId);load(athleteId);
   const fields=['requestId','domain','priorityType','evidenceIds','finding','rationale','alternative','retestPlan','exerciseIds'];
   if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(key=>!fields.includes(key)))fail('Invalid working-priority fields');
   if(typeof input.requestId!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(input.requestId))fail('A valid submission ID is required');

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Club coaching | Milele Fit Rugby HQ</title>
+  <link rel="stylesheet" href="/rugby-club.css">
+  <script src="/runtime-config.js"></script>
+  <script defer src="/api-client.js"></script>
+  <script defer src="/auth-state-runtime.js"></script>
+  <script defer src="/auth-navigation.js"></script>
+  <script defer src="/rugby-club-admin.js"></script>
+</head>
+<body>
+  <main>
+    <header><a href="/rugby.html">Rugby HQ</a><button id="sign-out" type="button" hidden>Sign out</button></header>
+    <h1 id="title">Club coaching</h1>
+    <p id="status" role="status">Checking your session…</p>
+    <section id="setup" hidden>
+      <h2>Club account setup</h2>
+      <form id="setup-form">
+        <label>Club link name <input name="slug" value="quinns" required pattern="[a-z0-9][a-z0-9\-]{1,39}" autocapitalize="none"></label>
+        <label>Club display name <input name="name" value="Dallas Harlequins" required maxlength="100"></label>
+        <label>Shared coaching username <input name="coachUsername" value="quinns-coaches" required minlength="3" maxlength="40" autocapitalize="none" autocomplete="username"></label>
+        <label>Coaching password <input name="password" type="password" required minlength="15" maxlength="256" autocomplete="new-password"></label>
+        <p>Use at least 15 characters. Saving an existing account replaces its coaching password and signs out coaching sessions for that club.</p>
+        <button type="submit">Save coaching account</button>
+      </form>
+      <p><a id="coach-link" hidden>Open coaching staff sign-in</a></p>
+    </section>
+    <div id="coach" hidden>
+      <section>
+        <nav aria-label="Rugby coaching tools">
+          <a href="/rugby-athlete-review.html">Athlete evidence review</a>
+          <a href="/rugby-development-review.html">Development priorities</a>
+          <a href="/rugby-assessments.html">Assessment capture</a>
+          <a href="/fitness.html">Fitness Lab</a>
+          <a href="/nutrition.html">Nutrition Lab</a>
+        </nav>
+      </section>
+      <section>
+        <h2>Team code</h2>
+        <p id="code-status"></p>
+        <p>Choose a code of at least 15 characters. Changing it signs players out and requires the new code the next time they sign in.</p>
+        <form id="code-form">
+          <label>New team code <input name="code" type="password" minlength="15" maxlength="256" required autocomplete="new-password"></label>
+          <button type="submit">Save team code</button>
+        </form>
+        <p><a id="player-link">Player sign-in link</a></p>
+      </section>
+      <section>
+        <h2>Member directory</h2>
+        <form id="player-form">
+          <label>Player name <input name="name" required maxlength="120"></label>
+          <button type="submit">Add player</button>
+        </form>
+        <div id="issued" hidden>
+          <strong id="issued-title"></strong>
+          <p>Share this privately with the player. It appears once.</p>
+          <output id="issued-key"></output>
+          <button id="dismiss-key" type="button">Hide ID</button>
+        </div>
+        <label>Find a player <input id="search" type="search"></label>
+        <ul id="roster"></ul>
+      </section>
+      <section id="player-details" hidden>
+        <h2 id="player-name"></h2>
+        <nav id="player-tools" aria-label="Selected player tools"></nav>
+        <button id="reset-player" type="button">Replace player sign-in ID</button>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

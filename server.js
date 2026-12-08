@@ -14,6 +14,8 @@ const { createAiUsageLedger } = require("./src/services/aiUsageLedger");
 const { ApiError, ok, fail } = require("./src/lib/apiResponse");
 const { createAuthTokenLib } = require("./src/lib/authToken");
 const { authContext, requireAuth, ensureUserScopedAccess, requirePermission } = require("./src/middleware/auth");
+const { createRugbyClubStore } = require("./src/repositories/rugbyClubStore");
+const { validateClubSession, hasClubTrainingAccess, installRugbyClubRoutes } = require("./src/routes/rugbyClubRoutes");
 const { installRugbyPlaybookRoutes } = require("./src/routes/rugbyPlaybookRoutes");
 const { createUserStore } = require("./src/repositories/userStore");
 const { createCommunityCardService } = require("./src/services/communityCardService");
@@ -468,6 +470,8 @@ function createApp(options = {}) {
   const youthProgramRepository = createYouthProgramRepository({ filePath: path.join(DATA_DIR, "youth-fitness", "runtime-v1.json") });
   const youthProgramService = createYouthProgramService({ repository: youthProgramRepository });
   const youthCsrf = createYouthCsrf({ secret: (options.env || process.env).YOUTH_CSRF_SECRET || (options.env || process.env).AUTH_TOKEN_SECRET });
+  const rugbyClubs = createRugbyClubStore({ directory: path.join(OPS_DIR, "rugby-clubs"), userStore });
+  app.locals.rugbyClubs = rugbyClubs;
   const authCredentialStore = createAuthCredentialStore({ filePath: options.authCredentialPath || path.join(OPS_DIR, "auth-credentials.json") });
   const steppingService = createSteppingIntoGreatnessService({ userStore });
   const healthKitConfig = loadHealthKitConfig(options.env || process.env);
@@ -621,6 +625,10 @@ function createApp(options = {}) {
   function requireMembershipEntitlement(req, _res, next) {
     if (String(process.env.NODE_ENV || "").toLowerCase() === "test" && process.env.MEMBERSHIP_GATE_TEST_ENFORCED !== "true") {
       req.membershipEntitlement = { hasAccess: true, bypass: true, reason: "test_environment_bypass" };
+      return next();
+    }
+    if (hasClubTrainingAccess(req)) {
+      req.membershipEntitlement = { hasAccess: true, bypass: false, reason: "rugby_club_coaching" };
       return next();
     }
     if (hasOperatorBillingBypass(req)) {
@@ -848,6 +856,9 @@ function createApp(options = {}) {
       }
       : { enabled: false }
   }));
+  app.use(validateClubSession(rugbyClubs));
+  installRugbyClubRoutes({ app, clubs: rugbyClubs, requireAuth, authorizationResolver, asyncHandler,
+    issueToken: claims => authTokenLib.issueUserToken({ ...claims, ttlMs: authSessionTtlMs }) });
   require('./src/routes/adminWorkspaceRoutes').installAdminWorkspaceRoutes({app,requireAuth,authorizationResolver});
   installRugbyPlaybookRoutes({ app, requireAuth });
   // Member-owned Community ID records. Routes are mounted after authContext.
@@ -2305,6 +2316,11 @@ function createApp(options = {}) {
 
   app.get("/api/auth/me", requireAuth, asyncHandler(async (req, res) => {
     console.info("[auth-me]", { requestId: req.requestId, userId: req.auth?.userId || null });
+    if (req.auth.rugbyClub) {
+      res.set("Cache-Control", "private, no-store");
+      return res.json({ ok: true, user: { id: req.auth.userId, name: req.auth.rugbyClub.displayName,
+        role: "user", roles: ["user"], accessTier: "free", rugbyClub: req.auth.rugbyClub } });
+    }
     const role = req.auth.userId === AUTH_SEED_USER.id
       ? AUTH_SEED_USER.role
       : (req.authz?.role || "user");
