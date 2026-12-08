@@ -12,7 +12,7 @@ func check(condition: bool, label: String) -> void:
 
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
-	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "clear field during execution")
+	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible and not arena.premium_card.visible, "clear field during execution")
 	check(not arena._reaction_play_button.is_visible_in_tree(), "Play is hidden during execution")
 	for step in range(600):
 		if not arena.playing:
@@ -20,7 +20,7 @@ func finish_play(arena) -> void:
 		arena._update_reaction(1.0 / 60.0)
 	check(not arena.playing, "simulation reaches terminal outcome")
 	arena._sync_execution_hud()
-	check(arena.tactical_top_panel.visible and arena.reaction_panel.visible, "controls restored after execution")
+	check(arena.premium_card.visible and not arena.tactical_top_panel.visible and not arena.reaction_panel.visible, "controls restored after execution")
 	check(arena._reaction_play_button.is_visible_in_tree(), "Play is available again for replay")
 	check(arena.reaction_feedback.text.contains("LESSON"), "lesson feedback generated")
 	check(arena.reaction_feedback.text.contains("IQ"), "engine feedback generated")
