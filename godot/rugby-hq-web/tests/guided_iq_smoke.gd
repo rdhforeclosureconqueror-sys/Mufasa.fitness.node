@@ -251,6 +251,20 @@ func check_comparative_execution(arena) -> void:
 			check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
 			var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
 			check(profile.get("available", false), "comparison produces reference profile")
+			if profile.get("available", false):
+				var evidence := {"schema_version": 1, "formation": formation, "defense": arena.defense_look,
+					"candidate": candidate, "target_x": 0.0, "target_z": -3.0,
+					"reference_speed": 4.0, "contact_radius": 1.0, "timestep": 1.0 / 60.0,
+					"outcome": arena.iq_attempt.get("outcome", ""),
+					"released": arena.iq_attempt.get("released", false),
+					"catch_evidence": arena.iq_attempt.get("catch_evidence", false),
+					"sample_count": profile["samples"].size(),
+					"peak_margin_seconds": profile["peak_margin_seconds"],
+					"first_positive_seconds": profile["first_positive_seconds"],
+					"last_positive_seconds": profile["last_positive_seconds"],
+					"positive_endpoint_duration_seconds": profile["positive_endpoint_duration_seconds"],
+					"law_status": "unverified", "ranking_status": "not_ranked"}
+				print("RUGBY_COMPARISON_EVIDENCE " + JSON.stringify(evidence))
 			completed += 1
 		check(completed == 5, "five compatible route candidates executed")
 
