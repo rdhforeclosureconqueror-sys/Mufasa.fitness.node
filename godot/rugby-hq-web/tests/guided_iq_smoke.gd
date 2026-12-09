@@ -355,6 +355,25 @@ func check_tactical_candidates() -> void:
 
 # Offline comparison only: no player score, law verdict or production UI mutation.
 # Baseline counterfactual: change only spare support, before any pass.
+func check_press_cover_candidate() -> void:
+	var engine = preload("res://playbook/press_cover_candidate.gd")
+	var carrier := Vector2(0, 7)
+	var cover := Vector2(3, 0)
+	var baseline := Vector2(4, 2)
+	var remote: Array[Vector2] = [Vector2(12, 9), Vector2(4, 20)]
+	var result: Dictionary = engine.target(carrier, cover, baseline, remote, 5.0, 1.0, 3.0)
+	check(result["available"] and result["target"] == baseline and not result["credible_candidate"], "remote and deep support preserve press baseline")
+	var credible: Array[Vector2] = [Vector2(6, 9)]
+	result = engine.target(carrier, cover, baseline, credible, 5.0, 1.0, 3.0)
+	check(result["target"] == Vector2(5, 2), "credible support shifts cover within bound")
+	check(result["law_status"] == "unverified", "cover heuristic is not legal verdict")
+	var mirrored: Array[Vector2] = [Vector2(-6, 9)]
+	var mirror: Dictionary = engine.target(carrier, Vector2(-3, 0), Vector2(-4, 2), mirrored, 5.0, 1.0, 3.0)
+	check(mirror["target"] == Vector2(-5, 2), "cover target mirrors lateral threat")
+	check(not engine.target(carrier, cover, baseline, credible, -1.0, 1.0, 3.0)["available"], "invalid policy parameters rejected")
+	var ahead: Array[Vector2] = [Vector2(5, 6)]
+	check(engine.target(carrier, cover, baseline, ahead, 5.0, 1.0, 3.0)["target"] == baseline, "ahead support excluded from candidate screen")
+
 func check_spare_defense_response(arena) -> void:
 	for look in range(4):
 		var traces: Array = []
@@ -522,6 +541,7 @@ func _run() -> void:
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
+	check_press_cover_candidate()
 	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
