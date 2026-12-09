@@ -349,6 +349,13 @@ func _run() -> void:
 		check(arena.iq_attempt["support_lane"] == expected_lane and arena.iq_attempt["timing"] == timings[i], "attempt records executed answer")
 		check(arena.iq_attempt["finish"] == 0 and arena.iq_attempt["completed"], "attempt records completed pass selection")
 		check(arena.iq_attempt.has("outcome") and arena.iq_attempt.has("catch_evidence"), "attempt records execution evidence")
+		var geometry = preload("res://playbook/opportunity_geometry.gd")
+		var telemetry: Array = arena.iq_attempt["space_samples"]
+		check(not telemetry.is_empty(), "executed rep records movement telemetry")
+		var profile: Dictionary = geometry.profile_target(telemetry, Vector2(0, -3), "support", 4.0, 1.0)
+		check(profile.get("available", false), "actual rep yields fixed-target profile")
+		check(profile.get("samples", []).size() == telemetry.size(), "profile preserves all observed sample times")
+		check(not geometry.profile_target(telemetry, Vector2.ZERO, "unknown_runner", 4.0, 1.0)["available"], "missing runner evidence rejected")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
 		check(arena.premium_selectors[2].disabled, "manual pass timing disabled for other finishes")
