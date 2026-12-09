@@ -354,6 +354,38 @@ func check_tactical_candidates() -> void:
 		check(switches == 2, "both mirrored switches included")
 
 # Offline comparison only: no player score, law verdict or production UI mutation.
+# Baseline counterfactual: change only spare support, before any pass.
+func check_spare_defense_response(arena) -> void:
+	for look in range(4):
+		var traces: Array = []
+		for spare_x in [-8.0, -2.0]:
+			arena._load_phase(5)
+			arena.defense_look = look
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(0)
+			arena.reaction_draw_choice.select(1)
+			arena.support_line_choice.select(1)
+			arena.pass_timing_choice.select(1)
+			arena._start_reaction()
+			var pair: Array[Node3D] = arena._reaction_defenders()
+			var carrier: Node3D = arena.attackers[arena.REACTION_CARRIER]
+			var runner: Node3D = arena.attackers[arena.REACTION_SUPPORT]
+			var spare: Node3D = arena._other_support()
+			var trace: Array = []
+			for tick in range(30):
+				carrier.position = Vector3(0, 0.03, 7.0 - tick * 2.75 / 60.0)
+				runner.position = Vector3(4, 0.03, 11.0 - tick * 2.75 / 60.0)
+				spare.position = Vector3(spare_x, 0.03, runner.position.z)
+				arena._move_reaction_defense(pair, carrier, runner, 1.0 / 60.0, false)
+				trace.append([pair[0].position, pair[1].position])
+			traces.append(trace)
+		var peak := 0.0
+		for tick in range(30):
+			for defender in range(2):
+				peak = maxf(peak, traces[0][tick][defender].distance_to(traces[1][tick][defender]))
+		check(is_zero_approx(peak), "baseline spare positioning does not alter defender trajectories")
+		print("RUGBY_SPARE_RESPONSE " + JSON.stringify({"defense": look, "spare_x": [-8,-2], "steps": 30, "timestep": 1.0 / 60.0, "peak_defender_displacement": peak, "law_status": "unverified"}))
+
 func check_comparative_execution(arena) -> void:
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
 	var transfer_engine = preload("res://playbook/opportunity_transfer.gd")
@@ -490,6 +522,7 @@ func _run() -> void:
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
+	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
 	check_spatial_grid()
