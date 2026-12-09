@@ -177,6 +177,22 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_zone_timeline() -> void:
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var zones = preload("res://playbook/opportunity_zones.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2.ZERO, Vector2(4, 2), 2.0)
+	var profiles: Array = []
+	for point in grid["points"]:
+		profiles.append({"target": point, "samples": [{"time": 0.0, "margin_seconds": 1.0}, {"time": 1.0, "margin_seconds": -1.0}, {"time": 2.0, "margin_seconds": 1.0}, {"time": 3.0, "margin_seconds": 1.0}]})
+	var spatial := {"available": true, "profiles": profiles, "sample_count": 4}
+	var result: Dictionary = zones.timeline(grid, spatial)
+	check(result["available"] and result["frames"].size() == 4, "zone timeline retains frames")
+	check(result["peak_connected_sampled_area"] == 8.0, "zone timeline peak")
+	check(result["sampled_area_time_integral"] == 16.0, "zone timeline trapezoidal area time")
+	check(result["positive_area_endpoint_duration_seconds"] == 1.0, "interrupted opening duration")
+	profiles[1]["samples"][1]["time"] = 1.5
+	check(not zones.timeline(grid, spatial)["available"], "misaligned profile times rejected")
+
 func check_opportunity_zones() -> void:
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
 	var zones = preload("res://playbook/opportunity_zones.gd")
@@ -379,6 +395,7 @@ func _run() -> void:
 	check_tactical_candidates()
 	check_spatial_grid()
 	check_opportunity_zones()
+	check_zone_timeline()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
@@ -464,6 +481,10 @@ func _run() -> void:
 		var spatial_result: Dictionary = spatial.profile(telemetry, region["points"], "support", 4.0, 1.0)
 		check(spatial_result.get("available", false), "guided rep yields multi-location profile")
 		check(spatial_result.get("point_count", 0) == 180, "guided profile covers fixed grid")
+		var zones = preload("res://playbook/opportunity_zones.gd")
+		var timeline: Dictionary = zones.timeline(region, spatial_result)
+		check(timeline.get("available", false), "guided rep yields zone timeline")
+		check(timeline.get("frames", []).size() == telemetry.size(), "zone timeline preserves telemetry frames")
 		check(not geometry.profile_target(telemetry, Vector2.ZERO, "unknown_runner", 4.0, 1.0)["available"], "missing runner evidence rejected")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
