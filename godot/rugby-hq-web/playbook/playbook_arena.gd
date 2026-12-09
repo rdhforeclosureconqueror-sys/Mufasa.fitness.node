@@ -430,6 +430,7 @@ func _sample_premium_routes() -> void:
 	premium_routes.clear()
 	# Snapshot the engine choices while sampling the pre-release geometry.
 	var previous := Vector4(reaction_lane, reaction_draw, reaction_finish, pass_timing)
+	var previous_line := support_line
 	_apply_reaction_choices()
 	var horizon := minf(_pass_release_time(), 1.1)
 	var carrier := PackedVector3Array()
@@ -449,6 +450,7 @@ func _sample_premium_routes() -> void:
 	reaction_draw = previous.y
 	reaction_finish = int(previous.z)
 	pass_timing = int(previous.w)
+	support_line = previous_line
 
 
 func _premium_label(parent: Control, value: String, font_size: int, tint: Color) -> Label:
@@ -549,12 +551,12 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	var settings := GridContainer.new()
 	settings.columns = 2
 	decisions.add_child(settings)
-	var sources := [reaction_support_choice, reaction_draw_choice, pass_timing_choice]
+	var sources := [reaction_support_choice, reaction_draw_choice, pass_timing_choice, support_line_choice]
 	for i in range(sources.size()):
 		var source: OptionButton = sources[i]
-		var setting_label := _premium_label(settings, ["Support / pass target", "Draw the defender", "Pass timing"][i], 21, Color("#c6d9cf"))
+		var setting_label := _premium_label(settings, ["Support / pass target", "Draw the defender", "Pass timing", "Support running line"][i], 21, Color("#c6d9cf"))
 		setting_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var choice := _premium_option(settings, ["SupportTarget", "DrawDirection", "PassTiming"][i])
+		var choice := _premium_option(settings, ["SupportTarget", "DrawDirection", "PassTiming", "SupportRunningLine"][i])
 		choice.item_selected.connect(_select_premium_decision.bind(source))
 		premium_selectors.append(choice)
 	_premium_label(settings, "Defender setup", 21, Color("#c6d9cf"))
@@ -692,13 +694,15 @@ func _refresh_premium_card() -> void:
 		premium_choices[i].add_theme_stylebox_override("normal", style)
 		premium_choices[i].set_pressed_no_signal(selected)
 	for j in range(premium_selectors.size()):
-		var source: OptionButton = [reaction_support_choice, reaction_draw_choice, pass_timing_choice][j]
+		var source: OptionButton = [reaction_support_choice, reaction_draw_choice, pass_timing_choice, support_line_choice][j]
 		var target := premium_selectors[j]
 		target.clear()
 		for i in range(source.item_count):
 			target.add_item(source.get_item_text(i))
 			target.set_item_disabled(i, source.is_item_disabled(i))
 		target.select(source.selected)
+		if j == 3:
+			target.disabled = reaction_finish_choice.selected != 0
 		if j == 2:
 			target.disabled = not _can_choose_pass_timing()
 			if target.disabled:
@@ -1189,6 +1193,9 @@ var feedback_catch_defense: Array[Vector3] = []
 var reaction_reviews: Dictionary = {}
 var selected_pass_space := 0.0
 var other_pass_space := 0.0
+const SupportLine = preload("res://playbook/support_running_line.gd")
+var support_line_choice: OptionButton
+var support_line := 0
 var pass_timing_choice: OptionButton
 var pass_timing := 0
 const PASS_TIMING_NAMES := ["Auto timing", "Early pass", "Pass after the draw"]
@@ -1267,6 +1274,8 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	var actions := HBoxContainer.new()
 	reaction_panel.add_child(actions)
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
+	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width"])
+	support_line_choice.hide()
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
 	_reaction_play_button = _button(actions, "PLAY / REPLAY", _start_reaction)
@@ -1361,6 +1370,7 @@ func _apply_reaction_choices() -> void:
 	reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
 	reaction_finish = reaction_finish_choice.selected
 	pass_timing = pass_timing_choice.selected if _can_choose_pass_timing() else 0
+	support_line = support_line_choice.selected if guided_mode else 0
 
 
 func _start_reaction() -> void:
@@ -1426,6 +1436,10 @@ func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
 	var width := signf(lane) * 1.75 * adjust
 	var x := lane + carrier_x * tracking + width
 	var z := 11.0 - 2.75 * time
+	if receiving and support_line != 0:
+		var point := SupportLine.point_at(time, lane, carrier_x, support_line, _pass_release_time(), reaction_draw)
+		x = point.x
+		z = point.z
 	if receiving and time >= _pass_catch_time():
 		var exit_time := time - _pass_catch_time()
 		x += receiver_cut * smoothstep(0.0, 1.30, exit_time)
