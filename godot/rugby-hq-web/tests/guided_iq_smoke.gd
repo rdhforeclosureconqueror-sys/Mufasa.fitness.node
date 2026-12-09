@@ -358,6 +358,7 @@ func check_comparative_execution(arena) -> void:
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
 	var transfer_engine = preload("res://playbook/opportunity_transfer.gd")
 	var flight_engine = preload("res://playbook/opportunity_pass_screen.gd")
+	var unit_engine = preload("res://playbook/opportunity_unit.gd")
 	var grid: Dictionary = grid_engine.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
 	var geometry = preload("res://playbook/opportunity_geometry.gd")
 	var registry = preload("res://playbook/tactical_candidates.gd")
@@ -395,8 +396,21 @@ func check_comparative_execution(arena) -> void:
 				var samples: Array = arena.iq_attempt["space_samples"]
 				var transfer: Dictionary = transfer_engine.observed_transfer(grid, samples, 4.0, 1.0)
 				var flight: Dictionary = flight_engine.observed_flight(samples, 1.0)
+				var unit: Dictionary = {"available": false}
+				var unit_time := -1.0
+				for sample in samples:
+					if float(sample["time"]) >= 0.5:
+						unit = unit_engine.snapshot(grid, sample, formation, 4.0, 1.0)
+						unit_time = float(sample["time"])
+						break
+				check(unit.get("available", false), "unit opportunity at common observation time")
+				if unit.get("available", false):
+					check(unit["union_positive_count"] <= grid["points"].size(), "unit union bounded by grid")
+					check(unit["runner_positive_counts"].size() == (3 if formation == 5 else 2), "unit includes every attacker")
+					check(unit["extra_only_count"] <= unit["union_positive_count"], "exclusive cells bounded by union")
+
 				check(transfer.get("available", false) == flight.get("available", false), "matched transfer and flight evidence availability")
-				print("RUGBY_SPATIAL_COMPARISON " + JSON.stringify({"schema_version": 1, "formation": formation, "defense": arena.defense_look, "candidate": candidate, "grid_spacing": 2.0, "grid_bounds": [-12, -15, 12, 15], "reference_speed": 4.0, "reference_radius": 1.0, "timestep": 1.0 / 60.0, "transfer": transfer, "flight": flight, "ranking_status": "not_ranked"}))
+				print("RUGBY_SPATIAL_COMPARISON " + JSON.stringify({"schema_version": 1, "formation": formation, "defense": arena.defense_look, "candidate": candidate, "grid_spacing": 2.0, "grid_bounds": [-12, -15, 12, 15], "reference_speed": 4.0, "reference_radius": 1.0, "timestep": 1.0 / 60.0, "transfer": transfer, "flight": flight, "unit": unit, "unit_time": unit_time, "ranking_status": "not_ranked"}))
 				var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
 				check(profile.get("available", false), "comparison produces reference profile")
 				if profile.get("available", false):
