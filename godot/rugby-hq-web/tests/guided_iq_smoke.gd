@@ -349,7 +349,7 @@ func check_comparative_execution(arena) -> void:
 	var geometry = preload("res://playbook/opportunity_geometry.gd")
 	var registry = preload("res://playbook/tactical_candidates.gd")
 	for formation in [4, 3, 5]:
-		var looks: Array[int] = [0, 3] if formation == 4 else [0, 1, 2, 3]
+		var looks: Array = [0, 3] if formation == 4 else [0, 1, 2, 3]
 		for look in looks:
 			var initial_defenders: Array[Vector3] = []
 			var completed := 0
