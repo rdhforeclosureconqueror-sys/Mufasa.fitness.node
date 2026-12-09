@@ -706,7 +706,7 @@ func _refresh_premium_card() -> void:
 		if j == 2:
 			target.disabled = not _can_choose_pass_timing()
 			if target.disabled:
-				target.text = "Select Pass"
+				target.text = "Switch: fixed timing" if support_line_choice.selected == 5 else "Select Pass"
 	premium_defense.clear()
 	var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
 	for look: int in looks:
@@ -1279,6 +1279,8 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
+	reaction_support_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
+	support_line_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
 	_reaction_play_button = _button(actions, "PLAY / REPLAY", _start_reaction)
 	reaction_ball = MeshInstance3D.new()
@@ -1373,6 +1375,8 @@ func _apply_reaction_choices() -> void:
 	reaction_finish = reaction_finish_choice.selected
 	pass_timing = pass_timing_choice.selected if _can_choose_pass_timing() else 0
 	support_line = support_line_choice.selected
+	if support_line == 5 and (reaction_finish != 0 or is_zero_approx(reaction_lane)):
+		support_line = 0
 
 
 func _start_reaction() -> void:
@@ -1775,10 +1779,14 @@ func _three_on_two_read(result: String) -> String:
 	return timing + ". " + lane_read + " " + catch_read
 
 func _can_choose_pass_timing() -> bool:
-	return _is_reaction_phase() and reaction_finish_choice.selected == 0
+	return _is_reaction_phase() and reaction_finish_choice.selected == 0 and support_line_choice.selected != 5
 
 
 func _update_pass_timing_control() -> void:
+	var compatible := reaction_finish_choice.selected == 0 and reaction_support_choice.selected != 2
+	support_line_choice.set_item_disabled(5, not compatible)
+	if not compatible and support_line_choice.selected == 5:
+		support_line_choice.select(0)
 	pass_timing_choice.visible = not is_instance_valid(_mobile_cards) and _can_choose_pass_timing()
 	support_line_choice.visible = not is_instance_valid(_mobile_cards) and _is_reaction_phase()
 
