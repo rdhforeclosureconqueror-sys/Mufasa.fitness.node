@@ -177,6 +177,35 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_unit_opportunity() -> void:
+	var engine = preload("res://playbook/opportunity_unit.gd")
+	var grid = preload("res://playbook/opportunity_grid.gd").build_grid(Vector2(0, 0), Vector2(4, 2), 2.0)
+	var sample := {"carrier": Vector3(-10, 0, 1), "support": Vector3(-10, 0, 1), "other_support": Vector3(3, 0, 1), "defenders": [Vector3(6, 0, 1)], "assigned_possession": "carrier"}
+	var pair: Dictionary = engine.snapshot(grid, sample, 3, 4.0, 1.0)
+	var trio: Dictionary = engine.snapshot(grid, sample, 5, 4.0, 1.0)
+	check(pair["available"] and pair["union_positive_count"] == 0, "pair has no positive cells")
+	check(trio["available"] and trio["extra_only_count"] == 2, "third attacker contributes two exclusive geometric cells")
+	check(trio["union_positive_count"] == 2, "unit union avoids duplicate cells")
+	check(trio["pass_feasibility"] == "unverified", "unit geometry not possession access")
+	sample.erase("other_support")
+	check(not engine.snapshot(grid, sample, 5, 4.0, 1.0)["available"], "missing third attacker unavailable")
+
+func check_pass_screen() -> void:
+	var engine = preload("res://playbook/opportunity_pass_screen.gd")
+	var samples: Array = [
+		{"time": 0.0, "assigned_possession": "carrier"},
+		{"time": 0.1, "assigned_possession": "none", "ball": Vector3(0, 2, 0), "defenders": [Vector3(0.5, 0, 0)]},
+		{"time": 0.2, "assigned_possession": "none", "ball": Vector3(0, 2, 0), "defenders": [Vector3(3, 0, 0)]},
+		{"time": 0.3, "assigned_possession": "support"}]
+	var result: Dictionary = engine.observed_flight(samples, 1.0)
+	check(result["available"] and result["flight_sample_count"] == 2, "flight samples counted")
+	check(result["close_sample_count"] == 1 and is_equal_approx(result["minimum_planar_gap"], 0.5), "flight proximity measured")
+	check(result["interception_status"] == "unverified", "proximity not interception verdict")
+	check(not engine.observed_flight(samples.slice(0, 3), 1.0)["available"], "incomplete flight unavailable")
+	check(not engine.observed_flight(samples, -1.0)["available"], "invalid radius rejected")
+	samples[1].erase("ball")
+	check(not engine.observed_flight(samples, 1.0)["available"], "missing ball evidence rejected")
+
 func check_observed_transfer() -> void:
 	var engine = preload("res://playbook/opportunity_transfer.gd")
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
@@ -325,56 +354,252 @@ func check_tactical_candidates() -> void:
 		check(switches == 2, "both mirrored switches included")
 
 # Offline comparison only: no player score, law verdict or production UI mutation.
+# Baseline counterfactual: change only spare support, before any pass.
+func check_press_cover_candidate() -> void:
+	var engine = preload("res://playbook/press_cover_candidate.gd")
+	var carrier := Vector2(0, 7)
+	var cover := Vector2(3, 0)
+	var baseline := Vector2(4, 2)
+	var remote: Array[Vector2] = [Vector2(12, 9), Vector2(4, 20)]
+	var result: Dictionary = engine.target(carrier, cover, baseline, remote, 5.0, 1.0, 3.0)
+	check(result["available"] and result["target"] == baseline and not result["credible_candidate"], "remote and deep support preserve press baseline")
+	var credible: Array[Vector2] = [Vector2(6, 9)]
+	result = engine.target(carrier, cover, baseline, credible, 5.0, 1.0, 3.0)
+	check(result["target"] == Vector2(5, 2), "credible support shifts cover within bound")
+	check(result["law_status"] == "unverified", "cover heuristic is not legal verdict")
+	var mirrored: Array[Vector2] = [Vector2(-6, 9)]
+	var mirror: Dictionary = engine.target(carrier, Vector2(-3, 0), Vector2(-4, 2), mirrored, 5.0, 1.0, 3.0)
+	check(mirror["target"] == Vector2(-5, 2), "cover target mirrors lateral threat")
+	check(not engine.target(carrier, cover, baseline, credible, -1.0, 1.0, 3.0)["available"], "invalid policy parameters rejected")
+	var ahead: Array[Vector2] = [Vector2(5, 6)]
+	check(engine.target(carrier, cover, baseline, ahead, 5.0, 1.0, 3.0)["target"] == baseline, "ahead support excluded from candidate screen")
+
+func check_defensive_adapter() -> void:
+	var adapter = preload("res://playbook/defensive_policy_adapter.gd")
+	var expected := {"carrier_press": [1, 0], "connected_blitz": [2, 1], "up_and_out": [2, 2], "channel_hold": [1, 3], "connected_press": [2, -1], "outside_in_blitz": [2, -1], "staggered_fan": [3, -1]}
+	for count in range(1, 6):
+		var playable: Array[String] = adapter.eligible_policies(count)
+		var planned: Array[String] = adapter.eligible_policies(count, false)
+		for id in expected:
+			var policy: Dictionary = adapter.describe(id, count)
+			var eligible: bool = count >= expected[id][0]
+			var implemented: bool = eligible and count <= 2 and expected[id][1] >= 0
+			check(policy["available"] and policy["eligible"] == eligible and policy["implemented"] == implemented, "adapter formation eligibility and runtime status")
+			check(policy["legacy"] == expected[id][1], "adapter legacy enum stable")
+			check((id in playable) == implemented and (id in planned) == eligible, "adapter filters unavailable runtime policies")
+	check(not adapter.describe("unknown", 2)["available"], "unknown policy rejected")
+	check(not adapter.describe("carrier_press", 0)["available"], "zero defenders rejected")
+	check(not adapter.describe("carrier_press", 6)["available"], "unsupported defender count rejected")
+	var copy: Dictionary = adapter.describe("carrier_press", 2)
+	copy["legacy"] = 99
+	check(adapter.describe("carrier_press", 2)["legacy"] == 0, "registry isolated from caller mutation")
+
+# Isolated cover trajectory experiment; does not replace live defense.
+func check_adaptive_cover_trajectory() -> void:
+	var engine = preload("res://playbook/press_cover_candidate.gd")
+	for side in [-1, 1]:
+		var baseline := Vector2(4 * side, 2)
+		var control := Vector2(3 * side, 0)
+		var adaptive := control
+		var remote := control
+		var peak := 0.0
+		for tick in range(30):
+			var carrier := Vector2(0, 7.0 - tick * 2.75 / 60.0)
+			var credible: Array[Vector2] = [Vector2(6 * side, carrier.y + 2)]
+			var deep: Array[Vector2] = [Vector2(6 * side, carrier.y + 8)]
+			var candidate: Dictionary = engine.target(carrier, adaptive, baseline, credible, 5.0, 1.0, 3.0)
+			var ignored: Dictionary = engine.target(carrier, remote, baseline, deep, 5.0, 1.0, 3.0)
+			var next: Vector2 = adaptive.move_toward(candidate["target"], 5.4 / 60.0)
+			check(adaptive.distance_to(next) <= 5.4 / 60.0 + 0.00001, "adaptive cover respects movement budget")
+			adaptive = next
+			control = control.move_toward(baseline, 5.4 / 60.0)
+			remote = remote.move_toward(ignored["target"], 5.4 / 60.0)
+			peak = maxf(peak, adaptive.distance_to(control))
+		check(remote.is_equal_approx(control), "deep support trajectory preserves control")
+		check(peak > 0.0 and adaptive.x * side > control.x * side, "credible threat changes cover trajectory")
+		print("RUGBY_ADAPTIVE_COVER " + JSON.stringify({"side": side, "steps": 30, "peak_displacement": peak, "control_x": control.x, "adaptive_x": adaptive.x, "law_status": "unverified"}))
+
+func check_defensive_separation() -> void:
+	var solver = preload("res://playbook/defensive_separation.gd")
+	for count in range(1, 6):
+		var current: Array[Vector3] = []
+		var desired: Array[Vector3] = []
+		for i in range(count):
+			current.append(Vector3(i * 1.5, 0, 0))
+			desired.append(Vector3((count - 1) * 0.75, 0, 1))
+		var result: Dictionary = solver.solve(current, desired, 0.09, 1.45)
+		check(result["available"], "congested solver available")
+		var positions: Array[Vector3] = result["positions"]
+		for i in range(count):
+			check(current[i].distance_to(positions[i]) <= 0.09001, "congested movement bounded")
+			if i > 0:
+				check(positions[i].x - positions[i-1].x >= 1.44999, "congested separation preserved")
+		if count > 1:
+			check(result["step_fraction"] < 1.0, "converging unit step constrained")
+		var mirrored_current: Array[Vector3] = []
+		var mirrored_desired: Array[Vector3] = []
+		for i in range(count - 1, -1, -1):
+			mirrored_current.append(Vector3(-current[i].x, 0, current[i].z))
+			mirrored_desired.append(Vector3(-desired[i].x, 0, desired[i].z))
+		var mirrored: Dictionary = solver.solve(mirrored_current, mirrored_desired, 0.09, 1.45)
+		for i in range(count):
+			var p: Vector3 = positions[count - 1 - i]
+			check(mirrored["positions"][i].is_equal_approx(Vector3(-p.x, p.y, p.z)), "congested solver mirrored")
+		print("RUGBY_SEPARATION " + JSON.stringify({"count": count, "step_fraction": result["step_fraction"]}))
+	var invalid: Array[Vector3] = [Vector3.ZERO, Vector3(1, 0, 0)]
+	check(not solver.solve(invalid, invalid, 0.09, 1.45)["available"], "invalid initial gap rejected")
+	check(not solver.solve(invalid, invalid, -1.0, 1.45)["available"], "negative movement budget rejected")
+
+func check_adaptive_unit_response(arena) -> void:
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var unit_engine = preload("res://playbook/opportunity_unit.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
+	var records: Array = []
+	for enabled in [false, true]:
+		arena._load_phase(5)
+		arena.defense_look = 0
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.reaction_draw_choice.select(1)
+		arena.support_line_choice.select(1)
+		arena.pass_timing_choice.select(1)
+		arena._start_reaction()
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		var carrier: Node3D = arena.attackers[arena.REACTION_CARRIER]
+		var runner: Node3D = arena.attackers[arena.REACTION_SUPPORT]
+		var spare: Node3D = arena._other_support()
+		var trace: Array = []
+		var peak_step := 0.0
+		var minimum_gap := INF
+		for tick in range(30):
+			carrier.position = Vector3(0, 0.03, 7.0 - tick * 2.75 / 60.0)
+			runner.position = Vector3(6, 0.03, carrier.position.z + 2.0)
+			spare.position = Vector3(-4, 0.03, carrier.position.z + 4.0)
+			var before: Array[Vector3] = [pair[0].position, pair[1].position]
+			arena._move_reaction_defense(pair, carrier, runner, 1.0 / 60.0, false, enabled)
+			for i in range(2):
+				peak_step = maxf(peak_step, before[i].distance_to(pair[i].position))
+			minimum_gap = minf(minimum_gap, pair[1].position.x - pair[0].position.x)
+			trace.append([pair[0].position, pair[1].position])
+		var sample := {"carrier": carrier.position, "support": runner.position, "other_support": spare.position, "defenders": [pair[0].position, pair[1].position], "assigned_possession": "carrier"}
+		var unit: Dictionary = unit_engine.snapshot(grid, sample, 5, 4.0, 1.0)
+		check(unit.get("available", false), "adaptive unit opportunity snapshot available")
+		check(minimum_gap >= 1.45 - 0.00001, "adaptive unit separation maintained")
+		check(peak_step <= 5.4 / 60.0 + 0.00001, "full unit movement budget after separation correction")
+		records.append({"trace": trace, "unit": unit, "peak_step": peak_step, "minimum_gap": minimum_gap})
+	var displacement: Array[float] = [0.0, 0.0]
+	for tick in range(30):
+		for i in range(2):
+			displacement[i] = maxf(displacement[i], records[0]["trace"][tick][i].distance_to(records[1]["trace"][tick][i]))
+	check(maxf(displacement[0], displacement[1]) > 0.0, "adaptive full unit differs from control")
+	print("RUGBY_ADAPTIVE_UNIT " + JSON.stringify({"steps": 30, "peak_displacement": displacement, "control_unit": records[0]["unit"], "adaptive_unit": records[1]["unit"], "control_peak_step": records[0]["peak_step"], "adaptive_peak_step": records[1]["peak_step"], "control_minimum_gap": records[0]["minimum_gap"], "adaptive_minimum_gap": records[1]["minimum_gap"], "law_status": "unverified"}))
+
+func check_spare_defense_response(arena) -> void:
+	for look in range(4):
+		var traces: Array = []
+		for spare_x in [-8.0, -2.0]:
+			arena._load_phase(5)
+			arena.defense_look = look
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(0)
+			arena.reaction_draw_choice.select(1)
+			arena.support_line_choice.select(1)
+			arena.pass_timing_choice.select(1)
+			arena._start_reaction()
+			var pair: Array[Node3D] = arena._reaction_defenders()
+			var carrier: Node3D = arena.attackers[arena.REACTION_CARRIER]
+			var runner: Node3D = arena.attackers[arena.REACTION_SUPPORT]
+			var spare: Node3D = arena._other_support()
+			var trace: Array = []
+			for tick in range(30):
+				carrier.position = Vector3(0, 0.03, 7.0 - tick * 2.75 / 60.0)
+				runner.position = Vector3(4, 0.03, 11.0 - tick * 2.75 / 60.0)
+				spare.position = Vector3(spare_x, 0.03, runner.position.z)
+				arena._move_reaction_defense(pair, carrier, runner, 1.0 / 60.0, false)
+				trace.append([pair[0].position, pair[1].position])
+			traces.append(trace)
+		var peak := 0.0
+		for tick in range(30):
+			for defender in range(2):
+				peak = maxf(peak, traces[0][tick][defender].distance_to(traces[1][tick][defender]))
+		check(is_zero_approx(peak), "baseline spare positioning does not alter defender trajectories")
+		print("RUGBY_SPARE_RESPONSE " + JSON.stringify({"defense": look, "spare_x": [-8,-2], "steps": 30, "timestep": 1.0 / 60.0, "peak_defender_displacement": peak, "law_status": "unverified"}))
+
 func check_comparative_execution(arena) -> void:
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var transfer_engine = preload("res://playbook/opportunity_transfer.gd")
+	var flight_engine = preload("res://playbook/opportunity_pass_screen.gd")
+	var unit_engine = preload("res://playbook/opportunity_unit.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
 	var geometry = preload("res://playbook/opportunity_geometry.gd")
 	var registry = preload("res://playbook/tactical_candidates.gd")
 	for formation in [4, 3, 5]:
-		var initial_defenders: Array[Vector3] = []
-		var completed := 0
-		for candidate in registry.enumerate(formation):
-			# Bounded first matrix: straight, unders, overs, hold width and scissors.
-			if candidate["finish"] != 0 or candidate["lane"] != 0 or candidate["draw"] != 1 or candidate["line"] == 0:
-				continue
-			if candidate["line"] != 5 and candidate["timing"] != 1:
-				continue
-			arena._load_phase(formation)
-			arena.defense_look = 3
-			arena.reaction_finish_choice.select(candidate["finish"])
-			arena.reaction_support_choice.select(candidate["lane"])
-			arena.reaction_draw_choice.select(candidate["draw"])
-			arena.support_line_choice.select(candidate["line"])
-			arena.pass_timing_choice.select(candidate["timing"])
-			arena._start_reaction()
-			var positions: Array[Vector3] = []
-			for defender in arena._reaction_defenders():
-				positions.append(defender.position)
-			if completed == 0:
-				initial_defenders = positions.duplicate()
-			check(positions == initial_defenders, "comparison uses matched defender start")
-			check(arena.support_line == candidate["line"] and arena.pass_timing == candidate["timing"], "comparison executes requested route and timing")
-			for step in range(600):
-				if not arena.playing:
-					break
-				arena._update_reaction(1.0 / 60.0)
-			check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
-			var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
-			check(profile.get("available", false), "comparison produces reference profile")
-			if profile.get("available", false):
-				var evidence := {"schema_version": 1, "formation": formation, "defense": arena.defense_look,
-					"candidate": candidate, "target_x": 0.0, "target_z": -3.0,
-					"reference_speed": 4.0, "contact_radius": 1.0, "timestep": 1.0 / 60.0,
-					"outcome": arena.iq_attempt.get("outcome", ""),
-					"released": arena.iq_attempt.get("released", false),
-					"catch_evidence": arena.iq_attempt.get("catch_evidence", false),
-					"sample_count": profile["samples"].size(),
-					"peak_margin_seconds": profile["peak_margin_seconds"],
-					"first_positive_seconds": profile["first_positive_seconds"],
-					"last_positive_seconds": profile["last_positive_seconds"],
-					"positive_endpoint_duration_seconds": profile["positive_endpoint_duration_seconds"],
-					"law_status": "unverified", "ranking_status": "not_ranked"}
-				print("RUGBY_COMPARISON_EVIDENCE " + JSON.stringify(evidence))
-			completed += 1
-		check(completed == 5, "five compatible route candidates executed")
+		var looks: Array = [0, 3] if formation == 4 else [0, 1, 2, 3]
+		for look in looks:
+			var initial_defenders: Array[Vector3] = []
+			var completed := 0
+			for candidate in registry.enumerate(formation):
+				# Bounded first matrix: straight, unders, overs, hold width and scissors.
+				if candidate["finish"] != 0 or candidate["lane"] != 0 or candidate["draw"] != 1 or candidate["line"] == 0:
+					continue
+				if candidate["line"] != 5 and candidate["timing"] != 1:
+					continue
+				arena._load_phase(formation)
+				arena.defense_look = look
+				arena.reaction_finish_choice.select(candidate["finish"])
+				arena.reaction_support_choice.select(candidate["lane"])
+				arena.reaction_draw_choice.select(candidate["draw"])
+				arena.support_line_choice.select(candidate["line"])
+				arena.pass_timing_choice.select(candidate["timing"])
+				arena._start_reaction()
+				var positions: Array[Vector3] = []
+				for defender in arena._reaction_defenders():
+					positions.append(defender.position)
+				if completed == 0:
+					initial_defenders = positions.duplicate()
+				check(positions == initial_defenders, "comparison uses matched defender start")
+				check(arena.support_line == candidate["line"] and arena.pass_timing == candidate["timing"], "comparison executes requested route and timing")
+				for step in range(600):
+					if not arena.playing:
+						break
+					arena._update_reaction(1.0 / 60.0)
+				check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
+				var samples: Array = arena.iq_attempt["space_samples"]
+				var transfer: Dictionary = transfer_engine.observed_transfer(grid, samples, 4.0, 1.0)
+				var flight: Dictionary = flight_engine.observed_flight(samples, 1.0)
+				var unit: Dictionary = {"available": false}
+				var unit_time := -1.0
+				for sample in samples:
+					if float(sample["time"]) >= 0.5:
+						unit = unit_engine.snapshot(grid, sample, formation, 4.0, 1.0)
+						unit_time = float(sample["time"])
+						break
+				check(unit.get("available", false), "unit opportunity at common observation time")
+				if unit.get("available", false):
+					check(unit["union_positive_count"] <= grid["points"].size(), "unit union bounded by grid")
+					check(unit["runner_positive_counts"].size() == (3 if formation == 5 else 2), "unit includes every attacker")
+					check(unit["extra_only_count"] <= unit["union_positive_count"], "exclusive cells bounded by union")
+
+				check(transfer.get("available", false) == flight.get("available", false), "matched transfer and flight evidence availability")
+				print("RUGBY_SPATIAL_COMPARISON " + JSON.stringify({"schema_version": 1, "formation": formation, "defense": arena.defense_look, "candidate": candidate, "grid_spacing": 2.0, "grid_bounds": [-12, -15, 12, 15], "reference_speed": 4.0, "reference_radius": 1.0, "timestep": 1.0 / 60.0, "transfer": transfer, "flight": flight, "unit": unit, "unit_time": unit_time, "ranking_status": "not_ranked"}))
+				var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
+				check(profile.get("available", false), "comparison produces reference profile")
+				if profile.get("available", false):
+					var evidence := {"schema_version": 1, "formation": formation, "defense": arena.defense_look,
+						"candidate": candidate, "target_x": 0.0, "target_z": -3.0,
+						"reference_speed": 4.0, "contact_radius": 1.0, "timestep": 1.0 / 60.0,
+						"outcome": arena.iq_attempt.get("outcome", ""),
+						"released": arena.iq_attempt.get("released", false),
+						"catch_evidence": arena.iq_attempt.get("catch_evidence", false),
+						"sample_count": profile["samples"].size(),
+						"peak_margin_seconds": profile["peak_margin_seconds"],
+						"first_positive_seconds": profile["first_positive_seconds"],
+						"last_positive_seconds": profile["last_positive_seconds"],
+						"positive_endpoint_duration_seconds": profile["positive_endpoint_duration_seconds"],
+						"law_status": "unverified", "ranking_status": "not_ranked"}
+					print("RUGBY_COMPARISON_EVIDENCE " + JSON.stringify(evidence))
+				completed += 1
+			check(completed == 5, "five compatible route candidates executed")
 
 func check_controlled_baseline(arena) -> void:
 	for formation in [4, 3, 5]:
@@ -436,6 +661,12 @@ func _run() -> void:
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
+	check_press_cover_candidate()
+	check_defensive_adapter()
+	check_adaptive_cover_trajectory()
+	check_defensive_separation()
+	check_adaptive_unit_response(arena)
+	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
 	check_spatial_grid()
@@ -444,6 +675,8 @@ func _run() -> void:
 	check_opportunity_access()
 	check_access_grid()
 	check_observed_transfer()
+	check_pass_screen()
+	check_unit_opportunity()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()

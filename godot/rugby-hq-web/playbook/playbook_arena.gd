@@ -1614,7 +1614,7 @@ func _update_reaction(delta: float) -> void:
 		status.text += " | " + _defense_label(defense_look)
 		_show_reaction_feedback(outcome, carrier, pair)
 
-func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
+func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool, experimental_cover: bool = false) -> void:
 	var carrier_pos := carrier.position
 	if phase == TWO_V_ONE_PHASE:
 		_move_single_defender(pair[0], carrier, runner, step, caught)
@@ -1635,6 +1635,12 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 					target = carrier_pos
 				else:
 					target.x = cover_side * 4.0 if phase == THREE_V_TWO_PHASE else lerpf(carrier_pos.x, runner.position.x, 0.55)
+					if experimental_cover and phase == THREE_V_TWO_PHASE and not caught and reaction_release == Vector3.ZERO:
+						var supports: Array[Vector2] = [Vector2(runner.position.x, runner.position.z), Vector2(_other_support().position.x, _other_support().position.z)]
+						var candidate: Dictionary = preload("res://playbook/press_cover_candidate.gd").target(Vector2(carrier_pos.x, carrier_pos.z), Vector2(pair[i].position.x, pair[i].position.z), Vector2(target.x, target.z), supports, 5.0, 1.0, 3.0)
+						if candidate.get("available", false):
+							target.x = candidate["target"].x
+
 			DefenseLook.BLITZ:
 				target = carrier_pos + Vector3(side * 0.73, 0.0, 0.0)
 				speed = 5.4
