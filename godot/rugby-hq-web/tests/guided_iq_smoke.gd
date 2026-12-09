@@ -216,6 +216,44 @@ func check_tactical_candidates() -> void:
 				check(candidate["timing"] == 0, "nonpass timing canonicalized")
 		check(switches == 2, "both mirrored switches included")
 
+# Offline comparison only: no player score, law verdict or production UI mutation.
+func check_comparative_execution(arena) -> void:
+	var geometry = preload("res://playbook/opportunity_geometry.gd")
+	var registry = preload("res://playbook/tactical_candidates.gd")
+	for formation in [4, 3, 5]:
+		var initial_defenders: Array[Vector3] = []
+		var completed := 0
+		for candidate in registry.enumerate(formation):
+			# Bounded first matrix: straight, unders, overs, hold width and scissors.
+			if candidate["finish"] != 0 or candidate["lane"] != 0 or candidate["draw"] != 1 or candidate["line"] == 0:
+				continue
+			if candidate["line"] != 5 and candidate["timing"] != 1:
+				continue
+			arena._load_phase(formation)
+			arena.defense_look = 3
+			arena.reaction_finish_choice.select(candidate["finish"])
+			arena.reaction_support_choice.select(candidate["lane"])
+			arena.reaction_draw_choice.select(candidate["draw"])
+			arena.support_line_choice.select(candidate["line"])
+			arena.pass_timing_choice.select(candidate["timing"])
+			arena._start_reaction()
+			var positions: Array[Vector3] = []
+			for defender in arena._reaction_defenders():
+				positions.append(defender.position)
+			if completed == 0:
+				initial_defenders = positions.duplicate()
+			check(positions == initial_defenders, "comparison uses matched defender start")
+			check(arena.support_line == candidate["line"] and arena.pass_timing == candidate["timing"], "comparison executes requested route and timing")
+			for step in range(600):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
+			var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
+			check(profile.get("available", false), "comparison produces reference profile")
+			completed += 1
+		check(completed == 5, "five compatible route candidates executed")
+
 func check_controlled_baseline(arena) -> void:
 	for formation in [4, 3, 5]:
 		var baseline: Dictionary = {}
@@ -276,6 +314,7 @@ func _run() -> void:
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
+	check_comparative_execution(arena)
 	check_tactical_candidates()
 	check_opportunity_geometry()
 	check_opportunity_windows()
