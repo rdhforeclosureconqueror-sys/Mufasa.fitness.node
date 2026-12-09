@@ -1651,10 +1651,10 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	reaction_report_ready = true
 	# Use the choices snapped at Play even if a selector changed during the rep.
 	var support_text := "Outside support" if reaction_lane > 0.0 else ("Inside support" if reaction_lane < 0.0 else "Support behind")
-	var draw_text := "inside draw" if reaction_draw < 0.0 else "outside draw"
+	var draw_text := "paired scissors draw" if _switch_active() else ("inside draw" if reaction_draw < 0.0 else "outside draw")
 	var finish_text := ["pass", "run", "dummy", "kick and chase"][reaction_finish] as String
 	if reaction_finish == 0:
-		finish_text = PASS_TIMING_NAMES[pass_timing]
+		finish_text = "Switch / Scissors" if _switch_active() else PASS_TIMING_NAMES[pass_timing]
 		if reaction_release != Vector3.ZERO:
 			finish_text += " · %.2f s" % _pass_release_time()
 	var defense_read := [
@@ -1686,7 +1686,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 			focus = feedback_catch_point
 			defense_positions = feedback_catch_defense
 			phase_text = "at the catch"
-			var exit := "outside" if receiver_cut > 0.0 else "inside"
+			var exit := ("inside" if reaction_lane > 0.0 else "outside") if _switch_active() else ("outside" if receiver_cut > 0.0 else "inside")
 			attack_read = "Pass reached support. The receiver cut %s and %s." % [
 				exit, "scored untouched" if result == "try" else ("was touched by cover" if result == "receiver touched" else "ran out of time")]
 			retry = "Replay with different support to see how the catch point changes the space after the pass."
@@ -1704,7 +1704,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var wider := "similar clearance inside and outside"
 	if absf(inside_gap - outside_gap) >= 0.3:
 		wider = "more room inside" if inside_gap > outside_gap else "more room outside"
-	if reaction_lane > 0.0 and reaction_draw > 0.0:
+	if not _switch_active() and reaction_lane > 0.0 and reaction_draw > 0.0:
 		attack_read = "The carrier drew toward the outside support channel. " + attack_read
 	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
 		retry = "Replay as a carry and check whether holding the passing lane opens a gap for the carrier."
@@ -1716,7 +1716,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 			retry = "Draw the blitz one way and pass early to the runner on the opposite side."
 		else:
 			retry = "Read the cover defender. Draw toward the covered channel and pass to the spare runner."
-	var key := Vector4i(phase, int(reaction_lane), int(reaction_draw), reaction_finish + 4 * pass_timing)
+	var key := Vector4i(phase, int(reaction_lane), int(reaction_draw), reaction_finish + 4 * pass_timing + 16 * support_line)
 	if not reaction_reviews.has(key):
 		reaction_reviews[key] = {}
 	var results: Dictionary = reaction_reviews[key]
@@ -1735,11 +1735,15 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var space_sentence := wider.capitalize() + " (sampled clearance)"
 	var next_action := retry.replace("Try a ", "").capitalize()
 	var iq_message := attack_read + " Outcome alone does not establish decision quality."
-	if phase == THREE_V_TWO_PHASE:
+	if phase == THREE_V_TWO_PHASE and not _switch_active():
 		iq_message = _three_on_two_read(result)
+	var communication := "Support line selected before execution; verbal communication and call timing not measured."
+	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
+		communication += " Ball released at %.2f s." % _pass_release_time()
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
+	reaction_feedback.text += "\n[color=#7cc8ff]COMMUNICATION[/color]  " + communication
 	if guided_mode:
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
 		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
