@@ -45,6 +45,10 @@ func check_modeled_pass_direction(arena) -> void:
 					check(result.get("available", false), "modeled launch available")
 					check(result.get("modeled_direction", "") == "backward", "existing route modeled backward launch")
 					check(result.get("law_status", "") == "unverified", "modeled direction not legal verdict")
+	arena.support_line_choice.select(0)
+	arena.pass_timing_choice.select(0)
+	arena._apply_reaction_choices()
+	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
 func check_reaction_pass_timing(arena) -> void:
@@ -56,6 +60,7 @@ func check_reaction_pass_timing(arena) -> void:
 	for phase_index in [4, 3, 5]:
 		arena._load_phase(phase_index)
 		arena.defense_look = 3 if phase_index == 4 else 2
+		arena.support_line_choice.select(0)
 		arena.reaction_finish_choice.select(0)
 		arena.reaction_support_choice.select(0)
 		arena.reaction_draw_choice.select(1)
