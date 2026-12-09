@@ -177,6 +177,22 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_opportunity_zones() -> void:
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var zones = preload("res://playbook/opportunity_zones.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2.ZERO, Vector2(6, 6), 2.0)
+	var margins: Array[float] = [1.0, 0.5, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, 2.0]
+	var result: Dictionary = zones.snapshot(grid, margins)
+	check(result["available"] and result["zones"].size() == 2, "separated positive zones")
+	check(result["positive_count"] == 3 and result["sampled_area"] == 12.0, "total sampled cell area")
+	check(result["largest_sampled_area"] == 8.0, "largest connected zone area")
+	margins = [1.0, -1.0, -1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 1.0]
+	check(zones.snapshot(grid, margins)["zones"].size() == 3, "diagonal cells remain separate")
+	margins.fill(0.0)
+	check(zones.snapshot(grid, margins)["zones"].is_empty(), "zero margins not open")
+	margins[0] = NAN
+	check(not zones.snapshot(grid, margins)["available"], "nonfinite margin rejected")
+
 func check_spatial_grid() -> void:
 	var grid = preload("res://playbook/opportunity_grid.gd")
 	var result: Dictionary = grid.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
@@ -362,6 +378,7 @@ func _run() -> void:
 	check_comparative_execution(arena)
 	check_tactical_candidates()
 	check_spatial_grid()
+	check_opportunity_zones()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
