@@ -114,11 +114,27 @@ func check_switch_geometry(arena) -> void:
 			check(not arena._can_choose_pass_timing(), "switch uses fixed timing")
 			arena._sample_premium_routes()
 			check(arena.premium_routes[1][16].is_equal_approx(arena._pass_support_at(arena._pass_catch_time())), "switch preview matches catch")
+			if formation == 5:
+				for sample in range(61):
+					var t: float = arena._pass_catch_time() * sample / 60.0
+					var spare: Vector3 = arena._pass_lane_at(t, -arena.reaction_lane, false)
+					check(spare.distance_to(arena._pass_support_at(t)) >= 1.0, "third attacker stays clear of switch receiver")
 			arena._start_reaction()
+			var released := false
+			var caught := false
+			var defenders_moved := false
+			var initial_defender: Vector3 = arena._reaction_defenders()[0].position
 			for step in range(360):
 				if not arena.playing:
 					break
 				arena._update_reaction(1.0 / 60.0)
+				released = released or arena.reaction_release != Vector3.ZERO
+				defenders_moved = defenders_moved or initial_defender.distance_to(arena._reaction_defenders()[0].position) > 0.05
+				if arena.progress >= arena._pass_catch_time():
+					caught = caught or arena.reaction_ball.position.is_equal_approx(arena._reaction_hands(arena._selected_support()))
+			check(released, "switch releases ball")
+			check(caught, "switch ball reaches receiver hands")
+			check(defenders_moved, "defense moves during switch")
 			check(not arena.playing, "switch execution terminates")
 			arena._load_phase(formation)
 	arena.reaction_finish_choice.select(1)
