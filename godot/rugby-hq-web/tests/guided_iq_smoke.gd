@@ -419,6 +419,37 @@ func check_adaptive_cover_trajectory() -> void:
 		check(peak > 0.0 and adaptive.x * side > control.x * side, "credible threat changes cover trajectory")
 		print("RUGBY_ADAPTIVE_COVER " + JSON.stringify({"side": side, "steps": 30, "peak_displacement": peak, "control_x": control.x, "adaptive_x": adaptive.x, "law_status": "unverified"}))
 
+func check_defensive_separation() -> void:
+	var solver = preload("res://playbook/defensive_separation.gd")
+	for count in range(1, 6):
+		var current: Array[Vector3] = []
+		var desired: Array[Vector3] = []
+		for i in range(count):
+			current.append(Vector3(i * 1.5, 0, 0))
+			desired.append(Vector3((count - 1) * 0.75, 0, 1))
+		var result: Dictionary = solver.solve(current, desired, 0.09, 1.45)
+		check(result["available"], "congested solver available")
+		var positions: Array[Vector3] = result["positions"]
+		for i in range(count):
+			check(current[i].distance_to(positions[i]) <= 0.09001, "congested movement bounded")
+			if i > 0:
+				check(positions[i].x - positions[i-1].x >= 1.44999, "congested separation preserved")
+		if count > 1:
+			check(result["step_fraction"] < 1.0, "converging unit step constrained")
+		var mirrored_current: Array[Vector3] = []
+		var mirrored_desired: Array[Vector3] = []
+		for i in range(count - 1, -1, -1):
+			mirrored_current.append(Vector3(-current[i].x, 0, current[i].z))
+			mirrored_desired.append(Vector3(-desired[i].x, 0, desired[i].z))
+		var mirrored: Dictionary = solver.solve(mirrored_current, mirrored_desired, 0.09, 1.45)
+		for i in range(count):
+			var p: Vector3 = positions[count - 1 - i]
+			check(mirrored["positions"][i].is_equal_approx(Vector3(-p.x, p.y, p.z)), "congested solver mirrored")
+		print("RUGBY_SEPARATION " + JSON.stringify({"count": count, "step_fraction": result["step_fraction"]}))
+	var invalid: Array[Vector3] = [Vector3.ZERO, Vector3(1, 0, 0)]
+	check(not solver.solve(invalid, invalid, 0.09, 1.45)["available"], "invalid initial gap rejected")
+	check(not solver.solve(invalid, invalid, -1.0, 1.45)["available"], "negative movement budget rejected")
+
 func check_adaptive_unit_response(arena) -> void:
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
 	var unit_engine = preload("res://playbook/opportunity_unit.gd")
@@ -633,6 +664,7 @@ func _run() -> void:
 	check_press_cover_candidate()
 	check_defensive_adapter()
 	check_adaptive_cover_trajectory()
+	check_defensive_separation()
 	check_adaptive_unit_response(arena)
 	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
