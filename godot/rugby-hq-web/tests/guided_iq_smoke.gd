@@ -16,6 +16,37 @@ func assert_camera_frame(arena) -> void:
 		check(not arena.camera.is_position_behind(point) and rect.has_point(arena.camera.unproject_position(point)), "camera contains every active player and the ball")
 
 
+func check_modeled_pass_direction(arena) -> void:
+	var evidence = preload("res://playbook/pass_direction_evidence.gd")
+	var velocity := Vector3(0, 0, -3)
+	check(evidence.classify(Vector3(2, 0, -4), velocity)["modeled_direction"] == "forward", "forward relative launch counterexample")
+	check(evidence.classify(Vector3(2, 0, -2), velocity)["modeled_direction"] == "backward", "forward ground travel can have backward relative launch")
+	check(evidence.classify(Vector3(2, 0, -3), velocity)["modeled_direction"] == "lateral", "lateral relative launch")
+	check(not evidence.classify(velocity, velocity)["available"], "zero relative launch unavailable")
+	check(not evidence.classify(Vector3(INF, 0, 0), velocity)["available"], "nonfinite launch unavailable")
+	for phase_index in [4, 3, 5]:
+		arena._load_phase(phase_index)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_draw_choice.select(1)
+		for lane in [0, 1]:
+			arena.reaction_support_choice.select(lane)
+			for line in [1, 2, 3, 4, 5]:
+				arena.support_line_choice.select(line)
+				for timing in ([0] if line == 5 else [0, 1, 2]):
+					arena.pass_timing_choice.select(timing)
+					arena._apply_reaction_choices()
+					var t: float = arena._pass_release_time()
+					var dt := 0.0001
+					var carrier: Vector3 = arena._reaction_carrier_at(t)
+					var carrier_velocity: Vector3 = (carrier - arena._reaction_carrier_at(t - dt)) / dt
+					# Initial derivative of the actual interpolation, at release.
+					var launch: Vector3 = (arena._pass_support_at(t) - carrier) / (arena._pass_catch_time() - t)
+					var result: Dictionary = evidence.classify(launch, carrier_velocity)
+					check(result.get("available", false), "modeled launch available")
+					check(result.get("modeled_direction", "") == "backward", "existing route modeled backward launch")
+					check(result.get("law_status", "") == "unverified", "modeled direction not legal verdict")
+	print("V2 modeled launch fixtures: 78 route/timing combinations")
+
 func check_reaction_pass_timing(arena) -> void:
 	check("before the ball went away" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching uses contact evidence")
 	check("finish the connection" in arena._coaching_delivery("time expired", 0, true, false, false), "incomplete pass coaching does not claim catch")
@@ -325,6 +356,7 @@ func _run() -> void:
 	await process_frame
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
+	check_modeled_pass_direction(arena)
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
