@@ -1299,6 +1299,9 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	reaction_try_line.position = Vector3(0, 0.02, DRILL_TRY_LINE)
 	add_child(reaction_try_line)
 
+var evidence_start_depth: float = 0.0
+var evidence_start_defense: Array[Vector3] = []
+
 func _load_reaction() -> void:
 	reaction_report_ready = false
 	_update_pass_timing_control()
@@ -1318,6 +1321,10 @@ func _load_reaction() -> void:
 	for node in [attackers[REACTION_CARRIER], attackers[REACTION_SUPPORT], defenders[REACTION_INSIDE_DEFENDER], defenders[REACTION_OUTSIDE_DEFENDER]]:
 		var player := node as RugbyPlayer
 		player._play_animation(player._idle_name)
+	evidence_start_depth = _selected_support().position.z - attackers[REACTION_CARRIER].position.z
+	evidence_start_defense.clear()
+	for opponent in _reaction_defenders():
+		evidence_start_defense.append(opponent.position)
 	reaction_ball.position = _reaction_hands(attackers[REACTION_CARRIER])
 	reaction_lead = -1
 	receiver_cut = 0.0
@@ -1745,11 +1752,16 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	]
 	reaction_feedback.text += "\n[color=#7cc8ff]COMMUNICATION[/color]  " + communication
 	var attackers_count := 3 if phase == THREE_V_TWO_PHASE else 2
-	var support_evidence := "%s; starting depth %.1f m." % [support_text, 4.0]
+	var support_evidence := "%s; starting depth %.1f m." % [support_text, evidence_start_depth]
+	var movement := 0.0
+	if evidence_start_defense.size() == defense_positions.size():
+		for i in range(defense_positions.size()):
+			movement = maxf(movement, evidence_start_defense[i].distance_to(defense_positions[i]))
+	var movement_text := "Maximum defender displacement %.1f m; causation not established." % movement
 	var use_evidence := "Carry or kick selected; pass timing not applicable."
 	if reaction_finish == 0:
 		use_evidence = "Pass not released." if reaction_release == Vector3.ZERO else ("Pass reached support." if progress >= _pass_catch_time() else "Pass released; catch not observed.")
-	reaction_feedback.text += "\n[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]\nCOUNT  %dv%d; %s. Player recognition not measured.\nOFFER  %s Communication not measured.\nTHREATEN  %s %s; defender commitment not scored.\nUSE  %s Continuity not measured." % [attackers_count, pair.size(), _defense_label(defense_look), support_evidence, space_sentence, phase_text, use_evidence]
+	reaction_feedback.text += "\n[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]\nCOUNT  %dv%d; %s. Player recognition not measured.\nOFFER  %s Communication not measured.\nTHREATEN  %s %s; %s Defender commitment not scored.\nUSE  %s Continuity not measured." % [attackers_count, pair.size(), _defense_label(defense_look), support_evidence, space_sentence, phase_text, movement_text, use_evidence]
 	if guided_mode:
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
 		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
