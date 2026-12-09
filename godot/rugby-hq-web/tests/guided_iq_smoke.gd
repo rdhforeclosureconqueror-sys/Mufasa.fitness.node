@@ -177,6 +177,22 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_pass_screen() -> void:
+	var engine = preload("res://playbook/opportunity_pass_screen.gd")
+	var samples: Array = [
+		{"time": 0.0, "assigned_possession": "carrier"},
+		{"time": 0.1, "assigned_possession": "none", "ball": Vector3(0, 2, 0), "defenders": [Vector3(0.5, 0, 0)]},
+		{"time": 0.2, "assigned_possession": "none", "ball": Vector3(0, 2, 0), "defenders": [Vector3(3, 0, 0)]},
+		{"time": 0.3, "assigned_possession": "support"}]
+	var result: Dictionary = engine.observed_flight(samples, 1.0)
+	check(result["available"] and result["flight_sample_count"] == 2, "flight samples counted")
+	check(result["close_sample_count"] == 1 and is_equal_approx(result["minimum_planar_gap"], 0.5), "flight proximity measured")
+	check(result["interception_status"] == "unverified", "proximity not interception verdict")
+	check(not engine.observed_flight(samples.slice(0, 3), 1.0)["available"], "incomplete flight unavailable")
+	check(not engine.observed_flight(samples, -1.0)["available"], "invalid radius rejected")
+	samples[1].erase("ball")
+	check(not engine.observed_flight(samples, 1.0)["available"], "missing ball evidence rejected")
+
 func check_observed_transfer() -> void:
 	var engine = preload("res://playbook/opportunity_transfer.gd")
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
@@ -444,6 +460,7 @@ func _run() -> void:
 	check_opportunity_access()
 	check_access_grid()
 	check_observed_transfer()
+	check_pass_screen()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
