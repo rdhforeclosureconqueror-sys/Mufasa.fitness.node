@@ -163,6 +163,37 @@ func check_switch_geometry(arena) -> void:
 	arena._update_pass_timing_control()
 	arena._apply_reaction_choices()
 
+# Matched-condition repeatability baseline; not an opportunity ranking.
+func check_controlled_baseline(arena) -> void:
+	for formation in [4, 3, 5]:
+		var baseline: Dictionary = {}
+		for repetition in range(2):
+			arena._load_phase(formation)
+			arena.defense_look = 3
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(0)
+			arena.reaction_draw_choice.select(1)
+			arena.support_line_choice.select(1)
+			arena.pass_timing_choice.select(1)
+			arena._start_reaction()
+			var initial_positions: Array[Vector3] = []
+			for defender in arena._reaction_defenders():
+				initial_positions.append(defender.position)
+			for step in range(600):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check(not arena.playing and arena.iq_attempt.get("completed", false), "controlled rep completes")
+			if repetition == 0:
+				baseline = arena.iq_attempt.duplicate(true)
+				baseline["initial_defenders"] = initial_positions
+			else:
+				check(initial_positions == baseline["initial_defenders"], "matched initial defender positions")
+				for field in ["phase", "defense", "support_lane", "draw", "finish", "timing", "running_line", "outcome", "released", "catch_evidence"]:
+					check(arena.iq_attempt.get(field) == baseline.get(field), "repeatable controlled field: " + field)
+				for field in ["elapsed_seconds", "sampled_inside_clearance", "sampled_outside_clearance"]:
+					check(is_equal_approx(float(arena.iq_attempt[field]), float(baseline[field])), "repeatable controlled measurement: " + field)
+
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
 	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible and not arena.premium_card.visible, "clear field during execution")
@@ -192,6 +223,7 @@ func _run() -> void:
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
+	check_controlled_baseline(arena)
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
