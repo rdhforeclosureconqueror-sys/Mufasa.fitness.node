@@ -1397,7 +1397,8 @@ func _switch_active() -> bool:
 
 func _pass_release_time() -> float:
 	if _switch_active():
-		return RELEASE_TIME
+		# Release before the closing defender reaches the carrier.
+		return 0.95
 	if pass_timing == 1:
 		return EARLY_RELEASE_TIME
 	if pass_timing == 2:
