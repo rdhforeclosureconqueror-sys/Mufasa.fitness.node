@@ -351,6 +351,12 @@ func finish_play(arena) -> void:
 	check(arena.premium_execute_button.is_visible_in_tree(), "Play is available again for replay")
 	check(arena.reaction_feedback.text.contains("LESSON"), "lesson feedback generated")
 	check(arena.reaction_feedback.text.contains("IQ"), "engine feedback generated")
+	check("policy alone does not establish an opening" in arena.reaction_feedback.text, "selected defense is not proof of an opening")
+	check("sampled clearance, not guaranteed access" in arena.reaction_feedback.text, "clearance does not establish access")
+	check("Continuity not measured" in arena.reaction_feedback.text, "no unsupported continuity assessment")
+	check("call timing not measured" in arena.reaction_feedback.text, "no unsupported communication assessment")
+	if arena.iq_attempt.get("catch_evidence", false):
+		check("Modeled transfer, not independent catch verification" in arena.reaction_feedback.text, "scheduled transfer evidence qualified")
 	check(arena.reaction_report_ready and arena.premium_report_button.visible, "coach report action restored")
 	check(arena.premium_review.text.ends_with(arena.reaction_feedback.text), "coach report includes full engine text")
 	check(arena.premium_next.visible == (arena.guided_index < 4), "next lesson only where available")
