@@ -1906,6 +1906,20 @@
       "createdAt": "2026-12-08T16:47:00.000Z",
       "source": "readiness:update",
       "taskId": "RIQ-S01"
+    },
+    {
+      "id": "launch-development-rugby-intelligence-v2",
+      "board": "launch",
+      "canonical": false,
+      "title": "RI-V2 Rugby Intelligence V2",
+      "category": "RUGBY HQ",
+      "description": "Match scenarios, independent support routes, switch, timing and coaching intelligence. Delivery contract: docs/rugby/RUGBY-INTELLIGENCE-V2.md. Loop and Pass & Release deferred. Baseline and release evidence pending.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-08T23:16:00.000Z",
+      "source": "readiness:update",
+      "taskId": "RI-V2"
     }
   ]
 }
