@@ -177,6 +177,21 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_opportunity_access() -> void:
+	var access = preload("res://playbook/opportunity_access.gd")
+	var sample := {"assigned_possession": "carrier", "carrier": Vector3.ZERO, "support": Vector3(0, 0, 2), "defenders": [Vector3(10, 0, 0)]}
+	var result: Dictionary = access.screen(sample, Vector2(2, 0), "carrier", 4.0, 1.0)
+	check(result["available"] and result["screen_positive"], "possessing runner has positive path margin")
+	check(is_equal_approx(result["minimum_path_margin_seconds"], 1.25), "path reference margin")
+	check(not access.screen(sample, Vector2(2, 0), "support", 4.0, 1.0)["screen_positive"], "nonpossessing support not screened positive")
+	sample["assigned_possession"] = "none"
+	check(not access.screen(sample, Vector2(2, 0), "carrier", 4.0, 1.0)["screen_positive"], "ball in flight not assigned")
+	sample["assigned_possession"] = "carrier"
+	sample["defenders"] = [Vector3(1, 0, 0)]
+	check(not access.screen(sample, Vector2(2, 0), "carrier", 4.0, 1.0)["screen_positive"], "covered path rejected")
+	sample.erase("assigned_possession")
+	check(not access.screen(sample, Vector2(2, 0), "carrier", 4.0, 1.0)["available"], "missing possession evidence rejected")
+
 func check_zone_timeline() -> void:
 	var grid_engine = preload("res://playbook/opportunity_grid.gd")
 	var zones = preload("res://playbook/opportunity_zones.gd")
@@ -396,6 +411,7 @@ func _run() -> void:
 	check_spatial_grid()
 	check_opportunity_zones()
 	check_zone_timeline()
+	check_opportunity_access()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
@@ -485,6 +501,14 @@ func _run() -> void:
 		var timeline: Dictionary = zones.timeline(region, spatial_result)
 		check(timeline.get("available", false), "guided rep yields zone timeline")
 		check(timeline.get("frames", []).size() == telemetry.size(), "zone timeline preserves telemetry frames")
+		var access = preload("res://playbook/opportunity_access.gd")
+		var possession_valid := true
+		for sample in telemetry:
+			if sample.get("assigned_possession", "") not in ["carrier", "support", "none"]:
+				possession_valid = false
+		check(possession_valid, "guided telemetry records assigned possession")
+		var screening: Dictionary = access.screen(telemetry[0], Vector2(0, -3), "carrier", 4.0, 1.0)
+		check(screening.get("available", false), "guided telemetry supports path screening")
 		check(not geometry.profile_target(telemetry, Vector2.ZERO, "unknown_runner", 4.0, 1.0)["available"], "missing runner evidence rejected")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
