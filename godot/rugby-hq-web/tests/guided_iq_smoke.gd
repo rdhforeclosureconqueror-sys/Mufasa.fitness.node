@@ -164,6 +164,25 @@ func check_switch_geometry(arena) -> void:
 	arena._apply_reaction_choices()
 
 # Matched-condition repeatability baseline; not an opportunity ranking.
+func check_tactical_candidates() -> void:
+	var registry = preload("res://playbook/tactical_candidates.gd")
+	check(registry.enumerate(0).is_empty(), "unsupported formation has no candidates")
+	for formation in [3, 4, 5]:
+		var candidates: Array[Dictionary] = registry.enumerate(formation)
+		check(candidates.size() == 182, "canonical selector candidate count")
+		var seen: Dictionary = {}
+		var switches := 0
+		for candidate in candidates:
+			var key := str(candidate)
+			check(not seen.has(key), "candidate selector tuple is unique")
+			seen[key] = true
+			if candidate["line"] == 5:
+				switches += 1
+				check(candidate["finish"] == 0 and candidate["lane"] != 2 and candidate["timing"] == 0, "switch compatibility")
+			if candidate["finish"] != 0:
+				check(candidate["timing"] == 0, "nonpass timing canonicalized")
+		check(switches == 2, "both mirrored switches included")
+
 func check_controlled_baseline(arena) -> void:
 	for formation in [4, 3, 5]:
 		var baseline: Dictionary = {}
@@ -224,6 +243,7 @@ func _run() -> void:
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
+	check_tactical_candidates()
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
