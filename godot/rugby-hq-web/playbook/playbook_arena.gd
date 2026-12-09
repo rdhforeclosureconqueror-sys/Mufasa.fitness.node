@@ -1580,6 +1580,11 @@ func _update_reaction(delta: float) -> void:
 		ball_carrier = runner if time >= _pass_catch_time() else null
 	elif reaction_finish == 3 and time >= KICK_RELEASE_TIME:
 		ball_carrier = null
+	# Record the simulator's assigned possession, not an independently verified catch.
+	if not iq_attempt.is_empty():
+		var samples: Array = iq_attempt["space_samples"]
+		var latest: Dictionary = samples.back()
+		latest["assigned_possession"] = "carrier" if ball_carrier == carrier else ("support" if ball_carrier == runner else "none")
 	if ball_carrier:
 		for opponent in pair:
 			if opponent.position.distance_to(ball_carrier.position) < TOUCH_DISTANCE:
