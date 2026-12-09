@@ -394,6 +394,31 @@ func check_defensive_adapter() -> void:
 	copy["legacy"] = 99
 	check(adapter.describe("carrier_press", 2)["legacy"] == 0, "registry isolated from caller mutation")
 
+# Isolated cover trajectory experiment; does not replace live defense.
+func check_adaptive_cover_trajectory() -> void:
+	var engine = preload("res://playbook/press_cover_candidate.gd")
+	for side in [-1, 1]:
+		var baseline := Vector2(4 * side, 2)
+		var control := Vector2(3 * side, 0)
+		var adaptive := control
+		var remote := control
+		var peak := 0.0
+		for tick in range(30):
+			var carrier := Vector2(0, 7.0 - tick * 2.75 / 60.0)
+			var credible: Array[Vector2] = [Vector2(6 * side, carrier.y + 2)]
+			var deep: Array[Vector2] = [Vector2(6 * side, carrier.y + 8)]
+			var candidate: Dictionary = engine.target(carrier, adaptive, baseline, credible, 5.0, 1.0, 3.0)
+			var ignored: Dictionary = engine.target(carrier, remote, baseline, deep, 5.0, 1.0, 3.0)
+			var next: Vector2 = adaptive.move_toward(candidate["target"], 5.4 / 60.0)
+			check(adaptive.distance_to(next) <= 5.4 / 60.0 + 0.00001, "adaptive cover respects movement budget")
+			adaptive = next
+			control = control.move_toward(baseline, 5.4 / 60.0)
+			remote = remote.move_toward(ignored["target"], 5.4 / 60.0)
+			peak = maxf(peak, adaptive.distance_to(control))
+		check(remote.is_equal_approx(control), "deep support trajectory preserves control")
+		check(peak > 0.0 and adaptive.x * side > control.x * side, "credible threat changes cover trajectory")
+		print("RUGBY_ADAPTIVE_COVER " + JSON.stringify({"side": side, "steps": 30, "peak_displacement": peak, "control_x": control.x, "adaptive_x": adaptive.x, "law_status": "unverified"}))
+
 func check_spare_defense_response(arena) -> void:
 	for look in range(4):
 		var traces: Array = []
@@ -563,6 +588,7 @@ func _run() -> void:
 	check_controlled_baseline(arena)
 	check_press_cover_candidate()
 	check_defensive_adapter()
+	check_adaptive_cover_trajectory()
 	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
