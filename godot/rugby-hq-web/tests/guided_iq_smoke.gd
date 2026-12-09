@@ -181,6 +181,22 @@ func check_opportunity_geometry() -> void:
 	defenders.clear()
 	check(not geometry.arrival_margin(Vector2.ZERO, Vector2.ZERO, defenders, 4.0, 4.0, 1.0)["available"], "missing defenders not scored")
 
+func check_opportunity_windows() -> void:
+	var geometry = preload("res://playbook/opportunity_geometry.gd")
+	var points: Array[Vector2] = [Vector2(0, 1), Vector2(0, -1), Vector2(0, 1)]
+	var defenders: Array[Vector2] = [Vector2(10, 0)]
+	var zone: Dictionary = geometry.sample_zone(points, Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(zone["available"] and zone["samples"].size() == 2, "zone deduplicates field points")
+	check(zone["positive_count"] == 2 and zone["best_points"].size() == 2, "zone retains tied positive points")
+	var samples: Array[Dictionary] = [{"time": 0.0, "margin_seconds": -1.0}, {"time": 1.0, "margin_seconds": 0.5}, {"time": 2.0, "margin_seconds": 1.0}, {"time": 3.0, "margin_seconds": -0.5}, {"time": 4.0, "margin_seconds": 0.2}]
+	var window: Dictionary = geometry.summarize_window(samples)
+	check(window["available"], "window evidence available")
+	check(is_equal_approx(window["positive_endpoint_duration_seconds"], 1.0), "separated openings not counted as continuous")
+	check(window["first_positive_seconds"] == 1.0 and window["last_positive_seconds"] == 4.0, "window positive sample bounds")
+	check(window["peak_margin_seconds"] == 1.0, "window peak margin")
+	samples.append({"time": 4.0, "margin_seconds": 1.0})
+	check(not geometry.summarize_window(samples)["available"], "duplicate timestamps rejected")
+
 func check_tactical_candidates() -> void:
 	var registry = preload("res://playbook/tactical_candidates.gd")
 	check(registry.enumerate(0).is_empty(), "unsupported formation has no candidates")
@@ -262,6 +278,7 @@ func _run() -> void:
 	check_controlled_baseline(arena)
 	check_tactical_candidates()
 	check_opportunity_geometry()
+	check_opportunity_windows()
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
