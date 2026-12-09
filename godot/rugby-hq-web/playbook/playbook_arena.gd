@@ -440,7 +440,7 @@ func _sample_premium_routes() -> void:
 		var time := horizon * step / 16.0
 		var carrier_point := _reaction_carrier_at(time)
 		carrier.append(carrier_point)
-		support.append(_pass_support_at(time) if reaction_finish == 0 else Vector3(carrier_point.x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * time))
+		support.append(_pass_support_at(time) if reaction_finish == 0 else _nonpass_support_at(time, carrier_point.x))
 		if phase == THREE_V_TWO_PHASE:
 			spare.append(_pass_lane_at(time, -reaction_lane, false) if reaction_finish == 0 else Vector3(-reaction_lane, 0.03, 11.5 - 2.75 * time))
 	premium_routes.assign([carrier, support])
@@ -702,7 +702,7 @@ func _refresh_premium_card() -> void:
 			target.set_item_disabled(i, source.is_item_disabled(i))
 		target.select(source.selected)
 		if j == 3:
-			target.disabled = reaction_finish_choice.selected != 0
+			target.disabled = false
 		if j == 2:
 			target.disabled = not _can_choose_pass_timing()
 			if target.disabled:
@@ -854,7 +854,7 @@ func _toggle_guided_mode() -> void:
 	if not _mobile_playbook_idle():
 		return
 	if not guided_mode:
-		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected, "camera": camera_mode, "ribbons": ribbons.visible}
+		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected, "line": support_line_choice.selected, "camera": camera_mode, "ribbons": ribbons.visible}
 		guided_mode = true
 		premium_field_open = false
 		free_phase_selector.disabled = true
@@ -882,6 +882,7 @@ func _toggle_guided_mode() -> void:
 		reaction_draw_choice.select(free_state["draw"])
 		reaction_finish_choice.select(free_state["finish"])
 		pass_timing_choice.select(free_state["timing"])
+		support_line_choice.select(free_state["line"])
 		_apply_reaction_choices()
 		_load_phase(previous_phase)
 		guided_mode_button.text = "GUIDED RUGBY IQ"
@@ -1370,7 +1371,7 @@ func _apply_reaction_choices() -> void:
 	reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
 	reaction_finish = reaction_finish_choice.selected
 	pass_timing = pass_timing_choice.selected if _can_choose_pass_timing() else 0
-	support_line = support_line_choice.selected if guided_mode else 0
+	support_line = support_line_choice.selected
 
 
 func _start_reaction() -> void:
@@ -1427,6 +1428,11 @@ func _reaction_move(node: Node3D, target: Vector3, delta: float) -> void:
 func _pass_support_at(time: float) -> Vector3:
 	return _pass_lane_at(time, reaction_lane, true)
 
+
+func _nonpass_support_at(time: float, carrier_x: float) -> Vector3:
+	if support_line != 0:
+		return SupportLine.point_at(time, reaction_lane, carrier_x, support_line, _pass_release_time(), reaction_draw)
+	return Vector3(carrier_x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * time)
 
 func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
 	# Get depth and width off the carrier's hip before the release.
@@ -1489,8 +1495,7 @@ func _update_reaction(delta: float) -> void:
 		landing.y = 0.03
 		_reaction_move(runner, runner.position.move_toward(landing, 5.4 * step), step)
 	else:
-		var runner_x := carrier.position.x if reaction_lane == 0.0 else reaction_lane
-		_reaction_move(runner, Vector3(runner_x, 0.03, 11.0 - 2.75 * time), step)
+		_reaction_move(runner, _nonpass_support_at(time, carrier.position.x), step)
 
 	if phase == THREE_V_TWO_PHASE:
 		var spare := _other_support()
@@ -1765,6 +1770,7 @@ func _can_choose_pass_timing() -> bool:
 
 func _update_pass_timing_control() -> void:
 	pass_timing_choice.visible = not is_instance_valid(_mobile_cards) and _can_choose_pass_timing()
+	support_line_choice.visible = not is_instance_valid(_mobile_cards) and _is_reaction_phase()
 
 func _reaction_channel_gap(origin: Vector3, lateral: float, defenders_at_read: Array[Vector3]) -> float:
 	var sample := Vector2(origin.x + lateral, origin.z - 3.0)
@@ -1868,6 +1874,7 @@ func _open_mobile_decisions() -> void:
 	]
 	if _can_choose_pass_timing():
 		entries.append({"label": pass_timing_choice.get_item_text(pass_timing_choice.selected), "action": _open_mobile_decision_options.bind("PASS TIMING", pass_timing_choice)})
+	entries.append({"label": "Line: " + support_line_choice.get_item_text(support_line_choice.selected), "action": _open_mobile_decision_options.bind("SUPPORT RUNNING LINE", support_line_choice)})
 	entries.append({"label": "CONFIRM — RETURN TO FIELD", "action": Callable()})
 	_mobile_cards.open_card("PLAN YOUR RESPONSE", entries, _mobile_decision_button)
 
