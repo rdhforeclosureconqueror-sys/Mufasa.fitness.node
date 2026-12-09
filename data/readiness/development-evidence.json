@@ -13116,6 +13116,57 @@
       "prNumber": 1602,
       "commitSha": "61a68292c72fa2dd50538f25371c6f6481ae5f5e",
       "timestamp": "2026-12-08T21:41:03.830Z"
+    },
+    {
+      "operationId": "766f7289-58a1-4e36-a74d-84e89a168839",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-pass-timing",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-09T04:14:23.819Z"
+    },
+    {
+      "operationId": "46ac7d60-72f4-41bf-a1b5-8bd4766ae20c",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-pass-timing",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-09T04:14:24.068Z"
+    },
+    {
+      "operationId": "00e8df72-1ab3-49ed-a9c3-26452e8b9263",
+      "board": "launch",
+      "cardId": "launch-development-guided-rugby-iq-s01",
+      "sourceType": "implementation",
+      "taskId": "RIQ-pass-timing",
+      "files": [
+        ".github/workflows/rugby-godot-web-build.yml",
+        "docs/rugby/GUIDED-RUGBY-IQ-S01.md",
+        "godot/rugby-hq-web/playbook/playbook_arena.gd",
+        "godot/rugby-hq-web/playbook/playbook_arena.tscn",
+        "godot/rugby-hq-web/scenes/training_drill.tscn",
+        "godot/rugby-hq-web/tests/guided_iq_smoke.gd",
+        "godot/rugby-hq-web/web-shell.html",
+        "public/game/rugby-hq/build-manifest.json",
+        "public/game/rugby-hq/index.html",
+        "public/game/rugby-hq/index.pck",
+        "godot/rugby-hq-web/scenes/pitch_brand.tscn"
+      ],
+      "automated": "PASS",
+      "evidence": "Rashad reviewed UI-04 and reported that the interface looks good, requesting earlier passing in every reaction formation, Milele Fit Rugby HQ turf lettering and the existing Rugby HQ backdrop on the launch screen. Keep automatic formation and defense behavior. Test Godot 4.5.1 Guided countdown and selection, actual manual release and backward passing in 2v1/2v2/3v2, unchanged flight time, Free Play control, shared turf decoration and web export. Baseline Godot smoke, candidate regression, frontend build and 14 package/background tests passed. Physical visual acceptance of these changes and live release verification are open.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-09T04:17:12.858Z"
     }
   ]
 }
