@@ -1400,7 +1400,7 @@ func _start_reaction() -> void:
 		"phase": phase, "defense": defense_look, "support_lane": reaction_lane,
 		"draw": reaction_draw, "finish": reaction_finish, "timing": pass_timing,
 		"running_line": support_line, "scissors": _switch_active(),
-		"completed": false
+		"completed": false, "space_samples": []
 	}
 	if guided_mode:
 		var lesson: Dictionary = GUIDED_LESSONS[guided_index]
@@ -1561,6 +1561,18 @@ func _update_reaction(delta: float) -> void:
 			reaction_ball.position = reaction_release.lerp(landing, flight) + Vector3.UP * sin(PI * flight)
 	else:
 		reaction_ball.position = _reaction_hands(carrier)
+
+	# Fixed field coordinates and planar distances; raw evidence, not a reachable-space score.
+	if not iq_attempt.is_empty():
+		var positions: Array[Vector3] = []
+		for opponent in pair:
+			positions.append(opponent.position)
+		var sample := {"time": time, "carrier": carrier.position, "support": runner.position,
+			"defenders": positions, "ball": reaction_ball.position,
+			"released": reaction_release != Vector3.ZERO}
+		if phase == THREE_V_TWO_PHASE:
+			sample["other_support"] = _other_support().position
+		iq_attempt["space_samples"].append(sample)
 
 	var outcome := ""
 	var ball_carrier: Node3D = carrier
