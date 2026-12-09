@@ -10,3 +10,34 @@ static func arrival_margin(point: Vector2, attacker: Vector2, defenders: Array[V
 	for defender in defenders:
 		defense_time = minf(defense_time, maxf(0.0, defender.distance_to(point) - contact_radius) / defense_speed)
 	return {"available": true, "attack_seconds": attack_time, "defense_seconds": defense_time, "margin_seconds": defense_time - attack_time}
+
+
+# Evaluate caller-supplied unique field points. Counts are not physical area.
+# No ball access, path interception or legal feasibility is inferred.
+static func sample_zone(points: Array[Vector2], attacker: Vector2, defenders: Array[Vector2], attack_speed: float, defense_speed: float, contact_radius: float) -> Dictionary:
+	var samples: Array[Dictionary] = []
+	var best_points: Array[Vector2] = []
+	var best_margin := -INF
+	var positive_count := 0
+	var seen: Dictionary = {}
+	for point in points:
+		if seen.has(point):
+			continue
+		seen[point] = true
+		var measurement := arrival_margin(point, attacker, defenders, attack_speed, defense_speed, contact_radius)
+		if not measurement["available"]:
+			return {"available": false}
+		var margin: float = measurement["margin_seconds"]
+		measurement["point"] = point
+		samples.append(measurement)
+		if margin > 0.0:
+			positive_count += 1
+		if margin > best_margin and not is_equal_approx(margin, best_margin):
+			best_margin = margin
+			best_points.clear()
+			best_points.append(point)
+		elif is_equal_approx(margin, best_margin):
+			best_points.append(point)
+	if samples.is_empty():
+		return {"available": false}
+	return {"available": true, "samples": samples, "positive_count": positive_count, "best_margin_seconds": best_margin, "best_points": best_points}
