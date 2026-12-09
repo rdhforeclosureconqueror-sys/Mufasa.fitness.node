@@ -117,9 +117,13 @@ func _run() -> void:
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
 	arena.pass_timing_choice.select(2)
+	arena.support_line_choice.select(3)
+	arena._apply_reaction_choices()
+	check(arena.support_line == 3, "Free Play applies selected running line")
 	arena.defense_look = 2
 	arena.guided_mode_button.pressed.emit()
 	check(arena.guided_mode, "guided entry")
+	arena.support_line_choice.select(0)
 	check_running_lines(arena)
 	check(arena.premium_camera.item_count == 4, "all camera angles available")
 	for mode in range(4):
@@ -175,10 +179,18 @@ func _run() -> void:
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
 		check(arena.premium_selectors[2].disabled, "manual pass timing disabled for other finishes")
+		check(not arena.premium_selectors[3].disabled, "running line available for non-pass finish")
+		arena.premium_selectors[3].item_selected.emit(2)
+		arena._apply_reaction_choices()
+		arena._sample_premium_routes()
+		var horizon: float = minf(arena._pass_release_time(), 1.1)
+		var expected: Vector3 = arena._nonpass_support_at(horizon, arena._reaction_carrier_at(horizon).x)
+		check(arena.premium_routes[1][16].is_equal_approx(expected), "non-pass preview matches route")
 		arena._start_reaction()
 		check(arena.playing and arena.reaction_finish == alternate_finish, "run, dummy and kick execute")
 		check(arena.defense_look == lesson["look"], "fixed replay")
 		finish_play(arena)
+		arena.premium_selectors[3].item_selected.emit(0)
 		if i < 4:
 			arena.premium_next.pressed.emit()
 		else:
@@ -197,6 +209,7 @@ func _run() -> void:
 	check(arena.defense_look == 2, "restore defense")
 	check(arena.reaction_support_choice.selected == 1, "restore support")
 	check(arena.pass_timing_choice.selected == 2 and arena.pass_timing == 2, "restore timing")
+	check(arena.support_line_choice.selected == 3 and arena.support_line == 3, "restore Free Play running line")
 	check(not arena.free_phase_selector.disabled, "restore selection")
 	# Deferred resize work can arrive after scene navigation removes the arena.
 	root.remove_child(arena)
