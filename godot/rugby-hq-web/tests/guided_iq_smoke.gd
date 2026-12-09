@@ -88,7 +88,7 @@ func check_running_lines(arena) -> void:
 func check_switch_geometry(arena) -> void:
 	var geometry = preload("res://playbook/switch_running_line.gd")
 	for side in [-4.0, 4.0]:
-		var release := 1.35
+		var release := 0.95
 		var catch_time: float = release + arena.CATCH_TIME - arena.RELEASE_TIME
 		var origin: Vector3 = geometry.receiver_at(0.0, side, release, catch_time)
 		var target: Vector3 = geometry.receiver_at(catch_time, side, release, catch_time)
