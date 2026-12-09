@@ -1447,6 +1447,9 @@ func _nonpass_support_at(time: float, carrier_x: float) -> Vector3:
 	return Vector3(carrier_x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * time)
 
 func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
+	if not receiving and _switch_active():
+		# Preserve a deeper outside outlet while the receiver crosses inside.
+		return Vector3(lane - signf(reaction_lane) * 2.0 * smoothstep(0.0, _pass_catch_time(), time), 0.03, 11.5 - 2.75 * time)
 	if receiving and _switch_active():
 		return SwitchLine.receiver_at(time, lane, _pass_release_time(), _pass_catch_time())
 	# Get depth and width off the carrier's hip before the release.
