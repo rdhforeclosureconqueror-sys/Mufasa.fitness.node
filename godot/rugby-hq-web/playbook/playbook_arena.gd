@@ -432,7 +432,7 @@ func _sample_premium_routes() -> void:
 	var previous := Vector4(reaction_lane, reaction_draw, reaction_finish, pass_timing)
 	var previous_line := support_line
 	_apply_reaction_choices()
-	var horizon := minf(_pass_release_time(), 1.1)
+	var horizon := _pass_catch_time() if _switch_active() else minf(_pass_release_time(), 1.1)
 	var carrier := PackedVector3Array()
 	var support := PackedVector3Array()
 	var spare := PackedVector3Array()
@@ -706,7 +706,7 @@ func _refresh_premium_card() -> void:
 		if j == 2:
 			target.disabled = not _can_choose_pass_timing()
 			if target.disabled:
-				target.text = "Select Pass"
+				target.text = "Switch: fixed timing" if support_line_choice.selected == 5 else "Select Pass"
 	premium_defense.clear()
 	var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
 	for look: int in looks:
@@ -1195,6 +1195,7 @@ var reaction_reviews: Dictionary = {}
 var selected_pass_space := 0.0
 var other_pass_space := 0.0
 const SupportLine = preload("res://playbook/support_running_line.gd")
+const SwitchLine = preload("res://playbook/switch_running_line.gd")
 var support_line_choice: OptionButton
 var support_line := 0
 var pass_timing_choice: OptionButton
@@ -1275,9 +1276,11 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	var actions := HBoxContainer.new()
 	reaction_panel.add_child(actions)
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
-	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width"])
+	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
+	reaction_support_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
+	support_line_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
 	_reaction_play_button = _button(actions, "PLAY / REPLAY", _start_reaction)
 	reaction_ball = MeshInstance3D.new()
@@ -1372,6 +1375,8 @@ func _apply_reaction_choices() -> void:
 	reaction_finish = reaction_finish_choice.selected
 	pass_timing = pass_timing_choice.selected if _can_choose_pass_timing() else 0
 	support_line = support_line_choice.selected
+	if support_line == 5 and (reaction_finish != 0 or is_zero_approx(reaction_lane)):
+		support_line = 0
 
 
 func _start_reaction() -> void:
@@ -1387,7 +1392,13 @@ func _start_reaction() -> void:
 func _reaction_hands(player: Node3D) -> Vector3:
 	return player.position + Vector3(0.25, 1.45, -0.18)
 
+func _switch_active() -> bool:
+	return support_line == 5 and reaction_finish == 0 and not is_zero_approx(reaction_lane)
+
 func _pass_release_time() -> float:
+	if _switch_active():
+		# Release before the closing defender reaches the carrier.
+		return 0.95
 	if pass_timing == 1:
 		return EARLY_RELEASE_TIME
 	if pass_timing == 2:
@@ -1404,6 +1415,8 @@ func _pass_catch_time() -> float:
 	return _pass_release_time() + CATCH_TIME - RELEASE_TIME
 
 func _reaction_carrier_at(time: float) -> Vector3:
+	if _switch_active():
+		return SwitchLine.carrier_at(minf(time, _pass_catch_time()), reaction_lane, _pass_release_time())
 	var draw_step := smoothstep(0.32, 1.00, time)
 	var outside_step := smoothstep(1.00, RELEASE_TIME, time)
 	if phase == TWO_V_ONE_PHASE:
@@ -1430,11 +1443,16 @@ func _pass_support_at(time: float) -> Vector3:
 
 
 func _nonpass_support_at(time: float, carrier_x: float) -> Vector3:
-	if support_line != 0:
+	if support_line > 0 and support_line < 5:
 		return SupportLine.point_at(time, reaction_lane, carrier_x, support_line, _pass_release_time(), reaction_draw)
 	return Vector3(carrier_x if reaction_lane == 0.0 else reaction_lane, 0.03, 11.0 - 2.75 * time)
 
 func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
+	if not receiving and _switch_active():
+		# Preserve a deeper outside outlet while the receiver crosses inside.
+		return Vector3(lane - signf(reaction_lane) * 2.0 * smoothstep(0.0, _pass_catch_time(), time), 0.03, 11.5 - 2.75 * time)
+	if receiving and _switch_active():
+		return SwitchLine.receiver_at(time, lane, _pass_release_time(), _pass_catch_time())
 	# Get depth and width off the carrier's hip before the release.
 	var carrier_x := _reaction_carrier_at(minf(time, _pass_release_time())).x
 	var adjust := smoothstep(0.4, _pass_release_time(), time)
@@ -1442,7 +1460,7 @@ func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
 	var width := signf(lane) * 1.75 * adjust
 	var x := lane + carrier_x * tracking + width
 	var z := 11.0 - 2.75 * time
-	if receiving and support_line != 0:
+	if receiving and support_line > 0 and support_line < 5:
 		var point := SupportLine.point_at(time, lane, carrier_x, support_line, _pass_release_time(), reaction_draw)
 		x = point.x
 		z = point.z
@@ -1765,10 +1783,14 @@ func _three_on_two_read(result: String) -> String:
 	return timing + ". " + lane_read + " " + catch_read
 
 func _can_choose_pass_timing() -> bool:
-	return _is_reaction_phase() and reaction_finish_choice.selected == 0
+	return _is_reaction_phase() and reaction_finish_choice.selected == 0 and support_line_choice.selected != 5
 
 
 func _update_pass_timing_control() -> void:
+	var compatible := reaction_finish_choice.selected == 0 and reaction_support_choice.selected != 2
+	support_line_choice.set_item_disabled(5, not compatible)
+	if not compatible and support_line_choice.selected == 5:
+		support_line_choice.select(0)
 	pass_timing_choice.visible = not is_instance_valid(_mobile_cards) and _can_choose_pass_timing()
 	support_line_choice.visible = not is_instance_valid(_mobile_cards) and _is_reaction_phase()
 
