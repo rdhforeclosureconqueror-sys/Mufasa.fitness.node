@@ -1744,6 +1744,12 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
 	reaction_feedback.text += "\n[color=#7cc8ff]COMMUNICATION[/color]  " + communication
+	var attackers_count := 3 if phase == THREE_V_TWO_PHASE else 2
+	var support_evidence := "%s; starting depth %.1f m." % [support_text, 4.0]
+	var use_evidence := "Carry or kick selected; pass timing not applicable."
+	if reaction_finish == 0:
+		use_evidence = "Pass not released." if reaction_release == Vector3.ZERO else ("Pass reached support." if progress >= _pass_catch_time() else "Pass released; catch not observed.")
+	reaction_feedback.text += "\n[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]\nCOUNT  %dv%d; %s. Player recognition not measured.\nOFFER  %s Communication not measured.\nTHREATEN  %s %s; defender commitment not scored.\nUSE  %s Continuity not measured." % [attackers_count, pair.size(), _defense_label(defense_look), support_evidence, space_sentence, phase_text, use_evidence]
 	if guided_mode:
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
 		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
