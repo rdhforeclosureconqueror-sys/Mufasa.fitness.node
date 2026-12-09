@@ -349,57 +349,59 @@ func check_comparative_execution(arena) -> void:
 	var geometry = preload("res://playbook/opportunity_geometry.gd")
 	var registry = preload("res://playbook/tactical_candidates.gd")
 	for formation in [4, 3, 5]:
-		var initial_defenders: Array[Vector3] = []
-		var completed := 0
-		for candidate in registry.enumerate(formation):
-			# Bounded first matrix: straight, unders, overs, hold width and scissors.
-			if candidate["finish"] != 0 or candidate["lane"] != 0 or candidate["draw"] != 1 or candidate["line"] == 0:
-				continue
-			if candidate["line"] != 5 and candidate["timing"] != 1:
-				continue
-			arena._load_phase(formation)
-			arena.defense_look = 3
-			arena.reaction_finish_choice.select(candidate["finish"])
-			arena.reaction_support_choice.select(candidate["lane"])
-			arena.reaction_draw_choice.select(candidate["draw"])
-			arena.support_line_choice.select(candidate["line"])
-			arena.pass_timing_choice.select(candidate["timing"])
-			arena._start_reaction()
-			var positions: Array[Vector3] = []
-			for defender in arena._reaction_defenders():
-				positions.append(defender.position)
-			if completed == 0:
-				initial_defenders = positions.duplicate()
-			check(positions == initial_defenders, "comparison uses matched defender start")
-			check(arena.support_line == candidate["line"] and arena.pass_timing == candidate["timing"], "comparison executes requested route and timing")
-			for step in range(600):
-				if not arena.playing:
-					break
-				arena._update_reaction(1.0 / 60.0)
-			check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
-			var samples: Array = arena.iq_attempt["space_samples"]
-			var transfer: Dictionary = transfer_engine.observed_transfer(grid, samples, 4.0, 1.0)
-			var flight: Dictionary = flight_engine.observed_flight(samples, 1.0)
-			check(transfer.get("available", false) == flight.get("available", false), "matched transfer and flight evidence availability")
-			print("RUGBY_SPATIAL_COMPARISON " + JSON.stringify({"schema_version": 1, "formation": formation, "defense": arena.defense_look, "candidate": candidate, "grid_spacing": 2.0, "grid_bounds": [-12, -15, 12, 15], "reference_speed": 4.0, "reference_radius": 1.0, "timestep": 1.0 / 60.0, "transfer": transfer, "flight": flight, "ranking_status": "not_ranked"}))
-			var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
-			check(profile.get("available", false), "comparison produces reference profile")
-			if profile.get("available", false):
-				var evidence := {"schema_version": 1, "formation": formation, "defense": arena.defense_look,
-					"candidate": candidate, "target_x": 0.0, "target_z": -3.0,
-					"reference_speed": 4.0, "contact_radius": 1.0, "timestep": 1.0 / 60.0,
-					"outcome": arena.iq_attempt.get("outcome", ""),
-					"released": arena.iq_attempt.get("released", false),
-					"catch_evidence": arena.iq_attempt.get("catch_evidence", false),
-					"sample_count": profile["samples"].size(),
-					"peak_margin_seconds": profile["peak_margin_seconds"],
-					"first_positive_seconds": profile["first_positive_seconds"],
-					"last_positive_seconds": profile["last_positive_seconds"],
-					"positive_endpoint_duration_seconds": profile["positive_endpoint_duration_seconds"],
-					"law_status": "unverified", "ranking_status": "not_ranked"}
-				print("RUGBY_COMPARISON_EVIDENCE " + JSON.stringify(evidence))
-			completed += 1
-		check(completed == 5, "five compatible route candidates executed")
+		var looks: Array[int] = [0, 3] if formation == 4 else [0, 1, 2, 3]
+		for look in looks:
+			var initial_defenders: Array[Vector3] = []
+			var completed := 0
+			for candidate in registry.enumerate(formation):
+				# Bounded first matrix: straight, unders, overs, hold width and scissors.
+				if candidate["finish"] != 0 or candidate["lane"] != 0 or candidate["draw"] != 1 or candidate["line"] == 0:
+					continue
+				if candidate["line"] != 5 and candidate["timing"] != 1:
+					continue
+				arena._load_phase(formation)
+				arena.defense_look = look
+				arena.reaction_finish_choice.select(candidate["finish"])
+				arena.reaction_support_choice.select(candidate["lane"])
+				arena.reaction_draw_choice.select(candidate["draw"])
+				arena.support_line_choice.select(candidate["line"])
+				arena.pass_timing_choice.select(candidate["timing"])
+				arena._start_reaction()
+				var positions: Array[Vector3] = []
+				for defender in arena._reaction_defenders():
+					positions.append(defender.position)
+				if completed == 0:
+					initial_defenders = positions.duplicate()
+				check(positions == initial_defenders, "comparison uses matched defender start")
+				check(arena.support_line == candidate["line"] and arena.pass_timing == candidate["timing"], "comparison executes requested route and timing")
+				for step in range(600):
+					if not arena.playing:
+						break
+					arena._update_reaction(1.0 / 60.0)
+				check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
+				var samples: Array = arena.iq_attempt["space_samples"]
+				var transfer: Dictionary = transfer_engine.observed_transfer(grid, samples, 4.0, 1.0)
+				var flight: Dictionary = flight_engine.observed_flight(samples, 1.0)
+				check(transfer.get("available", false) == flight.get("available", false), "matched transfer and flight evidence availability")
+				print("RUGBY_SPATIAL_COMPARISON " + JSON.stringify({"schema_version": 1, "formation": formation, "defense": arena.defense_look, "candidate": candidate, "grid_spacing": 2.0, "grid_bounds": [-12, -15, 12, 15], "reference_speed": 4.0, "reference_radius": 1.0, "timestep": 1.0 / 60.0, "transfer": transfer, "flight": flight, "ranking_status": "not_ranked"}))
+				var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
+				check(profile.get("available", false), "comparison produces reference profile")
+				if profile.get("available", false):
+					var evidence := {"schema_version": 1, "formation": formation, "defense": arena.defense_look,
+						"candidate": candidate, "target_x": 0.0, "target_z": -3.0,
+						"reference_speed": 4.0, "contact_radius": 1.0, "timestep": 1.0 / 60.0,
+						"outcome": arena.iq_attempt.get("outcome", ""),
+						"released": arena.iq_attempt.get("released", false),
+						"catch_evidence": arena.iq_attempt.get("catch_evidence", false),
+						"sample_count": profile["samples"].size(),
+						"peak_margin_seconds": profile["peak_margin_seconds"],
+						"first_positive_seconds": profile["first_positive_seconds"],
+						"last_positive_seconds": profile["last_positive_seconds"],
+						"positive_endpoint_duration_seconds": profile["positive_endpoint_duration_seconds"],
+						"law_status": "unverified", "ranking_status": "not_ranked"}
+					print("RUGBY_COMPARISON_EVIDENCE " + JSON.stringify(evidence))
+				completed += 1
+			check(completed == 5, "five compatible route candidates executed")
 
 func check_controlled_baseline(arena) -> void:
 	for formation in [4, 3, 5]:
