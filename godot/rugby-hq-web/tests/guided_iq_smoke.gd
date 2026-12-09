@@ -164,6 +164,37 @@ func check_switch_geometry(arena) -> void:
 	arena._apply_reaction_choices()
 
 # Matched-condition repeatability baseline; not an opportunity ranking.
+func check_spatial_profile() -> void:
+	var engine = preload("res://playbook/opportunity_spatial_profile.gd")
+	var points: Array[Vector2] = [Vector2(2, 0), Vector2(-2, 0)]
+	var samples: Array = [{"time": 0.0, "support": Vector3.ZERO, "defenders": [Vector3(10, 0, 0)]}, {"time": 1.0, "support": Vector3(2, 0, 0), "defenders": [Vector3(3, 0, 0)]}]
+	var result: Dictionary = engine.profile(samples, points, "support", 4.0, 1.0)
+	check(result["available"] and result["point_count"] == 2 and result["sample_count"] == 2, "multi-point profile preserves dimensions")
+	check(is_equal_approx(result["profiles"][0]["peak_margin_seconds"], 1.25), "multi-point profile retains reference margin")
+	check(result["profiles"][0]["positive_endpoint_duration_seconds"] == 0.0, "closed window not counted as positive duration")
+	check(not engine.profile(samples, points, "missing", 4.0, 1.0)["available"], "missing runner rejected")
+	check(not engine.profile(samples, points, "support", NAN, 1.0)["available"], "nonfinite speed rejected")
+	samples.append(samples[1])
+	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
+
+func check_spatial_grid() -> void:
+	var grid = preload("res://playbook/opportunity_grid.gd")
+	var result: Dictionary = grid.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
+	check(result["available"], "spatial grid available")
+	check(result["points"].size() == 180, "two metre cell centers")
+	var seen: Dictionary = {}
+	for point in result["points"]:
+		seen[point] = true
+	check(seen.size() == 180, "spatial grid unique points")
+	for point in result["points"]:
+		check(seen.has(-point), "spatial grid mirror symmetry")
+	var uneven: Dictionary = grid.build_grid(Vector2(-5, -5), Vector2(5, 5), 3.0)
+	check(uneven["points"].size() == 9 and uneven["points"].has(Vector2.ZERO), "nondivisible centered grid")
+	check(not grid.build_grid(Vector2(-35, -15), Vector2(12, 15), 2.0)["available"], "outside pitch rejected")
+	check(not grid.build_grid(Vector2.ZERO, Vector2.ONE, 0.0)["available"], "zero spacing rejected")
+	check(not grid.build_grid(Vector2.ZERO, Vector2.ONE, 2.0)["available"], "empty grid rejected")
+	check(not grid.build_grid(Vector2(-34, -50), Vector2(34, 50), 0.01)["available"], "grid budget enforced")
+
 func check_opportunity_geometry() -> void:
 	var geometry = preload("res://playbook/opportunity_geometry.gd")
 	var defenders: Array[Vector2] = [Vector2(10, 0)]
@@ -330,6 +361,8 @@ func _run() -> void:
 	check_controlled_baseline(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
+	check_spatial_grid()
+	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
 	arena._load_phase(5)
@@ -408,6 +441,12 @@ func _run() -> void:
 		var profile: Dictionary = geometry.profile_target(telemetry, Vector2(0, -3), "support", 4.0, 1.0)
 		check(profile.get("available", false), "actual rep yields fixed-target profile")
 		check(profile.get("samples", []).size() == telemetry.size(), "profile preserves all observed sample times")
+		var spatial = preload("res://playbook/opportunity_spatial_profile.gd")
+		var grid = preload("res://playbook/opportunity_grid.gd")
+		var region: Dictionary = grid.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
+		var spatial_result: Dictionary = spatial.profile(telemetry, region["points"], "support", 4.0, 1.0)
+		check(spatial_result.get("available", false), "guided rep yields multi-location profile")
+		check(spatial_result.get("point_count", 0) == 180, "guided profile covers fixed grid")
 		check(not geometry.profile_target(telemetry, Vector2.ZERO, "unknown_runner", 4.0, 1.0)["available"], "missing runner evidence rejected")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
