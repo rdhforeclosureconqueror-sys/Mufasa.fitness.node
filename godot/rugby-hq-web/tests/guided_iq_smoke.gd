@@ -255,6 +255,13 @@ func _run() -> void:
 		check(arena.playing and arena.reaction_finish == 0, "pass execution")
 		check(arena.defense_look == lesson["look"] and arena.reaction_draw == 1.0 and arena.reaction_lane == expected_lane and arena.pass_timing == timings[i], "actual engine executes current selections without countdown changes")
 		finish_play(arena)
+		check(arena.iq_attempt["question_id"] == lesson["id"], "attempt linked to exact question")
+		check(arena.iq_attempt["question_version"] == lesson["version"], "attempt records question version")
+		check(arena.iq_attempt["question"] == lesson["question"], "attempt preserves original prompt")
+		check(arena.iq_attempt["defense"] == lesson["look"], "attempt records fixed defense")
+		check(arena.iq_attempt["support_lane"] == expected_lane and arena.iq_attempt["timing"] == timings[i], "attempt records executed answer")
+		check(arena.iq_attempt["finish"] == 0 and arena.iq_attempt["completed"], "attempt records completed pass selection")
+		check(arena.iq_attempt.has("outcome") and arena.iq_attempt.has("catch_evidence"), "attempt records execution evidence")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
 		check(arena.premium_selectors[2].disabled, "manual pass timing disabled for other finishes")
