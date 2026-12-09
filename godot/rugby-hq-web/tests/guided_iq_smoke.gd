@@ -177,6 +177,19 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_unit_opportunity() -> void:
+	var engine = preload("res://playbook/opportunity_unit.gd")
+	var grid = preload("res://playbook/opportunity_grid.gd").build_grid(Vector2(0, 0), Vector2(4, 2), 2.0)
+	var sample := {"carrier": Vector3(-10, 0, 1), "support": Vector3(-10, 0, 1), "other_support": Vector3(3, 0, 1), "defenders": [Vector3(6, 0, 1)], "assigned_possession": "carrier"}
+	var pair: Dictionary = engine.snapshot(grid, sample, 3, 4.0, 1.0)
+	var trio: Dictionary = engine.snapshot(grid, sample, 5, 4.0, 1.0)
+	check(pair["available"] and pair["union_positive_count"] == 0, "pair has no positive cells")
+	check(trio["available"] and trio["extra_only_count"] == 2, "third attacker contributes two exclusive geometric cells")
+	check(trio["union_positive_count"] == 2, "unit union avoids duplicate cells")
+	check(trio["pass_feasibility"] == "unverified", "unit geometry not possession access")
+	sample.erase("other_support")
+	check(not engine.snapshot(grid, sample, 5, 4.0, 1.0)["available"], "missing third attacker unavailable")
+
 func check_pass_screen() -> void:
 	var engine = preload("res://playbook/opportunity_pass_screen.gd")
 	var samples: Array = [
@@ -472,6 +485,7 @@ func _run() -> void:
 	check_access_grid()
 	check_observed_transfer()
 	check_pass_screen()
+	check_unit_opportunity()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
