@@ -164,6 +164,23 @@ func check_switch_geometry(arena) -> void:
 	arena._apply_reaction_choices()
 
 # Matched-condition repeatability baseline; not an opportunity ranking.
+func check_opportunity_geometry() -> void:
+	var geometry = preload("res://playbook/opportunity_geometry.gd")
+	var defenders: Array[Vector2] = [Vector2(10, 0)]
+	var result: Dictionary = geometry.arrival_margin(Vector2(2, 0), Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(is_equal_approx(result["attack_seconds"], 0.5), "arrival model attacker time")
+	check(is_equal_approx(result["defense_seconds"], 1.75), "arrival model defender contact time")
+	check(is_equal_approx(result["margin_seconds"], 1.25), "arrival model positive margin")
+	defenders = [Vector2(-10, 0)]
+	var mirror: Dictionary = geometry.arrival_margin(Vector2(-2, 0), Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(is_equal_approx(mirror["margin_seconds"], result["margin_seconds"]), "arrival model mirror symmetry")
+	defenders = [Vector2(2, 0), Vector2(10, 0)]
+	result = geometry.arrival_margin(Vector2(2, 0), Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(is_equal_approx(result["margin_seconds"], -0.5), "nearest defender closes window")
+	check(not geometry.arrival_margin(Vector2.ZERO, Vector2.ZERO, defenders, 0.0, 4.0, 1.0)["available"], "invalid speed rejected")
+	defenders.clear()
+	check(not geometry.arrival_margin(Vector2.ZERO, Vector2.ZERO, defenders, 4.0, 4.0, 1.0)["available"], "missing defenders not scored")
+
 func check_tactical_candidates() -> void:
 	var registry = preload("res://playbook/tactical_candidates.gd")
 	check(registry.enumerate(0).is_empty(), "unsupported formation has no candidates")
@@ -244,6 +261,7 @@ func _run() -> void:
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
 	check_tactical_candidates()
+	check_opportunity_geometry()
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
