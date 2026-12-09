@@ -22,12 +22,14 @@ var guided_next: Button
 var guided_preview_button: Button
 var guided_pick_button: Button
 const GUIDED_LESSONS := [
-	{"phase": 4, "look": 0, "question": "2v1 | Scrum breakout: Your centre breaks the line from quick scrum ball. You and your support face one covering defender. Read the space and choose your next move.", "review": "Compare the defender's commitment with the space available to the receiver."},
-	{"phase": 4, "look": 3, "question": "2v1 | Kick return: You beat the first chaser and reconnect with a teammate. One defender remains. How will you create or exploit space?", "review": "Compare carrying and passing when the defender protects the passing lane."},
-	{"phase": 3, "look": 2, "question": "2v2 | Midfield attack: Quick ball reaches you and your centre partner against two defenders. How will you manipulate their coverage?", "review": "Compare inside and outside support against the moving defensive line."},
-	{"phase": 5, "look": 0, "question": "3v2 | Turnover attack: Your team wins possession and three attackers face two defenders. How will you use the extra attacker?", "review": "Compare target selection and release timing with the defenders' commitment."},
-	{"phase": 5, "look": 1, "question": "3v2 | Broken-field attack: A teammate breaks the line and releases you with two support runners. Two defenders remain. Read their movement and choose your response.", "review": "Compare early release, later release and other finishes against closing pressure."}
+	{"id": "scrum-breakout", "version": 1, "phase": 4, "look": 0, "question": "2v1 | Scrum breakout: Your centre breaks the line from quick scrum ball. You and your support face one covering defender. Read the space and choose your next move.", "review": "Compare the defender's commitment with the space available to the receiver."},
+	{"id": "kick-return", "version": 1, "phase": 4, "look": 3, "question": "2v1 | Kick return: You beat the first chaser and reconnect with a teammate. One defender remains. How will you create or exploit space?", "review": "Compare carrying and passing when the defender protects the passing lane."},
+	{"id": "midfield-attack", "version": 1, "phase": 3, "look": 2, "question": "2v2 | Midfield attack: Quick ball reaches you and your centre partner against two defenders. How will you manipulate their coverage?", "review": "Compare inside and outside support against the moving defensive line."},
+	{"id": "turnover-attack", "version": 1, "phase": 5, "look": 0, "question": "3v2 | Turnover attack: Your team wins possession and three attackers face two defenders. How will you use the extra attacker?", "review": "Compare target selection and release timing with the defenders' commitment."},
+	{"id": "broken-field-attack", "version": 1, "phase": 5, "look": 1, "question": "3v2 | Broken-field attack: A teammate breaks the line and releases you with two support runners. Two defenders remain. Read their movement and choose your response.", "review": "Compare early release, later release and other finishes against closing pressure."}
 ]
+
+var iq_attempt: Dictionary = {}
 
 var attackers: Array[Node3D] = []
 var defenders: Array[Node3D] = []
@@ -1393,7 +1395,18 @@ func _start_reaction() -> void:
 		_deal_defense()
 	_apply_reaction_choices()
 	_load_phase(phase)
+	iq_attempt = {
+		"question_id": "", "question_version": 0, "question": "",
+		"phase": phase, "defense": defense_look, "support_lane": reaction_lane,
+		"draw": reaction_draw, "finish": reaction_finish, "timing": pass_timing,
+		"running_line": support_line, "scissors": _switch_active(),
+		"completed": false, "space_samples": []
+	}
 	if guided_mode:
+		var lesson: Dictionary = GUIDED_LESSONS[guided_index]
+		iq_attempt["question_id"] = lesson["id"]
+		iq_attempt["question_version"] = lesson["version"]
+		iq_attempt["question"] = lesson["question"]
 		guided_next.hide()
 	playing = true
 	status.text = _reaction_title() + " | Defense steps up"
@@ -1549,6 +1562,18 @@ func _update_reaction(delta: float) -> void:
 	else:
 		reaction_ball.position = _reaction_hands(carrier)
 
+	# Fixed field coordinates and planar distances; raw evidence, not a reachable-space score.
+	if not iq_attempt.is_empty():
+		var positions: Array[Vector3] = []
+		for opponent in pair:
+			positions.append(opponent.position)
+		var sample := {"time": time, "carrier": carrier.position, "support": runner.position,
+			"defenders": positions, "ball": reaction_ball.position,
+			"released": reaction_release != Vector3.ZERO}
+		if phase == THREE_V_TWO_PHASE:
+			sample["other_support"] = _other_support().position
+		iq_attempt["space_samples"].append(sample)
+
 	var outcome := ""
 	var ball_carrier: Node3D = carrier
 	if reaction_finish == 0 and time >= _pass_release_time():
@@ -1674,6 +1699,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	][defense_look] as String
 	if phase == TWO_V_ONE_PHASE:
 		defense_read = "The defender rushed the carrier, leaving support free if the pass came out in time." if defense_look == DefenseLook.PRESS else "The defender held the passing channel and stepped in when the carrier closed the gap."
+	defense_read = "Selected defensive picture: " + _defense_label(defense_look) + ". " + defense_read
 	var attack_read := ""
 	var focus := carrier.position
 	var defense_positions: Array[Vector3] = []
@@ -1715,16 +1741,17 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		wider = "more room inside" if inside_gap > outside_gap else "more room outside"
 	if not _switch_active() and reaction_lane > 0.0 and reaction_draw > 0.0:
 		attack_read = "The carrier drew toward the outside support channel. " + attack_read
-	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
-		retry = "Replay as a carry and check whether holding the passing lane opens a gap for the carrier."
-	if phase == THREE_V_TWO_PHASE:
-		var channel := "outside" if reaction_lane > 0.0 else "inside"
-		if result == "try" and reaction_finish == 0:
-			retry = "The %s runner received the ball. Replay with the other runner and compare the cover." % channel
-		elif defense_look == DefenseLook.BLITZ:
-			retry = "Draw the blitz one way and pass early to the runner on the opposite side."
-		else:
-			retry = "Read the cover defender. Draw toward the covered channel and pass to the spare runner."
+	# Keep the replay recommendation tied to the actual execution, not just the outcome.
+	if _switch_active():
+		retry = "Keep the defensive picture fixed. Compare the scissors with a straight support line; watch the receiver's depth and the space at the catch."
+	elif reaction_finish == 0 and reaction_release == Vector3.ZERO:
+		retry = "Come on, give your support a chance. Replay with an early pass and compare whether the ball leaves before contact."
+	elif reaction_finish == 0 and progress < _pass_catch_time():
+		retry = "You got the ball away. Now check the receiver's depth and timing; replay with the same defense."
+	elif reaction_finish == 0 and phase == THREE_V_TWO_PHASE:
+		retry = "Keep that defensive picture. Compare the other support runner and watch the clearance at release and catch."
+	elif reaction_finish == 0 and phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
+		retry = "Now compare a carry against the same defense. Watch whether the defender leaves the carrier a usable gap."
 	var key := Vector4i(phase, int(reaction_lane), int(reaction_draw), reaction_finish + 4 * pass_timing + 16 * support_line)
 	if not reaction_reviews.has(key):
 		reaction_reviews[key] = {}
@@ -1742,16 +1769,27 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var outcome_color := "#63de9a" if won else "#ff827a"
 	var best_side := "EVEN" if absf(inside_gap - outside_gap) < 0.3 else ("INSIDE" if inside_gap > outside_gap else "OUTSIDE")
 	var space_sentence := wider.capitalize() + " (sampled clearance)"
-	var next_action := retry.replace("Try a ", "").capitalize()
-	var iq_message := attack_read + " Outcome alone does not establish decision quality."
+	var next_action := retry
+	var iq_message := attack_read + " The result alone does not tell us whether that was the best decision."
 	if phase == THREE_V_TWO_PHASE and not _switch_active():
-		iq_message = _three_on_two_read(result)
+		iq_message = attack_read + " " + _three_on_two_read(result) + " The result alone does not tell us whether that was the best decision."
+	if not iq_attempt.is_empty():
+		iq_attempt["completed"] = true
+		iq_attempt["outcome"] = result
+		iq_attempt["released"] = reaction_release != Vector3.ZERO
+		iq_attempt["catch_evidence"] = reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty()
+		iq_attempt["elapsed_seconds"] = progress
+		iq_attempt["sampled_inside_clearance"] = inside_gap
+		iq_attempt["sampled_outside_clearance"] = outside_gap
+		iq_attempt["clearance_reference"] = phase_text
+	var coaching := _coaching_delivery(result, reaction_finish, reaction_release != Vector3.ZERO, reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty(), _switch_active())
 	var communication := "Support line selected before execution; verbal communication and call timing not measured."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
+	reaction_feedback.text += "\n[color=#f5d36b]COACH[/color]  " + coaching
 	reaction_feedback.text += "\n[color=#7cc8ff]COMMUNICATION[/color]  " + communication
 	var attackers_count := 3 if phase == THREE_V_TWO_PHASE else 2
 	var support_evidence := "%s; starting depth %.1f m." % [support_text, evidence_start_depth]
@@ -1784,6 +1822,28 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		_mobile_review_button.show()
 	else:
 		(reaction_feedback.get_parent() as Control).show()
+
+# Delivery is conditional on execution evidence, never on presumed player intent.
+static func _coaching_delivery(result: String, finish: int, released: bool, caught: bool, scissors: bool) -> String:
+	if finish == 0:
+		if not released:
+			if result == "carrier touched":
+				return "Come on, give yourself another chance. The defender reached you before the ball went away. Work on the timing of your release."
+			return "We didn't get the pass away this time. Reset, check your support and compare the timing."
+		if not caught:
+			return "You got the ball away. That's a start, but we need to finish the connection. Check the receiver's line and depth."
+		if scissors:
+			return "Good, the scissors connected. Now watch the space at the catch. A completed combination is only part of the job."
+		if result == "try":
+			return "Good work finishing the opportunity. Now check the space your teammate received in. Don't let the score hide a better option."
+		return "Good, you connected with your support. Now look at the pressure on the receiver and see what you can improve."
+	if finish == 3:
+		if not released:
+			return "Reset. We didn't get the kick away. Check the pressure before choosing when to kick."
+		return "The kick went away. Now review the chase and recovery before deciding whether it was the right option."
+	if result == "try":
+		return "Good finish. Now ask yourself whether keeping the ball was the best option for the team."
+	return "Stay with it. Compare your carry with a pass against the same defensive picture. Find the option that gives your team more room."
 
 func _receiver_clearance(position: Vector3, opponents: Array[Node3D]) -> float:
 	var clearance := INF

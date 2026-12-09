@@ -17,6 +17,11 @@ func assert_camera_frame(arena) -> void:
 
 
 func check_reaction_pass_timing(arena) -> void:
+	check("before the ball went away" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching uses contact evidence")
+	check("finish the connection" in arena._coaching_delivery("time expired", 0, true, false, false), "incomplete pass coaching does not claim catch")
+	check("scissors connected" in arena._coaching_delivery("receiver touched", 0, true, true, true), "completed combination recognized despite unsuccessful outcome")
+	check("Don't let the score" in arena._coaching_delivery("try", 0, true, true, false), "try does not establish best decision")
+	check("review the chase" in arena._coaching_delivery("attack recovered kick", 3, true, false, false), "kick advice is action specific")
 	for phase_index in [4, 3, 5]:
 		arena._load_phase(phase_index)
 		arena.defense_look = 3 if phase_index == 4 else 2
@@ -146,6 +151,9 @@ func check_switch_geometry(arena) -> void:
 			check("Maximum defender displacement" in arena.reaction_feedback.text, "defender displacement reported")
 			check("Moving reference points; causation not established" in arena.reaction_feedback.text, "clearance comparison limitations disclosed")
 			check("Pass reached support." in arena.reaction_feedback.text, "completed pass evidence reported")
+			check("the scissors connected" in arena.reaction_feedback.text, "coaching recognizes completed scissors")
+			check("Compare the scissors with a straight support line" in arena.reaction_feedback.text, "scissors replay advice is combination specific")
+			check("The result alone does not tell us" in arena.reaction_feedback.text, "outcome is not decision quality")
 			arena._load_phase(formation)
 	arena.reaction_finish_choice.select(1)
 	arena._update_pass_timing_control()
@@ -154,6 +162,141 @@ func check_switch_geometry(arena) -> void:
 	arena.reaction_finish_choice.select(0)
 	arena._update_pass_timing_control()
 	arena._apply_reaction_choices()
+
+# Matched-condition repeatability baseline; not an opportunity ranking.
+func check_opportunity_geometry() -> void:
+	var geometry = preload("res://playbook/opportunity_geometry.gd")
+	var defenders: Array[Vector2] = [Vector2(10, 0)]
+	var result: Dictionary = geometry.arrival_margin(Vector2(2, 0), Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(is_equal_approx(result["attack_seconds"], 0.5), "arrival model attacker time")
+	check(is_equal_approx(result["defense_seconds"], 1.75), "arrival model defender contact time")
+	check(is_equal_approx(result["margin_seconds"], 1.25), "arrival model positive margin")
+	defenders = [Vector2(-10, 0)]
+	var mirror: Dictionary = geometry.arrival_margin(Vector2(-2, 0), Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(is_equal_approx(mirror["margin_seconds"], result["margin_seconds"]), "arrival model mirror symmetry")
+	defenders = [Vector2(2, 0), Vector2(10, 0)]
+	result = geometry.arrival_margin(Vector2(2, 0), Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(is_equal_approx(result["margin_seconds"], -0.5), "nearest defender closes window")
+	check(not geometry.arrival_margin(Vector2.ZERO, Vector2.ZERO, defenders, 0.0, 4.0, 1.0)["available"], "invalid speed rejected")
+	defenders.clear()
+	check(not geometry.arrival_margin(Vector2.ZERO, Vector2.ZERO, defenders, 4.0, 4.0, 1.0)["available"], "missing defenders not scored")
+
+func check_opportunity_windows() -> void:
+	var geometry = preload("res://playbook/opportunity_geometry.gd")
+	var points: Array[Vector2] = [Vector2(0, 1), Vector2(0, -1), Vector2(0, 1)]
+	var defenders: Array[Vector2] = [Vector2(10, 0)]
+	var zone: Dictionary = geometry.sample_zone(points, Vector2.ZERO, defenders, 4.0, 4.0, 1.0)
+	check(zone["available"] and zone["samples"].size() == 2, "zone deduplicates field points")
+	check(zone["positive_count"] == 2 and zone["best_points"].size() == 2, "zone retains tied positive points")
+	var samples: Array[Dictionary] = [{"time": 0.0, "margin_seconds": -1.0}, {"time": 1.0, "margin_seconds": 0.5}, {"time": 2.0, "margin_seconds": 1.0}, {"time": 3.0, "margin_seconds": -0.5}, {"time": 4.0, "margin_seconds": 0.2}]
+	var window: Dictionary = geometry.summarize_window(samples)
+	check(window["available"], "window evidence available")
+	check(is_equal_approx(window["positive_endpoint_duration_seconds"], 1.0), "separated openings not counted as continuous")
+	check(window["first_positive_seconds"] == 1.0 and window["last_positive_seconds"] == 4.0, "window positive sample bounds")
+	check(window["peak_margin_seconds"] == 1.0, "window peak margin")
+	samples.append({"time": 4.0, "margin_seconds": 1.0})
+	check(not geometry.summarize_window(samples)["available"], "duplicate timestamps rejected")
+
+func check_tactical_candidates() -> void:
+	var registry = preload("res://playbook/tactical_candidates.gd")
+	check(registry.enumerate(0).is_empty(), "unsupported formation has no candidates")
+	for formation in [3, 4, 5]:
+		var candidates: Array[Dictionary] = registry.enumerate(formation)
+		check(candidates.size() == 182, "canonical selector candidate count")
+		var seen: Dictionary = {}
+		var switches := 0
+		for candidate in candidates:
+			var key := str(candidate)
+			check(not seen.has(key), "candidate selector tuple is unique")
+			seen[key] = true
+			if candidate["line"] == 5:
+				switches += 1
+				check(candidate["finish"] == 0 and candidate["lane"] != 2 and candidate["timing"] == 0, "switch compatibility")
+			if candidate["finish"] != 0:
+				check(candidate["timing"] == 0, "nonpass timing canonicalized")
+		check(switches == 2, "both mirrored switches included")
+
+# Offline comparison only: no player score, law verdict or production UI mutation.
+func check_comparative_execution(arena) -> void:
+	var geometry = preload("res://playbook/opportunity_geometry.gd")
+	var registry = preload("res://playbook/tactical_candidates.gd")
+	for formation in [4, 3, 5]:
+		var initial_defenders: Array[Vector3] = []
+		var completed := 0
+		for candidate in registry.enumerate(formation):
+			# Bounded first matrix: straight, unders, overs, hold width and scissors.
+			if candidate["finish"] != 0 or candidate["lane"] != 0 or candidate["draw"] != 1 or candidate["line"] == 0:
+				continue
+			if candidate["line"] != 5 and candidate["timing"] != 1:
+				continue
+			arena._load_phase(formation)
+			arena.defense_look = 3
+			arena.reaction_finish_choice.select(candidate["finish"])
+			arena.reaction_support_choice.select(candidate["lane"])
+			arena.reaction_draw_choice.select(candidate["draw"])
+			arena.support_line_choice.select(candidate["line"])
+			arena.pass_timing_choice.select(candidate["timing"])
+			arena._start_reaction()
+			var positions: Array[Vector3] = []
+			for defender in arena._reaction_defenders():
+				positions.append(defender.position)
+			if completed == 0:
+				initial_defenders = positions.duplicate()
+			check(positions == initial_defenders, "comparison uses matched defender start")
+			check(arena.support_line == candidate["line"] and arena.pass_timing == candidate["timing"], "comparison executes requested route and timing")
+			for step in range(600):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check(not arena.playing and arena.iq_attempt.get("completed", false), "comparison reaches terminal outcome")
+			var profile: Dictionary = geometry.profile_target(arena.iq_attempt["space_samples"], Vector2(0, -3), "support", 4.0, 1.0)
+			check(profile.get("available", false), "comparison produces reference profile")
+			if profile.get("available", false):
+				var evidence := {"schema_version": 1, "formation": formation, "defense": arena.defense_look,
+					"candidate": candidate, "target_x": 0.0, "target_z": -3.0,
+					"reference_speed": 4.0, "contact_radius": 1.0, "timestep": 1.0 / 60.0,
+					"outcome": arena.iq_attempt.get("outcome", ""),
+					"released": arena.iq_attempt.get("released", false),
+					"catch_evidence": arena.iq_attempt.get("catch_evidence", false),
+					"sample_count": profile["samples"].size(),
+					"peak_margin_seconds": profile["peak_margin_seconds"],
+					"first_positive_seconds": profile["first_positive_seconds"],
+					"last_positive_seconds": profile["last_positive_seconds"],
+					"positive_endpoint_duration_seconds": profile["positive_endpoint_duration_seconds"],
+					"law_status": "unverified", "ranking_status": "not_ranked"}
+				print("RUGBY_COMPARISON_EVIDENCE " + JSON.stringify(evidence))
+			completed += 1
+		check(completed == 5, "five compatible route candidates executed")
+
+func check_controlled_baseline(arena) -> void:
+	for formation in [4, 3, 5]:
+		var baseline: Dictionary = {}
+		for repetition in range(2):
+			arena._load_phase(formation)
+			arena.defense_look = 3
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(0)
+			arena.reaction_draw_choice.select(1)
+			arena.support_line_choice.select(1)
+			arena.pass_timing_choice.select(1)
+			arena._start_reaction()
+			var initial_positions: Array[Vector3] = []
+			for defender in arena._reaction_defenders():
+				initial_positions.append(defender.position)
+			for step in range(600):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check(not arena.playing and arena.iq_attempt.get("completed", false), "controlled rep completes")
+			if repetition == 0:
+				baseline = arena.iq_attempt.duplicate(true)
+				baseline["initial_defenders"] = initial_positions
+			else:
+				check(initial_positions == baseline["initial_defenders"], "matched initial defender positions")
+				for field in ["phase", "defense", "support_lane", "draw", "finish", "timing", "running_line", "outcome", "released", "catch_evidence"]:
+					check(arena.iq_attempt.get(field) == baseline.get(field), "repeatable controlled field: " + field)
+				for field in ["elapsed_seconds", "sampled_inside_clearance", "sampled_outside_clearance"]:
+					check(is_equal_approx(float(arena.iq_attempt[field]), float(baseline[field])), "repeatable controlled measurement: " + field)
 
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
@@ -184,6 +327,11 @@ func _run() -> void:
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
+	check_controlled_baseline(arena)
+	check_comparative_execution(arena)
+	check_tactical_candidates()
+	check_opportunity_geometry()
+	check_opportunity_windows()
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
@@ -247,6 +395,20 @@ func _run() -> void:
 		check(arena.playing and arena.reaction_finish == 0, "pass execution")
 		check(arena.defense_look == lesson["look"] and arena.reaction_draw == 1.0 and arena.reaction_lane == expected_lane and arena.pass_timing == timings[i], "actual engine executes current selections without countdown changes")
 		finish_play(arena)
+		check(arena.iq_attempt["question_id"] == lesson["id"], "attempt linked to exact question")
+		check(arena.iq_attempt["question_version"] == lesson["version"], "attempt records question version")
+		check(arena.iq_attempt["question"] == lesson["question"], "attempt preserves original prompt")
+		check(arena.iq_attempt["defense"] == lesson["look"], "attempt records fixed defense")
+		check(arena.iq_attempt["support_lane"] == expected_lane and arena.iq_attempt["timing"] == timings[i], "attempt records executed answer")
+		check(arena.iq_attempt["finish"] == 0 and arena.iq_attempt["completed"], "attempt records completed pass selection")
+		check(arena.iq_attempt.has("outcome") and arena.iq_attempt.has("catch_evidence"), "attempt records execution evidence")
+		var geometry = preload("res://playbook/opportunity_geometry.gd")
+		var telemetry: Array = arena.iq_attempt["space_samples"]
+		check(not telemetry.is_empty(), "executed rep records movement telemetry")
+		var profile: Dictionary = geometry.profile_target(telemetry, Vector2(0, -3), "support", 4.0, 1.0)
+		check(profile.get("available", false), "actual rep yields fixed-target profile")
+		check(profile.get("samples", []).size() == telemetry.size(), "profile preserves all observed sample times")
+		check(not geometry.profile_target(telemetry, Vector2.ZERO, "unknown_runner", 4.0, 1.0)["available"], "missing runner evidence rejected")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
 		check(arena.premium_selectors[2].disabled, "manual pass timing disabled for other finishes")
