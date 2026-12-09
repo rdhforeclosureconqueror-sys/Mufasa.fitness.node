@@ -46,6 +46,45 @@ func check_reaction_pass_timing(arena) -> void:
 		arena._load_phase(phase_index)
 
 
+func check_running_lines(arena) -> void:
+	var geometry = preload("res://playbook/support_running_line.gd")
+	for lane in [-4.0, 4.0]:
+		for release in [0.55, 1.35]:
+			for line in range(1, 5):
+				var start: Vector3 = geometry.point_at(0.0, lane, 0.0, line, release)
+				var end: Vector3 = geometry.point_at(release, lane, 0.0, line, release)
+				var mirror: Vector3 = geometry.point_at(release, -lane, 0.0, line, release)
+				check(is_equal_approx(start.x, lane), "route preserves starting lane")
+				check(is_equal_approx(end.x, -mirror.x), "route mirrors across pitch")
+				check(is_equal_approx(end.z, 11.0 - 2.75 * release), "route preserves longitudinal depth")
+				if line == 1:
+					check(is_equal_approx(end.x, lane), "straight holds channel")
+				elif line == 2:
+					check(absf(end.x) < absf(lane), "unders cuts inward")
+				else:
+					check(absf(end.x) > absf(lane), "outside route increases width")
+	for phase_index in [4, 3, 5]:
+		arena._load_phase(phase_index)
+		arena.reaction_finish_choice.select(0)
+		for lane_index in range(3):
+			arena.reaction_support_choice.select(lane_index)
+			for timing in [1, 2]:
+				arena.pass_timing_choice.select(timing)
+				for line in range(1, 5):
+					arena.support_line_choice.select(line)
+					arena._apply_reaction_choices()
+					arena._sample_premium_routes()
+					var horizon: float = minf(arena._pass_release_time(), 1.1)
+					var expected: Vector3 = arena._pass_support_at(horizon)
+					check(arena.premium_routes[1][16].is_equal_approx(expected), "preview matches receiver geometry")
+					var release_point: Vector3 = arena._reaction_carrier_at(arena._pass_release_time())
+					var catch_point: Vector3 = arena._pass_support_at(arena._pass_catch_time())
+					check(catch_point.z >= release_point.z, "receiver catch remains behind release position")
+	arena.support_line_choice.select(0)
+	arena._apply_reaction_choices()
+	arena._load_guided_lesson()
+
+
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
 	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible and not arena.premium_card.visible, "clear field during execution")
@@ -81,6 +120,7 @@ func _run() -> void:
 	arena.defense_look = 2
 	arena.guided_mode_button.pressed.emit()
 	check(arena.guided_mode, "guided entry")
+	check_running_lines(arena)
 	check(arena.premium_camera.item_count == 4, "all camera angles available")
 	for mode in range(4):
 		arena.premium_camera.item_selected.emit(mode)
