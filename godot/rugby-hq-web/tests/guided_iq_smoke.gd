@@ -164,6 +164,24 @@ func check_switch_geometry(arena) -> void:
 	arena._apply_reaction_choices()
 
 # Matched-condition repeatability baseline; not an opportunity ranking.
+func check_spatial_grid() -> void:
+	var grid = preload("res://playbook/opportunity_grid.gd")
+	var result: Dictionary = grid.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
+	check(result["available"], "spatial grid available")
+	check(result["points"].size() == 180, "two metre cell centers")
+	var seen: Dictionary = {}
+	for point in result["points"]:
+		seen[point] = true
+	check(seen.size() == 180, "spatial grid unique points")
+	for point in result["points"]:
+		check(seen.has(-point), "spatial grid mirror symmetry")
+	var uneven: Dictionary = grid.build_grid(Vector2(-5, -5), Vector2(5, 5), 3.0)
+	check(uneven["points"].size() == 9 and uneven["points"].has(Vector2.ZERO), "nondivisible centered grid")
+	check(not grid.build_grid(Vector2(-35, -15), Vector2(12, 15), 2.0)["available"], "outside pitch rejected")
+	check(not grid.build_grid(Vector2.ZERO, Vector2.ONE, 0.0)["available"], "zero spacing rejected")
+	check(not grid.build_grid(Vector2.ZERO, Vector2.ONE, 2.0)["available"], "empty grid rejected")
+	check(not grid.build_grid(Vector2(-34, -50), Vector2(34, 50), 0.01)["available"], "grid budget enforced")
+
 func check_opportunity_geometry() -> void:
 	var geometry = preload("res://playbook/opportunity_geometry.gd")
 	var defenders: Array[Vector2] = [Vector2(10, 0)]
@@ -330,6 +348,7 @@ func _run() -> void:
 	check_controlled_baseline(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
+	check_spatial_grid()
 	check_opportunity_geometry()
 	check_opportunity_windows()
 	arena._load_phase(5)
