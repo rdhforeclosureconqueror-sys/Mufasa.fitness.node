@@ -97,6 +97,15 @@ jobs:
               assert r['reference_speed'] == 4 and r['reference_radius'] == 1 and math.isclose(r['timestep'],1/60)
               assert r['ranking_status'] == 'not_ranked'
               assert r['transfer']['available'] == r['flight']['available']
+              u = r['unit']
+              assert u['available'] and math.isclose(r['unit_time'], 31/60)
+              assert set(u['runner_positive_counts']) == ({'carrier','support','other_support'} if r['formation'] == 5 else {'carrier','support'})
+              assert 0 <= u['extra_only_count'] <= u['union_positive_count'] <= 180
+              assert all(0 <= n <= u['union_positive_count'] for n in u['runner_positive_counts'].values())
+              assert u['law_status'] == u['pass_feasibility'] == 'unverified'
+              if r['formation'] != 5:
+                  assert u['extra_only_count'] == 0
+
           pathlib.Path(sys.argv[2]).write_text(''.join(json.dumps(r,allow_nan=False)+'\n' for r in rows))
           print('TACTICAL EVIDENCE AUDIT: 50 unique configurations; transfer available:',sum(r['transfer']['available'] for r in rows))
           PY
