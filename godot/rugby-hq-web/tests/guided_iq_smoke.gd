@@ -419,6 +419,49 @@ func check_adaptive_cover_trajectory() -> void:
 		check(peak > 0.0 and adaptive.x * side > control.x * side, "credible threat changes cover trajectory")
 		print("RUGBY_ADAPTIVE_COVER " + JSON.stringify({"side": side, "steps": 30, "peak_displacement": peak, "control_x": control.x, "adaptive_x": adaptive.x, "law_status": "unverified"}))
 
+func check_adaptive_unit_response(arena) -> void:
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var unit_engine = preload("res://playbook/opportunity_unit.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2(-12, -15), Vector2(12, 15), 2.0)
+	var records: Array = []
+	for enabled in [false, true]:
+		arena._load_phase(5)
+		arena.defense_look = 0
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.reaction_draw_choice.select(1)
+		arena.support_line_choice.select(1)
+		arena.pass_timing_choice.select(1)
+		arena._start_reaction()
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		var carrier: Node3D = arena.attackers[arena.REACTION_CARRIER]
+		var runner: Node3D = arena.attackers[arena.REACTION_SUPPORT]
+		var spare: Node3D = arena._other_support()
+		var trace: Array = []
+		var peak_step := 0.0
+		var minimum_gap := INF
+		for tick in range(30):
+			carrier.position = Vector3(0, 0.03, 7.0 - tick * 2.75 / 60.0)
+			runner.position = Vector3(6, 0.03, carrier.position.z + 2.0)
+			spare.position = Vector3(-4, 0.03, carrier.position.z + 4.0)
+			var before: Array[Vector3] = [pair[0].position, pair[1].position]
+			arena._move_reaction_defense(pair, carrier, runner, 1.0 / 60.0, false, enabled)
+			for i in range(2):
+				peak_step = maxf(peak_step, before[i].distance_to(pair[i].position))
+			minimum_gap = minf(minimum_gap, pair[1].position.x - pair[0].position.x)
+			trace.append([pair[0].position, pair[1].position])
+		var sample := {"carrier": carrier.position, "support": runner.position, "other_support": spare.position, "defenders": [pair[0].position, pair[1].position], "assigned_possession": "carrier"}
+		var unit: Dictionary = unit_engine.snapshot(grid, sample, 5, 4.0, 1.0)
+		check(unit.get("available", false), "adaptive unit opportunity snapshot available")
+		check(minimum_gap >= 1.45 - 0.00001, "adaptive unit separation maintained")
+		records.append({"trace": trace, "unit": unit, "peak_step": peak_step, "minimum_gap": minimum_gap})
+	var displacement: Array[float] = [0.0, 0.0]
+	for tick in range(30):
+		for i in range(2):
+			displacement[i] = maxf(displacement[i], records[0]["trace"][tick][i].distance_to(records[1]["trace"][tick][i]))
+	check(maxf(displacement[0], displacement[1]) > 0.0, "adaptive full unit differs from control")
+	print("RUGBY_ADAPTIVE_UNIT " + JSON.stringify({"steps": 30, "peak_displacement": displacement, "control_unit": records[0]["unit"], "adaptive_unit": records[1]["unit"], "control_peak_step": records[0]["peak_step"], "adaptive_peak_step": records[1]["peak_step"], "control_minimum_gap": records[0]["minimum_gap"], "adaptive_minimum_gap": records[1]["minimum_gap"], "law_status": "unverified"}))
+
 func check_spare_defense_response(arena) -> void:
 	for look in range(4):
 		var traces: Array = []
@@ -589,6 +632,7 @@ func _run() -> void:
 	check_press_cover_candidate()
 	check_defensive_adapter()
 	check_adaptive_cover_trajectory()
+	check_adaptive_unit_response(arena)
 	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
