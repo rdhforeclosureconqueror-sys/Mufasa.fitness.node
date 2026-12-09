@@ -72,7 +72,7 @@ func _run() -> void:
 	root.add_child(arena)
 	await process_frame
 	check(not arena.guided_mode, "Free Play default")
-	check(arena.get_node("PitchBrand").text == "MILELE FIT RUGBY HQ", "Playbook turf branding")
+	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_reaction_pass_timing(arena)
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)

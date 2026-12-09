@@ -6,6 +6,6 @@ rotation = Vector3(-1.5707963, 0, 0)
 pixel_size = 0.007
 modulate = Color(0.78, 0.72, 0.43, 0.92)
 outline_modulate = Color(0.11, 0.24, 0.15, 0.9)
-text = "MILELE FIT RUGBY HQ"
+text = "MILELE FIT\nRUGBY HQ"
 font_size = 112
 outline_size = 6
