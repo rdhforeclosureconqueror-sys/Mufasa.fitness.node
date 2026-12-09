@@ -85,6 +85,50 @@ func check_running_lines(arena) -> void:
 	arena._load_guided_lesson()
 
 
+func check_switch_geometry(arena) -> void:
+	var geometry = preload("res://playbook/switch_running_line.gd")
+	for side in [-4.0, 4.0]:
+		var release := 1.35
+		var catch_time: float = release + arena.CATCH_TIME - arena.RELEASE_TIME
+		var origin: Vector3 = geometry.receiver_at(0.0, side, release, catch_time)
+		var target: Vector3 = geometry.receiver_at(catch_time, side, release, catch_time)
+		var carrier: Vector3 = geometry.carrier_at(release, side, release)
+		check(is_equal_approx(origin.x, side), "switch starts in selected lane")
+		check(target.x * side < 0.0, "switch crosses to opposite channel")
+		check(target.z >= carrier.z, "switch catch behind release")
+		for step in range(61):
+			var t: float = catch_time * step / 60.0
+			var a: Vector3 = geometry.carrier_at(t, side, release)
+			var b: Vector3 = geometry.receiver_at(t, side, release, catch_time)
+			check(a.distance_to(b) >= 1.0, "switch attackers maintain separation")
+	for formation in [4, 3, 5]:
+		for lane in [0, 1]:
+			arena._load_phase(formation)
+			arena.defense_look = 3
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.support_line_choice.select(5)
+			arena._update_pass_timing_control()
+			arena._apply_reaction_choices()
+			check(arena._switch_active(), "switch available in lateral pass formation")
+			check(not arena._can_choose_pass_timing(), "switch uses fixed timing")
+			arena._sample_premium_routes()
+			check(arena.premium_routes[1][16].is_equal_approx(arena._pass_support_at(arena._pass_catch_time())), "switch preview matches catch")
+			arena._start_reaction()
+			for step in range(360):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check(not arena.playing, "switch execution terminates")
+			arena._load_phase(formation)
+	arena.reaction_finish_choice.select(1)
+	arena._update_pass_timing_control()
+	check(arena.support_line_choice.is_item_disabled(5), "switch disabled for carry")
+	arena.support_line_choice.select(0)
+	arena.reaction_finish_choice.select(0)
+	arena._update_pass_timing_control()
+	arena._apply_reaction_choices()
+
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
 	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible and not arena.premium_card.visible, "clear field during execution")
@@ -113,6 +157,7 @@ func _run() -> void:
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_reaction_pass_timing(arena)
+	check_switch_geometry(arena)
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
