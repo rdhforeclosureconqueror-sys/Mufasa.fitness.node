@@ -374,6 +374,26 @@ func check_press_cover_candidate() -> void:
 	var ahead: Array[Vector2] = [Vector2(5, 6)]
 	check(engine.target(carrier, cover, baseline, ahead, 5.0, 1.0, 3.0)["target"] == baseline, "ahead support excluded from candidate screen")
 
+func check_defensive_adapter() -> void:
+	var adapter = preload("res://playbook/defensive_policy_adapter.gd")
+	var expected := {"carrier_press": [1, 0], "connected_blitz": [2, 1], "up_and_out": [2, 2], "channel_hold": [1, 3], "connected_press": [2, -1], "outside_in_blitz": [2, -1], "staggered_fan": [3, -1]}
+	for count in range(1, 6):
+		var playable: Array[String] = adapter.eligible_policies(count)
+		var planned: Array[String] = adapter.eligible_policies(count, false)
+		for id in expected:
+			var policy: Dictionary = adapter.describe(id, count)
+			var eligible: bool = count >= expected[id][0]
+			var implemented: bool = eligible and count <= 2 and expected[id][1] >= 0
+			check(policy["available"] and policy["eligible"] == eligible and policy["implemented"] == implemented, "adapter formation eligibility and runtime status")
+			check(policy["legacy"] == expected[id][1], "adapter legacy enum stable")
+			check((id in playable) == implemented and (id in planned) == eligible, "adapter filters unavailable runtime policies")
+	check(not adapter.describe("unknown", 2)["available"], "unknown policy rejected")
+	check(not adapter.describe("carrier_press", 0)["available"], "zero defenders rejected")
+	check(not adapter.describe("carrier_press", 6)["available"], "unsupported defender count rejected")
+	var copy: Dictionary = adapter.describe("carrier_press", 2)
+	copy["legacy"] = 99
+	check(adapter.describe("carrier_press", 2)["legacy"] == 0, "registry isolated from caller mutation")
+
 func check_spare_defense_response(arena) -> void:
 	for look in range(4):
 		var traces: Array = []
@@ -542,6 +562,7 @@ func _run() -> void:
 	check_switch_geometry(arena)
 	check_controlled_baseline(arena)
 	check_press_cover_candidate()
+	check_defensive_adapter()
 	check_spare_defense_response(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
