@@ -1674,6 +1674,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	][defense_look] as String
 	if phase == TWO_V_ONE_PHASE:
 		defense_read = "The defender rushed the carrier, leaving support free if the pass came out in time." if defense_look == DefenseLook.PRESS else "The defender held the passing channel and stepped in when the carrier closed the gap."
+	defense_read = "Selected defensive picture: " + _defense_label(defense_look) + ". " + defense_read
 	var attack_read := ""
 	var focus := carrier.position
 	var defense_positions: Array[Vector3] = []
@@ -1715,16 +1716,17 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		wider = "more room inside" if inside_gap > outside_gap else "more room outside"
 	if not _switch_active() and reaction_lane > 0.0 and reaction_draw > 0.0:
 		attack_read = "The carrier drew toward the outside support channel. " + attack_read
-	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
-		retry = "Replay as a carry and check whether holding the passing lane opens a gap for the carrier."
-	if phase == THREE_V_TWO_PHASE:
-		var channel := "outside" if reaction_lane > 0.0 else "inside"
-		if result == "try" and reaction_finish == 0:
-			retry = "The %s runner received the ball. Replay with the other runner and compare the cover." % channel
-		elif defense_look == DefenseLook.BLITZ:
-			retry = "Draw the blitz one way and pass early to the runner on the opposite side."
-		else:
-			retry = "Read the cover defender. Draw toward the covered channel and pass to the spare runner."
+	# Keep the replay recommendation tied to the actual execution, not just the outcome.
+	if _switch_active():
+		retry = "Keep the defensive picture fixed. Compare the scissors with a straight support line; watch the receiver's depth and the space at the catch."
+	elif reaction_finish == 0 and reaction_release == Vector3.ZERO:
+		retry = "Come on, give your support a chance. Replay with an early pass and compare whether the ball leaves before contact."
+	elif reaction_finish == 0 and progress < _pass_catch_time():
+		retry = "You got the ball away. Now check the receiver's depth and timing; replay with the same defense."
+	elif reaction_finish == 0 and phase == THREE_V_TWO_PHASE:
+		retry = "Keep that defensive picture. Compare the other support runner and watch the clearance at release and catch."
+	elif reaction_finish == 0 and phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
+		retry = "Now compare a carry against the same defense. Watch whether the defender leaves the carrier a usable gap."
 	var key := Vector4i(phase, int(reaction_lane), int(reaction_draw), reaction_finish + 4 * pass_timing + 16 * support_line)
 	if not reaction_reviews.has(key):
 		reaction_reviews[key] = {}
@@ -1743,9 +1745,9 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var best_side := "EVEN" if absf(inside_gap - outside_gap) < 0.3 else ("INSIDE" if inside_gap > outside_gap else "OUTSIDE")
 	var space_sentence := wider.capitalize() + " (sampled clearance)"
 	var next_action := retry.replace("Try a ", "").capitalize()
-	var iq_message := attack_read + " Outcome alone does not establish decision quality."
+	var iq_message := attack_read + " The result alone does not tell us whether that was the best decision."
 	if phase == THREE_V_TWO_PHASE and not _switch_active():
-		iq_message = _three_on_two_read(result)
+		iq_message = attack_read + " " + _three_on_two_read(result) + " The result alone does not tell us whether that was the best decision."
 	var communication := "Support line selected before execution; verbal communication and call timing not measured."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
