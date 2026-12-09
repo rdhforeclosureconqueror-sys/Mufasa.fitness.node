@@ -1748,12 +1748,14 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var iq_message := attack_read + " The result alone does not tell us whether that was the best decision."
 	if phase == THREE_V_TWO_PHASE and not _switch_active():
 		iq_message = attack_read + " " + _three_on_two_read(result) + " The result alone does not tell us whether that was the best decision."
+	var coaching := _coaching_delivery(result, reaction_finish, reaction_release != Vector3.ZERO, reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty(), _switch_active())
 	var communication := "Support line selected before execution; verbal communication and call timing not measured."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
+	reaction_feedback.text += "\n[color=#f5d36b]COACH[/color]  " + coaching
 	reaction_feedback.text += "\n[color=#7cc8ff]COMMUNICATION[/color]  " + communication
 	var attackers_count := 3 if phase == THREE_V_TWO_PHASE else 2
 	var support_evidence := "%s; starting depth %.1f m." % [support_text, evidence_start_depth]
@@ -1786,6 +1788,28 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		_mobile_review_button.show()
 	else:
 		(reaction_feedback.get_parent() as Control).show()
+
+# Delivery is conditional on execution evidence, never on presumed player intent.
+static func _coaching_delivery(result: String, finish: int, released: bool, caught: bool, scissors: bool) -> String:
+	if finish == 0:
+		if not released:
+			if result == "carrier touched":
+				return "Come on, give yourself another chance. The defender reached you before the ball went away. Work on the timing of your release."
+			return "We didn't get the pass away this time. Reset, check your support and compare the timing."
+		if not caught:
+			return "You got the ball away. That's a start, but we need to finish the connection. Check the receiver's line and depth."
+		if scissors:
+			return "Good, the scissors connected. Now watch the space at the catch. A completed combination is only part of the job."
+		if result == "try":
+			return "Good work finishing the opportunity. Now check the space your teammate received in. Don't let the score hide a better option."
+		return "Good, you connected with your support. Now look at the pressure on the receiver and see what you can improve."
+	if finish == 3:
+		if not released:
+			return "Reset. We didn't get the kick away. Check the pressure before choosing when to kick."
+		return "The kick went away. Now review the chase and recovery before deciding whether it was the right option."
+	if result == "try":
+		return "Good finish. Now ask yourself whether keeping the ball was the best option for the team."
+	return "Stay with it. Compare your carry with a pass against the same defensive picture. Find the option that gives your team more room."
 
 func _receiver_clearance(position: Vector3, opponents: Array[Node3D]) -> float:
 	var clearance := INF
