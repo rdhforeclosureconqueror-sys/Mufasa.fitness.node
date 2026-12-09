@@ -32,7 +32,7 @@ static func sample_zone(points: Array[Vector2], attacker: Vector2, defenders: Ar
 		samples.append(measurement)
 		if margin > 0.0:
 			positive_count += 1
-		if margin > best_margin and not is_equal_approx(margin, best_margin):
+		if best_points.is_empty() or (margin > best_margin and not is_equal_approx(margin, best_margin)):
 			best_margin = margin
 			best_points.clear()
 			best_points.append(point)
@@ -41,3 +41,33 @@ static func sample_zone(points: Array[Vector2], attacker: Vector2, defenders: Ar
 	if samples.is_empty():
 		return {"available": false}
 	return {"available": true, "samples": samples, "positive_count": positive_count, "best_margin_seconds": best_margin, "best_points": best_points}
+
+
+# Count only intervals whose two observed endpoints have positive margins.
+# This is sampled duration, not proof of uninterrupted access between samples.
+static func summarize_window(samples: Array[Dictionary]) -> Dictionary:
+	if samples.is_empty():
+		return {"available": false}
+	var previous_time := -INF
+	var previous_margin := 0.0
+	var duration := 0.0
+	var peak := -INF
+	var onset := -1.0
+	var last_positive := -1.0
+	for sample in samples:
+		if not sample.has("time") or not sample.has("margin_seconds"):
+			return {"available": false}
+		var time := float(sample["time"])
+		var margin := float(sample["margin_seconds"])
+		if not is_finite(time) or not is_finite(margin) or time < 0.0 or time <= previous_time:
+			return {"available": false}
+		if margin > 0.0:
+			if onset < 0.0:
+				onset = time
+			last_positive = time
+			if previous_margin > 0.0:
+				duration += time - previous_time
+		peak = maxf(peak, margin)
+		previous_time = time
+		previous_margin = margin
+	return {"available": true, "first_positive_seconds": onset, "last_positive_seconds": last_positive, "positive_endpoint_duration_seconds": duration, "peak_margin_seconds": peak}
