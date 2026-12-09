@@ -1735,11 +1735,15 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var space_sentence := wider.capitalize() + " (sampled clearance)"
 	var next_action := retry.replace("Try a ", "").capitalize()
 	var iq_message := attack_read + " Outcome alone does not establish decision quality."
-	if phase == THREE_V_TWO_PHASE:
+	if phase == THREE_V_TWO_PHASE and not _switch_active():
 		iq_message = _three_on_two_read(result)
+	var communication := "Support line selected before execution; verbal communication and call timing not measured."
+	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
+		communication += " Ball released at %.2f s." % _pass_release_time()
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
 		outcome_color, outcome_title, support_text, draw_text, finish_text, defense_read, space_sentence, iq_message, next_action, comparison_text,
 	]
+	reaction_feedback.text += "\n[color=#7cc8ff]COMMUNICATION[/color]  " + communication
 	if guided_mode:
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
 		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
