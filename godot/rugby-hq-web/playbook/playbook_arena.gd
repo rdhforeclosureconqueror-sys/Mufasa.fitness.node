@@ -1803,6 +1803,19 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
 		if guided_index + 1 == GUIDED_LESSONS.size():
 			reaction_feedback.text += "\nFinal lesson reached. Replay or return to Free Play."
+	# In a carrier-rush overload, the immediate lesson is transfer to support,
+	# not a comparison of arbitrary lateral clearance samples at the stop.
+	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.PRESS and reaction_finish == 0 and reaction_release == Vector3.ZERO and result == "carrier touched" and reaction_lane != 0.0:
+		var side := "outside" if reaction_lane > 0.0 else "inside"
+		reaction_feedback.text = "[font_size=22][color=#ff827a]PASS SHUT DOWN[/color][/font_size]"
+		reaction_feedback.text += "\n[color=#f5d36b]READ[/color] The defender rushed the ball carrier, leaving %s support available." % side
+		reaction_feedback.text += "\n[color=#63de9a]SPACE[/color] The opportunity was %s. An early pass gives your teammate room to attack." % side
+		reaction_feedback.text += "\n[color=#7cc8ff]IQ[/color] You drew the defender but held the ball too long. Once the defender commits, release the ball."
+		reaction_feedback.text += "\n[color=#f5d36b]COACH[/color] You've done the hard part by drawing the defender. Trust your teammate! Give them the ball in space, then get back into support."
+		reaction_feedback.text += "\n[color=#f5d36b]THE FOUR Ps[/color]\nCOUNT  Two attackers against one defender. Make the extra player count.\nOFFER  Your teammate offered %s support. Use that option.\nTHREATEN  You attracted the defender. Recognize when they've committed.\nUSE  You held the ball too long. Pass into space and reconnect in support." % side
+		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color] Draw, pass and support. You don't need to beat every defender yourself."
+		reaction_feedback.text += "\n[color=#f5d36b]NEXT[/color] Have another go. Select Early Pass and keep the same defensive picture."
+		best_side = "OUTSIDE" if reaction_lane > 0.0 else "INSIDE"
 	var marker_origin := focus + Vector3(0, 0.02, -3.0)
 	reaction_space_inside.position = marker_origin + Vector3(-4.0, 0, 0)
 	reaction_space_outside.position = marker_origin + Vector3(4.0, 0, 0)
