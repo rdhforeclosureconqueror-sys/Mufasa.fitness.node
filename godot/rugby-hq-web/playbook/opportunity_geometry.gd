@@ -71,3 +71,27 @@ static func summarize_window(samples: Array[Dictionary]) -> Dictionary:
 		previous_time = time
 		previous_margin = margin
 	return {"available": true, "first_positive_seconds": onset, "last_positive_seconds": last_positive, "positive_endpoint_duration_seconds": duration, "peak_margin_seconds": peak}
+
+
+# Offline profile for a fixed target and a named runner, using equal reference speeds.
+# The caller supplies the target and speed; no possession or legal access is inferred.
+static func profile_target(samples: Array, point: Vector2, runner_key: String, reference_speed: float, contact_radius: float) -> Dictionary:
+	var margins: Array[Dictionary] = []
+	for sample in samples:
+		if not sample.has(runner_key) or not sample.has("defenders") or not sample.has("time"):
+			return {"available": false}
+		var runner: Vector3 = sample[runner_key]
+		var defenders: Array[Vector2] = []
+		for position in sample["defenders"]:
+			defenders.append(Vector2(position.x, position.z))
+		var measurement := arrival_margin(point, Vector2(runner.x, runner.z), defenders, reference_speed, reference_speed, contact_radius)
+		if not measurement["available"]:
+			return {"available": false}
+		margins.append({"time": sample["time"], "margin_seconds": measurement["margin_seconds"]})
+	var summary := summarize_window(margins)
+	if summary["available"]:
+		summary["target"] = point
+		summary["runner"] = runner_key
+		summary["reference_speed"] = reference_speed
+		summary["samples"] = margins
+	return summary
