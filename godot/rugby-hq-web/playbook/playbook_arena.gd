@@ -1757,7 +1757,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var outcome_color := "#63de9a" if won else "#ff827a"
 	var best_side := "EVEN" if absf(inside_gap - outside_gap) < 0.3 else ("INSIDE" if inside_gap > outside_gap else "OUTSIDE")
 	var space_sentence := wider.capitalize() + " (sampled clearance)"
-	var next_action := retry.replace("Try a ", "").capitalize()
+	var next_action := retry
 	var iq_message := attack_read + " The result alone does not tell us whether that was the best decision."
 	if phase == THREE_V_TWO_PHASE and not _switch_active():
 		iq_message = attack_read + " " + _three_on_two_read(result) + " The result alone does not tell us whether that was the best decision."
