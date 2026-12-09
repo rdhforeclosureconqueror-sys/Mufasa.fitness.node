@@ -17,6 +17,11 @@ func assert_camera_frame(arena) -> void:
 
 
 func check_reaction_pass_timing(arena) -> void:
+	check("before the ball went away" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching uses contact evidence")
+	check("finish the connection" in arena._coaching_delivery("time expired", 0, true, false, false), "incomplete pass coaching does not claim catch")
+	check("scissors connected" in arena._coaching_delivery("receiver touched", 0, true, true, true), "completed combination recognized despite unsuccessful outcome")
+	check("Don't let the score" in arena._coaching_delivery("try", 0, true, true, false), "try does not establish best decision")
+	check("review the chase" in arena._coaching_delivery("attack recovered kick", 3, true, false, false), "kick advice is action specific")
 	for phase_index in [4, 3, 5]:
 		arena._load_phase(phase_index)
 		arena.defense_look = 3 if phase_index == 4 else 2
@@ -146,6 +151,9 @@ func check_switch_geometry(arena) -> void:
 			check("Maximum defender displacement" in arena.reaction_feedback.text, "defender displacement reported")
 			check("Moving reference points; causation not established" in arena.reaction_feedback.text, "clearance comparison limitations disclosed")
 			check("Pass reached support." in arena.reaction_feedback.text, "completed pass evidence reported")
+			check("the scissors connected" in arena.reaction_feedback.text, "coaching recognizes completed scissors")
+			check("Compare the scissors with a straight support line" in arena.reaction_feedback.text, "scissors replay advice is combination specific")
+			check("The result alone does not tell us" in arena.reaction_feedback.text, "outcome is not decision quality")
 			arena._load_phase(formation)
 	arena.reaction_finish_choice.select(1)
 	arena._update_pass_timing_control()
