@@ -22,11 +22,11 @@ var guided_next: Button
 var guided_preview_button: Button
 var guided_pick_button: Button
 const GUIDED_LESSONS := [
-	{"phase": 4, "look": 0, "question": "2v1 | Carrier rush: How will you use your support runner?", "review": "Compare the defender's commitment with the space available to the receiver."},
-	{"phase": 4, "look": 3, "question": "2v1 | Hold the pass lane: How can you threaten available space?", "review": "Compare carrying and passing when the defender protects the passing lane."},
-	{"phase": 3, "look": 2, "question": "2v2 | Outside drift: How can you create an inside opportunity?", "review": "Compare inside and outside support against the moving defensive line."},
-	{"phase": 5, "look": 0, "question": "3v2 | Press and cover: How will you create and use the overlap?", "review": "Compare target selection and release timing with the defenders' commitment."},
-	{"phase": 5, "look": 1, "question": "3v2 | Double blitz: How will you adapt your response?", "review": "Compare early release, later release and other finishes against closing pressure."}
+	{"phase": 4, "look": 0, "question": "2v1 | Scrum breakout: Your centre breaks the line from quick scrum ball. You and your support face one covering defender. Read the space and choose your next move.", "review": "Compare the defender's commitment with the space available to the receiver."},
+	{"phase": 4, "look": 3, "question": "2v1 | Kick return: You beat the first chaser and reconnect with a teammate. One defender remains. How will you create or exploit space?", "review": "Compare carrying and passing when the defender protects the passing lane."},
+	{"phase": 3, "look": 2, "question": "2v2 | Midfield attack: Quick ball reaches you and your centre partner against two defenders. How will you manipulate their coverage?", "review": "Compare inside and outside support against the moving defensive line."},
+	{"phase": 5, "look": 0, "question": "3v2 | Turnover attack: Your team wins possession and three attackers face two defenders. How will you use the extra attacker?", "review": "Compare target selection and release timing with the defenders' commitment."},
+	{"phase": 5, "look": 1, "question": "3v2 | Broken-field attack: A teammate breaks the line and releases you with two support runners. Two defenders remain. Read their movement and choose your response.", "review": "Compare early release, later release and other finishes against closing pressure."}
 ]
 
 var attackers: Array[Node3D] = []
