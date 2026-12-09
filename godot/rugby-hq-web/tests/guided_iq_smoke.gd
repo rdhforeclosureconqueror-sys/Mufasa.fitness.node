@@ -454,6 +454,7 @@ func check_adaptive_unit_response(arena) -> void:
 		var unit: Dictionary = unit_engine.snapshot(grid, sample, 5, 4.0, 1.0)
 		check(unit.get("available", false), "adaptive unit opportunity snapshot available")
 		check(minimum_gap >= 1.45 - 0.00001, "adaptive unit separation maintained")
+		check(peak_step <= 5.4 / 60.0 + 0.00001, "full unit movement budget after separation correction")
 		records.append({"trace": trace, "unit": unit, "peak_step": peak_step, "minimum_gap": minimum_gap})
 	var displacement: Array[float] = [0.0, 0.0]
 	for tick in range(30):
