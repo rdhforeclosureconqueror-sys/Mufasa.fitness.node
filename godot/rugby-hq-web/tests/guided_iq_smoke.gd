@@ -97,6 +97,10 @@ func _run() -> void:
 	for i in range(5):
 		check(arena.guided_index == i, "lesson index")
 		var lesson = arena.GUIDED_LESSONS[i]
+		var scenario_titles := ["Scrum breakout", "Kick return", "Midfield attack", "Turnover attack", "Broken-field attack"]
+		check(lesson["question"].contains(scenario_titles[i]), "match scenario title")
+		check(arena.guided_question.text.contains(lesson["question"]), "match scenario displayed in guided question")
+		check(lesson["question"].ends_with("?") or lesson["question"].ends_with("."), "complete scenario prompt")
 		check(arena.phase == lesson["phase"], "formation")
 		check(arena.defense_look == lesson["look"], "defense")
 		arena._preview_new_defense()
