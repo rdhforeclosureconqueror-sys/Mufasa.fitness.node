@@ -1,10 +1,11 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scripts/game/training_drill.gd" id="1_game"]
 [ext_resource type="Script" path="res://scripts/game/web_status.gd" id="6_web"]
 [ext_resource type="PackedScene" path="res://scenes/characters/rashad_player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/ball/rugby_ball.tscn" id="3_ball"]
 [ext_resource type="PackedScene" path="res://addons/virtual_joystick_cf/virtual_joystick_cf.tscn" id="4_joystick"]
+[ext_resource type="PackedScene" path="res://scenes/pitch_brand.tscn" id="7_brand"]
 
 [ext_resource type="PackedScene" path="res://scenes/quin_nation_perimeter.tscn" id="5_walls"]
 
@@ -61,6 +62,8 @@ position = Vector3(0, -0.1, 0)
 shape = SubResource("PitchCollision")
 
 [node name="Markings" type="Node3D" parent="."]
+
+[node name="PitchBrand" parent="Markings" instance=ExtResource("7_brand")]
 
 [node name="TryLine" type="MeshInstance3D" parent="Markings"]
 position = Vector3(0, 0.02, -11.5)

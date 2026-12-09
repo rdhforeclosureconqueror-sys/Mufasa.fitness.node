@@ -16,6 +16,36 @@ func assert_camera_frame(arena) -> void:
 		check(not arena.camera.is_position_behind(point) and rect.has_point(arena.camera.unproject_position(point)), "camera contains every active player and the ball")
 
 
+func check_reaction_pass_timing(arena) -> void:
+	for phase_index in [4, 3, 5]:
+		arena._load_phase(phase_index)
+		arena.defense_look = 3 if phase_index == 4 else 2
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.reaction_draw_choice.select(1)
+		arena.pass_timing_choice.select(0)
+		arena._apply_reaction_choices()
+		check(is_equal_approx(arena._pass_release_time(), 1.10 if phase_index == 4 else 1.35), "Auto preserves the formation's default")
+		arena.pass_timing_choice.select(1)
+		arena._start_reaction()
+		check(arena.pass_timing_choice.visible, "Free Play desktop exposes timing for every reaction formation")
+		check(is_equal_approx(arena._pass_release_time(), 0.55), "early release is scheduled at 0.55 seconds")
+		arena._update_reaction(0.54)
+		check(arena.reaction_release == Vector3.ZERO, "ball stays in hand before early release")
+		arena._update_reaction(0.02)
+		check(arena.reaction_release != Vector3.ZERO, "ball is released at the selected early time")
+		if arena.reaction_release != Vector3.ZERO:
+			check(arena._pass_support_at(arena._pass_catch_time()).z > arena.reaction_release.z, "early pass target stays behind the carrier")
+		var flight_time: float = arena._pass_catch_time() - arena._pass_release_time()
+		arena.pass_timing_choice.select(2)
+		arena._start_reaction()
+		check(is_equal_approx(arena._pass_release_time(), 1.35), "after-draw timing is available in every formation")
+		check(is_equal_approx(arena._pass_catch_time() - arena._pass_release_time(), flight_time), "release selection preserves pass flight duration")
+		arena._update_reaction(0.56)
+		check(arena.reaction_release == Vector3.ZERO, "after-draw choice holds the ball past the early release")
+		arena._load_phase(phase_index)
+
+
 func finish_play(arena) -> void:
 	arena._sync_execution_hud()
 	check(not arena.tactical_top_panel.visible and not arena.reaction_panel.visible and not arena.premium_card.visible, "clear field during execution")
@@ -42,6 +72,8 @@ func _run() -> void:
 	root.add_child(arena)
 	await process_frame
 	check(not arena.guided_mode, "Free Play default")
+	check(arena.get_node("PitchBrand").text == "MILELE FIT RUGBY HQ", "Playbook turf branding")
+	check_reaction_pass_timing(arena)
 	arena._load_phase(5)
 	arena.reaction_support_choice.select(1)
 	arena.reaction_finish_choice.select(0)
@@ -77,11 +109,9 @@ func _run() -> void:
 		var expected_lane := 4.0 if i % 2 == 0 else -4.0
 		arena.premium_selectors[0].item_selected.emit(i % 2)
 		arena.premium_selectors[1].item_selected.emit(1)
-		var manual_timing: bool = i >= 3
-		check(arena.premium_selectors[2].disabled == not manual_timing, "manual timing enabled only for supported passes")
-		if manual_timing:
-			arena.premium_selectors[2].item_selected.emit(1 if i == 3 else 2)
-		var timings := [0, 0, 0, 1, 2]
+		check(not arena.premium_selectors[2].disabled, "pass timing available in every guided lesson")
+		var timings := [1, 1, 1, 1, 2]
+		arena.premium_selectors[2].item_selected.emit(timings[i])
 		var route_count := 3 if i >= 3 else 2
 		check(arena.premium_routes.size() == route_count, "pre-release arrow for each attacking player")
 		check(is_equal_approx(arena.premium_routes[1][0].x, expected_lane), "pass target moves arrow to the selected lane")

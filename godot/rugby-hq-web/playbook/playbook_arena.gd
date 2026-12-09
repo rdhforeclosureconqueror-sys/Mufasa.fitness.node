@@ -700,9 +700,9 @@ func _refresh_premium_card() -> void:
 			target.set_item_disabled(i, source.is_item_disabled(i))
 		target.select(source.selected)
 		if j == 2:
-			target.disabled = phase != THREE_V_TWO_PHASE or reaction_finish_choice.selected != 0
+			target.disabled = not _can_choose_pass_timing()
 			if target.disabled:
-				target.text = "3v2 passes only"
+				target.text = "Select Pass"
 	premium_defense.clear()
 	var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
 	for look: int in looks:
@@ -878,10 +878,7 @@ func _toggle_guided_mode() -> void:
 		reaction_draw_choice.select(free_state["draw"])
 		reaction_finish_choice.select(free_state["finish"])
 		pass_timing_choice.select(free_state["timing"])
-		reaction_lane = [4.0, -4.0, 0.0][reaction_support_choice.selected]
-		reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
-		reaction_finish = reaction_finish_choice.selected
-		pass_timing = pass_timing_choice.selected if previous_phase == THREE_V_TWO_PHASE and reaction_finish == 0 else 0
+		_apply_reaction_choices()
 		_load_phase(previous_phase)
 		guided_mode_button.text = "GUIDED RUGBY IQ"
 		guided_question.hide()
@@ -1158,6 +1155,7 @@ const REACTION_SUPPORT := 11
 const REACTION_INSIDE_DEFENDER := 11
 const REACTION_OUTSIDE_DEFENDER := 12
 const REACTION_DURATION := 4.0
+const EARLY_RELEASE_TIME := 0.55
 const RELEASE_TIME := 1.35
 const KICK_RELEASE_TIME := 0.95
 const KICK_FLIGHT_TIME := 0.9
@@ -1193,6 +1191,7 @@ var selected_pass_space := 0.0
 var other_pass_space := 0.0
 var pass_timing_choice: OptionButton
 var pass_timing := 0
+const PASS_TIMING_NAMES := ["Auto timing", "Early pass", "Pass after the draw"]
 
 func _is_reaction_phase() -> bool:
 	return phase in [REACTION_PHASE, TWO_V_ONE_PHASE, THREE_V_TWO_PHASE]
@@ -1361,7 +1360,7 @@ func _apply_reaction_choices() -> void:
 	reaction_lane = [4.0, -4.0, 0.0][reaction_support_choice.selected]
 	reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
 	reaction_finish = reaction_finish_choice.selected
-	pass_timing = pass_timing_choice.selected if phase == THREE_V_TWO_PHASE and reaction_finish == 0 else 0
+	pass_timing = pass_timing_choice.selected if _can_choose_pass_timing() else 0
 
 
 func _start_reaction() -> void:
@@ -1378,17 +1377,16 @@ func _reaction_hands(player: Node3D) -> Vector3:
 	return player.position + Vector3(0.25, 1.45, -0.18)
 
 func _pass_release_time() -> float:
-	if phase == THREE_V_TWO_PHASE:
-		if pass_timing == 1:
-			return 0.55
-		if pass_timing == 2:
-			return RELEASE_TIME
+	if pass_timing == 1:
+		return EARLY_RELEASE_TIME
+	if pass_timing == 2:
+		return RELEASE_TIME
 	if phase == THREE_V_TWO_PHASE and defense_look == DefenseLook.BLITZ:
-		return 0.55
+		return EARLY_RELEASE_TIME
 	if phase == THREE_V_TWO_PHASE and defense_look in [DefenseLook.PRESS, DefenseLook.HOLD]:
 		return 0.95
 	if phase == REACTION_PHASE and defense_look == DefenseLook.BLITZ and reaction_finish == 0:
-		return 0.55
+		return EARLY_RELEASE_TIME
 	return 1.10 if phase == TWO_V_ONE_PHASE else RELEASE_TIME
 
 func _pass_catch_time() -> float:
@@ -1396,7 +1394,10 @@ func _pass_catch_time() -> float:
 
 func _reaction_carrier_at(time: float) -> Vector3:
 	var draw_step := smoothstep(0.32, 1.00, time)
-	var outside_step := smoothstep(1.00, RELEASE_TIME, time) if phase != TWO_V_ONE_PHASE else smoothstep(0.92, _pass_release_time(), time)
+	var outside_step := smoothstep(1.00, RELEASE_TIME, time)
+	if phase == TWO_V_ONE_PHASE:
+		var release_time := _pass_release_time()
+		outside_step = smoothstep(0.92, release_time, time) if release_time > 0.92 else 0.0
 	var x := reaction_draw * (2.35 * draw_step - 1.15 * outside_step)
 	var z := 7.0 - 2.75 * time
 	if reaction_finish == 0:
@@ -1615,6 +1616,10 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var support_text := "Outside support" if reaction_lane > 0.0 else ("Inside support" if reaction_lane < 0.0 else "Support behind")
 	var draw_text := "inside draw" if reaction_draw < 0.0 else "outside draw"
 	var finish_text := ["pass", "run", "dummy", "kick and chase"][reaction_finish] as String
+	if reaction_finish == 0:
+		finish_text = PASS_TIMING_NAMES[pass_timing]
+		if reaction_release != Vector3.ZERO:
+			finish_text += " · %.2f s" % _pass_release_time()
 	var defense_read := [
 		"One defender pressed the carrier while the other tracked the passing channel.",
 		"Both defenders closed on the carrier, shrinking the time to release.",
@@ -1724,7 +1729,7 @@ func _receiver_clearance(position: Vector3, opponents: Array[Node3D]) -> float:
 func _three_on_two_read(result: String) -> String:
 	if reaction_finish != 0:
 		return "The attack reached the try line." if result == "try" else "Review where the defense committed before the finish."
-	var timing := ["Auto timing", "Early pass", "Pass after the draw"][pass_timing] as String
+	var timing := PASS_TIMING_NAMES[pass_timing] as String
 	if reaction_release == Vector3.ZERO:
 		return timing + ". The defense reached the carrier before release."
 	if feedback_catch_defense.is_empty():
@@ -1740,8 +1745,12 @@ func _three_on_two_read(result: String) -> String:
 	var catch_read := "The receiver caught under pressure." if catch_space < 2.0 else "The receiver caught in space."
 	return timing + ". " + lane_read + " " + catch_read
 
+func _can_choose_pass_timing() -> bool:
+	return _is_reaction_phase() and reaction_finish_choice.selected == 0
+
+
 func _update_pass_timing_control() -> void:
-	pass_timing_choice.visible = not is_instance_valid(_mobile_cards) and phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0
+	pass_timing_choice.visible = not is_instance_valid(_mobile_cards) and _can_choose_pass_timing()
 
 func _reaction_channel_gap(origin: Vector3, lateral: float, defenders_at_read: Array[Vector3]) -> float:
 	var sample := Vector2(origin.x + lateral, origin.z - 3.0)
@@ -1843,7 +1852,7 @@ func _open_mobile_decisions() -> void:
 		{"label": reaction_draw_choice.get_item_text(reaction_draw_choice.selected), "action": _open_mobile_decision_options.bind("DRAW", reaction_draw_choice)},
 		{"label": reaction_finish_choice.get_item_text(reaction_finish_choice.selected), "action": _open_mobile_decision_options.bind("FINISH", reaction_finish_choice)}
 	]
-	if phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0:
+	if _can_choose_pass_timing():
 		entries.append({"label": pass_timing_choice.get_item_text(pass_timing_choice.selected), "action": _open_mobile_decision_options.bind("PASS TIMING", pass_timing_choice)})
 	entries.append({"label": "CONFIRM — RETURN TO FIELD", "action": Callable()})
 	_mobile_cards.open_card("PLAN YOUR RESPONSE", entries, _mobile_decision_button)
