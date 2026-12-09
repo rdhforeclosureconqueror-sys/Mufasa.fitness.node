@@ -1691,15 +1691,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		finish_text = "Switch / Scissors" if _switch_active() else PASS_TIMING_NAMES[pass_timing]
 		if reaction_release != Vector3.ZERO:
 			finish_text += " · %.2f s" % _pass_release_time()
-	var defense_read := [
-		"One defender pressed the carrier while the other tracked the passing channel.",
-		"Both defenders closed on the carrier, shrinking the time to release.",
-		"The line slid outside, protecting width and leaving more room to check back inside.",
-		"One defender pressed while the other stayed deep and outside.",
-	][defense_look] as String
-	if phase == TWO_V_ONE_PHASE:
-		defense_read = "The defender rushed the carrier, leaving support free if the pass came out in time." if defense_look == DefenseLook.PRESS else "The defender held the passing channel and stepped in when the carrier closed the gap."
-	defense_read = "Selected defensive picture: " + _defense_label(defense_look) + ". " + defense_read
+	var defense_read := "Selected defensive picture: " + _defense_label(defense_look) + ". Review the actual defender movement and sampled clearance; the policy alone does not establish an opening."
 	var attack_read := ""
 	var focus := carrier.position
 	var defense_positions: Array[Vector3] = []
@@ -1726,7 +1718,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 				exit, "scored untouched" if result == "try" else ("was touched by cover" if result == "receiver touched" else "ran out of time")]
 			retry = "Replay with different support to see how the catch point changes the space after the pass."
 	elif reaction_finish == 3:
-		attack_read = "Carrier was touched before the kick." if reaction_release == Vector3.ZERO else "The kick was released. Result: %s." % result
+		attack_read = ("Carrier was touched before the kick." if result == "carrier touched" else "The kick was not released.") if reaction_release == Vector3.ZERO else "The kick was released. Result: %s." % result
 		if reaction_release != Vector3.ZERO:
 			focus = _kick_landing()
 		retry = "Change the support channel to change where the kick lands, then compare who gets there first."
@@ -1768,7 +1760,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var outcome_title := "TRY SCORED" if result == "try" else ("KICK RECOVERED" if result == "attack recovered kick" else ("PASS SHUT DOWN" if reaction_finish == 0 and reaction_release == Vector3.ZERO else result.to_upper()))
 	var outcome_color := "#63de9a" if won else "#ff827a"
 	var best_side := "EVEN" if absf(inside_gap - outside_gap) < 0.3 else ("INSIDE" if inside_gap > outside_gap else "OUTSIDE")
-	var space_sentence := wider.capitalize() + " (sampled clearance)"
+	var space_sentence := wider.capitalize() + " (sampled clearance, not guaranteed access)"
 	var next_action := retry
 	var iq_message := attack_read + " The result alone does not tell us whether that was the best decision."
 	if phase == THREE_V_TWO_PHASE and not _switch_active():
@@ -1804,7 +1796,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		movement_text = "Maximum defender displacement %.1f m; sampled clearance inside %.1f to %.1f m, outside %.1f to %.1f m. Moving reference points; causation not established." % [movement, start_inside, inside_gap, start_outside, outside_gap]
 	var use_evidence := "Carry or kick selected; pass timing not applicable."
 	if reaction_finish == 0:
-		use_evidence = "Pass not released." if reaction_release == Vector3.ZERO else ("Pass reached support." if progress >= _pass_catch_time() else "Pass released; catch not observed.")
+		use_evidence = "Pass not released." if reaction_release == Vector3.ZERO else ("Pass reached support. Modeled transfer, not independent catch verification." if progress >= _pass_catch_time() and not feedback_catch_defense.is_empty() else "Pass released; catch evidence unavailable.")
 	reaction_feedback.text += "\n[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]\nCOUNT  %dv%d; %s. Player recognition not measured.\nOFFER  %s Communication not measured.\nTHREATEN  %s %s; %s Defender commitment not scored.\nUSE  %s Continuity not measured." % [attackers_count, pair.size(), _defense_label(defense_look), support_evidence, space_sentence, phase_text, movement_text, use_evidence]
 	if guided_mode:
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
