@@ -177,6 +177,36 @@ func check_spatial_profile() -> void:
 	samples.append(samples[1])
 	check(not engine.profile(samples, points, "support", 4.0, 1.0)["available"], "duplicate telemetry time rejected")
 
+func check_observed_transfer() -> void:
+	var engine = preload("res://playbook/opportunity_transfer.gd")
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2.ZERO, Vector2(4, 2), 2.0)
+	var samples: Array = [
+		{"time": 0.0, "assigned_possession": "carrier", "carrier": Vector3.ZERO, "defenders": [Vector3(1, 0, 1)]},
+		{"time": 0.5, "assigned_possession": "none"},
+		{"time": 1.0, "assigned_possession": "support", "support": Vector3.ZERO, "defenders": [Vector3(20, 0, 0)]}]
+	var result: Dictionary = engine.observed_transfer(grid, samples, 4.0, 1.0)
+	check(result["available"], "observed transfer endpoints available")
+	check(result["observed_area_change"] == 8.0, "observed transfer area difference")
+	check(result["observed_interval_seconds"] == 1.0, "observed transfer interval")
+	check(result["causal_status"] == "not_established" and result["pass_feasibility"] == "unverified", "transfer does not imply causal or feasibility verdict")
+	check(not engine.observed_transfer(grid, samples.slice(0, 2), 4.0, 1.0)["available"], "incomplete transfer unavailable")
+	check(not engine.observed_transfer(grid, [samples[0], samples[2]], 4.0, 1.0)["available"], "missing flight observation unavailable")
+
+func check_access_grid() -> void:
+	var engine = preload("res://playbook/opportunity_access_grid.gd")
+	var grid_engine = preload("res://playbook/opportunity_grid.gd")
+	var grid: Dictionary = grid_engine.build_grid(Vector2.ZERO, Vector2(4, 2), 2.0)
+	var sample := {"assigned_possession": "carrier", "carrier": Vector3.ZERO, "defenders": [Vector3(20, 0, 0)]}
+	var result: Dictionary = engine.snapshot(grid, sample, "carrier", 4.0, 1.0)
+	check(result["available"] and result["geometric"]["positive_count"] == 2, "access grid geometric opening")
+	check(result["possession_screened"]["positive_count"] == 2, "possessing runner retains opening")
+	sample["assigned_possession"] = "none"
+	result = engine.snapshot(grid, sample, "carrier", 4.0, 1.0)
+	check(result["geometric"]["positive_count"] == 2 and result["possession_screened"]["positive_count"] == 0, "flight preserves geometry but excludes possession")
+	sample["assigned_possession"] = "unknown"
+	check(not engine.snapshot(grid, sample, "carrier", 4.0, 1.0)["available"], "unknown possession unavailable")
+
 func check_opportunity_access() -> void:
 	var access = preload("res://playbook/opportunity_access.gd")
 	var sample := {"assigned_possession": "carrier", "carrier": Vector3.ZERO, "support": Vector3(0, 0, 2), "defenders": [Vector3(10, 0, 0)]}
@@ -412,6 +442,8 @@ func _run() -> void:
 	check_opportunity_zones()
 	check_zone_timeline()
 	check_opportunity_access()
+	check_access_grid()
+	check_observed_transfer()
 	check_spatial_profile()
 	check_opportunity_geometry()
 	check_opportunity_windows()
@@ -509,6 +541,10 @@ func _run() -> void:
 		check(possession_valid, "guided telemetry records assigned possession")
 		var screening: Dictionary = access.screen(telemetry[0], Vector2(0, -3), "carrier", 4.0, 1.0)
 		check(screening.get("available", false), "guided telemetry supports path screening")
+		var access_grid = preload("res://playbook/opportunity_access_grid.gd")
+		var screened: Dictionary = access_grid.snapshot(region, telemetry[0], "carrier", 4.0, 1.0)
+		check(screened.get("available", false), "guided spatial access snapshot")
+		check(screened["possession_screened"]["positive_count"] <= screened["geometric"]["positive_count"], "screened space never exceeds geometry")
 		check(not geometry.profile_target(telemetry, Vector2.ZERO, "unknown_runner", 4.0, 1.0)["available"], "missing runner evidence rejected")
 		var alternate_finish := [1, 2, 3, 1, 2][i] as int
 		arena.premium_choices[alternate_finish].pressed.emit()
