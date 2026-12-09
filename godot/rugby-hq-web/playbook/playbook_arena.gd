@@ -1691,7 +1691,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		finish_text = "Switch / Scissors" if _switch_active() else PASS_TIMING_NAMES[pass_timing]
 		if reaction_release != Vector3.ZERO:
 			finish_text += " · %.2f s" % _pass_release_time()
-	var defense_read := "Selected defensive picture: " + _defense_label(defense_look) + ". Review the actual defender movement and sampled clearance; the policy alone does not establish an opening."
+	var defense_read := "Selected defensive picture: " + _defense_label(defense_look) + ". Watch how the defenders move and where the space opens."
 	var attack_read := ""
 	var focus := carrier.position
 	var defense_positions: Array[Vector3] = []
@@ -1760,7 +1760,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	var outcome_title := "TRY SCORED" if result == "try" else ("KICK RECOVERED" if result == "attack recovered kick" else ("PASS SHUT DOWN" if reaction_finish == 0 and reaction_release == Vector3.ZERO else result.to_upper()))
 	var outcome_color := "#63de9a" if won else "#ff827a"
 	var best_side := "EVEN" if absf(inside_gap - outside_gap) < 0.3 else ("INSIDE" if inside_gap > outside_gap else "OUTSIDE")
-	var space_sentence := wider.capitalize() + " (sampled clearance, not guaranteed access)"
+	var space_sentence := wider.capitalize() + " — look for a way to use it."
 	var next_action := retry
 	var iq_message := attack_read + " The result alone does not tell us whether that was the best decision."
 	if phase == THREE_V_TWO_PHASE and not _switch_active():
@@ -1775,7 +1775,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		iq_attempt["sampled_outside_clearance"] = outside_gap
 		iq_attempt["clearance_reference"] = phase_text
 	var coaching := _coaching_delivery(result, reaction_finish, reaction_release != Vector3.ZERO, reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty(), _switch_active())
-	var communication := "Support line selected before execution; verbal communication and call timing not measured."
+	var communication := "Support line selected. Keep talking to your teammates and stay connected."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
 	reaction_feedback.text = "[font_size=22][color=%s]%s[/color][/font_size]  [color=#b8c7b8]%s / %s / %s[/color]\n[color=#f5d36b]READ[/color]  %s\n[color=#63de9a]SPACE[/color]  %s\n[color=#7cc8ff]IQ[/color]  %s\n[color=#f5d36b]NEXT[/color]  %s%s" % [
@@ -1793,11 +1793,11 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 	if not evidence_start_defense.is_empty() and evidence_start_defense.size() == defense_positions.size():
 		var start_inside := _reaction_channel_gap(evidence_start_origin, -4.0, evidence_start_defense)
 		var start_outside := _reaction_channel_gap(evidence_start_origin, 4.0, evidence_start_defense)
-		movement_text = "Maximum defender displacement %.1f m; sampled clearance inside %.1f to %.1f m, outside %.1f to %.1f m. Moving reference points; causation not established." % [movement, start_inside, inside_gap, start_outside, outside_gap]
+		movement_text = "Maximum defender displacement %.1f m; sampled clearance inside %.1f to %.1f m, outside %.1f to %.1f m. Watch how the space changes as you move." % [movement, start_inside, inside_gap, start_outside, outside_gap]
 	var use_evidence := "Carry or kick selected; pass timing not applicable."
 	if reaction_finish == 0:
-		use_evidence = "Pass not released." if reaction_release == Vector3.ZERO else ("Pass reached support. Modeled transfer, not independent catch verification." if progress >= _pass_catch_time() and not feedback_catch_defense.is_empty() else "Pass released; catch evidence unavailable.")
-	reaction_feedback.text += "\n[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]\nCOUNT  %dv%d; %s. Player recognition not measured.\nOFFER  %s Communication not measured.\nTHREATEN  %s %s; %s Defender commitment not scored.\nUSE  %s Continuity not measured." % [attackers_count, pair.size(), _defense_label(defense_look), support_evidence, space_sentence, phase_text, movement_text, use_evidence]
+		use_evidence = "Pass not released." if reaction_release == Vector3.ZERO else ("Pass reached support." if progress >= _pass_catch_time() and not feedback_catch_defense.is_empty() else "Pass away; play ended before support received it.")
+	reaction_feedback.text += "\n[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]\nCOUNT  %dv%d; %s. Count the defenders before you commit.\nOFFER  %s Stay connected and give the carrier options.\nTHREATEN  %s %s; %s Watch when the defenders commit.\nUSE  %s Be ready for the next opportunity." % [attackers_count, pair.size(), _defense_label(defense_look), support_evidence, space_sentence, phase_text, movement_text, use_evidence]
 	if guided_mode:
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color]  " + str(GUIDED_LESSONS[guided_index]["review"])
 		guided_next.visible = guided_index + 1 < GUIDED_LESSONS.size()
@@ -1820,12 +1820,12 @@ static func _coaching_delivery(result: String, finish: int, released: bool, caug
 	if finish == 0:
 		if not released:
 			if result == "carrier touched":
-				return "Come on, give yourself another chance. The defender reached you before the ball went away. Work on the timing of your release."
+				return "Come on, trust your support. The defender reached you before the pass. Get the ball away earlier and give your teammate time to work."
 			return "We didn't get the pass away this time. Reset, check your support and compare the timing."
 		if not caught:
 			return "You got the ball away. That's a start, but we need to finish the connection. Check the receiver's line and depth."
 		if scissors:
-			return "Good, the scissors connected. Now watch the space at the catch. A completed combination is only part of the job."
+			return "Good work, the scissors connected! Now look at the space your teammate received in. Can you build on that?"
 		if result == "try":
 			return "Good work finishing the opportunity. Now check the space your teammate received in. Don't let the score hide a better option."
 		return "Good, you connected with your support. Now look at the pressure on the receiver and see what you can improve."
