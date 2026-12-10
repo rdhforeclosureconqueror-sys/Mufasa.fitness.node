@@ -348,6 +348,8 @@ var premium_columns: BoxContainer
 var premium_question: Label
 var premium_progress: ProgressBar
 var premium_counter: Label
+var premium_formation: OptionButton
+var premium_mode_button: Button
 var premium_choices: Array[Button] = []
 var premium_report_button: Button
 var premium_review: RichTextLabel
@@ -406,7 +408,7 @@ func _draw_premium_pitch() -> void:
 	for i in range(1, 7):
 		premium_pitch.draw_line(Vector2(0, h * i / 7.0), Vector2(w, h * i / 7.0), Color("#557c65"), 1, true)
 	premium_pitch.draw_string(ThemeDB.fallback_font, Vector2(12, 22), "TACTICAL VIEW  /  " + _reaction_title(), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#bed6c8"))
-	if not guided_mode or not _is_reaction_phase():
+	if not _is_reaction_phase():
 		return
 	if ribbons.visible and not reaction_report_ready:
 		for i in range(premium_routes.size()):
@@ -510,6 +512,10 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	layout.add_theme_constant_override("separation", 8)
 	premium_card.add_child(layout)
 	premium_counter = _premium_label(layout, "", 23, Color("#e5c77d"))
+	premium_formation = _premium_option(layout, "FreePlayFormation")
+	for i in range(free_phase_selector.item_count):
+		premium_formation.add_item(free_phase_selector.get_item_text(i))
+	premium_formation.item_selected.connect(_select_premium_formation)
 	var actions := HFlowContainer.new()
 	layout.add_child(actions)
 	premium_execute_button = _premium_button(actions, "EXECUTE PLAY", _premium_execute)
@@ -580,7 +586,7 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	premium_routes_button = _premium_button(view_actions, "ROUTE ARROWS", _toggle_premium_routes)
 	_premium_button(view_actions, "RESET REP", _reset_premium_rep)
 	_premium_button(view_actions, "TRAINING", _open_training)
-	_premium_button(view_actions, "RETURN TO FREE PLAY", _toggle_guided_mode)
+	premium_mode_button = _premium_button(view_actions, "RETURN TO FREE PLAY", _toggle_guided_mode)
 
 	premium_review = RichTextLabel.new()
 	premium_review.bbcode_enabled = true
@@ -619,6 +625,16 @@ func _layout_premium_card() -> void:
 	if not is_inside_tree():
 		return
 	premium_columns.vertical = get_viewport().get_visible_rect().size.x < 850.0
+
+
+func _select_premium_formation(index: int) -> void:
+	if guided_mode or not _mobile_playbook_idle():
+		return
+	premium_field_open = false
+	free_phase_selector.select(index)
+	_load_phase(index)
+	_refresh_premium_card()
+	_sync_execution_hud()
 
 
 func _premium_select(index: int) -> void:
@@ -683,13 +699,20 @@ func _jump_to_premium_report() -> void:
 
 
 func _refresh_premium_card() -> void:
-	if not is_instance_valid(premium_card) or not guided_mode:
+	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
-	premium_counter.text = "GUIDED RUGBY IQ  ·  %d / %d" % [guided_index + 1, GUIDED_LESSONS.size()]
-	premium_progress.value = guided_index + 1
-	premium_question.text = GUIDED_LESSONS[guided_index]["question"]
-	if defense_look != int(GUIDED_LESSONS[guided_index]["look"]):
-		premium_question.text += "\nPractice look: " + _defense_label(defense_look)
+	premium_formation.visible = not guided_mode
+	premium_formation.select(phase)
+	premium_progress.visible = guided_mode
+	premium_question.visible = guided_mode
+	premium_mode_button.text = "RETURN TO FREE PLAY" if guided_mode else "GUIDED RUGBY IQ"
+	premium_counter.text = "FREE PLAY  ·  PLAN YOUR COMBINATION"
+	if guided_mode:
+		premium_counter.text = "GUIDED RUGBY IQ  ·  %d / %d" % [guided_index + 1, GUIDED_LESSONS.size()]
+		premium_progress.value = guided_index + 1
+		premium_question.text = GUIDED_LESSONS[guided_index]["question"]
+		if defense_look != int(GUIDED_LESSONS[guided_index]["look"]):
+			premium_question.text += "\nPractice look: " + _defense_label(defense_look)
 	for i in range(premium_choices.size()):
 		var selected := reaction_finish_choice.selected == i
 		var style := _tactical_style(Color("#235b43") if selected else Color("#172f27"), Color("#d8bc79") if selected else Color("#345547"))
@@ -720,13 +743,13 @@ func _refresh_premium_card() -> void:
 	premium_report_button.visible = reaction_report_ready
 	premium_review.visible = reaction_report_ready
 	premium_review.text = "[color=#e5c77d]COACH'S REPORT[/color]\n" + reaction_feedback.text if reaction_report_ready else ""
-	premium_next.visible = guided_next.visible
+	premium_next.visible = guided_mode and guided_next.visible
 	_sample_premium_routes()
 	premium_pitch.queue_redraw()
 
 
 func _premium_execute() -> void:
-	if not guided_mode or not _mobile_playbook_idle():
+	if not _is_reaction_phase() or not _mobile_playbook_idle():
 		return
 	premium_pending = true
 	for choice in premium_selectors + [premium_defense, premium_camera, premium_field_camera]:
@@ -753,15 +776,16 @@ func _premium_execute() -> void:
 
 func _sync_execution_hud() -> void:
 	var active := not _mobile_playbook_idle()
+	var shared_card := _is_reaction_phase() and is_instance_valid(premium_card)
 	if active and is_instance_valid(_mobile_cards) and _mobile_cards.is_open():
 		_mobile_cards.close_card()
 	if is_instance_valid(tactical_top_panel):
-		tactical_top_panel.visible = not active and not guided_mode
+		tactical_top_panel.visible = not active and not guided_mode and not shared_card
 	if is_instance_valid(reaction_panel):
-		reaction_panel.visible = not active and _is_reaction_phase() and not guided_mode
+		reaction_panel.visible = not active and _is_reaction_phase() and not guided_mode and not shared_card
 	if is_instance_valid(premium_card):
-		premium_field_controls.visible = guided_mode and premium_field_open and not active
-		var show_card := guided_mode and not active and not premium_field_open
+		premium_field_controls.visible = shared_card and premium_field_open and not active
+		var show_card := shared_card and not active and not premium_field_open
 		if show_card and not premium_card.visible:
 			_refresh_premium_card()
 			premium_card.modulate.a = 0.0
@@ -869,6 +893,7 @@ func _toggle_guided_mode() -> void:
 		guided_question.show()
 	else:
 		guided_mode = false
+		premium_field_open = false
 		free_phase_selector.disabled = false
 		guided_preview_button.text = "NEW LOOK / PREVIEW"
 		if is_instance_valid(guided_pick_button):
