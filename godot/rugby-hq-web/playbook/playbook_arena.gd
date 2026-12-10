@@ -1655,12 +1655,21 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 	targets[cover] = carrier.position + Vector3(side * 2.5, 0, -0.75)
 	if threat != carrier:
 		targets[cover].x = lerpf(targets[cover].x, threat.position.x, 0.6)
-	if defense_look == DefenseLook.BLITZ:
-		targets[cover] = carrier.position + Vector3(side * 0.73, 0, 0)
-	elif defense_look == DefenseLook.HOLD:
-		targets[cover].z -= 1.0
+	var speeds: Array[float] = [5.4, 5.4]
+	match defense_look:
+		DefenseLook.BLITZ:
+			targets[cover] = carrier.position + Vector3(side * 0.73, 0, 0)
+			speeds = [6.0, 6.0]
+		DefenseLook.DRIFT:
+			targets[lead] = carrier.position + Vector3(side * 0.6, 0, -0.4)
+			targets[cover] = carrier.position + Vector3(side * 3.5, 0, -1.0)
+			if threat != carrier:
+				targets[cover].x = lerpf(targets[cover].x, threat.position.x, 0.6)
+		DefenseLook.HOLD:
+			targets[cover].z -= 1.0
+			speeds[cover] = 3.2
 	for i in range(2):
-		targets[i] = pair[i].position.move_toward(targets[i], 5.4 * step)
+		targets[i] = pair[i].position.move_toward(targets[i], speeds[i] * step)
 	var center := (targets[0].x + targets[1].x) * 0.5
 	if targets[1].x - targets[0].x < 1.45:
 		targets[0].x = center - 0.725
