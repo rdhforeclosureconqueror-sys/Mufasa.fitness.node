@@ -168,6 +168,43 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_support_after_kick_recovery(arena) -> void:
+	for second in [false, true]:
+		for direction in [-1, 1]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0 if second else (4 if direction == -1 else 5))
+			arena.reaction_support_choice.select(0)
+			arena.second_action_choice.select(7 if direction == -1 else 8)
+			arena._start_reaction()
+			var carrier: Node3D = arena._possession_player(2)
+			if second:
+				check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "recovery fixture first catch")
+				check(arena.sequential_possession.release_second_kick(), "recovery fixture second kick")
+			else:
+				check(arena.sequential_possession.release_first_kick(), "recovery fixture first kick")
+			check(arena.sequential_possession.recover_second_kick(2), "recovery assigns new carrier")
+			arena.progress = 4.0
+			if second:
+				arena.second_kick_recovered_at = arena.progress
+			else:
+				arena.first_kick_recoverer = carrier
+				arena.first_kick_recovered_at = arena.progress
+			carrier.position = Vector3(direction * 5.0, 0.03, 8)
+			var left: Node3D = arena._possession_player(0)
+			var right: Node3D = arena._possession_player(1)
+			left.position = carrier.position + Vector3(-1, 0, 1)
+			right.position = carrier.position + Vector3(1, 0, 1)
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(60):
+				arena._update_reaction(1.0 / 60.0)
+			check(arena.playing and carrier.position.z < 6.0, "recovered carrier continues attack")
+			check(left.position.x < carrier.position.x - 2.0 and right.position.x > carrier.position.x + 2.0, "kick recovery support separates")
+			check(left.position.z > carrier.position.z + 0.5 and right.position.z > carrier.position.z + 0.5, "kick recovery support maintains depth")
+			check(arena.sequential_possession.carrier == 2 and arena.reaction_ball.position.distance_to(arena._reaction_hands(carrier)) < 0.01, "kick recovery maintains ownership")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_support_after_second_catch(arena) -> void:
 	for lane in [0, 1]:
 		for selection in [1, 2, 3, 4]:
@@ -830,6 +867,7 @@ func _run() -> void:
 	check_support_realignment(arena)
 	check_continuous_support(arena)
 	check_support_after_second_catch(arena)
+	check_support_after_kick_recovery(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
