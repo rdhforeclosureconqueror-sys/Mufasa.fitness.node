@@ -2580,9 +2580,7 @@ func _open_mobile_view_settings() -> void:
 func _mobile_toggle_ribbons() -> void:
 	ribbons.visible = not ribbons.visible
 
-func _open_mobile_decisions() -> void:
-	if not _mobile_playbook_idle() or not _is_reaction_phase():
-		return
+func _mobile_decision_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary] = [
 		{"label": "PLAY THIS RESPONSE", "action": _start_reaction},
 		{"label": reaction_support_choice.get_item_text(reaction_support_choice.selected), "action": _open_mobile_decision_options.bind("SUPPORT / TARGET", reaction_support_choice)},
@@ -2600,7 +2598,12 @@ func _open_mobile_decisions() -> void:
 	if not kick_preview.is_empty():
 		entries.append({"label": kick_preview, "action": Callable(), "enabled": false})
 	entries.append({"label": "CONFIRM — RETURN TO FIELD", "action": Callable()})
-	_mobile_cards.open_card("PLAN YOUR RESPONSE", entries, _mobile_decision_button)
+	return entries
+
+func _open_mobile_decisions() -> void:
+	if not _mobile_playbook_idle() or not _is_reaction_phase():
+		return
+	_mobile_cards.open_card("PLAN YOUR RESPONSE", _mobile_decision_entries(), _mobile_decision_button)
 
 func _open_mobile_decision_options(heading: String, selector: OptionButton) -> void:
 	var entries: Array[Dictionary] = []
