@@ -1816,7 +1816,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color] Draw, pass and support. You don't need to beat every defender yourself."
 		reaction_feedback.text += "\n[color=#f5d36b]NEXT[/color] Have another go. Select Early Pass and keep the same defensive picture."
 		best_side = "OUTSIDE" if reaction_lane > 0.0 else "INSIDE"
-	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
+	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD and not _switch_active():
 		var hold_iq := "Threaten the space in front of you and make the defender choose."
 		var hold_coach := "Keep your teammate connected. If the defender steps toward you, move the ball."
 		var hold_next := "Have another go. Compare a carry with a pass after drawing the defender."
