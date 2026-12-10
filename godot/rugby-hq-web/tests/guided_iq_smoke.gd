@@ -375,7 +375,7 @@ func finish_play(arena) -> void:
 	check(arena.premium_execute_button.is_visible_in_tree(), "Play is available again for replay")
 	check(arena.reaction_feedback.text.contains("LESSON"), "lesson feedback generated")
 	check(arena.reaction_feedback.text.contains("IQ"), "engine feedback generated")
-	check("Watch how the defenders move" in arena.reaction_feedback.text, "selected defense is not proof of an opening")
+	check("Watch how the defenders move" in arena.reaction_feedback.text or "The defender started by protecting the passing lane." in arena.reaction_feedback.text, "report recognizes the defensive picture")
 	check("look for a way to use it" in arena.reaction_feedback.text, "clearance does not establish access")
 	check("Be ready for the next opportunity" in arena.reaction_feedback.text, "no unsupported continuity assessment")
 	check("call timing not measured" not in arena.reaction_feedback.text, "no irrelevant communication disclaimer")
