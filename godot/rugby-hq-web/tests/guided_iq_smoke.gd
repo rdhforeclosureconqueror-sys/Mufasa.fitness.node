@@ -52,10 +52,13 @@ func check_modeled_pass_direction(arena) -> void:
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
 func check_reaction_pass_timing(arena) -> void:
-	check("before the pass" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching uses contact evidence")
+	check("Trust your support" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching reinforces support")
 	check("finish the connection" in arena._coaching_delivery("time expired", 0, true, false, false), "incomplete pass coaching does not claim catch")
 	check("scissors connected" in arena._coaching_delivery("receiver touched", 0, true, true, true), "completed combination recognized despite unsuccessful outcome")
-	check("Don't let the score" in arena._coaching_delivery("try", 0, true, true, false), "try does not establish best decision")
+	var scoring_feedback: String = arena._coaching_delivery("try", 0, true, true, false)
+	check("finished the opportunity" in scoring_feedback and "best" not in scoring_feedback, "successful transfer praised without claiming optimality")
+	var carry_feedback: String = arena._coaching_delivery("try", 1, false, false, false)
+	check("took the opening" in carry_feedback and "best" not in carry_feedback, "successful carry praised without claiming optimality")
 	check("review the chase" in arena._coaching_delivery("attack recovered kick", 3, true, false, false), "kick advice is action specific")
 	for phase_index in [4, 3, 5]:
 		arena._load_phase(phase_index)
