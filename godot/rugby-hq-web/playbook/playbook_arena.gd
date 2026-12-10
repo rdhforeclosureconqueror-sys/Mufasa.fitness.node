@@ -1645,6 +1645,29 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 		status.text = _reaction_title() + " | Attack recovered kick — reconnect"
 	return ""
 
+func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat: Node3D, step: float) -> void:
+	# Reassign the primary tackler from current geometry, not the first pass.
+	var lead := 0 if pair[0].position.distance_squared_to(carrier.position) <= pair[1].position.distance_squared_to(carrier.position) else 1
+	var cover := 1 - lead
+	var side := -1.0 if cover == 0 else 1.0
+	var targets: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	targets[lead] = carrier.position
+	targets[cover] = carrier.position + Vector3(side * 2.5, 0, -0.75)
+	if threat != carrier:
+		targets[cover].x = lerpf(targets[cover].x, threat.position.x, 0.6)
+	if defense_look == DefenseLook.BLITZ:
+		targets[cover] = carrier.position + Vector3(side * 0.73, 0, 0)
+	elif defense_look == DefenseLook.HOLD:
+		targets[cover].z -= 1.0
+	for i in range(2):
+		targets[i] = pair[i].position.move_toward(targets[i], 5.4 * step)
+	var center := (targets[0].x + targets[1].x) * 0.5
+	if targets[1].x - targets[0].x < 1.45:
+		targets[0].x = center - 0.725
+		targets[1].x = center + 0.725
+	for i in range(2):
+		_reaction_move(pair[i], targets[i], step)
+
 func _update_second_reaction(delta: float) -> void:
 	var deadline := second_release_at + SECOND_KICK_CHASE_LIMIT if sequential_possession.kick_in_flight else 5.25
 	if second_kick_recovered_at >= 0.0:
@@ -1697,7 +1720,7 @@ func _update_second_reaction(delta: float) -> void:
 	if selling_dummy and defense_look in [DefenseLook.PRESS, DefenseLook.DRIFT] and moving_carrier.position.distance_to(target.position) <= 5.0:
 		# A credible support threat can draw cover; blitz and hold stay committed.
 		read_target = target
-	_move_reaction_defense(pair, moving_carrier, read_target, step, true)
+	_move_connected_second_defense(pair, moving_carrier, read_target, step)
 	var outcome := ""
 	if current != null:
 		for opponent in pair:
