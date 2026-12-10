@@ -135,6 +135,32 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_second_dummy(arena) -> void:
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.second_action_choice.select(5)
+		arena._start_reaction()
+		var first: Node3D = arena._selected_support()
+		var identity := 1 if first == arena._possession_player(1) else 2
+		check(arena.sequential_possession.second_action == 4, "dummy selected before play")
+		check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "dummy fixture first catch")
+		arena.progress = arena._pass_catch_time()
+		first.position = Vector3(0, 0.03, 8)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		for frame in range(60):
+			arena._update_reaction(1.0 / 60.0)
+		check(arena.playing and first.position.z < 5.5, "dummy carrier accelerates into space")
+		check(arena.sequential_possession.carrier == identity and arena.sequential_possession.transfers == 1, "dummy retains actual carrier")
+		check(arena.sequential_possession.pending_receiver == -1 and arena.second_release_at < 0, "dummy never releases ball")
+		check(arena.reaction_ball.position.distance_to(arena._reaction_hands(first)) < 0.01, "dummy ball stays in carrier hands")
+		arena._start_reaction()
+		check(arena.sequential_possession.second_action == 4 and arena.sequential_possession.transfers == 0, "dummy replay retains choice and resets possession")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_second_arena_transfer(arena) -> void:
 	for receiver in [0, 2]:
 		for side in [-1.0, 1.0]:
@@ -650,6 +676,7 @@ func _run() -> void:
 	check_kick_recovery(arena)
 	check_directional_kicks(arena)
 	check_second_selection(arena)
+	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
