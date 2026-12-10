@@ -43,7 +43,7 @@ static func _additional_profile(profile: String, evidence: Dictionary) -> Dictio
 		"create_space":
 			cue = "With equal numbers, compare a change of running angle with a straight line while keeping support connected."
 		"use_overload":
-			cue = "Keep both support options available. Compare which runner has room when the defenders commit."
+			cue = "Compare which runner has room when the defenders commit."
 		_:
 			return {}
 	if finish == 0 and not released:
