@@ -448,7 +448,32 @@ func check_closing_pressure_coaching() -> void:
 	check("took the opening" in carry["coach"], "closing pressure recognizes successful carry")
 	check(engine.evaluate("unknown", {}).is_empty(), "unsupported profile preserves existing fallback")
 
+func check_sequential_possession() -> void:
+	var state = preload("res://playbook/sequential_possession.gd").new()
+	state.reset(0, 3, 2)
+	check(state.carrier == 0 and state.second_action == 3 and state.second_receiver == 2, "initial carrier and planned switch")
+	check(not state.release(0) and not state.release(3), "invalid receiver rejected")
+	check(state.release(1) and state.carrier == -1, "first release clears carrier")
+	check(not state.release(2) and not state.receive(2), "in-flight ownership protected")
+	check(state.receive(1) and state.carrier == 1, "first catch")
+	check(state.release(2) and state.receive(2), "second transfer")
+	check(state.everyone_possessed() and state.transfers == 2, "all three possessed")
+	check(not state.release(0), "third transfer rejected")
+	state.reset(0, 3, 0)
+	check(state.history.size() == 1 and state.transfers == 0, "replay resets history")
+	check(state.release(1) and state.receive(1) and state.release(0) and state.receive(0), "return to original passer")
+	check(not state.everyone_possessed(), "repeat receiver is not third player")
+	state.stop()
+	check(not state.release(2), "stopped play rejects release")
+	state.reset(0)
+	check(state.release(1), "release before interruption")
+	state.stop()
+	check(not state.receive(1), "stopped flight rejects catch")
+	state.reset(3)
+	check(state.stopped and state.history.is_empty() and not state.release(1), "invalid initial carrier rejected")
+
 func _run() -> void:
+	check_sequential_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(arena)
 	await process_frame
