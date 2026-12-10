@@ -1284,7 +1284,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
-	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker", "Second: Dummy and go", "Second: Kick into space"])
+	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker", "Second: Dummy and go", "Second: Kick straight", "Second: Kick left", "Second: Kick right"])
 	second_action_choice.hide()
 	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1415,13 +1415,19 @@ func _sync_second_action_choice() -> void:
 		3: _configure_second_action(3, 0)
 		4: _configure_second_action(3, 3 - first_id)
 		5: _configure_second_action(4, 3 - first_id)
-		6: _configure_second_action(5, 3 - first_id)
+		6: _configure_second_action(5, 3 - first_id, 0)
+		7: _configure_second_action(5, 3 - first_id, -1)
+		8: _configure_second_action(5, 3 - first_id, 1)
 		_: _configure_second_action(0, -1)
 
 var planned_second_action: int = 0
 var planned_second_receiver: int = -1
 
-func _configure_second_action(action: int, receiver: int) -> void:
+var planned_second_kick_direction: int = 0
+var second_kick_direction: int = 0
+
+func _configure_second_action(action: int, receiver: int, direction: int = 0) -> void:
+	planned_second_kick_direction = clampi(direction, -1, 1)
 	planned_second_action = action
 	planned_second_receiver = receiver
 
@@ -1433,12 +1439,14 @@ func _start_reaction() -> void:
 	_load_phase(phase)
 	if phase == THREE_V_TWO_PHASE and reaction_finish == 0:
 		sequential_possession.reset(0, planned_second_action, planned_second_receiver)
+		second_kick_direction = planned_second_kick_direction
 	iq_attempt = {
 		"question_id": "", "question_version": 0, "question": "",
 		"phase": phase, "defense": defense_look, "support_lane": reaction_lane,
 		"draw": reaction_draw, "finish": reaction_finish, "timing": pass_timing,
 		"running_line": support_line, "scissors": _switch_active(),
 		"second_action": sequential_possession.second_action, "second_receiver": sequential_possession.second_receiver,
+		"second_kick_direction": second_kick_direction,
 		"completed": false, "space_samples": []
 	}
 	if guided_mode:
@@ -1659,7 +1667,7 @@ func _update_second_reaction(delta: float) -> void:
 	if outcome.is_empty() and sequential_possession.second_action == 5 and progress >= _pass_catch_time() + 0.45 and sequential_possession.release_second_kick():
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
-		second_kick_landing = Vector3(first.position.x, 0.23, first.position.z - SECOND_KICK_DISTANCE)
+		second_kick_landing = Vector3(first.position.x + second_kick_direction * 5.0, 0.23, first.position.z - SECOND_KICK_DISTANCE)
 		return
 	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
 	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
