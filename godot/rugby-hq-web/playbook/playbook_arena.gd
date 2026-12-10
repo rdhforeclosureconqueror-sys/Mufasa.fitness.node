@@ -1903,6 +1903,23 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 			elif hold_lines[i].begins_with("[color=#f5d36b]NEXT[/color]"):
 				hold_lines[i] = "[color=#f5d36b]NEXT[/color] " + hold_next
 		reaction_feedback.text = "\n".join(hold_lines)
+	# Guided reports teach the decision; engineering evidence stays in iq_attempt.
+	if guided_mode:
+		var player_lines := reaction_feedback.text.split("\n")
+		var clean_lines := PackedStringArray()
+		for report_line in player_lines:
+			if report_line.begins_with("[color=#7cc8ff]COMMUNICATION[/color]"):
+				continue
+			if report_line.begins_with("OFFER  ") and "starting depth" in report_line:
+				report_line = "OFFER  " + support_text + ". Stay connected and give the carrier options."
+			elif report_line.begins_with("THREATEN  ") and ("displacement" in report_line or "sampled clearance" in report_line):
+				report_line = "THREATEN  Watch when the defenders commit. Change your angle or timing to create room."
+			elif report_line.begins_with("[color=#f5d36b]FOUR Ps — OBSERVED EVIDENCE[/color]"):
+				report_line = "[color=#f5d36b]THE FOUR Ps[/color]"
+			report_line = report_line.replace(" The result alone does not tell us whether that was the best decision.", " Compare your options against the same defense.")
+			report_line = report_line.replace("Come on, give your support a chance. Replay", "Have another go")
+			clean_lines.append(report_line)
+		reaction_feedback.text = "\n".join(clean_lines)
 	var marker_origin := focus + Vector3(0, 0.02, -3.0)
 	reaction_space_inside.position = marker_origin + Vector3(-4.0, 0, 0)
 	reaction_space_outside.position = marker_origin + Vector3(4.0, 0, 0)
