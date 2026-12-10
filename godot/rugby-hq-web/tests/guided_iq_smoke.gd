@@ -416,6 +416,21 @@ func check_channel_hold_coaching(arena) -> void:
 	arena.reaction_finish_choice.select(0)
 	arena._apply_reaction_choices()
 
+func check_closing_pressure_coaching() -> void:
+	var engine = preload("res://playbook/iq_coaching_engine.gd")
+	var stopped: Dictionary = engine.evaluate("closing_pressure", {"outcome": "carrier touched", "finish": 0, "released": false, "caught": false})
+	check("stopped before the pass" in stopped["iq"], "closing pressure identifies stopped carrier")
+	check("Early Pass" in stopped["next"], "closing pressure offers timing correction")
+	var scored: Dictionary = engine.evaluate("closing_pressure", {"outcome": "try", "finish": 0, "released": true, "caught": true})
+	check("connected and scored" in scored["coach"], "closing pressure praises completed scoring transfer")
+	var covered: Dictionary = engine.evaluate("closing_pressure", {"outcome": "receiver touched", "finish": 0, "released": true, "caught": true})
+	check("Good connection" in covered["coach"] and "scored" not in covered["coach"], "closing pressure distinguishes covered receiver")
+	var incomplete: Dictionary = engine.evaluate("closing_pressure", {"outcome": "time ran out", "finish": 0, "released": true, "caught": false})
+	check("before support received" in incomplete["iq"], "closing pressure recognizes incomplete transfer")
+	var carry: Dictionary = engine.evaluate("closing_pressure", {"outcome": "try", "finish": 1, "released": false, "caught": false})
+	check("took the opening" in carry["coach"], "closing pressure recognizes successful carry")
+	check(engine.evaluate("unknown", {}).is_empty(), "unsupported profile preserves existing fallback")
+
 func _run() -> void:
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(arena)
@@ -426,6 +441,7 @@ func _run() -> void:
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_channel_hold_coaching(arena)
+	check_closing_pressure_coaching()
 	check_controlled_baseline(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
