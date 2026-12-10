@@ -2190,6 +2190,34 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 			coaching += " " + str(profile_report["cue"])
 		next_action = str(profile_report.get("next", next_action))
 
+	# Report completed possession events rather than assuming the selected action happened.
+	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.history.size() >= 2:
+		var chain := PackedStringArray()
+		for identity in sequential_possession.history:
+			chain.append("A%d" % (identity + 1))
+		var sequence_text := "Observed possession: " + " -> ".join(chain) + "."
+		if sequential_possession.everyone_possessed():
+			sequence_text += " All three attackers received possession."
+		if sequential_possession.kick_recovered_by_defense:
+			sequence_text += " Defense recovered the kick."
+		elif second_kick_recovered_at >= 0.0:
+			sequence_text += " Attack recovered the kick and reconnected."
+		elif sequential_possession.transfers >= 2:
+			sequence_text += " The second transfer connected."
+		elif second_release_at >= 0.0:
+			sequence_text += " The second action was released without a completed recovery or reception."
+		elif sequential_possession.second_action in [1, 2, 3, 5]:
+			sequence_text += " The planned second release did not occur."
+		iq_message = sequence_text + " Final result: " + result + ". The result alone does not tell us whether that was the best decision."
+		coaching = "Scan the defenders again after each catch. Offer depth, threaten space and reconnect after releasing the ball."
+		next_action = "Keep the defensive picture fixed and compare a different second decision."
+		if not iq_attempt.is_empty():
+			iq_attempt["possession_history"] = sequential_possession.history.duplicate()
+			iq_attempt["completed_transfers"] = sequential_possession.transfers
+			iq_attempt["all_attackers_possessed"] = sequential_possession.everyone_possessed()
+			iq_attempt["second_released"] = second_release_at >= 0.0
+			iq_attempt["kick_recovered_by_defense"] = sequential_possession.kick_recovered_by_defense
+
 	var communication := "Support line selected. Keep talking to your teammates and stay connected."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
