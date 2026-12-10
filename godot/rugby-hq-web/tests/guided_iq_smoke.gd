@@ -471,6 +471,23 @@ func check_sequential_possession() -> void:
 	check(not state.receive(1), "stopped flight rejects catch")
 	state.reset(3)
 	check(state.stopped and state.history.is_empty() and not state.release(1), "invalid initial carrier rejected")
+	for action in [1, 2, 3]:
+		for receiver in [0, 2]:
+			state.reset(0, action, receiver)
+			check(not state.release_second(), "second transfer cannot precede first catch")
+			check(state.release(1) and state.receive(1), "planned sequence first catch")
+			check(state.can_release_second() and state.release_second(), "planned second transfer releases")
+			check(state.receive(receiver) and state.carrier == receiver, "planned receiver takes possession")
+			check(not state.release_second(), "planned action cannot repeat")
+	for action in [0, 4, 5]:
+		state.reset(0, action, 2)
+		check(state.release(1) and state.receive(1) and not state.release_second(), "non-pass action does not transfer possession")
+	state.reset(0, 3, 1)
+	check(state.release(1) and state.receive(1) and not state.release_second(), "second self-pass rejected")
+	state.reset(0, 3, 2)
+	check(state.release(1) and state.receive(1), "interrupted sequence first catch")
+	state.stop()
+	check(not state.release_second(), "touch prevents planned second release")
 
 func _run() -> void:
 	check_sequential_possession()
