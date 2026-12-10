@@ -51,6 +51,39 @@ func check_modeled_pass_direction(arena) -> void:
 	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
+func check_first_kick_arena(arena) -> void:
+	for formation in [4, 3, 5]:
+		arena._load_phase(formation)
+		arena.reaction_finish_choice.select(3)
+		arena._start_reaction()
+		var active: Array[Node3D] = arena._first_kick_chasers()
+		check(active.size() == (3 if formation == 5 else 2), "first kick includes active formation")
+		var kicker: Node3D = active[0]
+		var receiver: Node3D = active[1]
+		arena.progress = arena.KICK_RELEASE_TIME - 0.01
+		kicker.position = Vector3(0, 0.03, 8)
+		receiver.position = Vector3(3, 0.03, 10)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		arena._update_reaction(0.02)
+		check(arena.sequential_possession.kick_in_flight and arena.sequential_possession.carrier == -1, "arena first kick releases ownership")
+		check(receiver in arena.first_kick_eligible, "onside support eligible in formation")
+		arena.progress = arena.KICK_RELEASE_TIME + arena.KICK_FLIGHT_TIME
+		var landing: Vector3 = arena._kick_landing()
+		for attacker in active:
+			attacker.position = landing + Vector3(5, -0.22, 5)
+		receiver.position = landing + Vector3(0, -0.22, 0)
+		arena._update_reaction(0.0)
+		check(arena.first_kick_recoverer == receiver and arena.playing, "first kick recovery continues play")
+		check(arena.sequential_possession.carrier >= 0 and not arena.sequential_possession.kick_in_flight, "arena recovery restores shared ownership")
+		receiver.position = Vector3(0, 0.03, 5)
+		arena._update_reaction(0.1)
+		check(receiver.position.z < 5.0 and arena.reaction_ball.position.distance_to(arena._reaction_hands(receiver)) < 0.01, "recoverer moves with ball after kick")
+		arena._start_reaction()
+		check(arena.first_kick_recoverer == null and arena.first_kick_eligible.is_empty() and arena.sequential_possession.carrier == 0, "first kick replay clears recovery")
+	arena.reaction_finish_choice.select(0)
+	arena._load_phase(4)
+
 func check_kick_recovery(arena) -> void:
 	for defensive_win in [false, true]:
 		arena._load_phase(5)
@@ -673,6 +706,7 @@ func _run() -> void:
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
+	check_first_kick_arena(arena)
 	check_kick_recovery(arena)
 	check_directional_kicks(arena)
 	check_second_selection(arena)
