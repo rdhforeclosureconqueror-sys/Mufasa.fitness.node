@@ -386,6 +386,36 @@ func finish_play(arena) -> void:
 	check(arena.premium_review.text.ends_with(arena.reaction_feedback.text), "coach report includes full engine text")
 	check(arena.premium_next.visible == (arena.guided_index < 4), "next lesson only where available")
 
+func check_channel_hold_coaching(arena) -> void:
+	for lane in [0, 1]:
+		for finish in [0, 1]:
+			arena._load_phase(4)
+			arena.defense_look = 3
+			arena.support_line_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.reaction_draw_choice.select(1)
+			arena.reaction_finish_choice.select(finish)
+			arena.pass_timing_choice.select(1 if finish == 0 else 0)
+			arena._start_reaction()
+			for step in range(600):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check(not arena.playing, "channel hold fixture terminates")
+			var report: String = arena.reaction_feedback.text
+			check("The defender started by protecting the passing lane." in report, "channel hold read matches policy")
+			check("Threaten the space in front of the carrier" in report, "channel hold teaches carrier threat")
+			if finish == 1 and arena.iq_attempt.get("outcome", "") == "try":
+				check("Good decision to carry" in report, "successful carry receives positive coaching")
+			elif finish == 0 and arena.iq_attempt.get("catch_evidence", false):
+				check("You connected with your teammate" in report, "completed transfer recognized")
+			check("Have another go" in report, "channel hold replay action")
+	arena._load_phase(4)
+	arena.support_line_choice.select(0)
+	arena.pass_timing_choice.select(0)
+	arena.reaction_finish_choice.select(0)
+	arena._apply_reaction_choices()
+
 func _run() -> void:
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(arena)
@@ -395,6 +425,7 @@ func _run() -> void:
 	check_modeled_pass_direction(arena)
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
+	check_channel_hold_coaching(arena)
 	check_controlled_baseline(arena)
 	check_comparative_execution(arena)
 	check_tactical_candidates()
