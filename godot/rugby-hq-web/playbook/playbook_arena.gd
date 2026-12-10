@@ -1394,16 +1394,27 @@ func _apply_reaction_choices() -> void:
 		support_line = 0
 
 
+# Canonical pre-play plan; carry remains the default for existing lessons.
+var planned_second_action: int = 0
+var planned_second_receiver: int = -1
+
+func _configure_second_action(action: int, receiver: int) -> void:
+	planned_second_action = action
+	planned_second_receiver = receiver
+
 func _start_reaction() -> void:
 	if defense_look < 0:
 		_deal_defense()
 	_apply_reaction_choices()
 	_load_phase(phase)
+	if phase == THREE_V_TWO_PHASE and reaction_finish == 0:
+		sequential_possession.reset(0, planned_second_action, planned_second_receiver)
 	iq_attempt = {
 		"question_id": "", "question_version": 0, "question": "",
 		"phase": phase, "defense": defense_look, "support_lane": reaction_lane,
 		"draw": reaction_draw, "finish": reaction_finish, "timing": pass_timing,
 		"running_line": support_line, "scissors": _switch_active(),
+		"second_action": sequential_possession.second_action, "second_receiver": sequential_possession.second_receiver,
 		"completed": false, "space_samples": []
 	}
 	if guided_mode:
