@@ -1281,7 +1281,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
-	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker"])
+	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker", "Second: Dummy and go"])
 	second_action_choice.hide()
 	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1410,6 +1410,7 @@ func _sync_second_action_choice() -> void:
 		2: _configure_second_action(2, 3 - first_id)
 		3: _configure_second_action(3, 0)
 		4: _configure_second_action(3, 3 - first_id)
+		5: _configure_second_action(4, 3 - first_id)
 		_: _configure_second_action(0, -1)
 
 var planned_second_action: int = 0
@@ -1577,10 +1578,14 @@ func _update_second_reaction(delta: float) -> void:
 		return
 	var current := _possession_player(sequential_possession.carrier)
 	var moving_carrier := current if current != null else first
+	var dummy: bool = sequential_possession.second_action == 4
+	var dummy_elapsed := progress - _pass_catch_time()
+	var selling_dummy := dummy and dummy_elapsed >= 0.2 and dummy_elapsed < 0.55
 	var switching: bool = sequential_possession.second_action == 3 and sequential_possession.transfers == 1
 	if switching and is_zero_approx(second_switch_side):
 		second_switch_side = -1.0 if target.position.x < first.position.x else 1.0
-	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -3.2 * step), step)
+	var speed := 2.2 if selling_dummy else (4.2 if dummy and dummy_elapsed >= 0.55 else 3.2)
+	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -speed * step), step)
 	for identity in range(3):
 		var teammate := _possession_player(identity)
 		if teammate == moving_carrier:
@@ -1590,7 +1595,11 @@ func _update_second_reaction(delta: float) -> void:
 		if switching and teammate == target:
 			depth = first.position + Vector3(-second_switch_side * 2.0, 0, 2.0)
 		_reaction_move(teammate, teammate.position.move_toward(depth, 4.5 * step), step)
-	_move_reaction_defense(pair, moving_carrier, moving_carrier, step, true)
+	var read_target := moving_carrier
+	if selling_dummy and defense_look in [DefenseLook.PRESS, DefenseLook.DRIFT] and moving_carrier.position.distance_to(target.position) <= 5.0:
+		# A credible support threat can draw cover; blitz and hold stay committed.
+		read_target = target
+	_move_reaction_defense(pair, moving_carrier, read_target, step, true)
 	var outcome := ""
 	if current != null:
 		for opponent in pair:
@@ -1623,7 +1632,7 @@ func _update_second_reaction(delta: float) -> void:
 		_show_reaction_feedback(outcome, _possession_player(0), pair)
 
 func _update_reaction(delta: float) -> void:
-	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2):
+	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action == 4):
 		_update_second_reaction(delta)
 		return
 	var duration := REACTION_DURATION if reaction_finish == 3 else 5.25
