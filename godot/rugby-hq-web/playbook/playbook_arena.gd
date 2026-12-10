@@ -2107,7 +2107,7 @@ func _update_pass_timing_control() -> void:
 	support_line_choice.visible = not is_instance_valid(_mobile_cards) and _is_reaction_phase()
 	if is_instance_valid(second_action_choice):
 		second_action_choice.visible = not is_instance_valid(_mobile_cards) and phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0 and not guided_mode
-		if not second_action_choice.visible and not is_instance_valid(_mobile_cards):
+		if phase != THREE_V_TWO_PHASE or reaction_finish_choice.selected != 0 or guided_mode:
 			second_action_choice.select(0)
 			_sync_second_action_choice()
 
@@ -2153,6 +2153,7 @@ func _setup_mobile_playbook(panel: VBoxContainer, controls: HBoxContainer, selec
 	_mobile_watch_button.text = "PLAY / REPLAY"
 	(reaction_support_choice.get_parent() as Control).hide()
 	pass_timing_choice.hide()
+	second_action_choice.hide()
 	_mobile_reaction_actions = pass_timing_choice.get_parent() as HBoxContainer
 	_mobile_reaction_actions.reparent(panel, false)
 	panel.move_child(_mobile_reaction_actions, row.get_index())
@@ -2214,6 +2215,8 @@ func _open_mobile_decisions() -> void:
 	if _can_choose_pass_timing():
 		entries.append({"label": pass_timing_choice.get_item_text(pass_timing_choice.selected), "action": _open_mobile_decision_options.bind("PASS TIMING", pass_timing_choice)})
 	entries.append({"label": "Line: " + support_line_choice.get_item_text(support_line_choice.selected), "action": _open_mobile_decision_options.bind("SUPPORT RUNNING LINE", support_line_choice)})
+	if phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0 and not guided_mode:
+		entries.append({"label": second_action_choice.get_item_text(second_action_choice.selected), "action": _open_mobile_decision_options.bind("SECOND DECISION", second_action_choice)})
 	entries.append({"label": "CONFIRM — RETURN TO FIELD", "action": Callable()})
 	_mobile_cards.open_card("PLAN YOUR RESPONSE", entries, _mobile_decision_button)
 
