@@ -51,6 +51,662 @@ func check_modeled_pass_direction(arena) -> void:
 	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
+func check_first_kick_arena(arena) -> void:
+	for formation in [4, 3, 5]:
+		arena._load_phase(formation)
+		arena.reaction_finish_choice.select(3)
+		arena._start_reaction()
+		var active: Array[Node3D] = arena._first_kick_chasers()
+		check(active.size() == (3 if formation == 5 else 2), "first kick includes active formation")
+		var kicker: Node3D = active[0]
+		var receiver: Node3D = active[1]
+		arena.progress = arena.KICK_RELEASE_TIME - 0.01
+		kicker.position = Vector3(0, 0.03, 8)
+		receiver.position = Vector3(3, 0.03, 10)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		arena._update_reaction(0.02)
+		check(arena.sequential_possession.kick_in_flight and arena.sequential_possession.carrier == -1, "arena first kick releases ownership")
+		check(receiver in arena.first_kick_eligible, "onside support eligible in formation")
+		arena.progress = arena.KICK_RELEASE_TIME + arena.KICK_FLIGHT_TIME
+		var landing: Vector3 = arena._kick_landing()
+		for attacker in active:
+			attacker.position = landing + Vector3(5, -0.22, 5)
+		receiver.position = landing + Vector3(0, -0.22, 0)
+		arena._update_reaction(0.0)
+		check(arena.first_kick_recoverer == receiver and arena.playing, "first kick recovery continues play")
+		check(arena.sequential_possession.carrier >= 0 and not arena.sequential_possession.kick_in_flight, "arena recovery restores shared ownership")
+		receiver.position = Vector3(0, 0.03, 5)
+		arena._update_reaction(0.1)
+		check(receiver.position.z < 5.0 and arena.reaction_ball.position.distance_to(arena._reaction_hands(receiver)) < 0.01, "recoverer moves with ball after kick")
+		arena._start_reaction()
+		check(arena.first_kick_recoverer == null and arena.first_kick_eligible.is_empty() and arena.sequential_possession.carrier == 0, "first kick replay clears recovery")
+	arena.reaction_finish_choice.select(0)
+	arena._load_phase(4)
+
+func check_kick_recovery(arena) -> void:
+	for defensive_win in [false, true]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.second_action_choice.select(6)
+		arena._start_reaction()
+		var kicker: Node3D = arena._possession_player(1)
+		var ahead: Node3D = arena._possession_player(2)
+		var behind: Node3D = arena._possession_player(0)
+		kicker.position = Vector3(0, 0.03, 8)
+		ahead.position = Vector3(0, 0.03, 4)
+		behind.position = Vector3(0, 0.03, 10)
+		arena._capture_second_kick_eligibility(kicker)
+		check(1 in arena.second_kick_eligible and 0 in arena.second_kick_eligible and 2 not in arena.second_kick_eligible, "kick eligibility at release")
+		check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "kick fixture first catch")
+		check(arena.sequential_possession.release_second_kick(), "second kick releases possession")
+		check(arena.sequential_possession.carrier == -1, "kick flight has no carrier")
+		arena.second_release_at = 2.0
+		arena.progress = 4.0
+		arena.second_release_origin = Vector3(0, 1.4, 8)
+		arena.second_kick_landing = Vector3(0, 0.25, -7)
+		kicker.position = Vector3(0, 0.03, 0)
+		ahead.position = Vector3(0, 0.03, -7)
+		behind.position = Vector3(0.4, 0.03, -7) if not defensive_win else Vector3(0, 0.03, 3)
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		pair[0].position = Vector3(0, 0.03, -7) if defensive_win else Vector3(8, 0.03, 0)
+		pair[1].position = Vector3(-8, 0.03, 0)
+		var outcome: String = arena._advance_second_kick(0.0, pair)
+		if defensive_win:
+			check(outcome.contains("Defense recovered kick") and arena.sequential_possession.stopped, "defense recovery terminates possession")
+		else:
+			check(outcome.is_empty() and arena.playing, "attacking recovery does not terminate play")
+			check(arena.sequential_possession.carrier == 0 and arena.sequential_possession.transfers == 2, "eligible attacker recovers instead of closer offside attacker")
+			check(arena.second_kick_recovered_at == arena.progress, "recovery starts continuation window")
+		arena._start_reaction()
+		check(arena.second_kick_eligible.is_empty() and arena.second_kick_recovered_at < 0.0, "replay clears kick recovery and eligibility")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_sequential_comparison(arena) -> void:
+	var keys := {}
+	for lane in [0, 1]:
+		for selection in range(9):
+			for timing in ([0, 1, 2] if selection in [1, 2] else [0]):
+				arena._load_phase(5)
+				arena.reaction_finish_choice.select(0)
+				arena.reaction_support_choice.select(lane)
+				arena.second_action_choice.select(selection)
+				arena._update_pass_timing_control()
+				arena.second_timing_choice.select(timing)
+				arena._start_reaction()
+				var key: Vector4i = arena._reaction_comparison_key()
+				check(not keys.has(key), "distinct sequential combination has distinct comparison key")
+				keys[key] = true
+				arena._start_reaction()
+				check(arena._reaction_comparison_key() == key, "replay preserves comparison identity")
+	for finish in [3, 4, 5]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(finish)
+		arena._start_reaction()
+		var key: Vector4i = arena._reaction_comparison_key()
+		check(not keys.has(key), "first kick direction has distinct comparison identity")
+		keys[key] = true
+	arena.playing = false
+	arena._load_phase(5)
+	arena.reaction_finish_choice.select(0)
+	arena.second_action_choice.select(2)
+	arena._update_pass_timing_control()
+	arena.second_timing_choice.select(1)
+	arena._toggle_guided_mode()
+	check(arena.guided_mode, "guided mode opens from free play")
+	arena._toggle_guided_mode()
+	check(not arena.guided_mode and arena.phase == 5, "guided exit restores formation")
+	check(arena.second_action_choice.selected == 2 and arena.second_timing_choice.selected == 1, "guided exit restores sequential plan")
+	arena._start_reaction()
+	check(arena.sequential_possession.second_action == 2 and arena.second_pass_timing == 1, "restored plan executes")
+	arena.playing = false
+	arena._load_phase(4)
+
+func check_mobile_decision_parity(arena) -> void:
+	arena._load_phase(5)
+	arena.playing = false
+	arena.reaction_finish_choice.select(0)
+	for selection in range(9):
+		arena.second_action_choice.select(selection)
+		arena._update_pass_timing_control()
+		var entries: Array[Dictionary] = arena._mobile_decision_entries()
+		var labels: Array[String] = []
+		for entry in entries:
+			labels.append(str(entry["label"]))
+		check(arena.second_action_choice.get_item_text(selection) in labels, "mobile exposes selected second action")
+		var timing_label: String = arena.second_timing_choice.get_item_text(arena.second_timing_choice.selected)
+		check((timing_label in labels) == (selection in [1, 2]), "mobile second timing matches desktop eligibility")
+		check(arena.second_timing_choice.visible == (selection in [1, 2]), "desktop second timing conditional visibility")
+		var preview: String = arena._kick_preview_label()
+		check((not preview.is_empty() and preview in labels) == (selection in [6, 7, 8]), "mobile exposes second kick preview")
+	for finish in [1, 2, 3, 4, 5]:
+		arena.reaction_finish_choice.select(finish)
+		arena._update_pass_timing_control()
+		var entries: Array[Dictionary] = arena._mobile_decision_entries()
+		var has_second := false
+		for entry in entries:
+			if str(entry["label"]).begins_with("Second"):
+				has_second = true
+		check(not has_second and not arena.second_action_choice.visible, "incompatible first finish hides second decision on both interfaces")
+	arena.reaction_finish_choice.select(0)
+	arena._load_phase(4)
+	var entries: Array[Dictionary] = arena._mobile_decision_entries()
+	var has_second := false
+	for entry in entries:
+		if str(entry["label"]).begins_with("Second"):
+			has_second = true
+	check(not has_second and not arena.second_action_choice.visible, "2v1 excludes second decision on both interfaces")
+
+func check_kick_preview(arena) -> void:
+	var previous_ribbons: bool = arena.ribbons.visible
+	arena.ribbons.visible = true
+	for second in [false, true]:
+		for direction in [-1, 0, 1]:
+			arena._load_phase(5)
+			arena.playing = false
+			arena.reaction_finish_choice.select(0 if second else (4 if direction == -1 else (5 if direction == 1 else 3)))
+			arena.second_action_choice.select((7 if direction == -1 else (8 if direction == 1 else 6)) if second else 0)
+			arena._update_pass_timing_control()
+			var points: PackedVector3Array = arena._planned_kick_preview()
+			check(points.size() == 17, "planned kick samples trajectory")
+			if points.size() != 17:
+				continue
+			var offset := points[16] - points[0]
+			check(is_equal_approx(offset.z, -15.0) and is_equal_approx(offset.x, direction * 5.0), "preview matches kick direction and distance")
+			check(points[8].y > points[0].y + 2.0, "preview contains airborne arc")
+			check(arena.kick_preview_mesh.visible and arena.kick_preview_mesh.mesh != null, "preview renders on idle field")
+			arena._start_reaction()
+			arena._refresh_kick_preview_mesh()
+			check(not arena.kick_preview_mesh.visible, "preview hidden during execution")
+			arena.playing = false
+			arena._refresh_kick_preview_mesh()
+			check(arena.kick_preview_mesh.visible, "preview returns for next rep")
+			arena.ribbons.visible = false
+			arena._refresh_kick_preview_mesh()
+			check(not arena.kick_preview_mesh.visible, "route toggle hides kick preview")
+			arena.ribbons.visible = true
+	arena.reaction_finish_choice.select(1)
+	arena._update_pass_timing_control()
+	check(arena._planned_kick_preview().is_empty() and not arena.kick_preview_mesh.visible, "nonkick clears preview")
+	arena.ribbons.visible = previous_ribbons
+	arena._load_phase(4)
+
+func check_directional_kicks(arena) -> void:
+	var origin := Vector3(2, 0.03, 8)
+	for direction in [-1, 0, 1]:
+		var landing: Vector3 = arena._directional_kick_landing(origin, direction)
+		check(is_equal_approx(origin.z - landing.z, 15.0), "kick travels minimum fifteen meters forward")
+		check(is_equal_approx(landing.x - origin.x, direction * 5.0), "kick follows explicit lateral direction")
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(4 if direction == -1 else (5 if direction == 1 else 3))
+		arena._apply_reaction_choices()
+		check(arena.reaction_finish == 3, "directional first action resolves to kick")
+		var first_origin: Vector3 = arena._reaction_carrier_at(arena.KICK_RELEASE_TIME)
+		var first_landing: Vector3 = arena._kick_landing()
+		check(is_equal_approx(first_origin.z - first_landing.z, 15.0) and is_equal_approx(first_landing.x - first_origin.x, direction * 5.0), "first kick shares directional geometry")
+		arena.reaction_finish_choice.select(0)
+		arena.second_action_choice.select(7 if direction == -1 else (8 if direction == 1 else 6))
+		arena._start_reaction()
+		check(arena.sequential_possession.second_action == 5 and arena.second_kick_direction == direction, "second kick direction survives Play")
+		check(arena.iq_attempt.get("second_kick_direction") == direction, "attempt records kick direction")
+		arena._start_reaction()
+		check(arena.second_kick_direction == direction and not arena.sequential_possession.kick_in_flight, "kick replay retains direction and resets flight")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_second_selection(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [1, 2]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.second_action_choice.select(selection)
+			arena.second_action_choice.item_selected.emit(selection)
+			arena._start_reaction()
+			var expected := 0 if selection == 1 else (2 if lane == 0 else 1)
+			check(arena.sequential_possession.second_receiver == expected, "selected receiver survives Play")
+			check(arena.sequential_possession.second_action == selection, "selected action survives Play")
+			check(arena.iq_attempt.get("second_receiver") == expected, "attempt records selected receiver")
+			arena._start_reaction()
+			check(arena.sequential_possession.second_receiver == expected and arena.sequential_possession.transfers == 0, "replay retains plan but clears possession")
+	arena.reaction_finish_choice.select(1)
+	arena._update_pass_timing_control()
+	check(arena.second_action_choice.selected == 0, "incompatible finish clears second decision")
+	arena._load_phase(4)
+	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
+
+func check_dummy_defensive_response(arena) -> void:
+	arena._load_phase(5)
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var carrier: Node3D = arena._possession_player(1)
+	var threat: Node3D = arena._possession_player(2)
+	for side in [-1.0, 1.0]:
+		carrier.position = Vector3(0, 0.03, 8)
+		threat.position = Vector3(side * 4.0, 0.03, 10)
+		var cover := 1 if side > 0 else 0
+		var lead := 1 - cover
+		for look in range(4):
+			arena.defense_look = look
+			var responses: Array[Vector3] = []
+			for selling in [false, true]:
+				pair[lead].position = Vector3(-side, 0.03, 6)
+				pair[cover].position = Vector3(side * 2.5, 0.03, 5)
+				arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 0.1)
+				responses.append(pair[cover].position)
+				check(pair[lead].position.distance_to(carrier.position) < sqrt(5.0), "dummy does not remove primary pressure")
+			if look in [0, 2]:
+				check((responses[1].x - responses[0].x) * side > 0.01, "susceptible cover responds to credible dummy")
+			elif look == 1:
+				check(responses[1].distance_to(responses[0]) < 0.001, "blitz remains committed through dummy")
+			else:
+				check(responses[1].distance_to(responses[0]) < 0.001, "hold ignores dummy threat")
+			if look in [0, 2]:
+				var baseline: Array[Vector3] = []
+				for selling in [false, true]:
+					pair[lead].position = Vector3(-side, 0.03, 6)
+					pair[cover].position = Vector3(side * 2.5, 0.03, 5)
+					for frame in range(12):
+						arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 1.0 / 60.0)
+					for frame in range(180):
+						arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
+					baseline.append(pair[cover].position)
+					check(pair[1].position.x - pair[0].position.x >= 1.449, "recovery preserves defensive separation")
+				check(baseline[0].distance_to(baseline[1]) < 0.05, "cover returns to normal assignment after dummy")
+	arena.defense_look = 0
+	arena._load_phase(4)
+
+func check_second_defensive_pictures(arena) -> void:
+	arena._load_phase(5)
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var carrier: Node3D = arena._possession_player(1)
+	for side in [-1.0, 1.0]:
+		carrier.position = Vector3(side * 2.0, 0.03, 8)
+		var lead := 0 if side < 0 else 1
+		var cover := 1 - lead
+		var closing: Array[float] = []
+		var widths: Array[float] = []
+		var depths: Array[float] = []
+		for look in range(4):
+			arena.defense_look = look
+			pair[0].position = Vector3(-3, 0.03, 2)
+			pair[1].position = Vector3(3, 0.03, 2)
+			var origin: Vector3 = pair[lead].position
+			arena._move_connected_second_defense(pair, carrier, carrier, 0.1)
+			closing.append(origin.distance_to(pair[lead].position))
+			for frame in range(180):
+				arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
+			widths.append(absf(pair[cover].position.x - carrier.position.x))
+			depths.append(carrier.position.z - pair[cover].position.z)
+			check(pair[1].position.x - pair[0].position.x >= 1.449, "defensive picture preserves separation")
+		check(closing[1] > closing[0], "blitz closes faster than press")
+		check(widths[1] < widths[0], "blitz narrows cover relative to press")
+		check(widths[2] > widths[0], "drift maintains wider cover than press")
+		check(depths[3] > depths[0], "hold maintains deeper cover than press")
+	arena.defense_look = 0
+	arena._load_phase(4)
+
+func check_connected_defensive_assignment(arena) -> void:
+	arena._load_phase(5)
+	arena.defense_look = 0
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var first: Node3D = arena._possession_player(1)
+	var second: Node3D = arena._possession_player(2)
+	for side in [-1.0, 1.0]:
+		pair[0].position = Vector3(-3, 0.03, 2)
+		pair[1].position = Vector3(3, 0.03, 2)
+		first.position = Vector3(side * 3, 0.03, 8)
+		second.position = Vector3(-side * 3, 0.03, 8)
+		var lead := 0 if side < 0 else 1
+		var cover := 1 - lead
+		var gap := pair[lead].position.distance_to(first.position)
+		arena._move_connected_second_defense(pair, first, first, 0.1)
+		check(pair[lead].position.distance_to(first.position) < gap, "nearest defender closes first carrier")
+		gap = pair[cover].position.distance_to(second.position)
+		arena._move_connected_second_defense(pair, second, second, 0.1)
+		check(pair[cover].position.distance_to(second.position) < gap, "cover becomes primary after carrier changes")
+		check(pair[1].position.x - pair[0].position.x >= 1.449, "defenders preserve lateral separation")
+		for frame in range(90):
+			arena._move_connected_second_defense(pair, second, second, 1.0 / 60.0)
+		check(pair[cover].position.distance_to(second.position) < 1.0, "new primary reaches carrier")
+		check(absf(pair[lead].position.x - second.position.x) > 1.5, "other defender maintains cover channel")
+	arena._load_phase(4)
+
+func check_support_under_pressure(arena) -> void:
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.second_action_choice.select(0)
+		arena._start_reaction()
+		var carrier: Node3D = arena._selected_support()
+		var identity := 1 if carrier == arena._possession_player(1) else 2
+		check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "pressure fixture first catch")
+		arena.progress = arena._pass_catch_time()
+		carrier.position = Vector3(0, 0.03, 8)
+		var left: Node3D = arena._possession_player(0)
+		var right: Node3D = arena._possession_player(3 - identity)
+		left.position = carrier.position + Vector3(-3, 0, 2)
+		right.position = carrier.position + Vector3(3, 0, 2)
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		pair[0].position = Vector3(-2, 0.03, 2)
+		pair[1].position = Vector3(2, 0.03, 2)
+		var initial_gap := pair[0].position.distance_to(carrier.position)
+		for frame in range(12):
+			arena._update_reaction(1.0 / 60.0)
+		check(arena.playing and pair[0].position.distance_to(carrier.position) < initial_gap, "active defense closes space")
+		check(left.position.x < carrier.position.x - 2 and right.position.x > carrier.position.x + 2, "support retains width under pressure")
+		check(left.position.z > carrier.position.z + 0.5 and right.position.z > carrier.position.z + 0.5, "support retains depth under pressure")
+		pair[0].position = carrier.position + Vector3(-0.725, 0, 0)
+		pair[1].position = carrier.position + Vector3(0.725, 0, 0)
+		arena._update_reaction(1.0 / 60.0)
+		check(not arena.playing and arena.sequential_possession.stopped, "touch terminates supported attack")
+		check(arena.sequential_possession.transfers == 1, "touch does not create another transfer")
+	arena._load_phase(4)
+
+func check_support_after_kick_recovery(arena) -> void:
+	for second in [false, true]:
+		for direction in [-1, 1]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0 if second else (4 if direction == -1 else 5))
+			arena.reaction_support_choice.select(0)
+			arena.second_action_choice.select(7 if direction == -1 else 8)
+			arena._start_reaction()
+			var carrier: Node3D = arena._possession_player(2)
+			if second:
+				check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "recovery fixture first catch")
+				check(arena.sequential_possession.release_second_kick(), "recovery fixture second kick")
+			else:
+				check(arena.sequential_possession.release_first_kick(), "recovery fixture first kick")
+			check(arena.sequential_possession.recover_second_kick(2), "recovery assigns new carrier")
+			arena.progress = 4.0
+			if second:
+				arena.second_kick_recovered_at = arena.progress
+			else:
+				arena.first_kick_recoverer = carrier
+				arena.first_kick_recovered_at = arena.progress
+			carrier.position = Vector3(direction * 5.0, 0.03, 8)
+			var left: Node3D = arena._possession_player(0)
+			var right: Node3D = arena._possession_player(1)
+			left.position = carrier.position + Vector3(-1, 0, 1)
+			right.position = carrier.position + Vector3(1, 0, 1)
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(60):
+				arena._update_reaction(1.0 / 60.0)
+			check(arena.playing and carrier.position.z < 6.0, "recovered carrier continues attack")
+			check(left.position.x < carrier.position.x - 2.0 and right.position.x > carrier.position.x + 2.0, "kick recovery support separates")
+			check(left.position.z > carrier.position.z + 0.5 and right.position.z > carrier.position.z + 0.5, "kick recovery support maintains depth")
+			check(arena.sequential_possession.carrier == 2 and arena.reaction_ball.position.distance_to(arena._reaction_hands(carrier)) < 0.01, "kick recovery maintains ownership")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_support_after_second_catch(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [1, 2, 3, 4]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.second_action_choice.select(selection)
+			arena._start_reaction()
+			var first: Node3D = arena._selected_support()
+			var first_id := 1 if first == arena._possession_player(1) else 2
+			var receiver_id := 0 if selection in [1, 3] else 3 - first_id
+			check(arena.sequential_possession.release(first_id) and arena.sequential_possession.receive(first_id), "reconnect first catch")
+			check(arena.sequential_possession.release_second() and arena.sequential_possession.receive(receiver_id), "reconnect second catch")
+			var carrier: Node3D = arena._possession_player(receiver_id)
+			carrier.position = Vector3(0, 0.03, 8)
+			var support: Array[Node3D] = []
+			for identity in range(3):
+				if identity != receiver_id:
+					support.append(arena._possession_player(identity))
+			support[0].position = Vector3(-1, 0.03, 9)
+			support[1].position = Vector3(1, 0.03, 9)
+			arena.progress = arena._pass_catch_time() + 0.82
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(60):
+				arena._update_reaction(1.0 / 60.0)
+			check(carrier.position.z < 6.0 and arena.sequential_possession.carrier == receiver_id, "new carrier advances after second catch")
+			check(support[0].position.x < carrier.position.x - 2.0 and support[1].position.x > carrier.position.x + 2.0, "previous carriers reconnect in distinct channels")
+			check(support[0].position.z > carrier.position.z + 0.5 and support[1].position.z > carrier.position.z + 0.5, "second catch support maintains depth")
+			check(arena.reaction_ball.position.distance_to(arena._reaction_hands(carrier)) < 0.01, "second catch retains ball at new carrier")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_continuous_support(arena) -> void:
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.second_action_choice.select(0)
+		arena._start_reaction()
+		var carrier: Node3D = arena._selected_support()
+		var identity := 1 if carrier == arena._possession_player(1) else 2
+		check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "continuous support first catch")
+		arena.progress = arena._pass_catch_time()
+		carrier.position = Vector3(0, 0.03, 8)
+		var support: Array[Node3D] = [arena._possession_player(0), arena._possession_player(3 - identity)]
+		var side := -1.0 if lane == 0 else 1.0
+		support[0].position = Vector3(side, 0.03, 9)
+		support[1].position = Vector3(side * 2.0, 0.03, 9)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		for frame in range(90):
+			arena._update_reaction(1.0 / 60.0)
+		var left: Node3D = support[0] if side > 0 else support[1]
+		var right: Node3D = support[1] if side > 0 else support[0]
+		check(left.position.x < carrier.position.x - 2.0 and right.position.x > carrier.position.x + 2.0, "moving support establishes opposite channels")
+		check(left.position.z > carrier.position.z + 0.5 and right.position.z > carrier.position.z + 0.5, "moving support remains behind carrier")
+		check(arena.sequential_possession.carrier == identity and arena.playing, "support movement preserves live carry")
+	arena._load_phase(4)
+
+func check_support_realignment(arena) -> void:
+	arena._load_phase(5)
+	var active: Array[Node3D] = [arena._possession_player(0), arena._possession_player(1), arena._possession_player(2)]
+	for carrier_id in range(3):
+		var carrier: Node3D = active[carrier_id]
+		var support: Array[Node3D] = []
+		for player in active:
+			if player != carrier:
+				support.append(player)
+		for side in [-1.0, 1.0]:
+			carrier.position = Vector3(0, 0.03, 8)
+			support[0].position = Vector3(side, 0.03, 7)
+			support[1].position = Vector3(side * 2.0, 0.03, 7)
+			var targets: Dictionary = arena._support_realign_targets(carrier, active)
+			var left: Node3D = support[0] if side > 0 else support[1]
+			var right: Node3D = support[1] if side > 0 else support[0]
+			check(targets.size() == 2 and not targets.has(carrier), "realignment excludes carrier")
+			check(targets[left] == carrier.position + Vector3(-3, 0, 2), "left support retains lateral order and depth")
+			check(targets[right] == carrier.position + Vector3(3, 0, 2), "right support occupies distinct channel")
+	arena._load_phase(4)
+	var pair: Array[Node3D] = arena._first_kick_chasers()
+	pair[0].position = Vector3(0, 0.03, 8)
+	pair[1].position = Vector3(-1, 0.03, 9)
+	var single: Dictionary = arena._support_realign_targets(pair[0], pair)
+	check(single.size() == 1 and single[pair[1]] == pair[0].position + Vector3(-3, 0, 2), "two attacker support preserves side")
+
+func check_second_pass_timing(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [1, 2]:
+			var releases: Array[float] = []
+			for timing in [0, 1, 2]:
+				arena._load_phase(5)
+				arena.reaction_finish_choice.select(0)
+				arena.reaction_support_choice.select(lane)
+				arena.second_action_choice.select(selection)
+				arena.second_action_choice.item_selected.emit(selection)
+				arena.second_timing_choice.select(timing)
+				arena._start_reaction()
+				check(arena.second_pass_timing == timing and arena.iq_attempt.get("second_pass_timing", -1) == timing, "second timing snapped and recorded")
+				var first: Node3D = arena._selected_support()
+				var identity := 1 if first == arena._possession_player(1) else 2
+				var target: Node3D = arena._possession_player(0 if selection == 1 else 3 - identity)
+				arena.sequential_possession.release(identity)
+				arena.sequential_possession.receive(identity)
+				arena.progress = arena._pass_catch_time()
+				first.position = Vector3(0, 0.03, 8)
+				target.position = Vector3(-3 if selection == 1 else 3, 0.03, 10)
+				for defender in arena._reaction_defenders():
+					defender.position = Vector3(defender.position.x, 0.03, -30)
+				for frame in range(120):
+					arena._update_reaction(1.0 / 60.0)
+					if arena.second_release_at >= 0.0:
+						break
+				check(arena.second_release_at >= 0.0 and target.position.z >= first.position.z + 0.5, "second timing preserves receiver depth")
+				releases.append(arena.second_release_at - arena._pass_catch_time())
+				arena._start_reaction()
+				check(arena.second_pass_timing == timing and arena.second_release_at < 0.0, "second timing replay resets execution")
+			check(releases[1] < releases[0] and releases[0] < releases[2], "early auto and delayed second releases differ")
+	arena.second_action_choice.select(0)
+	arena.second_action_choice.item_selected.emit(0)
+	check(arena.second_timing_choice.selected == 0 and not arena.second_timing_choice.visible, "carry clears incompatible timing")
+	arena._load_phase(4)
+
+func check_sequential_coaching(arena) -> void:
+	for scenario in range(5):
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.second_action_choice.select(2 if scenario < 3 else 6)
+		arena._start_reaction()
+		var state = arena.sequential_possession
+		var first: Node3D = arena._selected_support()
+		var identity := 1 if first == arena._possession_player(1) else 2
+		var third := 3 - identity
+		state.reset(0, 2 if scenario < 3 else 5, third)
+		state.release(identity)
+		state.receive(identity)
+		arena.progress = arena._pass_catch_time() + 1.0
+		arena.reaction_release = Vector3(0, 1, 8)
+		if scenario == 0:
+			state.release_second()
+			state.receive(third)
+			arena.second_release_at = arena.progress - 0.5
+		elif scenario == 1:
+			state.release_second()
+			arena.second_release_at = arena.progress - 0.1
+		elif scenario >= 3:
+			state.release_second_kick()
+			arena.second_release_at = arena.progress - 0.5
+			if scenario == 3:
+				state.concede_second_kick()
+			else:
+				state.recover_second_kick(third)
+				arena.second_kick_recovered_at = arena.progress
+		state.stop()
+		arena._show_reaction_feedback("Result | time ran out", arena._possession_player(0), arena._reaction_defenders())
+		var report: String = arena.reaction_feedback.text
+		var expected: Array[String] = ["The second transfer connected.", "without a completed recovery or reception", "planned second release did not occur", "Defense recovered the kick.", "Attack recovered the kick and reconnected."]
+		check(report.contains(expected[scenario]), "coaching distinguishes actual second action")
+		check(report.contains("Observed possession: A1"), "coaching reports observed chain")
+		check(arena.iq_attempt.get("completed_transfers", -1) == state.transfers, "IQ stores actual transfers")
+		check(arena.iq_attempt.get("all_attackers_possessed", false) == (scenario in [0, 4]), "IQ stores actual all-player involvement")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_second_carry_and_pass(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [0, 1, 2]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.second_action_choice.select(selection)
+			arena._start_reaction()
+			var first: Node3D = arena._selected_support()
+			var identity := 1 if first == arena._possession_player(1) else 2
+			check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "carry/pass fixture first catch")
+			arena.progress = arena._pass_catch_time()
+			first.position = Vector3(0, 0.03, 8)
+			var receiver_id := 0 if selection == 1 else 3 - identity
+			var target: Node3D = arena._possession_player(receiver_id)
+			target.position = Vector3(-3 if selection == 1 else 3, 0.03, 10)
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(90):
+				arena._update_reaction(1.0 / 60.0)
+				if arena.sequential_possession.transfers == 2:
+					break
+			if selection == 0:
+				check(arena.playing and first.position.z < 5.0, "second carry continues dynamically")
+				check(arena.sequential_possession.carrier == identity and arena.sequential_possession.transfers == 1 and arena.second_release_at < 0, "carry retains possession without receiver")
+			else:
+				check(arena.sequential_possession.carrier == receiver_id and arena.sequential_possession.transfers == 2, "selected second pass reaches intended receiver")
+				check(arena.reaction_ball.position.distance_to(arena._reaction_hands(target)) < 0.01, "second pass ball reaches hands")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_second_dummy(arena) -> void:
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.second_action_choice.select(5)
+		arena._start_reaction()
+		var first: Node3D = arena._selected_support()
+		var identity := 1 if first == arena._possession_player(1) else 2
+		check(arena.sequential_possession.second_action == 4, "dummy selected before play")
+		check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "dummy fixture first catch")
+		arena.progress = arena._pass_catch_time()
+		first.position = Vector3(0, 0.03, 8)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		for frame in range(60):
+			arena._update_reaction(1.0 / 60.0)
+		check(arena.playing and first.position.z < 5.5, "dummy carrier accelerates into space")
+		check(arena.sequential_possession.carrier == identity and arena.sequential_possession.transfers == 1, "dummy retains actual carrier")
+		check(arena.sequential_possession.pending_receiver == -1 and arena.second_release_at < 0, "dummy never releases ball")
+		check(arena.reaction_ball.position.distance_to(arena._reaction_hands(first)) < 0.01, "dummy ball stays in carrier hands")
+		arena._start_reaction()
+		check(arena.sequential_possession.second_action == 4 and arena.sequential_possession.transfers == 0, "dummy replay retains choice and resets possession")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
+func check_second_arena_transfer(arena) -> void:
+	for receiver in [0, 2]:
+		for side in [-1.0, 1.0]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(0)
+			arena._start_reaction()
+			var first: Node3D = arena._selected_support()
+			var first_id := 1 if first == arena._possession_player(1) else 2
+			var target_id: int = receiver if receiver != first_id else 1
+			arena.sequential_possession.reset(0, 3, target_id)
+			check(arena.sequential_possession.release(first_id) and arena.sequential_possession.receive(first_id), "arena fixture first reception")
+			arena.progress = arena._pass_catch_time()
+			first.position = Vector3(0, 0.03, 8)
+			var target: Node3D = arena._possession_player(target_id)
+			target.position = Vector3(side * 3.0, 0.03, 10)
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(150):
+				arena._update_reaction(1.0 / 60.0)
+				if arena.second_release_at >= 0 and arena.sequential_possession.pending_receiver >= 0:
+					check((target.position.x - first.position.x) * side <= -0.5, "switch crosses behind before release")
+				if arena.sequential_possession.transfers == 2:
+					break
+			check(arena.sequential_possession.carrier == target_id and arena.sequential_possession.transfers == 2, "arena second receiver gains possession")
+			check(arena.reaction_ball.position.distance_to(arena._reaction_hands(target)) < 0.01, "ball reaches actual second receiver")
+			arena._start_reaction()
+			check(arena.sequential_possession.transfers == 0 and arena.second_release_at < 0, "arena replay clears second transfer")
+	arena._load_phase(5)
+	arena.reaction_finish_choice.select(0)
+	arena.reaction_support_choice.select(0)
+	arena._start_reaction()
+	arena.sequential_possession.reset(0, 3, 2)
+	check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "touch fixture first reception")
+	arena.progress = arena._pass_catch_time()
+	var carrier: Node3D = arena._possession_player(1)
+	# Keep both defenders within touch range after the defensive separation constraint.
+	arena._reaction_defenders()[0].position = carrier.position + Vector3(-0.725, 0, 0)
+	arena._reaction_defenders()[1].position = carrier.position + Vector3(0.725, 0, 0)
+	arena._update_reaction(1.0 / 60.0)
+	check(arena.sequential_possession.stopped and arena.sequential_possession.transfers == 1 and arena.second_release_at < 0, "touch prevents second switch")
+	arena._load_phase(4)
+
 func check_reaction_pass_timing(arena) -> void:
 	check("Trust your support" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching reinforces support")
 	check("finish the connection" in arena._coaching_delivery("time expired", 0, true, false, false), "incomplete pass coaching does not claim catch")
@@ -448,13 +1104,98 @@ func check_closing_pressure_coaching() -> void:
 	check("took the opening" in carry["coach"], "closing pressure recognizes successful carry")
 	check(engine.evaluate("unknown", {}).is_empty(), "unsupported profile preserves existing fallback")
 
+func check_sequential_possession() -> void:
+	var state = preload("res://playbook/sequential_possession.gd").new()
+	state.reset(0, 3, 2)
+	check(state.carrier == 0 and state.second_action == 3 and state.second_receiver == 2, "initial carrier and planned switch")
+	check(not state.release(0) and not state.release(3), "invalid receiver rejected")
+	check(state.release(1) and state.carrier == -1, "first release clears carrier")
+	check(not state.release(2) and not state.receive(2), "in-flight ownership protected")
+	check(state.receive(1) and state.carrier == 1, "first catch")
+	check(state.release(2) and state.receive(2), "second transfer")
+	check(state.everyone_possessed() and state.transfers == 2, "all three possessed")
+	check(not state.release(0), "third transfer rejected")
+	state.reset(0, 3, 0)
+	check(state.history.size() == 1 and state.transfers == 0, "replay resets history")
+	check(state.release(1) and state.receive(1) and state.release(0) and state.receive(0), "return to original passer")
+	check(not state.everyone_possessed(), "repeat receiver is not third player")
+	state.stop()
+	check(not state.release(2), "stopped play rejects release")
+	state.reset(0)
+	check(state.release(1), "release before interruption")
+	state.stop()
+	check(not state.receive(1), "stopped flight rejects catch")
+	state.reset(3)
+	check(state.stopped and state.history.is_empty() and not state.release(1), "invalid initial carrier rejected")
+	for action in [1, 2, 3]:
+		for receiver in [0, 2]:
+			state.reset(0, action, receiver)
+			check(not state.release_second(), "second transfer cannot precede first catch")
+			check(state.release(1) and state.receive(1), "planned sequence first catch")
+			check(state.can_release_second() and state.release_second(), "planned second transfer releases")
+			check(state.receive(receiver) and state.carrier == receiver, "planned receiver takes possession")
+			check(not state.release_second(), "planned action cannot repeat")
+	for action in [0, 4, 5]:
+		state.reset(0, action, 2)
+		check(state.release(1) and state.receive(1) and not state.release_second(), "non-pass action does not transfer possession")
+	state.reset(0, 3, 1)
+	check(state.release(1) and state.receive(1) and not state.release_second(), "second self-pass rejected")
+	state.reset(0, 3, 2)
+	check(state.release(1) and state.receive(1), "interrupted sequence first catch")
+	state.stop()
+	check(not state.release_second(), "touch prevents planned second release")
+
+func check_first_kick_possession() -> void:
+	var state = preload("res://playbook/sequential_possession.gd").new()
+	for receiver in range(3):
+		state.reset(0)
+		check(state.release_first_kick(), "first kick release")
+		check(state.carrier == -1 and state.kick_in_flight and state.history == [0], "loose ball preserves prior history")
+		check(not state.release_first_kick() and not state.release(1) and not state.receive(1), "kick flight excludes competing transfer")
+		check(not state.recover_second_kick(-1) and not state.recover_second_kick(3), "invalid kick recovery rejected")
+		check(state.recover_second_kick(receiver), "eligible identity recovers first kick")
+		check(state.carrier == receiver and state.history == [0, receiver] and state.transfers == 1, "first recovery records actual identity")
+		check(not state.kick_in_flight and not state.release_first_kick() and not state.recover_second_kick(receiver), "first kick cannot repeat")
+		state.reset(0)
+		check(state.history == [0] and state.carrier == 0 and state.transfers == 0 and not state.kick_in_flight, "first kick replay resets state")
+	state.reset(0)
+	check(state.release_first_kick() and state.concede_second_kick(), "first kick defensive recovery")
+	check(state.stopped and state.kick_recovered_by_defense and state.carrier == -1, "defensive recovery clears attacking possession")
+	check(not state.recover_second_kick(1), "defensive recovery cannot be reversed")
+	state.reset(0)
+	check(not state.kick_recovered_by_defense and state.release_first_kick(), "replay clears defensive recovery")
+	state.stop()
+	check(not state.kick_in_flight and not state.recover_second_kick(0), "interruption cancels kick recovery")
+
 func _run() -> void:
+	check_sequential_possession()
+	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(arena)
 	await process_frame
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
+	check_first_kick_arena(arena)
+	check_kick_recovery(arena)
+	check_directional_kicks(arena)
+	check_kick_preview(arena)
+	check_mobile_decision_parity(arena)
+	check_sequential_comparison(arena)
+	check_second_selection(arena)
+	check_support_realignment(arena)
+	check_continuous_support(arena)
+	check_support_after_second_catch(arena)
+	check_support_after_kick_recovery(arena)
+	check_support_under_pressure(arena)
+	check_connected_defensive_assignment(arena)
+	check_second_defensive_pictures(arena)
+	check_dummy_defensive_response(arena)
+	check_second_carry_and_pass(arena)
+	check_sequential_coaching(arena)
+	check_second_pass_timing(arena)
+	check_second_dummy(arena)
+	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_channel_hold_coaching(arena)
