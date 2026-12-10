@@ -1346,6 +1346,7 @@ func _load_reaction() -> void:
 	second_release_at = -1.0
 	second_switch_side = 0.0
 	second_kick_recovered_at = -1.0
+	first_kick_eligible.clear()
 	second_kick_landing = Vector3.ZERO
 	second_kick_eligible.clear()
 	second_kicker_id = -1
@@ -1588,6 +1589,7 @@ var second_kick_landing := Vector3.ZERO
 var second_kick_eligible: Array[int] = []
 var second_kicker_id: int = -1
 var second_kick_recovered_at: float = -1.0
+var first_kick_eligible: Array[Node3D] = []
 
 func _capture_second_kick_eligibility(kicker: Node3D) -> void:
 	second_kick_eligible.clear()
@@ -1726,6 +1728,20 @@ func _update_second_reaction(delta: float) -> void:
 		status.text = outcome + " | " + _defense_label(defense_look)
 		_show_reaction_feedback(outcome, _possession_player(0), pair)
 
+func _first_kick_chasers() -> Array[Node3D]:
+	var active: Array[Node3D] = [attackers[REACTION_CARRIER], _selected_support()]
+	if phase == THREE_V_TWO_PHASE:
+		active.append(_other_support())
+	return active
+
+func _move_first_kick_chaser(player: Node3D, kicker: Node3D, landing: Vector3, step: float) -> void:
+	if player in first_kick_eligible:
+		_reaction_move(player, player.position.move_toward(landing, 5.4 * step), step)
+	else:
+		_reaction_move(player, player.position + Vector3(0, 0, 3.2 * step), step)
+		if kicker.position.z <= player.position.z:
+			first_kick_eligible.append(player)
+
 func _update_reaction(delta: float) -> void:
 	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action in [4, 5]):
 		_update_second_reaction(delta)
@@ -1737,6 +1753,10 @@ func _update_reaction(delta: float) -> void:
 	var carrier := attackers[REACTION_CARRIER]
 	var runner := _selected_support()
 	var chasing := reaction_finish == 3 and progress >= KICK_RELEASE_TIME
+	if chasing and first_kick_eligible.is_empty():
+		for attacker in _first_kick_chasers():
+			if attacker == carrier or attacker.position.z >= carrier.position.z:
+				first_kick_eligible.append(attacker)
 	if chasing:
 		var landing := _kick_landing()
 		landing.y = 0.03
@@ -1754,7 +1774,7 @@ func _update_reaction(delta: float) -> void:
 	elif chasing:
 		var landing := _kick_landing()
 		landing.y = 0.03
-		_reaction_move(runner, runner.position.move_toward(landing, 5.4 * step), step)
+		_move_first_kick_chaser(runner, carrier, landing, step)
 	else:
 		_reaction_move(runner, _nonpass_support_at(time, carrier.position.x), step)
 
@@ -1762,6 +1782,10 @@ func _update_reaction(delta: float) -> void:
 		var spare := _other_support()
 		if reaction_finish == 0:
 			_reaction_move(spare, _pass_lane_at(time, -reaction_lane, false), step)
+		elif chasing:
+			var landing := _kick_landing()
+			landing.y = 0.03
+			_move_first_kick_chaser(spare, carrier, landing, step)
 		else:
 			_reaction_move(spare, Vector3(-reaction_lane, 0.03, 11.5 - 2.75 * time), step)
 	_move_reaction_defense(pair, carrier, runner, step, time >= _pass_catch_time() and reaction_finish == 0)
@@ -1815,7 +1839,9 @@ func _update_reaction(delta: float) -> void:
 			outcome = _reaction_title() + " | Try"
 
 	if chasing and time >= KICK_RELEASE_TIME + KICK_FLIGHT_TIME:
-		var attack_gap := minf(carrier.position.distance_to(reaction_ball.position), runner.position.distance_to(reaction_ball.position))
+		var attack_gap := INF
+		for attacker in first_kick_eligible:
+			attack_gap = minf(attack_gap, attacker.position.distance_to(reaction_ball.position))
 		var defense_gap := INF
 		for opponent in pair:
 			defense_gap = minf(defense_gap, opponent.position.distance_to(reaction_ball.position))
