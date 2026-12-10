@@ -168,6 +168,37 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_second_carry_and_pass(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [0, 1, 2]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.second_action_choice.select(selection)
+			arena._start_reaction()
+			var first: Node3D = arena._selected_support()
+			var identity := 1 if first == arena._possession_player(1) else 2
+			check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "carry/pass fixture first catch")
+			arena.progress = arena._pass_catch_time()
+			first.position = Vector3(0, 0.03, 8)
+			var receiver_id := 0 if selection == 1 else 3 - identity
+			var target: Node3D = arena._possession_player(receiver_id)
+			target.position = Vector3(-3 if selection == 1 else 3, 0.03, 10)
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(90):
+				arena._update_reaction(1.0 / 60.0)
+				if arena.sequential_possession.transfers == 2:
+					break
+			if selection == 0:
+				check(arena.playing and first.position.z < 5.0, "second carry continues dynamically")
+				check(arena.sequential_possession.carrier == identity and arena.sequential_possession.transfers == 1 and arena.second_release_at < 0, "carry retains possession without receiver")
+			else:
+				check(arena.sequential_possession.carrier == receiver_id and arena.sequential_possession.transfers == 2, "selected second pass reaches intended receiver")
+				check(arena.reaction_ball.position.distance_to(arena._reaction_hands(target)) < 0.01, "second pass ball reaches hands")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_second_dummy(arena) -> void:
 	for lane in [0, 1]:
 		arena._load_phase(5)
@@ -710,6 +741,7 @@ func _run() -> void:
 	check_kick_recovery(arena)
 	check_directional_kicks(arena)
 	check_second_selection(arena)
+	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
