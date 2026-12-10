@@ -168,6 +168,38 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_support_under_pressure(arena) -> void:
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.second_action_choice.select(0)
+		arena._start_reaction()
+		var carrier: Node3D = arena._selected_support()
+		var identity := 1 if carrier == arena._possession_player(1) else 2
+		check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "pressure fixture first catch")
+		arena.progress = arena._pass_catch_time()
+		carrier.position = Vector3(0, 0.03, 8)
+		var left: Node3D = arena._possession_player(0)
+		var right: Node3D = arena._possession_player(3 - identity)
+		left.position = carrier.position + Vector3(-3, 0, 2)
+		right.position = carrier.position + Vector3(3, 0, 2)
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		pair[0].position = Vector3(-2, 0.03, 2)
+		pair[1].position = Vector3(2, 0.03, 2)
+		var initial_gap := pair[0].position.distance_to(carrier.position)
+		for frame in range(12):
+			arena._update_reaction(1.0 / 60.0)
+		check(arena.playing and pair[0].position.distance_to(carrier.position) < initial_gap, "active defense closes space")
+		check(left.position.x < carrier.position.x - 2 and right.position.x > carrier.position.x + 2, "support retains width under pressure")
+		check(left.position.z > carrier.position.z + 0.5 and right.position.z > carrier.position.z + 0.5, "support retains depth under pressure")
+		pair[0].position = carrier.position + Vector3(-0.725, 0, 0)
+		pair[1].position = carrier.position + Vector3(0.725, 0, 0)
+		arena._update_reaction(1.0 / 60.0)
+		check(not arena.playing and arena.sequential_possession.stopped, "touch terminates supported attack")
+		check(arena.sequential_possession.transfers == 1, "touch does not create another transfer")
+	arena._load_phase(4)
+
 func check_support_after_kick_recovery(arena) -> void:
 	for second in [false, true]:
 		for direction in [-1, 1]:
@@ -868,6 +900,7 @@ func _run() -> void:
 	check_continuous_support(arena)
 	check_support_after_second_catch(arena)
 	check_support_after_kick_recovery(arena)
+	check_support_under_pressure(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
