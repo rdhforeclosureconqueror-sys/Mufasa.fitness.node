@@ -1795,6 +1795,7 @@ func _update_reaction(delta: float) -> void:
 	var runner := _selected_support()
 	var chasing := reaction_finish == 3 and progress >= KICK_RELEASE_TIME
 	if chasing and first_kick_eligible.is_empty():
+		sequential_possession.release_first_kick()
 		for attacker in _first_kick_chasers():
 			if attacker == carrier or attacker.position.z >= carrier.position.z:
 				first_kick_eligible.append(attacker)
@@ -1892,11 +1893,14 @@ func _update_reaction(delta: float) -> void:
 			defense_gap = minf(defense_gap, opponent.position.distance_to(reaction_ball.position))
 		if minf(attack_gap, defense_gap) < 0.75:
 			if attack_gap < defense_gap and recoverer != null:
+				var identity := 0 if recoverer == carrier else (2 if phase == THREE_V_TWO_PHASE and recoverer == _possession_player(2) else 1)
+				sequential_possession.recover_second_kick(identity)
 				first_kick_recoverer = recoverer
 				first_kick_recovered_at = progress
 				reaction_ball.position = _reaction_hands(recoverer)
 				status.text = _reaction_title() + " | Attack recovered kick — reconnect"
 				return
+			sequential_possession.concede_second_kick()
 			outcome = _reaction_title() + " | Defense recovered kick"
 	if outcome.is_empty() and progress >= duration:
 		outcome = _reaction_title() + " | Time expired"
