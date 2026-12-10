@@ -65,6 +65,13 @@ func release_second_kick() -> bool:
 	kick_in_flight = true
 	return true
 
+func release_first_kick() -> bool:
+	if stopped or transfers != 0 or carrier < 0 or pending_receiver != -1 or kick_in_flight or kick_recovered_by_defense:
+		return false
+	carrier = -1
+	kick_in_flight = true
+	return true
+
 func recover_second_kick(receiver: int) -> bool:
 	if stopped or not kick_in_flight or receiver < 0 or receiver > 2:
 		return false
