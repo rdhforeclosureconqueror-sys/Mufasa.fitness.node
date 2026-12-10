@@ -51,6 +51,33 @@ func check_modeled_pass_direction(arena) -> void:
 	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
+func check_second_arena_transfer(arena) -> void:
+	for receiver in [0, 2]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena._start_reaction()
+		var first: Node3D = arena._selected_support()
+		var first_id := 1 if first == arena._possession_player(1) else 2
+		var target_id: int = receiver if receiver != first_id else 1
+		arena.sequential_possession.reset(0, 3, target_id)
+		check(arena.sequential_possession.release(first_id) and arena.sequential_possession.receive(first_id), "arena fixture first reception")
+		arena.progress = arena._pass_catch_time()
+		first.position = Vector3(0, 0.03, 8)
+		var target: Node3D = arena._possession_player(target_id)
+		target.position = Vector3(3, 0.03, 10)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		for frame in range(90):
+			arena._update_reaction(1.0 / 60.0)
+			if arena.sequential_possession.transfers == 2:
+				break
+		check(arena.sequential_possession.carrier == target_id and arena.sequential_possession.transfers == 2, "arena second receiver gains possession")
+		check(arena.reaction_ball.position.distance_to(arena._reaction_hands(target)) < 0.01, "ball reaches actual second receiver")
+		arena._start_reaction()
+		check(arena.sequential_possession.transfers == 0 and arena.second_release_at < 0, "arena replay clears second transfer")
+	arena._load_phase(4)
+
 func check_reaction_pass_timing(arena) -> void:
 	check("Trust your support" in arena._coaching_delivery("carrier touched", 0, false, false, false), "failed release coaching reinforces support")
 	check("finish the connection" in arena._coaching_delivery("time expired", 0, true, false, false), "incomplete pass coaching does not claim catch")
@@ -497,6 +524,7 @@ func _run() -> void:
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
+	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
 	check_channel_hold_coaching(arena)
