@@ -419,6 +419,48 @@ func check_support_realignment(arena) -> void:
 	var single: Dictionary = arena._support_realign_targets(pair[0], pair)
 	check(single.size() == 1 and single[pair[1]] == pair[0].position + Vector3(-3, 0, 2), "two attacker support preserves side")
 
+func check_sequential_coaching(arena) -> void:
+	for scenario in range(5):
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.second_action_choice.select(2 if scenario < 3 else 6)
+		arena._start_reaction()
+		var state = arena.sequential_possession
+		var first: Node3D = arena._selected_support()
+		var identity := 1 if first == arena._possession_player(1) else 2
+		var third := 3 - identity
+		state.reset(0, 2 if scenario < 3 else 5, third)
+		state.release(identity)
+		state.receive(identity)
+		arena.progress = arena._pass_catch_time() + 1.0
+		arena.reaction_release = Vector3(0, 1, 8)
+		if scenario == 0:
+			state.release_second()
+			state.receive(third)
+			arena.second_release_at = arena.progress - 0.5
+		elif scenario == 1:
+			state.release_second()
+			arena.second_release_at = arena.progress - 0.1
+		elif scenario >= 3:
+			state.release_second_kick()
+			arena.second_release_at = arena.progress - 0.5
+			if scenario == 3:
+				state.concede_second_kick()
+			else:
+				state.recover_second_kick(third)
+				arena.second_kick_recovered_at = arena.progress
+		state.stop()
+		arena._show_reaction_feedback("Result | time ran out", arena._possession_player(0), arena._reaction_defenders())
+		var report: String = arena.reaction_feedback.text
+		var expected: Array[String] = ["The second transfer connected.", "without a completed recovery or reception", "planned second release did not occur", "Defense recovered the kick.", "Attack recovered the kick and reconnected."]
+		check(report.contains(expected[scenario]), "coaching distinguishes actual second action")
+		check(report.contains("Observed possession: A1"), "coaching reports observed chain")
+		check(arena.iq_attempt.get("completed_transfers", -1) == state.transfers, "IQ stores actual transfers")
+		check(arena.iq_attempt.get("all_attackers_possessed", false) == (scenario in [0, 4]), "IQ stores actual all-player involvement")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_second_carry_and_pass(arena) -> void:
 	for lane in [0, 1]:
 		for selection in [0, 1, 2]:
@@ -1001,6 +1043,7 @@ func _run() -> void:
 	check_second_defensive_pictures(arena)
 	check_dummy_defensive_response(arena)
 	check_second_carry_and_pass(arena)
+	check_sequential_coaching(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
