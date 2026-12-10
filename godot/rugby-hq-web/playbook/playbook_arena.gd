@@ -22,11 +22,11 @@ var guided_next: Button
 var guided_preview_button: Button
 var guided_pick_button: Button
 const GUIDED_LESSONS := [
-	{"id": "scrum-breakout", "version": 1, "phase": 4, "look": 0, "question": "2v1 | Scrum breakout: Your centre breaks the line from quick scrum ball. You and your support face one covering defender. Read the space and choose your next move.", "review": "Draw the defender, pass into space and reconnect in support. Make your extra attacker count."},
-	{"id": "kick-return", "version": 1, "phase": 4, "look": 3, "question": "2v1 | Kick return: You beat the first chaser and reconnect with a teammate. One defender remains. How will you create or exploit space?", "review": "If the defender protects the passing lane, threaten the space in front of you. Pass when they commit to you."},
-	{"id": "midfield-attack", "version": 1, "phase": 3, "look": 2, "question": "2v2 | Midfield attack: Quick ball reaches you and your centre partner against two defenders. How will you manipulate their coverage?", "review": "With equal numbers, create the opening. Change your running line, stay connected and attack the space the defense leaves."},
-	{"id": "turnover-attack", "version": 1, "phase": 5, "look": 0, "question": "3v2 | Turnover attack: Your team wins possession and three attackers face two defenders. How will you use the extra attacker?", "review": "Use the extra attacker. Commit defenders, move the ball into space and keep supporting the next carrier."},
-	{"id": "broken-field-attack", "version": 1, "phase": 5, "look": 1, "question": "3v2 | Broken-field attack: A teammate breaks the line and releases you with two support runners. Two defenders remain. Read their movement and choose your response.", "review": "When pressure closes quickly, trust your support. Move the ball before the defense shuts down your options."}
+	{"id": "scrum-breakout", "version": 1, "coaching_profile": "commit_and_pass", "phase": 4, "look": 0, "question": "2v1 | Scrum breakout: Your centre breaks the line from quick scrum ball. You and your support face one covering defender. Read the space and choose your next move.", "review": "Draw the defender, pass into space and reconnect in support. Make your extra attacker count."},
+	{"id": "kick-return", "version": 1, "coaching_profile": "carry_or_pass", "phase": 4, "look": 3, "question": "2v1 | Kick return: You beat the first chaser and reconnect with a teammate. One defender remains. How will you create or exploit space?", "review": "If the defender protects the passing lane, threaten the space in front of you. Pass when they commit to you."},
+	{"id": "midfield-attack", "version": 1, "coaching_profile": "create_space", "phase": 3, "look": 2, "question": "2v2 | Midfield attack: Quick ball reaches you and your centre partner against two defenders. How will you manipulate their coverage?", "review": "With equal numbers, create the opening. Change your running line, stay connected and attack the space the defense leaves."},
+	{"id": "turnover-attack", "version": 1, "coaching_profile": "use_overload", "phase": 5, "look": 0, "question": "3v2 | Turnover attack: Your team wins possession and three attackers face two defenders. How will you use the extra attacker?", "review": "Use the extra attacker. Commit defenders, move the ball into space and keep supporting the next carrier."},
+	{"id": "broken-field-attack", "version": 1, "coaching_profile": "closing_pressure", "phase": 5, "look": 1, "question": "3v2 | Broken-field attack: A teammate breaks the line and releases you with two support runners. Two defenders remain. Read their movement and choose your response.", "review": "When pressure closes quickly, trust your support. Move the ball before the defense shuts down your options."}
 ]
 
 var iq_attempt: Dictionary = {}
@@ -1811,6 +1811,24 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 			next_action = "Have another go. Compare the other support runner against the same defense."
 		else:
 			coaching += " Remember, you have an extra attacker. Keep both support options connected and make the defenders choose."
+
+	# Guided questions select a reusable profile, not a question-specific code branch.
+	var coaching_profile := ""
+	if guided_mode:
+		coaching_profile = str(GUIDED_LESSONS[guided_index].get("coaching_profile", ""))
+	elif phase == THREE_V_TWO_PHASE and defense_look == DefenseLook.BLITZ:
+		coaching_profile = "closing_pressure"
+	if not _switch_active():
+		var profile_report: Dictionary = preload("res://playbook/iq_coaching_engine.gd").evaluate(coaching_profile, {
+			"outcome": result,
+			"finish": reaction_finish,
+			"released": reaction_release != Vector3.ZERO,
+			"caught": reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty()
+		})
+		defense_read = str(profile_report.get("read", defense_read))
+		iq_message = str(profile_report.get("iq", iq_message))
+		coaching = str(profile_report.get("coach", coaching))
+		next_action = str(profile_report.get("next", next_action))
 
 	var communication := "Support line selected. Keep talking to your teammates and stay connected."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
