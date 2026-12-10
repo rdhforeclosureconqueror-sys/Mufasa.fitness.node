@@ -108,7 +108,9 @@ func check_second_arena_transfer(arena) -> void:
 	check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "touch fixture first reception")
 	arena.progress = arena._pass_catch_time()
 	var carrier: Node3D = arena._possession_player(1)
-	arena._reaction_defenders()[0].position = carrier.position
+	# Keep both defenders within touch range after the defensive separation constraint.
+	arena._reaction_defenders()[0].position = carrier.position + Vector3(-0.725, 0, 0)
+	arena._reaction_defenders()[1].position = carrier.position + Vector3(0.725, 0, 0)
 	arena._update_reaction(1.0 / 60.0)
 	check(arena.sequential_possession.stopped and arena.sequential_possession.transfers == 1 and arena.second_release_at < 0, "touch prevents second switch")
 	arena._load_phase(4)
