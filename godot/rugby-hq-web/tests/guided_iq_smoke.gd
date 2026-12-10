@@ -51,6 +51,27 @@ func check_modeled_pass_direction(arena) -> void:
 	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
+func check_second_selection(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [1, 2]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.second_action_choice.select(selection)
+			arena.second_action_choice.item_selected.emit(selection)
+			arena._start_reaction()
+			var expected := 0 if selection == 1 else (2 if lane == 0 else 1)
+			check(arena.sequential_possession.second_receiver == expected, "selected receiver survives Play")
+			check(arena.sequential_possession.second_action == selection, "selected action survives Play")
+			check(arena.iq_attempt.get("second_receiver") == expected, "attempt records selected receiver")
+			arena._start_reaction()
+			check(arena.sequential_possession.second_receiver == expected and arena.sequential_possession.transfers == 0, "replay retains plan but clears possession")
+	arena.reaction_finish_choice.select(1)
+	arena._update_pass_timing_control()
+	check(arena.second_action_choice.selected == 0, "incompatible finish clears second decision")
+	arena._load_phase(4)
+	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
+
 func check_second_arena_transfer(arena) -> void:
 	for receiver in [0, 2]:
 		arena._load_phase(5)
@@ -524,6 +545,7 @@ func _run() -> void:
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
+	check_second_selection(arena)
 	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
 	check_switch_geometry(arena)
