@@ -1816,6 +1816,38 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		reaction_feedback.text += "\n[color=#f5d36b]LESSON[/color] Draw, pass and support. You don't need to beat every defender yourself."
 		reaction_feedback.text += "\n[color=#f5d36b]NEXT[/color] Have another go. Select Early Pass and keep the same defensive picture."
 		best_side = "OUTSIDE" if reaction_lane > 0.0 else "INSIDE"
+	if phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
+		var hold_iq := "Threaten the space in front of you and make the defender choose."
+		var hold_coach := "Keep your teammate connected. If the defender steps toward you, move the ball."
+		var hold_next := "Have another go. Compare a carry with a pass after drawing the defender."
+		if reaction_finish == 1 and result == "try":
+			hold_iq = "Good decision to carry. You took the opening and scored."
+			hold_coach = "Well played! Keep your support connected so you can move the ball if the defender closes in."
+		elif reaction_finish == 0:
+			if reaction_release == Vector3.ZERO and result == "carrier touched":
+				hold_iq = "The defender reached you before you passed. You missed the chance to move the ball."
+				hold_coach = "Trust your support. Once the defender commits to you, let the ball go."
+				hold_next = "Have another go. Try Early Pass against the same defense."
+			elif progress >= _pass_catch_time() and not feedback_catch_defense.is_empty():
+				hold_iq = "You connected with your teammate. " + ("Good finish!" if result == "try" else "Now look at the pressure your teammate faced.")
+				hold_coach = "Keep working together. Threaten the carrier's space first if the passing lane is covered."
+			else:
+				hold_iq = "The pass did not reach support before the play ended."
+				hold_coach = "Keep your support in reach and work on the timing of the transfer."
+		# Preserve the existing report structure and telemetry; replace the tactical advice.
+		var hold_lines := reaction_feedback.text.split("\n")
+		for i in range(hold_lines.size()):
+			if hold_lines[i].begins_with("[color=#f5d36b]READ[/color]"):
+				hold_lines[i] = "[color=#f5d36b]READ[/color] The defender started by protecting the passing lane."
+			elif hold_lines[i].begins_with("[color=#63de9a]SPACE[/color]"):
+				hold_lines[i] = "[color=#63de9a]SPACE[/color] Threaten the space in front of the carrier until the defender commits."
+			elif hold_lines[i].begins_with("[color=#7cc8ff]IQ[/color]"):
+				hold_lines[i] = "[color=#7cc8ff]IQ[/color] " + hold_iq
+			elif hold_lines[i].begins_with("[color=#f5d36b]COACH[/color]"):
+				hold_lines[i] = "[color=#f5d36b]COACH[/color] " + hold_coach
+			elif hold_lines[i].begins_with("[color=#f5d36b]NEXT[/color]"):
+				hold_lines[i] = "[color=#f5d36b]NEXT[/color] " + hold_next
+		reaction_feedback.text = "\n".join(hold_lines)
 	var marker_origin := focus + Vector3(0, 0.02, -3.0)
 	reaction_space_inside.position = marker_origin + Vector3(-4.0, 0, 0)
 	reaction_space_outside.position = marker_origin + Vector3(4.0, 0, 0)
