@@ -1347,6 +1347,8 @@ func _load_reaction() -> void:
 	second_switch_side = 0.0
 	second_kick_recovered_at = -1.0
 	first_kick_eligible.clear()
+	first_kick_recoverer = null
+	first_kick_recovered_at = -1.0
 	second_kick_landing = Vector3.ZERO
 	second_kick_eligible.clear()
 	second_kicker_id = -1
@@ -1590,6 +1592,8 @@ var second_kick_eligible: Array[int] = []
 var second_kicker_id: int = -1
 var second_kick_recovered_at: float = -1.0
 var first_kick_eligible: Array[Node3D] = []
+var first_kick_recoverer: Node3D = null
+var first_kick_recovered_at := -1.0
 
 func _capture_second_kick_eligibility(kicker: Node3D) -> void:
 	second_kick_eligible.clear()
@@ -1742,7 +1746,44 @@ func _move_first_kick_chaser(player: Node3D, kicker: Node3D, landing: Vector3, s
 		if kicker.position.z <= player.position.z:
 			first_kick_eligible.append(player)
 
+func _continue_first_kick(delta: float) -> void:
+	var step := minf(delta, maxf(0.0, first_kick_recovered_at + 2.0 - progress))
+	progress += step
+	var carrier := first_kick_recoverer
+	var pair := _reaction_defenders()
+	_reaction_move(carrier, carrier.position + Vector3(0, 0, -3.2 * step), step)
+	var active := _first_kick_chasers()
+	for teammate in active:
+		if teammate == carrier:
+			continue
+		var side := -1.0 if teammate.position.x < carrier.position.x else 1.0
+		var target := carrier.position + Vector3(side * 3.0, 0, 2.0)
+		_reaction_move(teammate, teammate.position.move_toward(target, 4.5 * step), step)
+	for defender in pair:
+		_reaction_move(defender, defender.position.move_toward(carrier.position, 5.4 * step), step)
+	reaction_ball.position = _reaction_hands(carrier)
+	var outcome := ""
+	for defender in pair:
+		if defender.position.distance_to(carrier.position) < TOUCH_DISTANCE:
+			outcome = _reaction_title() + " | Carrier touched"
+			break
+	if outcome.is_empty() and carrier.position.z <= DRILL_TRY_LINE:
+		outcome = _reaction_title() + " | Try"
+	if outcome.is_empty() and progress >= first_kick_recovered_at + 2.0:
+		outcome = _reaction_title() + " | Time expired"
+	if not outcome.is_empty():
+		playing = false
+		sequential_possession.stop()
+		for node in active + pair:
+			var player := node as RugbyPlayer
+			player._play_animation(player._idle_name)
+		status.text = outcome
+		_show_reaction_feedback(outcome, carrier, pair)
+
 func _update_reaction(delta: float) -> void:
+	if first_kick_recoverer != null:
+		_continue_first_kick(delta)
+		return
 	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action in [4, 5]):
 		_update_second_reaction(delta)
 		return
@@ -1840,13 +1881,23 @@ func _update_reaction(delta: float) -> void:
 
 	if chasing and time >= KICK_RELEASE_TIME + KICK_FLIGHT_TIME:
 		var attack_gap := INF
+		var recoverer: Node3D = null
 		for attacker in first_kick_eligible:
-			attack_gap = minf(attack_gap, attacker.position.distance_to(reaction_ball.position))
+			var gap := attacker.position.distance_to(reaction_ball.position)
+			if gap < attack_gap:
+				attack_gap = gap
+				recoverer = attacker
 		var defense_gap := INF
 		for opponent in pair:
 			defense_gap = minf(defense_gap, opponent.position.distance_to(reaction_ball.position))
 		if minf(attack_gap, defense_gap) < 0.75:
-			outcome = _reaction_title() + " | Attack recovered kick" if attack_gap < defense_gap else _reaction_title() + " | Defense recovered kick"
+			if attack_gap < defense_gap and recoverer != null:
+				first_kick_recoverer = recoverer
+				first_kick_recovered_at = progress
+				reaction_ball.position = _reaction_hands(recoverer)
+				status.text = _reaction_title() + " | Attack recovered kick — reconnect"
+				return
+			outcome = _reaction_title() + " | Defense recovered kick"
 	if outcome.is_empty() and progress >= duration:
 		outcome = _reaction_title() + " | Time expired"
 	if progress >= duration or not outcome.is_empty():
