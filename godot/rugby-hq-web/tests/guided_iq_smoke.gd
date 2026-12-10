@@ -124,6 +124,46 @@ func check_kick_recovery(arena) -> void:
 	arena.second_action_choice.select(0)
 	arena._load_phase(4)
 
+func check_sequential_comparison(arena) -> void:
+	var keys := {}
+	for lane in [0, 1]:
+		for selection in range(9):
+			for timing in ([0, 1, 2] if selection in [1, 2] else [0]):
+				arena._load_phase(5)
+				arena.reaction_finish_choice.select(0)
+				arena.reaction_support_choice.select(lane)
+				arena.second_action_choice.select(selection)
+				arena._update_pass_timing_control()
+				arena.second_timing_choice.select(timing)
+				arena._start_reaction()
+				var key: Vector4i = arena._reaction_comparison_key()
+				check(not keys.has(key), "distinct sequential combination has distinct comparison key")
+				keys[key] = true
+				arena._start_reaction()
+				check(arena._reaction_comparison_key() == key, "replay preserves comparison identity")
+	for finish in [3, 4, 5]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(finish)
+		arena._start_reaction()
+		var key: Vector4i = arena._reaction_comparison_key()
+		check(not keys.has(key), "first kick direction has distinct comparison identity")
+		keys[key] = true
+	arena.playing = false
+	arena._load_phase(5)
+	arena.reaction_finish_choice.select(0)
+	arena.second_action_choice.select(2)
+	arena._update_pass_timing_control()
+	arena.second_timing_choice.select(1)
+	arena._toggle_guided_mode()
+	check(arena.guided_mode, "guided mode opens from free play")
+	arena._toggle_guided_mode()
+	check(not arena.guided_mode and arena.phase == 5, "guided exit restores formation")
+	check(arena.second_action_choice.selected == 2 and arena.second_timing_choice.selected == 1, "guided exit restores sequential plan")
+	arena._start_reaction()
+	check(arena.sequential_possession.second_action == 2 and arena.second_pass_timing == 1, "restored plan executes")
+	arena.playing = false
+	arena._load_phase(4)
+
 func check_mobile_decision_parity(arena) -> void:
 	arena._load_phase(5)
 	arena.playing = false
@@ -1141,6 +1181,7 @@ func _run() -> void:
 	check_directional_kicks(arena)
 	check_kick_preview(arena)
 	check_mobile_decision_parity(arena)
+	check_sequential_comparison(arena)
 	check_second_selection(arena)
 	check_support_realignment(arena)
 	check_continuous_support(arena)
