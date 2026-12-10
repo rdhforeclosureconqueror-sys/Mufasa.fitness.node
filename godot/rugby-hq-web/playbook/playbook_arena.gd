@@ -1281,7 +1281,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
-	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker"])
+	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker"])
 	second_action_choice.hide()
 	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1341,6 +1341,7 @@ func _load_reaction() -> void:
 	sequential_possession.reset(0)
 	second_release_origin = Vector3.ZERO
 	second_release_at = -1.0
+	second_switch_side = 0.0
 	status.text = _reaction_title() + " | Preview the defense or choose your play"
 	_position_camera()
 
@@ -1407,6 +1408,8 @@ func _sync_second_action_choice() -> void:
 	match second_action_choice.selected:
 		1: _configure_second_action(1, 0)
 		2: _configure_second_action(2, 3 - first_id)
+		3: _configure_second_action(3, 0)
+		4: _configure_second_action(3, 3 - first_id)
 		_: _configure_second_action(0, -1)
 
 var planned_second_action: int = 0
@@ -1560,6 +1563,7 @@ func _advance_second_transfer(release_ready: bool, catch_ready: bool) -> void:
 
 var second_release_origin := Vector3.ZERO
 var second_release_at := -1.0
+var second_switch_side := 0.0
 
 func _update_second_reaction(delta: float) -> void:
 	var step := minf(delta, maxf(0.0, 5.25 - progress))
@@ -1573,6 +1577,9 @@ func _update_second_reaction(delta: float) -> void:
 		return
 	var current := _possession_player(sequential_possession.carrier)
 	var moving_carrier := current if current != null else first
+	var switching: bool = sequential_possession.second_action == 3 and sequential_possession.transfers == 1
+	if switching and is_zero_approx(second_switch_side):
+		second_switch_side = -1.0 if target.position.x < first.position.x else 1.0
 	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -3.2 * step), step)
 	for identity in range(3):
 		var teammate := _possession_player(identity)
@@ -1580,6 +1587,8 @@ func _update_second_reaction(delta: float) -> void:
 			continue
 		var side := -1.0 if teammate.position.x < moving_carrier.position.x else 1.0
 		var depth := moving_carrier.position + Vector3(side * 3.0, 0, 2.0)
+		if switching and teammate == target:
+			depth = first.position + Vector3(-second_switch_side * 2.0, 0, 2.0)
 		_reaction_move(teammate, teammate.position.move_toward(depth, 4.5 * step), step)
 	_move_reaction_defense(pair, moving_carrier, moving_carrier, step, true)
 	var outcome := ""
@@ -1590,7 +1599,8 @@ func _update_second_reaction(delta: float) -> void:
 				break
 		if outcome.is_empty() and current.position.z <= DRILL_TRY_LINE:
 			outcome = _reaction_title() + " | Try"
-	if outcome.is_empty() and sequential_possession.can_release_second() and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
+	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
+	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
 		_advance_second_transfer(true, false)
