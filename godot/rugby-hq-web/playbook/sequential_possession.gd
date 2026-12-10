@@ -42,3 +42,12 @@ func stop() -> void:
 
 func everyone_possessed() -> bool:
 	return history.has(0) and history.has(1) and history.has(2)
+
+# A second transfer is a planned decision, not an automatic continuation.
+func can_release_second() -> bool:
+	return not stopped and transfers == 1 and carrier >= 0 and pending_receiver == -1 and second_action in [Action.PASS_INSIDE, Action.PASS_OUTSIDE, Action.SWITCH] and second_receiver >= 0 and second_receiver <= 2 and second_receiver != carrier
+
+func release_second() -> bool:
+	if not can_release_second():
+		return false
+	return release(second_receiver)
