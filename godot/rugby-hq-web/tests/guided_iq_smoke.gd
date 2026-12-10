@@ -87,6 +87,30 @@ func check_reaction_pass_timing(arena) -> void:
 		arena._load_phase(phase_index)
 
 
+	# Reproduce the owner-reported late transfer against carrier rush, both sides.
+	for lane in [0, 1]:
+		arena._load_phase(4)
+		arena.defense_look = 0
+		arena.support_line_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.reaction_draw_choice.select(0)
+		arena.reaction_finish_choice.select(0)
+		arena.pass_timing_choice.select(2)
+		arena._start_reaction()
+		for step in range(600):
+			if not arena.playing:
+				break
+			arena._update_reaction(1.0 / 60.0)
+		check(not arena.playing, "carrier rush fixture terminates")
+		check(arena.reaction_release == Vector3.ZERO, "late transfer stopped before release")
+		var side := "outside" if lane == 0 else "inside"
+		check("The opportunity was " + side in arena.reaction_feedback.text, "support side prioritized over clearance")
+		check("Have another go" in arena.reaction_feedback.text, "specific replay instruction")
+		check("held the ball too long" in arena.reaction_feedback.text, "decisive overload correction")
+		check("COMMUNICATION" not in arena.reaction_feedback.text, "no redundant communication assessment")
+		check("sampled clearance" not in arena.reaction_feedback.text, "no technical clearance jargon in overload report")
+	arena._load_phase(4)
+
 func check_running_lines(arena) -> void:
 	var geometry = preload("res://playbook/support_running_line.gd")
 	for lane in [-4.0, 4.0]:
@@ -185,7 +209,7 @@ func check_switch_geometry(arena) -> void:
 			check("FOUR Ps" in arena.reaction_feedback.text, "four principles reported")
 			check("starting depth 4.0 m" in arena.reaction_feedback.text, "starting depth captured")
 			check("Maximum defender displacement" in arena.reaction_feedback.text, "defender displacement reported")
-			check("Moving reference points; causation not established" in arena.reaction_feedback.text, "clearance comparison limitations disclosed")
+			check("Watch how the space changes as you move" in arena.reaction_feedback.text, "clearance comparison translated into coaching")
 			check("Pass reached support." in arena.reaction_feedback.text, "completed pass evidence reported")
 			check("the scissors connected" in arena.reaction_feedback.text, "coaching recognizes completed scissors")
 			check("Compare the scissors with a straight support line" in arena.reaction_feedback.text, "scissors replay advice is combination specific")
@@ -354,9 +378,10 @@ func finish_play(arena) -> void:
 	check("Watch how the defenders move" in arena.reaction_feedback.text, "selected defense is not proof of an opening")
 	check("look for a way to use it" in arena.reaction_feedback.text, "clearance does not establish access")
 	check("Be ready for the next opportunity" in arena.reaction_feedback.text, "no unsupported continuity assessment")
-	check("call timing not measured" in arena.reaction_feedback.text, "no unsupported communication assessment")
+	check("call timing not measured" not in arena.reaction_feedback.text, "no irrelevant communication disclaimer")
 	if arena.iq_attempt.get("catch_evidence", false):
 		check("Pass reached support." in arena.reaction_feedback.text, "scheduled transfer evidence qualified")
+	check("not independent catch verification" not in arena.reaction_feedback.text and "causation not established" not in arena.reaction_feedback.text, "player report excludes engineering disclaimers")
 	check(arena.reaction_report_ready and arena.premium_report_button.visible, "coach report action restored")
 	check(arena.premium_review.text.ends_with(arena.reaction_feedback.text), "coach report includes full engine text")
 	check(arena.premium_next.visible == (arena.guided_index < 4), "next lesson only where available")
