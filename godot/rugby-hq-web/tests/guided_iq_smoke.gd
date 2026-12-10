@@ -192,8 +192,19 @@ func check_dummy_defensive_response(arena) -> void:
 			elif look == 1:
 				check(responses[1].distance_to(responses[0]) < 0.001, "blitz remains committed through dummy")
 			else:
-				# Runtime passes the carrier as threat for hold; verify that gate separately in arena.
-				check(pair[1].position.x - pair[0].position.x >= 1.449, "hold preserves separation")
+				check(responses[1].distance_to(responses[0]) < 0.001, "hold ignores dummy threat")
+			if look in [0, 2]:
+				var baseline: Array[Vector3] = []
+				for selling in [false, true]:
+					pair[lead].position = Vector3(-side, 0.03, 6)
+					pair[cover].position = Vector3(side * 2.5, 0.03, 5)
+					for frame in range(12):
+						arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 1.0 / 60.0)
+					for frame in range(180):
+						arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
+					baseline.append(pair[cover].position)
+					check(pair[1].position.x - pair[0].position.x >= 1.449, "recovery preserves defensive separation")
+				check(baseline[0].distance_to(baseline[1]) < 0.05, "cover returns to normal assignment after dummy")
 	arena.defense_look = 0
 	arena._load_phase(4)
 
