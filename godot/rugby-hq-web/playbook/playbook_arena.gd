@@ -856,7 +856,7 @@ func _toggle_guided_mode() -> void:
 	if not _mobile_playbook_idle():
 		return
 	if not guided_mode:
-		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected, "line": support_line_choice.selected, "camera": camera_mode, "ribbons": ribbons.visible}
+		free_state = {"phase": phase, "look": defense_look, "deck": defense_deck.duplicate(), "support": reaction_support_choice.selected, "draw": reaction_draw_choice.selected, "finish": reaction_finish_choice.selected, "timing": pass_timing_choice.selected, "line": support_line_choice.selected, "second": second_action_choice.selected, "second_timing": second_timing_choice.selected, "camera": camera_mode, "ribbons": ribbons.visible}
 		guided_mode = true
 		premium_field_open = false
 		free_phase_selector.disabled = true
@@ -885,6 +885,9 @@ func _toggle_guided_mode() -> void:
 		reaction_finish_choice.select(free_state["finish"])
 		pass_timing_choice.select(free_state["timing"])
 		support_line_choice.select(free_state["line"])
+		second_action_choice.select(int(free_state.get("second", 0)))
+		second_timing_choice.select(int(free_state.get("second_timing", 0)))
+		_sync_second_action_choice()
 		_apply_reaction_choices()
 		_load_phase(previous_phase)
 		guided_mode_button.text = "GUIDED RUGBY IQ"
@@ -1478,6 +1481,7 @@ func _start_reaction() -> void:
 		"running_line": support_line, "scissors": _switch_active(),
 		"second_action": sequential_possession.second_action, "second_receiver": sequential_possession.second_receiver,
 		"second_kick_direction": second_kick_direction, "second_pass_timing": second_pass_timing,
+		"first_kick_direction": (-1 if reaction_finish_choice.selected == 4 else (1 if reaction_finish_choice.selected == 5 else 0)) if reaction_finish == 3 else 0,
 		"completed": false, "space_samples": []
 	}
 	if guided_mode:
@@ -1644,6 +1648,16 @@ func _kick_preview_label() -> String:
 	var offset := points[16] - points[0]
 	var direction := "LEFT" if offset.x < -0.1 else ("RIGHT" if offset.x > 0.1 else "STRAIGHT")
 	return "Planned kick: %s | %.0f m forward | %.0f m lateral | landing estimate" % [direction, -offset.z, absf(offset.x)]
+
+func _reaction_comparison_key() -> Vector4i:
+	var variant := reaction_finish + 4 * pass_timing + 16 * support_line
+	if reaction_finish == 3:
+		variant += 128 * (int(iq_attempt.get("first_kick_direction", 0)) + 1)
+	elif phase == THREE_V_TWO_PHASE and reaction_finish == 0:
+		variant += 128 * (sequential_possession.second_action * 4 + sequential_possession.second_receiver + 1)
+		variant += 4096 * (second_kick_direction + 1 if sequential_possession.second_action == 5 else 0)
+		variant += 16384 * second_pass_timing
+	return Vector4i(phase, int(reaction_lane), int(reaction_draw), variant)
 
 func _kick_landing() -> Vector3:
 	var origin := _reaction_carrier_at(KICK_RELEASE_TIME)
@@ -2191,7 +2205,7 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		retry = "Keep that defensive picture. Compare the other support runner and watch the clearance at release and catch."
 	elif reaction_finish == 0 and phase == TWO_V_ONE_PHASE and defense_look == DefenseLook.HOLD:
 		retry = "Now compare a carry against the same defense. Watch whether the defender leaves the carrier a usable gap."
-	var key := Vector4i(phase, int(reaction_lane), int(reaction_draw), reaction_finish + 4 * pass_timing + 16 * support_line)
+	var key := _reaction_comparison_key()
 	if not reaction_reviews.has(key):
 		reaction_reviews[key] = {}
 	var results: Dictionary = reaction_reviews[key]
