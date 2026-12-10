@@ -168,6 +168,33 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_continuous_support(arena) -> void:
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.second_action_choice.select(0)
+		arena._start_reaction()
+		var carrier: Node3D = arena._selected_support()
+		var identity := 1 if carrier == arena._possession_player(1) else 2
+		check(arena.sequential_possession.release(identity) and arena.sequential_possession.receive(identity), "continuous support first catch")
+		arena.progress = arena._pass_catch_time()
+		carrier.position = Vector3(0, 0.03, 8)
+		var support: Array[Node3D] = [arena._possession_player(0), arena._possession_player(3 - identity)]
+		var side := -1.0 if lane == 0 else 1.0
+		support[0].position = Vector3(side, 0.03, 9)
+		support[1].position = Vector3(side * 2.0, 0.03, 9)
+		for defender in arena._reaction_defenders():
+			defender.position = Vector3(defender.position.x, 0.03, -30)
+		for frame in range(90):
+			arena._update_reaction(1.0 / 60.0)
+		var left: Node3D = support[0] if side > 0 else support[1]
+		var right: Node3D = support[1] if side > 0 else support[0]
+		check(left.position.x < carrier.position.x - 2.0 and right.position.x > carrier.position.x + 2.0, "moving support establishes opposite channels")
+		check(left.position.z > carrier.position.z + 0.5 and right.position.z > carrier.position.z + 0.5, "moving support remains behind carrier")
+		check(arena.sequential_possession.carrier == identity and arena.playing, "support movement preserves live carry")
+	arena._load_phase(4)
+
 func check_support_realignment(arena) -> void:
 	arena._load_phase(5)
 	var active: Array[Node3D] = [arena._possession_player(0), arena._possession_player(1), arena._possession_player(2)]
@@ -768,6 +795,7 @@ func _run() -> void:
 	check_directional_kicks(arena)
 	check_second_selection(arena)
 	check_support_realignment(arena)
+	check_continuous_support(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
