@@ -1180,6 +1180,7 @@ var reaction_draw := -1.0
 var reaction_finish := 0
 var reaction_lead := -1
 var reaction_release := Vector3.ZERO
+var sequential_possession = preload("res://playbook/sequential_possession.gd").new()
 var receiver_cut := 0.0
 var reaction_try_line: MeshInstance3D
 
@@ -1334,6 +1335,7 @@ func _load_reaction() -> void:
 	receiver_cut = 0.0
 	feedback_catch_defense.clear()
 	reaction_release = Vector3.ZERO
+	sequential_possession.reset(0)
 	status.text = _reaction_title() + " | Preview the defense or choose your play"
 	_position_camera()
 
@@ -1577,7 +1579,12 @@ func _update_reaction(delta: float) -> void:
 	var outcome := ""
 	var ball_carrier: Node3D = carrier
 	if reaction_finish == 0 and time >= _pass_release_time():
-		ball_carrier = runner if time >= _pass_catch_time() else null
+		var receiver_id := 2 if phase == THREE_V_TWO_PHASE and reaction_lane < 0.0 else 1
+		if sequential_possession.transfers == 0 and sequential_possession.carrier == 0:
+			sequential_possession.release(receiver_id)
+		if time >= _pass_catch_time() and sequential_possession.pending_receiver == receiver_id:
+			sequential_possession.receive(receiver_id)
+		ball_carrier = runner if sequential_possession.carrier == receiver_id else null
 	elif reaction_finish == 3 and time >= KICK_RELEASE_TIME:
 		ball_carrier = null
 	if ball_carrier:
@@ -1599,6 +1606,7 @@ func _update_reaction(delta: float) -> void:
 		outcome = _reaction_title() + " | Time expired"
 	if progress >= duration or not outcome.is_empty():
 		playing = false
+		sequential_possession.stop()
 		if phase == THREE_V_TWO_PHASE:
 			var spare := _other_support() as RugbyPlayer
 			spare._play_animation(spare._idle_name)
