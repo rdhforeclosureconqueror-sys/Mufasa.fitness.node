@@ -419,6 +419,43 @@ func check_support_realignment(arena) -> void:
 	var single: Dictionary = arena._support_realign_targets(pair[0], pair)
 	check(single.size() == 1 and single[pair[1]] == pair[0].position + Vector3(-3, 0, 2), "two attacker support preserves side")
 
+func check_second_pass_timing(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [1, 2]:
+			var releases: Array[float] = []
+			for timing in [0, 1, 2]:
+				arena._load_phase(5)
+				arena.reaction_finish_choice.select(0)
+				arena.reaction_support_choice.select(lane)
+				arena.second_action_choice.select(selection)
+				arena.second_action_choice.item_selected.emit(selection)
+				arena.second_timing_choice.select(timing)
+				arena._start_reaction()
+				check(arena.second_pass_timing == timing and arena.iq_attempt.get("second_pass_timing", -1) == timing, "second timing snapped and recorded")
+				var first: Node3D = arena._selected_support()
+				var identity := 1 if first == arena._possession_player(1) else 2
+				var target: Node3D = arena._possession_player(0 if selection == 1 else 3 - identity)
+				arena.sequential_possession.release(identity)
+				arena.sequential_possession.receive(identity)
+				arena.progress = arena._pass_catch_time()
+				first.position = Vector3(0, 0.03, 8)
+				target.position = Vector3(-3 if selection == 1 else 3, 0.03, 10)
+				for defender in arena._reaction_defenders():
+					defender.position = Vector3(defender.position.x, 0.03, -30)
+				for frame in range(120):
+					arena._update_reaction(1.0 / 60.0)
+					if arena.second_release_at >= 0.0:
+						break
+				check(arena.second_release_at >= 0.0 and target.position.z >= first.position.z + 0.5, "second timing preserves receiver depth")
+				releases.append(arena.second_release_at - arena._pass_catch_time())
+				arena._start_reaction()
+				check(arena.second_pass_timing == timing and arena.second_release_at < 0.0, "second timing replay resets execution")
+			check(releases[1] < releases[0] and releases[0] < releases[2], "early auto and delayed second releases differ")
+	arena.second_action_choice.select(0)
+	arena.second_action_choice.item_selected.emit(0)
+	check(arena.second_timing_choice.selected == 0 and not arena.second_timing_choice.visible, "carry clears incompatible timing")
+	arena._load_phase(4)
+
 func check_sequential_coaching(arena) -> void:
 	for scenario in range(5):
 		arena._load_phase(5)
@@ -1044,6 +1081,7 @@ func _run() -> void:
 	check_dummy_defensive_response(arena)
 	check_second_carry_and_pass(arena)
 	check_sequential_coaching(arena)
+	check_second_pass_timing(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
