@@ -1510,6 +1510,26 @@ func _kick_landing() -> Vector3:
 	var side := signf(reaction_lane) if reaction_lane != 0.0 else -reaction_draw
 	return Vector3(origin.x + side * 5.0, 0.25, origin.z - 4.5)
 
+# Resolve stable possession identities independently of the selected running lane.
+func _possession_player(identity: int) -> Node3D:
+	match identity:
+		0: return attackers[REACTION_CARRIER]
+		1: return attackers[REACTION_SUPPORT]
+		2:
+			if phase == THREE_V_TWO_PHASE:
+				return attackers[EXTRA_SUPPORT]
+	return null
+
+# Advance a planned second pass only after the first catch and a live carrier.
+# The arena movement layer supplies the release and catch gates.
+func _advance_second_transfer(release_ready: bool, catch_ready: bool) -> void:
+	if phase != THREE_V_TWO_PHASE or sequential_possession.stopped:
+		return
+	if release_ready and sequential_possession.can_release_second():
+		sequential_possession.release_second()
+	elif catch_ready and sequential_possession.transfers == 1 and sequential_possession.pending_receiver >= 0:
+		sequential_possession.receive(sequential_possession.pending_receiver)
+
 func _update_reaction(delta: float) -> void:
 	var duration := REACTION_DURATION if reaction_finish == 3 else 5.25
 	var time := minf(progress + delta, duration)
