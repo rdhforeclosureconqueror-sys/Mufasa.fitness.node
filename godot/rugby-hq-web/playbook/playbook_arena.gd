@@ -1288,6 +1288,10 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	second_action_choice.hide()
 	second_timing_choice = _reaction_choice(actions, ["Second timing: Auto", "Second timing: Early", "Second timing: After draw"])
 	second_timing_choice.hide()
+	kick_preview_label = Label.new()
+	kick_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reaction_panel.add_child(kick_preview_label)
+	kick_preview_label.hide()
 	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice(); _update_pass_timing_control())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	reaction_support_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1411,6 +1415,7 @@ func _apply_reaction_choices() -> void:
 
 
 # Canonical pre-play plan; carry remains the default for existing lessons.
+var kick_preview_label: Label
 var second_action_choice: OptionButton
 var second_timing_choice: OptionButton
 var second_pass_timing: int = 0
@@ -1563,6 +1568,44 @@ func _read_receiver_exit(catch_point: Vector3, pair: Array[Node3D]) -> float:
 		outside_space = minf(outside_space, opponent.position.distance_squared_to(outside_exit))
 		inside_space = minf(inside_space, opponent.position.distance_squared_to(inside_exit))
 	return 4.0 if outside_space >= inside_space else -4.0
+
+func _planned_kick_preview() -> PackedVector3Array:
+	var previous := Vector4(reaction_lane, reaction_draw, reaction_finish, pass_timing)
+	var previous_line := support_line
+	_apply_reaction_choices()
+	var points := PackedVector3Array()
+	var origin := Vector3.ZERO
+	var direction := 0
+	var active := false
+	if reaction_finish == 3:
+		origin = _reaction_carrier_at(KICK_RELEASE_TIME)
+		direction = -1 if reaction_finish_choice.selected == 4 else (1 if reaction_finish_choice.selected == 5 else 0)
+		active = true
+	elif phase == THREE_V_TWO_PHASE and reaction_finish == 0 and second_action_choice.selected in [6, 7, 8] and not guided_mode:
+		origin = _pass_support_at(_pass_catch_time()) + Vector3(0, 0, -3.2 * 0.45)
+		direction = -1 if second_action_choice.selected == 7 else (1 if second_action_choice.selected == 8 else 0)
+		active = true
+	if active:
+		var landing := _directional_kick_landing(origin, direction)
+		for i in range(17):
+			var t := float(i) / 16.0
+			var point := origin.lerp(landing, t)
+			point.y += sin(t * PI) * 3.0
+			points.append(point)
+	reaction_lane = previous.x
+	reaction_draw = previous.y
+	reaction_finish = int(previous.z)
+	pass_timing = int(previous.w)
+	support_line = previous_line
+	return points
+
+func _kick_preview_label() -> String:
+	var points := _planned_kick_preview()
+	if points.is_empty():
+		return ""
+	var offset := points[16] - points[0]
+	var direction := "LEFT" if offset.x < -0.1 else ("RIGHT" if offset.x > 0.1 else "STRAIGHT")
+	return "Planned kick: %s | %.0f m forward | %.0f m lateral | landing estimate" % [direction, -offset.z, absf(offset.x)]
 
 func _kick_landing() -> Vector3:
 	var origin := _reaction_carrier_at(KICK_RELEASE_TIME)
@@ -2401,6 +2444,9 @@ func _update_pass_timing_control() -> void:
 		second_timing_choice.visible = timing_compatible and not is_instance_valid(_mobile_cards)
 		if not timing_compatible:
 			second_timing_choice.select(0)
+	if is_instance_valid(kick_preview_label):
+		kick_preview_label.text = _kick_preview_label()
+		kick_preview_label.visible = not kick_preview_label.text.is_empty() and not guided_mode and not is_instance_valid(_mobile_cards)
 
 func _reaction_channel_gap(origin: Vector3, lateral: float, defenders_at_read: Array[Vector3]) -> float:
 	var sample := Vector2(origin.x + lateral, origin.z - 3.0)
@@ -2511,6 +2557,9 @@ func _open_mobile_decisions() -> void:
 		entries.append({"label": second_action_choice.get_item_text(second_action_choice.selected), "action": _open_mobile_decision_options.bind("SECOND DECISION", second_action_choice)})
 		if second_action_choice.selected in [1, 2]:
 			entries.append({"label": second_timing_choice.get_item_text(second_timing_choice.selected), "action": _open_mobile_decision_options.bind("SECOND PASS TIMING", second_timing_choice)})
+	var kick_preview := _kick_preview_label()
+	if not kick_preview.is_empty():
+		entries.append({"label": kick_preview, "action": Callable(), "enabled": false})
 	entries.append({"label": "CONFIRM — RETURN TO FIELD", "action": Callable()})
 	_mobile_cards.open_card("PLAN YOUR RESPONSE", entries, _mobile_decision_button)
 
