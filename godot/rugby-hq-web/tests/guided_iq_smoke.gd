@@ -74,29 +74,43 @@ func check_second_selection(arena) -> void:
 
 func check_second_arena_transfer(arena) -> void:
 	for receiver in [0, 2]:
-		arena._load_phase(5)
-		arena.reaction_finish_choice.select(0)
-		arena.reaction_support_choice.select(0)
-		arena._start_reaction()
-		var first: Node3D = arena._selected_support()
-		var first_id := 1 if first == arena._possession_player(1) else 2
-		var target_id: int = receiver if receiver != first_id else 1
-		arena.sequential_possession.reset(0, 3, target_id)
-		check(arena.sequential_possession.release(first_id) and arena.sequential_possession.receive(first_id), "arena fixture first reception")
-		arena.progress = arena._pass_catch_time()
-		first.position = Vector3(0, 0.03, 8)
-		var target: Node3D = arena._possession_player(target_id)
-		target.position = Vector3(3, 0.03, 10)
-		for defender in arena._reaction_defenders():
-			defender.position = Vector3(defender.position.x, 0.03, -30)
-		for frame in range(90):
-			arena._update_reaction(1.0 / 60.0)
-			if arena.sequential_possession.transfers == 2:
-				break
-		check(arena.sequential_possession.carrier == target_id and arena.sequential_possession.transfers == 2, "arena second receiver gains possession")
-		check(arena.reaction_ball.position.distance_to(arena._reaction_hands(target)) < 0.01, "ball reaches actual second receiver")
-		arena._start_reaction()
-		check(arena.sequential_possession.transfers == 0 and arena.second_release_at < 0, "arena replay clears second transfer")
+		for side in [-1.0, 1.0]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(0)
+			arena._start_reaction()
+			var first: Node3D = arena._selected_support()
+			var first_id := 1 if first == arena._possession_player(1) else 2
+			var target_id: int = receiver if receiver != first_id else 1
+			arena.sequential_possession.reset(0, 3, target_id)
+			check(arena.sequential_possession.release(first_id) and arena.sequential_possession.receive(first_id), "arena fixture first reception")
+			arena.progress = arena._pass_catch_time()
+			first.position = Vector3(0, 0.03, 8)
+			var target: Node3D = arena._possession_player(target_id)
+			target.position = Vector3(side * 3.0, 0.03, 10)
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(150):
+				arena._update_reaction(1.0 / 60.0)
+				if arena.second_release_at >= 0 and arena.sequential_possession.pending_receiver >= 0:
+					check((target.position.x - first.position.x) * side <= -0.5, "switch crosses behind before release")
+				if arena.sequential_possession.transfers == 2:
+					break
+			check(arena.sequential_possession.carrier == target_id and arena.sequential_possession.transfers == 2, "arena second receiver gains possession")
+			check(arena.reaction_ball.position.distance_to(arena._reaction_hands(target)) < 0.01, "ball reaches actual second receiver")
+			arena._start_reaction()
+			check(arena.sequential_possession.transfers == 0 and arena.second_release_at < 0, "arena replay clears second transfer")
+	arena._load_phase(5)
+	arena.reaction_finish_choice.select(0)
+	arena.reaction_support_choice.select(0)
+	arena._start_reaction()
+	arena.sequential_possession.reset(0, 3, 2)
+	check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "touch fixture first reception")
+	arena.progress = arena._pass_catch_time()
+	var carrier: Node3D = arena._possession_player(1)
+	arena._reaction_defenders()[0].position = carrier.position
+	arena._update_reaction(1.0 / 60.0)
+	check(arena.sequential_possession.stopped and arena.sequential_possession.transfers == 1 and arena.second_release_at < 0, "touch prevents second switch")
 	arena._load_phase(4)
 
 func check_reaction_pass_timing(arena) -> void:
