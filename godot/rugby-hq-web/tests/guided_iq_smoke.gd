@@ -124,6 +124,41 @@ func check_kick_recovery(arena) -> void:
 	arena.second_action_choice.select(0)
 	arena._load_phase(4)
 
+func check_mobile_decision_parity(arena) -> void:
+	arena._load_phase(5)
+	arena.playing = false
+	arena.reaction_finish_choice.select(0)
+	for selection in range(9):
+		arena.second_action_choice.select(selection)
+		arena._update_pass_timing_control()
+		var entries: Array[Dictionary] = arena._mobile_decision_entries()
+		var labels: Array[String] = []
+		for entry in entries:
+			labels.append(str(entry["label"]))
+		check(arena.second_action_choice.get_item_text(selection) in labels, "mobile exposes selected second action")
+		var timing_label: String = arena.second_timing_choice.get_item_text(arena.second_timing_choice.selected)
+		check((timing_label in labels) == (selection in [1, 2]), "mobile second timing matches desktop eligibility")
+		check(arena.second_timing_choice.visible == (selection in [1, 2]), "desktop second timing conditional visibility")
+		var preview: String = arena._kick_preview_label()
+		check((not preview.is_empty() and preview in labels) == (selection in [6, 7, 8]), "mobile exposes second kick preview")
+	for finish in [1, 2, 3, 4, 5]:
+		arena.reaction_finish_choice.select(finish)
+		arena._update_pass_timing_control()
+		var entries: Array[Dictionary] = arena._mobile_decision_entries()
+		var has_second := false
+		for entry in entries:
+			if str(entry["label"]).begins_with("Second"):
+				has_second = true
+		check(not has_second and not arena.second_action_choice.visible, "incompatible first finish hides second decision on both interfaces")
+	arena.reaction_finish_choice.select(0)
+	arena._load_phase(4)
+	var entries: Array[Dictionary] = arena._mobile_decision_entries()
+	var has_second := false
+	for entry in entries:
+		if str(entry["label"]).begins_with("Second"):
+			has_second = true
+	check(not has_second and not arena.second_action_choice.visible, "2v1 excludes second decision on both interfaces")
+
 func check_kick_preview(arena) -> void:
 	var previous_ribbons: bool = arena.ribbons.visible
 	arena.ribbons.visible = true
@@ -1105,6 +1140,7 @@ func _run() -> void:
 	check_kick_recovery(arena)
 	check_directional_kicks(arena)
 	check_kick_preview(arena)
+	check_mobile_decision_parity(arena)
 	check_second_selection(arena)
 	check_support_realignment(arena)
 	check_continuous_support(arena)
