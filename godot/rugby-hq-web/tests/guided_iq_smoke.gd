@@ -168,6 +168,32 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_connected_defensive_assignment(arena) -> void:
+	arena._load_phase(5)
+	arena.defense_look = 0
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var first: Node3D = arena._possession_player(1)
+	var second: Node3D = arena._possession_player(2)
+	for side in [-1.0, 1.0]:
+		pair[0].position = Vector3(-3, 0.03, 2)
+		pair[1].position = Vector3(3, 0.03, 2)
+		first.position = Vector3(side * 3, 0.03, 8)
+		second.position = Vector3(-side * 3, 0.03, 8)
+		var lead := 0 if side < 0 else 1
+		var cover := 1 - lead
+		var gap := pair[lead].position.distance_to(first.position)
+		arena._move_connected_second_defense(pair, first, first, 0.1)
+		check(pair[lead].position.distance_to(first.position) < gap, "nearest defender closes first carrier")
+		gap = pair[cover].position.distance_to(second.position)
+		arena._move_connected_second_defense(pair, second, second, 0.1)
+		check(pair[cover].position.distance_to(second.position) < gap, "cover becomes primary after carrier changes")
+		check(pair[1].position.x - pair[0].position.x >= 1.449, "defenders preserve lateral separation")
+		for frame in range(90):
+			arena._move_connected_second_defense(pair, second, second, 1.0 / 60.0)
+		check(pair[cover].position.distance_to(second.position) < 1.0, "new primary reaches carrier")
+		check(absf(pair[lead].position.x - second.position.x) > 1.5, "other defender maintains cover channel")
+	arena._load_phase(4)
+
 func check_support_under_pressure(arena) -> void:
 	for lane in [0, 1]:
 		arena._load_phase(5)
@@ -901,6 +927,7 @@ func _run() -> void:
 	check_support_after_second_catch(arena)
 	check_support_after_kick_recovery(arena)
 	check_support_under_pressure(arena)
+	check_connected_defensive_assignment(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
