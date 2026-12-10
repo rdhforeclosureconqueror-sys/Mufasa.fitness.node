@@ -350,6 +350,7 @@ var premium_progress: ProgressBar
 var premium_counter: Label
 var premium_formation: OptionButton
 var premium_second_labels: Array[Label] = []
+var premium_plan: Label
 var premium_mode_button: Button
 var premium_choices: Array[Button] = []
 var premium_report_button: Button
@@ -543,6 +544,7 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	premium_progress.add_theme_stylebox_override("fill", _tactical_style(Color("#d8bc79"), Color("#d8bc79")))
 	content.add_child(premium_progress)
 	premium_question = _premium_label(content, "", 26, Color("#eef6f0"))
+	premium_plan = _premium_label(content, "", 21, Color("#e5c77d"))
 	premium_columns = BoxContainer.new()
 	premium_columns.vertical = true
 	premium_columns.add_theme_constant_override("separation", 12)
@@ -701,6 +703,28 @@ func _jump_to_premium_report() -> void:
 		premium_scroll.ensure_control_visible(premium_review)
 
 
+func _planned_combination_text() -> String:
+	var finish := reaction_finish_choice.selected
+	var plan := "PLAN: A1 — " + reaction_finish_choice.get_item_text(finish)
+	if finish == 0:
+		plan += " | " + reaction_support_choice.get_item_text(reaction_support_choice.selected)
+		plan += " | " + support_line_choice.get_item_text(support_line_choice.selected)
+		if _can_choose_pass_timing():
+			plan += " | " + pass_timing_choice.get_item_text(pass_timing_choice.selected)
+		if phase == THREE_V_TWO_PHASE:
+			var first_id := 3 if reaction_support_choice.selected == 1 else 2
+			plan += "\nA%d receives → %s" % [first_id, second_action_choice.get_item_text(second_action_choice.selected).trim_prefix("Second: ")]
+			if second_action_choice.selected in [1, 2, 3, 4]:
+				var receiver := 1 if second_action_choice.selected in [1, 3] else 5 - first_id
+				plan += " (A%d)" % receiver
+			if second_action_choice.selected in [1, 2]:
+				plan += " | " + second_timing_choice.get_item_text(second_timing_choice.selected)
+	var kick := _kick_preview_label()
+	if not kick.is_empty():
+		plan += "\n" + kick
+	return plan
+
+
 func _refresh_premium_card() -> void:
 	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
@@ -752,6 +776,7 @@ func _refresh_premium_card() -> void:
 	premium_review.visible = reaction_report_ready
 	premium_review.text = "[color=#e5c77d]COACH'S REPORT[/color]\n" + reaction_feedback.text if reaction_report_ready else ""
 	premium_next.visible = guided_mode and guided_next.visible
+	premium_plan.text = _planned_combination_text()
 	_sample_premium_routes()
 	premium_pitch.queue_redraw()
 
