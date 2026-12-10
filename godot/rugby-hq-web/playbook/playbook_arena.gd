@@ -1345,6 +1345,7 @@ func _load_reaction() -> void:
 	second_release_origin = Vector3.ZERO
 	second_release_at = -1.0
 	second_switch_side = 0.0
+	second_kick_recovered_at = -1.0
 	second_kick_landing = Vector3.ZERO
 	second_kick_eligible.clear()
 	second_kicker_id = -1
@@ -1586,6 +1587,7 @@ var second_switch_side := 0.0
 var second_kick_landing := Vector3.ZERO
 var second_kick_eligible: Array[int] = []
 var second_kicker_id: int = -1
+var second_kick_recovered_at: float = -1.0
 
 func _capture_second_kick_eligibility(kicker: Node3D) -> void:
 	second_kick_eligible.clear()
@@ -1633,11 +1635,14 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	if winner >= 0:
 		sequential_possession.recover_second_kick(winner)
 		reaction_ball.position = _reaction_hands(_possession_player(winner))
-		return _reaction_title() + " | Attack recovered kick"
+		second_kick_recovered_at = progress
+		status.text = _reaction_title() + " | Attack recovered kick — reconnect"
 	return ""
 
 func _update_second_reaction(delta: float) -> void:
 	var deadline := second_release_at + SECOND_KICK_CHASE_LIMIT if sequential_possession.kick_in_flight else 5.25
+	if second_kick_recovered_at >= 0.0:
+		deadline = second_kick_recovered_at + 2.0
 	var step := minf(delta, maxf(0.0, deadline - progress))
 	progress += step
 	var pair := _reaction_defenders()
@@ -1649,7 +1654,7 @@ func _update_second_reaction(delta: float) -> void:
 		return
 	if sequential_possession.kick_in_flight:
 		var kick_outcome := _advance_second_kick(step, pair)
-		if kick_outcome.is_empty() and progress >= deadline:
+		if kick_outcome.is_empty() and sequential_possession.kick_in_flight and progress >= deadline:
 			kick_outcome = _reaction_title() + " | Kick unrecovered"
 		if not kick_outcome.is_empty():
 			playing = false
@@ -1692,7 +1697,7 @@ func _update_second_reaction(delta: float) -> void:
 				break
 		if outcome.is_empty() and current.position.z <= DRILL_TRY_LINE:
 			outcome = _reaction_title() + " | Try"
-	if outcome.is_empty() and sequential_possession.second_action == 5 and progress >= _pass_catch_time() + 0.45 and sequential_possession.release_second_kick():
+	if outcome.is_empty() and second_kick_recovered_at < 0.0 and sequential_possession.second_action == 5 and progress >= _pass_catch_time() + 0.45 and sequential_possession.release_second_kick():
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
 		second_kick_landing = _directional_kick_landing(first.position, second_kick_direction)
@@ -1710,7 +1715,7 @@ func _update_second_reaction(delta: float) -> void:
 			_advance_second_transfer(false, true)
 	elif sequential_possession.carrier >= 0:
 		reaction_ball.position = _reaction_hands(_possession_player(sequential_possession.carrier))
-	if outcome.is_empty() and progress >= 5.25:
+	if outcome.is_empty() and progress >= deadline:
 		outcome = _reaction_title() + " | Time expired"
 	if not outcome.is_empty():
 		playing = false
