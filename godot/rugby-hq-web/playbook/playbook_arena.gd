@@ -1653,7 +1653,7 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 	var targets: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	targets[lead] = carrier.position
 	targets[cover] = carrier.position + Vector3(side * 2.5, 0, -0.75)
-	if threat != carrier:
+	if threat != carrier and defense_look == DefenseLook.PRESS:
 		targets[cover].x = lerpf(targets[cover].x, threat.position.x, 0.6)
 	var speeds: Array[float] = [5.4, 5.4]
 	match defense_look:
