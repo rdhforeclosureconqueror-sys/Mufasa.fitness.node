@@ -1336,6 +1336,8 @@ func _load_reaction() -> void:
 	feedback_catch_defense.clear()
 	reaction_release = Vector3.ZERO
 	sequential_possession.reset(0)
+	second_release_origin = Vector3.ZERO
+	second_release_at = -1.0
 	status.text = _reaction_title() + " | Preview the defense or choose your play"
 	_position_camera()
 
@@ -1530,7 +1532,64 @@ func _advance_second_transfer(release_ready: bool, catch_ready: bool) -> void:
 	elif catch_ready and sequential_possession.transfers == 1 and sequential_possession.pending_receiver >= 0:
 		sequential_possession.receive(sequential_possession.pending_receiver)
 
+var second_release_origin := Vector3.ZERO
+var second_release_at := -1.0
+
+func _update_second_reaction(delta: float) -> void:
+	var step := minf(delta, maxf(0.0, 5.25 - progress))
+	progress += step
+	var pair := _reaction_defenders()
+	var first := _selected_support()
+	var target := _possession_player(sequential_possession.second_receiver)
+	if target == null:
+		sequential_possession.stop()
+		playing = false
+		return
+	var current := _possession_player(sequential_possession.carrier)
+	var moving_carrier := current if current != null else first
+	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -3.2 * step), step)
+	for identity in range(3):
+		var teammate := _possession_player(identity)
+		if teammate == moving_carrier:
+			continue
+		var side := -1.0 if teammate.position.x < moving_carrier.position.x else 1.0
+		var depth := moving_carrier.position + Vector3(side * 3.0, 0, 2.0)
+		_reaction_move(teammate, teammate.position.move_toward(depth, 4.5 * step), step)
+	_move_reaction_defense(pair, moving_carrier, moving_carrier, step, true)
+	var outcome := ""
+	if current != null:
+		for opponent in pair:
+			if opponent.position.distance_to(current.position) < TOUCH_DISTANCE:
+				outcome = _reaction_title() + " | Carrier touched"
+				break
+		if outcome.is_empty() and current.position.z <= DRILL_TRY_LINE:
+			outcome = _reaction_title() + " | Try"
+	if outcome.is_empty() and sequential_possession.can_release_second() and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
+		second_release_origin = _reaction_hands(first)
+		second_release_at = progress
+		_advance_second_transfer(true, false)
+	if sequential_possession.pending_receiver >= 0:
+		var flight := clampf((progress - second_release_at) / 0.37, 0.0, 1.0)
+		reaction_ball.position = second_release_origin.lerp(_reaction_hands(target), flight)
+		if flight >= 1.0:
+			_advance_second_transfer(false, true)
+	elif sequential_possession.carrier >= 0:
+		reaction_ball.position = _reaction_hands(_possession_player(sequential_possession.carrier))
+	if outcome.is_empty() and progress >= 5.25:
+		outcome = _reaction_title() + " | Time expired"
+	if not outcome.is_empty():
+		playing = false
+		sequential_possession.stop()
+		for node in [_possession_player(0), _possession_player(1), _possession_player(2)] + pair:
+			var player := node as RugbyPlayer
+			player._play_animation(player._idle_name)
+		status.text = outcome + " | " + _defense_label(defense_look)
+		_show_reaction_feedback(outcome, _possession_player(0), pair)
+
 func _update_reaction(delta: float) -> void:
+	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2):
+		_update_second_reaction(delta)
+		return
 	var duration := REACTION_DURATION if reaction_finish == 3 else 5.25
 	var time := minf(progress + delta, duration)
 	var step := time - progress
