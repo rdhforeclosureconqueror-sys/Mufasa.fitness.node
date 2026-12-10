@@ -168,6 +168,35 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_dummy_defensive_response(arena) -> void:
+	arena._load_phase(5)
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var carrier: Node3D = arena._possession_player(1)
+	var threat: Node3D = arena._possession_player(2)
+	for side in [-1.0, 1.0]:
+		carrier.position = Vector3(0, 0.03, 8)
+		threat.position = Vector3(side * 4.0, 0.03, 10)
+		var cover := 1 if side > 0 else 0
+		var lead := 1 - cover
+		for look in range(4):
+			arena.defense_look = look
+			var responses: Array[Vector3] = []
+			for selling in [false, true]:
+				pair[lead].position = Vector3(-side, 0.03, 6)
+				pair[cover].position = Vector3(side * 2.5, 0.03, 5)
+				arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 0.1)
+				responses.append(pair[cover].position)
+				check(pair[lead].position.distance_to(carrier.position) < sqrt(5.0), "dummy does not remove primary pressure")
+			if look in [0, 2]:
+				check((responses[1].x - responses[0].x) * side > 0.01, "susceptible cover responds to credible dummy")
+			elif look == 1:
+				check(responses[1].distance_to(responses[0]) < 0.001, "blitz remains committed through dummy")
+			else:
+				# Runtime passes the carrier as threat for hold; verify that gate separately in arena.
+				check(pair[1].position.x - pair[0].position.x >= 1.449, "hold preserves separation")
+	arena.defense_look = 0
+	arena._load_phase(4)
+
 func check_second_defensive_pictures(arena) -> void:
 	arena._load_phase(5)
 	var pair: Array[Node3D] = arena._reaction_defenders()
@@ -959,6 +988,7 @@ func _run() -> void:
 	check_support_under_pressure(arena)
 	check_connected_defensive_assignment(arena)
 	check_second_defensive_pictures(arena)
+	check_dummy_defensive_response(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
