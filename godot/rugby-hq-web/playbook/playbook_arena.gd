@@ -1683,14 +1683,15 @@ func _update_second_reaction(delta: float) -> void:
 		second_switch_side = -1.0 if target.position.x < first.position.x else 1.0
 	var speed := 2.2 if selling_dummy else (4.2 if dummy and dummy_elapsed >= 0.55 else 3.2)
 	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -speed * step), step)
-	for identity in range(3):
-		var teammate := _possession_player(identity)
-		if teammate == moving_carrier:
-			continue
-		var side := -1.0 if teammate.position.x < moving_carrier.position.x else 1.0
-		var depth := moving_carrier.position + Vector3(side * 3.0, 0, 2.0)
-		if switching and teammate == target:
-			depth = first.position + Vector3(-second_switch_side * 2.0, 0, 2.0)
+	var active: Array[Node3D] = [_possession_player(0), _possession_player(1), _possession_player(2)]
+	var channels := _support_realign_targets(moving_carrier, active)
+	for teammate in channels:
+		var depth: Vector3 = channels[teammate]
+		if switching:
+			if teammate == target:
+				depth = first.position + Vector3(-second_switch_side * 2.0, 0, 2.0)
+			else:
+				depth = first.position + Vector3(second_switch_side * 3.0, 0, 2.0)
 		_reaction_move(teammate, teammate.position.move_toward(depth, 4.5 * step), step)
 	var read_target := moving_carrier
 	if selling_dummy and defense_look in [DefenseLook.PRESS, DefenseLook.DRIFT] and moving_carrier.position.distance_to(target.position) <= 5.0:
@@ -1748,6 +1749,23 @@ func _move_first_kick_chaser(player: Node3D, kicker: Node3D, landing: Vector3, s
 		if kicker.position.z <= player.position.z:
 			first_kick_eligible.append(player)
 
+func _support_realign_targets(carrier: Node3D, active: Array[Node3D]) -> Dictionary:
+	var support: Array[Node3D] = []
+	for player in active:
+		if player != null and player != carrier:
+			support.append(player)
+	var targets := {}
+	if support.size() == 2:
+		# Preserve lateral order, even when both players start on one side.
+		if support[0].position.x > support[1].position.x:
+			support.reverse()
+		targets[support[0]] = carrier.position + Vector3(-3.0, 0, 2.0)
+		targets[support[1]] = carrier.position + Vector3(3.0, 0, 2.0)
+	elif support.size() == 1:
+		var side := -1.0 if support[0].position.x < carrier.position.x else 1.0
+		targets[support[0]] = carrier.position + Vector3(side * 3.0, 0, 2.0)
+	return targets
+
 func _continue_first_kick(delta: float) -> void:
 	var step := minf(delta, maxf(0.0, first_kick_recovered_at + 2.0 - progress))
 	progress += step
@@ -1755,11 +1773,9 @@ func _continue_first_kick(delta: float) -> void:
 	var pair := _reaction_defenders()
 	_reaction_move(carrier, carrier.position + Vector3(0, 0, -3.2 * step), step)
 	var active := _first_kick_chasers()
-	for teammate in active:
-		if teammate == carrier:
-			continue
-		var side := -1.0 if teammate.position.x < carrier.position.x else 1.0
-		var target := carrier.position + Vector3(side * 3.0, 0, 2.0)
+	var channels := _support_realign_targets(carrier, active)
+	for teammate in channels:
+		var target: Vector3 = channels[teammate]
 		_reaction_move(teammate, teammate.position.move_toward(target, 4.5 * step), step)
 	for defender in pair:
 		_reaction_move(defender, defender.position.move_toward(carrier.position, 5.4 * step), step)
