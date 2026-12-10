@@ -1286,7 +1286,9 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	support_line_choice.hide()
 	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker", "Second: Dummy and go", "Second: Kick straight", "Second: Kick left", "Second: Kick right"])
 	second_action_choice.hide()
-	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice())
+	second_timing_choice = _reaction_choice(actions, ["Second timing: Auto", "Second timing: Early", "Second timing: After draw"])
+	second_timing_choice.hide()
+	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice(); _update_pass_timing_control())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	reaction_support_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	support_line_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1410,6 +1412,11 @@ func _apply_reaction_choices() -> void:
 
 # Canonical pre-play plan; carry remains the default for existing lessons.
 var second_action_choice: OptionButton
+var second_timing_choice: OptionButton
+var second_pass_timing: int = 0
+
+func _second_pass_delay() -> float:
+	return [0.45, 0.15, 0.85][clampi(second_pass_timing, 0, 2)]
 
 func _sync_second_action_choice() -> void:
 	if not is_instance_valid(second_action_choice):
@@ -1446,13 +1453,14 @@ func _start_reaction() -> void:
 	if phase == THREE_V_TWO_PHASE and reaction_finish == 0:
 		sequential_possession.reset(0, planned_second_action, planned_second_receiver)
 		second_kick_direction = planned_second_kick_direction
+	second_pass_timing = second_timing_choice.selected if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and planned_second_action in [1, 2] else 0
 	iq_attempt = {
 		"question_id": "", "question_version": 0, "question": "",
 		"phase": phase, "defense": defense_look, "support_lane": reaction_lane,
 		"draw": reaction_draw, "finish": reaction_finish, "timing": pass_timing,
 		"running_line": support_line, "scissors": _switch_active(),
 		"second_action": sequential_possession.second_action, "second_receiver": sequential_possession.second_receiver,
-		"second_kick_direction": second_kick_direction,
+		"second_kick_direction": second_kick_direction, "second_pass_timing": second_pass_timing,
 		"completed": false, "space_samples": []
 	}
 	if guided_mode:
@@ -1745,7 +1753,7 @@ func _update_second_reaction(delta: float) -> void:
 		_capture_second_kick_eligibility(first)
 		return
 	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
-	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
+	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + (_second_pass_delay() if not switching else 0.45) and target.position.z >= first.position.z + 0.5:
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
 		_advance_second_transfer(true, false)
@@ -2388,6 +2396,11 @@ func _update_pass_timing_control() -> void:
 		if phase != THREE_V_TWO_PHASE or reaction_finish_choice.selected != 0 or guided_mode:
 			second_action_choice.select(0)
 			_sync_second_action_choice()
+	if is_instance_valid(second_timing_choice):
+		var timing_compatible := phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0 and second_action_choice.selected in [1, 2] and not guided_mode
+		second_timing_choice.visible = timing_compatible and not is_instance_valid(_mobile_cards)
+		if not timing_compatible:
+			second_timing_choice.select(0)
 
 func _reaction_channel_gap(origin: Vector3, lateral: float, defenders_at_read: Array[Vector3]) -> float:
 	var sample := Vector2(origin.x + lateral, origin.z - 3.0)
@@ -2432,6 +2445,7 @@ func _setup_mobile_playbook(panel: VBoxContainer, controls: HBoxContainer, selec
 	(reaction_support_choice.get_parent() as Control).hide()
 	pass_timing_choice.hide()
 	second_action_choice.hide()
+	second_timing_choice.hide()
 	_mobile_reaction_actions = pass_timing_choice.get_parent() as HBoxContainer
 	_mobile_reaction_actions.reparent(panel, false)
 	panel.move_child(_mobile_reaction_actions, row.get_index())
@@ -2495,6 +2509,8 @@ func _open_mobile_decisions() -> void:
 	entries.append({"label": "Line: " + support_line_choice.get_item_text(support_line_choice.selected), "action": _open_mobile_decision_options.bind("SUPPORT RUNNING LINE", support_line_choice)})
 	if phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0 and not guided_mode:
 		entries.append({"label": second_action_choice.get_item_text(second_action_choice.selected), "action": _open_mobile_decision_options.bind("SECOND DECISION", second_action_choice)})
+		if second_action_choice.selected in [1, 2]:
+			entries.append({"label": second_timing_choice.get_item_text(second_timing_choice.selected), "action": _open_mobile_decision_options.bind("SECOND PASS TIMING", second_timing_choice)})
 	entries.append({"label": "CONFIRM — RETURN TO FIELD", "action": Callable()})
 	_mobile_cards.open_card("PLAN YOUR RESPONSE", entries, _mobile_decision_button)
 
