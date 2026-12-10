@@ -546,8 +546,8 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	premium_columns.add_child(decisions)
 	var finishes := HFlowContainer.new()
 	decisions.add_child(finishes)
-	for i in range(4):
-		var finish := _premium_button(finishes, ["Pass", "Run", "Dummy", "Kick and chase"][i], _premium_select.bind(i))
+	for i in range(6):
+		var finish := _premium_button(finishes, ["Pass", "Run", "Dummy", "Kick straight", "Kick left", "Kick right"][i], _premium_select.bind(i))
 		finish.toggle_mode = true
 		premium_choices.append(finish)
 	var settings := GridContainer.new()
@@ -1161,11 +1161,11 @@ const REACTION_CARRIER := 9
 const REACTION_SUPPORT := 11
 const REACTION_INSIDE_DEFENDER := 11
 const REACTION_OUTSIDE_DEFENDER := 12
-const REACTION_DURATION := 4.0
+const REACTION_DURATION := 6.0
 const EARLY_RELEASE_TIME := 0.55
 const RELEASE_TIME := 1.35
 const KICK_RELEASE_TIME := 0.95
-const KICK_FLIGHT_TIME := 0.9
+const KICK_FLIGHT_TIME := 1.8
 const CATCH_TIME := 1.72
 const DRILL_TRY_LINE := -7.0
 const SECOND_KICK_DISTANCE := 15.0
@@ -1278,7 +1278,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	reaction_panel.add_child(choices)
 	reaction_support_choice = _reaction_choice(choices, ["Support outside", "Support inside", "Support behind"])
 	reaction_draw_choice = _reaction_choice(choices, ["Draw inside", "Draw outside"])
-	reaction_finish_choice = _reaction_choice(choices, ["Pass", "Run", "Dummy", "Kick and chase"])
+	reaction_finish_choice = _reaction_choice(choices, ["Pass", "Run", "Dummy", "Kick straight", "Kick left", "Kick right"])
 	var actions := HBoxContainer.new()
 	reaction_panel.add_child(actions)
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
@@ -1395,7 +1395,7 @@ func _other_support() -> Node3D:
 func _apply_reaction_choices() -> void:
 	reaction_lane = [4.0, -4.0, 0.0][reaction_support_choice.selected]
 	reaction_draw = -1.0 if reaction_draw_choice.selected == 0 else 1.0
-	reaction_finish = reaction_finish_choice.selected
+	reaction_finish = mini(reaction_finish_choice.selected, 3)
 	pass_timing = pass_timing_choice.selected if _can_choose_pass_timing() else 0
 	support_line = support_line_choice.selected
 	if support_line == 5 and (reaction_finish != 0 or is_zero_approx(reaction_lane)):
@@ -1552,8 +1552,11 @@ func _read_receiver_exit(catch_point: Vector3, pair: Array[Node3D]) -> float:
 
 func _kick_landing() -> Vector3:
 	var origin := _reaction_carrier_at(KICK_RELEASE_TIME)
-	var side := signf(reaction_lane) if reaction_lane != 0.0 else -reaction_draw
-	return Vector3(origin.x + side * 5.0, 0.25, origin.z - 4.5)
+	var direction := -1 if reaction_finish_choice.selected == 4 else (1 if reaction_finish_choice.selected == 5 else 0)
+	return _directional_kick_landing(origin, direction)
+
+func _directional_kick_landing(origin: Vector3, direction: int) -> Vector3:
+	return Vector3(origin.x + clampi(direction, -1, 1) * 5.0, 0.25, origin.z - SECOND_KICK_DISTANCE)
 
 # Resolve stable possession identities independently of the selected running lane.
 func _possession_player(identity: int) -> Node3D:
@@ -1667,7 +1670,7 @@ func _update_second_reaction(delta: float) -> void:
 	if outcome.is_empty() and sequential_possession.second_action == 5 and progress >= _pass_catch_time() + 0.45 and sequential_possession.release_second_kick():
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
-		second_kick_landing = Vector3(first.position.x + second_kick_direction * 5.0, 0.23, first.position.z - SECOND_KICK_DISTANCE)
+		second_kick_landing = _directional_kick_landing(first.position, second_kick_direction)
 		return
 	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
 	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
