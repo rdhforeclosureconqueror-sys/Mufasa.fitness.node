@@ -10,13 +10,15 @@ var transfers: int = 0
 var stopped: bool = false
 
 func reset(initial: int, action: int = Action.CARRY, receiver: int = -1) -> void:
-	carrier = initial
+	carrier = initial if initial >= 0 and initial <= 2 else -1
 	pending_receiver = -1
-	history.assign([initial])
+	history.clear()
+	if carrier >= 0:
+		history.append(carrier)
 	second_action = action
 	second_receiver = receiver
 	transfers = 0
-	stopped = false
+	stopped = carrier < 0
 
 func release(receiver: int) -> bool:
 	if stopped or carrier < 0 or receiver < 0 or receiver > 2 or receiver == carrier or transfers >= 2:
