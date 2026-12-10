@@ -1775,6 +1775,27 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		iq_attempt["sampled_outside_clearance"] = outside_gap
 		iq_attempt["clearance_reference"] = phase_text
 	var coaching := _coaching_delivery(result, reaction_finish, reaction_release != Vector3.ZERO, reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty(), _switch_active())
+	if phase != TWO_V_ONE_PHASE and phase != THREE_V_TWO_PHASE and defense_look == DefenseLook.DRIFT and not _switch_active():
+		var line_advice := "Run square and make the defenders commit before changing the angle."
+		match support_line:
+			2:
+				line_advice = "Use the inside angle when the defense drifts outward."
+			3:
+				line_advice = "Challenge the outside shoulder without running your support out of room."
+			4:
+				line_advice = "Hold your width and give the carrier room to threaten the line."
+		defense_read = "The defense started with a drift. Watch how the defenders move as you attack."
+		if reaction_finish == 0 and reaction_release == Vector3.ZERO and result == "carrier touched":
+			iq_message = "The carrier was stopped before the pass. Change the timing so your support can attack."
+			coaching = "Come on, give your teammate a chance. " + line_advice
+			next_action = "Have another go with Early Pass against the same defense."
+		elif reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty():
+			iq_message = attack_read
+			coaching = ("Well played, you connected and scored! " if result == "try" else "You connected with your support. Now work on creating room for the receiver. ") + line_advice
+			next_action = "Have another go. Compare a different running line against the same defense."
+		else:
+			coaching += " With equal numbers, create the opening. " + line_advice
+
 	var communication := "Support line selected. Keep talking to your teammates and stay connected."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
