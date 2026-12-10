@@ -426,6 +426,14 @@ func check_channel_hold_coaching(arena) -> void:
 	arena._apply_reaction_choices()
 
 func check_closing_pressure_coaching() -> void:
+	var profiles = preload("res://playbook/iq_coaching_engine.gd")
+	for profile in ["commit_and_pass", "carry_or_pass", "create_space", "use_overload"]:
+		var stopped: Dictionary = profiles.evaluate(profile, {"outcome": "carrier touched", "finish": 0, "released": false, "caught": false})
+		check("earlier release" in str(stopped.get("cue", "")), "profile handles stopped pass: " + profile)
+		var connected: Dictionary = profiles.evaluate(profile, {"outcome": "try", "finish": 0, "released": true, "caught": true})
+		check(not str(connected.get("cue", "")).is_empty() and not connected.has("iq"), "profile preserves observed outcome: " + profile)
+		check(profiles.evaluate(profile, {}).is_empty(), "profile rejects missing evidence: " + profile)
+	check(profiles.evaluate("unknown", {"outcome": "try", "finish": 1}).is_empty(), "unknown profile falls back")
 	var engine = preload("res://playbook/iq_coaching_engine.gd")
 	var stopped: Dictionary = engine.evaluate("closing_pressure", {"outcome": "carrier touched", "finish": 0, "released": false, "caught": false})
 	check("stopped before the pass" in stopped["iq"], "closing pressure identifies stopped carrier")

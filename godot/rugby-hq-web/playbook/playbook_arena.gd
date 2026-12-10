@@ -1828,6 +1828,8 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		defense_read = str(profile_report.get("read", defense_read))
 		iq_message = str(profile_report.get("iq", iq_message))
 		coaching = str(profile_report.get("coach", coaching))
+		if profile_report.has("cue"):
+			coaching += " " + str(profile_report["cue"])
 		next_action = str(profile_report.get("next", next_action))
 
 	var communication := "Support line selected. Keep talking to your teammates and stay connected."
