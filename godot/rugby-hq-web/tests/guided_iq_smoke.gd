@@ -124,6 +124,40 @@ func check_kick_recovery(arena) -> void:
 	arena.second_action_choice.select(0)
 	arena._load_phase(4)
 
+func check_kick_preview(arena) -> void:
+	var previous_ribbons: bool = arena.ribbons.visible
+	arena.ribbons.visible = true
+	for second in [false, true]:
+		for direction in [-1, 0, 1]:
+			arena._load_phase(5)
+			arena.playing = false
+			arena.reaction_finish_choice.select(0 if second else (4 if direction == -1 else (5 if direction == 1 else 3)))
+			arena.second_action_choice.select((7 if direction == -1 else (8 if direction == 1 else 6)) if second else 0)
+			arena._update_pass_timing_control()
+			var points: PackedVector3Array = arena._planned_kick_preview()
+			check(points.size() == 17, "planned kick samples trajectory")
+			if points.size() != 17:
+				continue
+			var offset := points[16] - points[0]
+			check(is_equal_approx(offset.z, -15.0) and is_equal_approx(offset.x, direction * 5.0), "preview matches kick direction and distance")
+			check(points[8].y > points[0].y + 2.0, "preview contains airborne arc")
+			check(arena.kick_preview_mesh.visible and arena.kick_preview_mesh.mesh != null, "preview renders on idle field")
+			arena._start_reaction()
+			arena._refresh_kick_preview_mesh()
+			check(not arena.kick_preview_mesh.visible, "preview hidden during execution")
+			arena.playing = false
+			arena._refresh_kick_preview_mesh()
+			check(arena.kick_preview_mesh.visible, "preview returns for next rep")
+			arena.ribbons.visible = false
+			arena._refresh_kick_preview_mesh()
+			check(not arena.kick_preview_mesh.visible, "route toggle hides kick preview")
+			arena.ribbons.visible = true
+	arena.reaction_finish_choice.select(1)
+	arena._update_pass_timing_control()
+	check(arena._planned_kick_preview().is_empty() and not arena.kick_preview_mesh.visible, "nonkick clears preview")
+	arena.ribbons.visible = previous_ribbons
+	arena._load_phase(4)
+
 func check_directional_kicks(arena) -> void:
 	var origin := Vector3(2, 0.03, 8)
 	for direction in [-1, 0, 1]:
@@ -1070,6 +1104,7 @@ func _run() -> void:
 	check_first_kick_arena(arena)
 	check_kick_recovery(arena)
 	check_directional_kicks(arena)
+	check_kick_preview(arena)
 	check_second_selection(arena)
 	check_support_realignment(arena)
 	check_continuous_support(arena)
