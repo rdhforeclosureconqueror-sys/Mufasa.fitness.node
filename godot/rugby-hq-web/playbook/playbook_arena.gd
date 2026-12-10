@@ -1281,7 +1281,7 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
-	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker", "Second: Dummy and go"])
+	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker", "Second: Switch with original carrier", "Second: Switch with third attacker", "Second: Dummy and go", "Second: Kick into space"])
 	second_action_choice.hide()
 	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1342,6 +1342,7 @@ func _load_reaction() -> void:
 	second_release_origin = Vector3.ZERO
 	second_release_at = -1.0
 	second_switch_side = 0.0
+	second_kick_landing = Vector3.ZERO
 	status.text = _reaction_title() + " | Preview the defense or choose your play"
 	_position_camera()
 
@@ -1411,6 +1412,7 @@ func _sync_second_action_choice() -> void:
 		3: _configure_second_action(3, 0)
 		4: _configure_second_action(3, 3 - first_id)
 		5: _configure_second_action(4, 3 - first_id)
+		6: _configure_second_action(5, 3 - first_id)
 		_: _configure_second_action(0, -1)
 
 var planned_second_action: int = 0
@@ -1565,6 +1567,35 @@ func _advance_second_transfer(release_ready: bool, catch_ready: bool) -> void:
 var second_release_origin := Vector3.ZERO
 var second_release_at := -1.0
 var second_switch_side := 0.0
+var second_kick_landing := Vector3.ZERO
+
+func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
+	var flight := clampf((progress - second_release_at) / 0.85, 0.0, 1.0)
+	var ground := Vector3(second_kick_landing.x, 0.03, second_kick_landing.z)
+	for identity in range(3):
+		var attacker := _possession_player(identity)
+		_reaction_move(attacker, attacker.position.move_toward(ground, 5.4 * step), step)
+	for defender in pair:
+		_reaction_move(defender, defender.position.move_toward(ground, 5.4 * step), step)
+	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 1.8, 0)
+	if flight < 1.0:
+		return ""
+	var best := 1.0
+	var winner := -1
+	for identity in range(3):
+		var distance := _possession_player(identity).position.distance_to(ground)
+		if distance < best:
+			best = distance
+			winner = identity
+	for defender in pair:
+		if defender.position.distance_to(ground) <= best:
+			sequential_possession.concede_second_kick()
+			return _reaction_title() + " | Defense recovered kick"
+	if winner >= 0:
+		sequential_possession.recover_second_kick(winner)
+		reaction_ball.position = _reaction_hands(_possession_player(winner))
+		return _reaction_title() + " | Attack recovered kick"
+	return ""
 
 func _update_second_reaction(delta: float) -> void:
 	var step := minf(delta, maxf(0.0, 5.25 - progress))
@@ -1575,6 +1606,19 @@ func _update_second_reaction(delta: float) -> void:
 	if target == null:
 		sequential_possession.stop()
 		playing = false
+		return
+	if sequential_possession.kick_in_flight:
+		var kick_outcome := _advance_second_kick(step, pair)
+		if kick_outcome.is_empty() and progress >= 5.25:
+			kick_outcome = _reaction_title() + " | Kick unrecovered"
+		if not kick_outcome.is_empty():
+			playing = false
+			sequential_possession.stop()
+			for node in [_possession_player(0), _possession_player(1), _possession_player(2)] + pair:
+				var player := node as RugbyPlayer
+				player._play_animation(player._idle_name)
+			status.text = kick_outcome
+			_show_reaction_feedback(kick_outcome, first, pair)
 		return
 	var current := _possession_player(sequential_possession.carrier)
 	var moving_carrier := current if current != null else first
@@ -1608,6 +1652,11 @@ func _update_second_reaction(delta: float) -> void:
 				break
 		if outcome.is_empty() and current.position.z <= DRILL_TRY_LINE:
 			outcome = _reaction_title() + " | Try"
+	if outcome.is_empty() and sequential_possession.second_action == 5 and progress >= _pass_catch_time() + 0.45 and sequential_possession.release_second_kick():
+		second_release_origin = _reaction_hands(first)
+		second_release_at = progress
+		second_kick_landing = Vector3(first.position.x, 0.23, maxf(DRILL_TRY_LINE + 0.5, first.position.z - 6.0))
+		return
 	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
 	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
 		second_release_origin = _reaction_hands(first)
@@ -1632,7 +1681,7 @@ func _update_second_reaction(delta: float) -> void:
 		_show_reaction_feedback(outcome, _possession_player(0), pair)
 
 func _update_reaction(delta: float) -> void:
-	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action == 4):
+	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action in [4, 5]):
 		_update_second_reaction(delta)
 		return
 	var duration := REACTION_DURATION if reaction_finish == 3 else 5.25
