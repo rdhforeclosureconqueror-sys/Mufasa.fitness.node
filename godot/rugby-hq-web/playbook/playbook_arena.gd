@@ -1796,6 +1796,22 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 		else:
 			coaching += " With equal numbers, create the opening. " + line_advice
 
+	if phase == THREE_V_TWO_PHASE and defense_look == DefenseLook.PRESS and not _switch_active():
+		defense_read = "The defense started with pressure on the carrier and cover outside. Watch how the defenders move as you attack."
+		if reaction_finish == 0 and reaction_release == Vector3.ZERO and result == "carrier touched":
+			iq_message = "Three against two, but the carrier was stopped before the pass. Use your extra attacker."
+			coaching = "Trust your teammates! Draw the pressure, move the ball and reconnect in support."
+			next_action = "Have another go with Early Pass against the same defense."
+		elif reaction_finish == 0 and progress >= _pass_catch_time() and not feedback_catch_defense.is_empty():
+			iq_message = attack_read + " " + _three_on_two_read(result)
+			if reaction_lane != 0.0 and other_pass_space > selected_pass_space + 0.3:
+				coaching = "You connected with support. Now look at the other runner, who had more room when you passed. Keep both options available."
+			else:
+				coaching = ("Well played, you connected and scored! " if result == "try" else "Good connection. Now work on giving the receiver room to attack. ") + "Keep your extra attacker involved."
+			next_action = "Have another go. Compare the other support runner against the same defense."
+		else:
+			coaching += " Remember, you have an extra attacker. Keep both support options connected and make the defenders choose."
+
 	var communication := "Support line selected. Keep talking to your teammates and stay connected."
 	if reaction_finish == 0 and reaction_release != Vector3.ZERO:
 		communication += " Ball released at %.2f s (scheduled timing)." % _pass_release_time()
