@@ -1937,21 +1937,21 @@ static func _coaching_delivery(result: String, finish: int, released: bool, caug
 	if finish == 0:
 		if not released:
 			if result == "carrier touched":
-				return "Come on, trust your support. The defender reached you before the pass. Get the ball away earlier and give your teammate time to work."
+				return "Trust your support! Give your teammate time and room to attack."
 			return "We didn't get the pass away this time. Reset, check your support and compare the timing."
 		if not caught:
 			return "You got the ball away. That's a start, but we need to finish the connection. Check the receiver's line and depth."
 		if scissors:
 			return "Good work, the scissors connected! Now look at the space your teammate received in. Can you build on that?"
 		if result == "try":
-			return "Good work finishing the opportunity. Now check the space your teammate received in. Don't let the score hide a better option."
+			return "Well played! You connected with your teammate and finished the opportunity. Stay connected for the next attack."
 		return "Good, you connected with your support. Now look at the pressure on the receiver and see what you can improve."
 	if finish == 3:
 		if not released:
 			return "Reset. We didn't get the kick away. Check the pressure before choosing when to kick."
 		return "The kick went away. Now review the chase and recovery before deciding whether it was the right option."
 	if result == "try":
-		return "Good finish. Now ask yourself whether keeping the ball was the best option for the team."
+		return "Well played! You took the opening and scored. Keep your support connected so you have options when the defense closes."
 	return "Stay with it. Compare your carry with a pass against the same defensive picture. Find the option that gives your team more room."
 
 func _receiver_clearance(position: Vector3, opponents: Array[Node3D]) -> float:
