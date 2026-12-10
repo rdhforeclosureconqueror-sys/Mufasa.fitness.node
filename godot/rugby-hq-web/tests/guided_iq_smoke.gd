@@ -379,6 +379,11 @@ func finish_play(arena) -> void:
 	check("look for a way to use it" in arena.reaction_feedback.text, "clearance does not establish access")
 	check("Be ready for the next opportunity" in arena.reaction_feedback.text, "no unsupported continuity assessment")
 	check("call timing not measured" not in arena.reaction_feedback.text, "no irrelevant communication disclaimer")
+	check("COMMUNICATION" not in arena.reaction_feedback.text, "guided report omits redundant communication")
+	check("Maximum defender displacement" not in arena.reaction_feedback.text and "sampled clearance" not in arena.reaction_feedback.text, "guided report hides engineering measurements")
+	check("The result alone does not tell us" not in arena.reaction_feedback.text, "guided report uses actionable comparison")
+	check("FOUR Ps" in arena.reaction_feedback.text, "guided report retains four principles")
+	check(arena.iq_attempt.has("sampled_inside_clearance") and arena.iq_attempt.has("sampled_outside_clearance"), "internal clearance evidence retained")
 	if arena.iq_attempt.get("catch_evidence", false):
 		check("Pass reached support." in arena.reaction_feedback.text, "scheduled transfer evidence qualified")
 	check("not independent catch verification" not in arena.reaction_feedback.text and "causation not established" not in arena.reaction_feedback.text, "player report excludes engineering disclaimers")
