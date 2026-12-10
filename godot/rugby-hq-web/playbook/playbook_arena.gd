@@ -2208,9 +2208,14 @@ func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3
 			sequence_text += " The second action was released without a completed recovery or reception."
 		elif sequential_possession.second_action in [1, 2, 3, 5]:
 			sequence_text += " The planned second release did not occur."
-		iq_message = sequence_text + " Final result: " + result + ". The result alone does not tell us whether that was the best decision."
-		coaching = "Scan the defenders again after each catch. Offer depth, threaten space and reconnect after releasing the ball."
-		next_action = "Keep the defensive picture fixed and compare a different second decision."
+		if _switch_active():
+			iq_message += " " + sequence_text
+			coaching += " Scan the defenders again after each catch and reconnect after releasing the ball."
+			next_action += " Then compare a different second decision."
+		else:
+			iq_message = sequence_text + " Final result: " + result + ". The result alone does not tell us whether that was the best decision."
+			coaching = "Scan the defenders again after each catch. Offer depth, threaten space and reconnect after releasing the ball."
+			next_action = "Keep the defensive picture fixed and compare a different second decision."
 		if not iq_attempt.is_empty():
 			iq_attempt["possession_history"] = sequential_possession.history.duplicate()
 			iq_attempt["completed_transfers"] = sequential_possession.transfers
