@@ -1168,6 +1168,9 @@ const KICK_RELEASE_TIME := 0.95
 const KICK_FLIGHT_TIME := 0.9
 const CATCH_TIME := 1.72
 const DRILL_TRY_LINE := -7.0
+const SECOND_KICK_DISTANCE := 15.0
+const SECOND_KICK_FLIGHT := 1.8
+const SECOND_KICK_CHASE_LIMIT := 5.0
 const TOUCH_DISTANCE := 1.0
 
 var reaction_panel: VBoxContainer
@@ -1570,14 +1573,14 @@ var second_switch_side := 0.0
 var second_kick_landing := Vector3.ZERO
 
 func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
-	var flight := clampf((progress - second_release_at) / 0.85, 0.0, 1.0)
+	var flight := clampf((progress - second_release_at) / SECOND_KICK_FLIGHT, 0.0, 1.0)
 	var ground := Vector3(second_kick_landing.x, 0.03, second_kick_landing.z)
 	for identity in range(3):
 		var attacker := _possession_player(identity)
 		_reaction_move(attacker, attacker.position.move_toward(ground, 5.4 * step), step)
 	for defender in pair:
 		_reaction_move(defender, defender.position.move_toward(ground, 5.4 * step), step)
-	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 1.8, 0)
+	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0)
 	if flight < 1.0:
 		return ""
 	var best := 1.0
@@ -1598,7 +1601,8 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	return ""
 
 func _update_second_reaction(delta: float) -> void:
-	var step := minf(delta, maxf(0.0, 5.25 - progress))
+	var deadline := second_release_at + SECOND_KICK_CHASE_LIMIT if sequential_possession.kick_in_flight else 5.25
+	var step := minf(delta, maxf(0.0, deadline - progress))
 	progress += step
 	var pair := _reaction_defenders()
 	var first := _selected_support()
@@ -1609,7 +1613,7 @@ func _update_second_reaction(delta: float) -> void:
 		return
 	if sequential_possession.kick_in_flight:
 		var kick_outcome := _advance_second_kick(step, pair)
-		if kick_outcome.is_empty() and progress >= 5.25:
+		if kick_outcome.is_empty() and progress >= deadline:
 			kick_outcome = _reaction_title() + " | Kick unrecovered"
 		if not kick_outcome.is_empty():
 			playing = false
@@ -1655,7 +1659,7 @@ func _update_second_reaction(delta: float) -> void:
 	if outcome.is_empty() and sequential_possession.second_action == 5 and progress >= _pass_catch_time() + 0.45 and sequential_possession.release_second_kick():
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
-		second_kick_landing = Vector3(first.position.x, 0.23, maxf(DRILL_TRY_LINE + 0.5, first.position.z - 6.0))
+		second_kick_landing = Vector3(first.position.x, 0.23, first.position.z - SECOND_KICK_DISTANCE)
 		return
 	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
 	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
