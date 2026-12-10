@@ -51,6 +51,29 @@ func check_modeled_pass_direction(arena) -> void:
 	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
+func check_directional_kicks(arena) -> void:
+	var origin := Vector3(2, 0.03, 8)
+	for direction in [-1, 0, 1]:
+		var landing: Vector3 = arena._directional_kick_landing(origin, direction)
+		check(is_equal_approx(origin.z - landing.z, 15.0), "kick travels minimum fifteen meters forward")
+		check(is_equal_approx(landing.x - origin.x, direction * 5.0), "kick follows explicit lateral direction")
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(4 if direction == -1 else (5 if direction == 1 else 3))
+		arena._apply_reaction_choices()
+		check(arena.reaction_finish == 3, "directional first action resolves to kick")
+		var first_origin: Vector3 = arena._reaction_carrier_at(arena.KICK_RELEASE_TIME)
+		var first_landing: Vector3 = arena._kick_landing()
+		check(is_equal_approx(first_origin.z - first_landing.z, 15.0) and is_equal_approx(first_landing.x - first_origin.x, direction * 5.0), "first kick shares directional geometry")
+		arena.reaction_finish_choice.select(0)
+		arena.second_action_choice.select(7 if direction == -1 else (8 if direction == 1 else 6))
+		arena._start_reaction()
+		check(arena.sequential_possession.second_action == 5 and arena.second_kick_direction == direction, "second kick direction survives Play")
+		check(arena.iq_attempt.get("second_kick_direction") == direction, "attempt records kick direction")
+		arena._start_reaction()
+		check(arena.second_kick_direction == direction and not arena.sequential_possession.kick_in_flight, "kick replay retains direction and resets flight")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_second_selection(arena) -> void:
 	for lane in [0, 1]:
 		for selection in [1, 2]:
@@ -561,6 +584,7 @@ func _run() -> void:
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
+	check_directional_kicks(arena)
 	check_second_selection(arena)
 	check_second_arena_transfer(arena)
 	check_reaction_pass_timing(arena)
