@@ -168,6 +168,32 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_support_realignment(arena) -> void:
+	arena._load_phase(5)
+	var active: Array[Node3D] = [arena._possession_player(0), arena._possession_player(1), arena._possession_player(2)]
+	for carrier_id in range(3):
+		var carrier: Node3D = active[carrier_id]
+		var support: Array[Node3D] = []
+		for player in active:
+			if player != carrier:
+				support.append(player)
+		for side in [-1.0, 1.0]:
+			carrier.position = Vector3(0, 0.03, 8)
+			support[0].position = Vector3(side, 0.03, 7)
+			support[1].position = Vector3(side * 2.0, 0.03, 7)
+			var targets: Dictionary = arena._support_realign_targets(carrier, active)
+			var left: Node3D = support[0] if side > 0 else support[1]
+			var right: Node3D = support[1] if side > 0 else support[0]
+			check(targets.size() == 2 and not targets.has(carrier), "realignment excludes carrier")
+			check(targets[left] == carrier.position + Vector3(-3, 0, 2), "left support retains lateral order and depth")
+			check(targets[right] == carrier.position + Vector3(3, 0, 2), "right support occupies distinct channel")
+	arena._load_phase(4)
+	var pair: Array[Node3D] = arena._first_kick_chasers()
+	pair[0].position = Vector3(0, 0.03, 8)
+	pair[1].position = Vector3(-1, 0.03, 9)
+	var single: Dictionary = arena._support_realign_targets(pair[0], pair)
+	check(single.size() == 1 and single[pair[1]] == pair[0].position + Vector3(-3, 0, 2), "two attacker support preserves side")
+
 func check_second_carry_and_pass(arena) -> void:
 	for lane in [0, 1]:
 		for selection in [0, 1, 2]:
@@ -741,6 +767,7 @@ func _run() -> void:
 	check_kick_recovery(arena)
 	check_directional_kicks(arena)
 	check_second_selection(arena)
+	check_support_realignment(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
