@@ -168,6 +168,36 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_second_defensive_pictures(arena) -> void:
+	arena._load_phase(5)
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var carrier: Node3D = arena._possession_player(1)
+	for side in [-1.0, 1.0]:
+		carrier.position = Vector3(side * 2.0, 0.03, 8)
+		var lead := 0 if side < 0 else 1
+		var cover := 1 - lead
+		var closing: Array[float] = []
+		var widths: Array[float] = []
+		var depths: Array[float] = []
+		for look in range(4):
+			arena.defense_look = look
+			pair[0].position = Vector3(-3, 0.03, 2)
+			pair[1].position = Vector3(3, 0.03, 2)
+			var origin: Vector3 = pair[lead].position
+			arena._move_connected_second_defense(pair, carrier, carrier, 0.1)
+			closing.append(origin.distance_to(pair[lead].position))
+			for frame in range(180):
+				arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
+			widths.append(absf(pair[cover].position.x - carrier.position.x))
+			depths.append(carrier.position.z - pair[cover].position.z)
+			check(pair[1].position.x - pair[0].position.x >= 1.449, "defensive picture preserves separation")
+		check(closing[1] > closing[0], "blitz closes faster than press")
+		check(widths[1] < widths[0], "blitz narrows cover relative to press")
+		check(widths[2] > widths[0], "drift maintains wider cover than press")
+		check(depths[3] > depths[0], "hold maintains deeper cover than press")
+	arena.defense_look = 0
+	arena._load_phase(4)
+
 func check_connected_defensive_assignment(arena) -> void:
 	arena._load_phase(5)
 	arena.defense_look = 0
@@ -928,6 +958,7 @@ func _run() -> void:
 	check_support_after_kick_recovery(arena)
 	check_support_under_pressure(arena)
 	check_connected_defensive_assignment(arena)
+	check_second_defensive_pictures(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
