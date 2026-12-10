@@ -168,6 +168,39 @@ func check_second_selection(arena) -> void:
 	arena._load_phase(4)
 	check(not arena.second_action_choice.visible, "second decision hidden outside 3v2")
 
+func check_support_after_second_catch(arena) -> void:
+	for lane in [0, 1]:
+		for selection in [1, 2, 3, 4]:
+			arena._load_phase(5)
+			arena.reaction_finish_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.second_action_choice.select(selection)
+			arena._start_reaction()
+			var first: Node3D = arena._selected_support()
+			var first_id := 1 if first == arena._possession_player(1) else 2
+			var receiver_id := 0 if selection in [1, 3] else 3 - first_id
+			check(arena.sequential_possession.release(first_id) and arena.sequential_possession.receive(first_id), "reconnect first catch")
+			check(arena.sequential_possession.release_second() and arena.sequential_possession.receive(receiver_id), "reconnect second catch")
+			var carrier: Node3D = arena._possession_player(receiver_id)
+			carrier.position = Vector3(0, 0.03, 8)
+			var support: Array[Node3D] = []
+			for identity in range(3):
+				if identity != receiver_id:
+					support.append(arena._possession_player(identity))
+			support[0].position = Vector3(-1, 0.03, 9)
+			support[1].position = Vector3(1, 0.03, 9)
+			arena.progress = arena._pass_catch_time() + 0.82
+			for defender in arena._reaction_defenders():
+				defender.position = Vector3(defender.position.x, 0.03, -30)
+			for frame in range(60):
+				arena._update_reaction(1.0 / 60.0)
+			check(carrier.position.z < 6.0 and arena.sequential_possession.carrier == receiver_id, "new carrier advances after second catch")
+			check(support[0].position.x < carrier.position.x - 2.0 and support[1].position.x > carrier.position.x + 2.0, "previous carriers reconnect in distinct channels")
+			check(support[0].position.z > carrier.position.z + 0.5 and support[1].position.z > carrier.position.z + 0.5, "second catch support maintains depth")
+			check(arena.reaction_ball.position.distance_to(arena._reaction_hands(carrier)) < 0.01, "second catch retains ball at new carrier")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_continuous_support(arena) -> void:
 	for lane in [0, 1]:
 		arena._load_phase(5)
@@ -796,6 +829,7 @@ func _run() -> void:
 	check_second_selection(arena)
 	check_support_realignment(arena)
 	check_continuous_support(arena)
+	check_support_after_second_catch(arena)
 	check_second_carry_and_pass(arena)
 	check_second_dummy(arena)
 	check_second_arena_transfer(arena)
