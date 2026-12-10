@@ -8,10 +8,14 @@ var second_action: int = Action.CARRY
 var second_receiver: int = -1
 var transfers: int = 0
 var stopped: bool = false
+var kick_in_flight: bool = false
+var kick_recovered_by_defense: bool = false
 
 func reset(initial: int, action: int = Action.CARRY, receiver: int = -1) -> void:
 	carrier = initial if initial >= 0 and initial <= 2 else -1
 	pending_receiver = -1
+	kick_in_flight = false
+	kick_recovered_by_defense = false
 	history.clear()
 	if carrier >= 0:
 		history.append(carrier)
@@ -39,6 +43,7 @@ func receive(receiver: int) -> bool:
 func stop() -> void:
 	stopped = true
 	pending_receiver = -1
+	kick_in_flight = false
 
 func everyone_possessed() -> bool:
 	return history.has(0) and history.has(1) and history.has(2)
@@ -51,3 +56,27 @@ func release_second() -> bool:
 	if not can_release_second():
 		return false
 	return release(second_receiver)
+
+# A kick is a loose ball, not a teammate pass.
+func release_second_kick() -> bool:
+	if stopped or transfers != 1 or carrier < 0 or pending_receiver != -1 or second_action != Action.KICK or kick_in_flight or kick_recovered_by_defense:
+		return false
+	carrier = -1
+	kick_in_flight = true
+	return true
+
+func recover_second_kick(receiver: int) -> bool:
+	if stopped or not kick_in_flight or receiver < 0 or receiver > 2:
+		return false
+	kick_in_flight = false
+	carrier = receiver
+	transfers += 1
+	history.append(receiver)
+	return true
+
+func concede_second_kick() -> bool:
+	if stopped or not kick_in_flight:
+		return false
+	kick_recovered_by_defense = true
+	stop()
+	return true
