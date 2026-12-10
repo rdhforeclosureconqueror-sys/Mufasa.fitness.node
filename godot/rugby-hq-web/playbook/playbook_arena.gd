@@ -1034,6 +1034,11 @@ func _draw_ribbon(origin: Vector3, destination: Vector3, color: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(kick_preview_mesh):
+		if playing or previewing_defense or reaction_report_ready or not _is_reaction_phase() or not ribbons.visible:
+			kick_preview_mesh.hide()
+		elif not kick_preview_mesh.visible:
+			_refresh_kick_preview_mesh()
 	if is_instance_valid(premium_pitch) and premium_card.visible and ribbons.visible and not reaction_report_ready:
 		premium_route_clock = fposmod(premium_route_clock + delta, 2.5)
 		premium_pitch.queue_redraw()
@@ -1292,6 +1297,13 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	kick_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reaction_panel.add_child(kick_preview_label)
 	kick_preview_label.hide()
+	kick_preview_mesh = MeshInstance3D.new()
+	var preview_material := StandardMaterial3D.new()
+	preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	preview_material.albedo_color = Color("#f5ce76")
+	kick_preview_mesh.material_override = preview_material
+	kick_preview_mesh.hide()
+	add_child(kick_preview_mesh)
 	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice(); _update_pass_timing_control())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	reaction_support_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1568,6 +1580,32 @@ func _read_receiver_exit(catch_point: Vector3, pair: Array[Node3D]) -> float:
 		outside_space = minf(outside_space, opponent.position.distance_squared_to(outside_exit))
 		inside_space = minf(inside_space, opponent.position.distance_squared_to(inside_exit))
 	return 4.0 if outside_space >= inside_space else -4.0
+
+var kick_preview_mesh: MeshInstance3D
+
+func _refresh_kick_preview_mesh() -> void:
+	if not is_instance_valid(kick_preview_mesh):
+		return
+	kick_preview_mesh.visible = _is_reaction_phase() and not playing and not previewing_defense and not reaction_report_ready and ribbons.visible
+	if not kick_preview_mesh.visible:
+		return
+	var points := _planned_kick_preview()
+	kick_preview_mesh.visible = not points.is_empty()
+	if points.is_empty():
+		return
+	var geometry := ImmediateMesh.new()
+	geometry.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in range(points.size() - 1):
+		geometry.surface_add_vertex(points[i])
+		geometry.surface_add_vertex(points[i + 1])
+	var landing := points[points.size() - 1]
+	for i in range(24):
+		var angle := TAU * float(i) / 24.0
+		var next := TAU * float(i + 1) / 24.0
+		geometry.surface_add_vertex(landing + Vector3(cos(angle), 0, sin(angle)))
+		geometry.surface_add_vertex(landing + Vector3(cos(next), 0, sin(next)))
+	geometry.surface_end()
+	kick_preview_mesh.mesh = geometry
 
 func _planned_kick_preview() -> PackedVector3Array:
 	var previous := Vector4(reaction_lane, reaction_draw, reaction_finish, pass_timing)
@@ -2447,6 +2485,7 @@ func _update_pass_timing_control() -> void:
 	if is_instance_valid(kick_preview_label):
 		kick_preview_label.text = _kick_preview_label()
 		kick_preview_label.visible = not kick_preview_label.text.is_empty() and not guided_mode and not is_instance_valid(_mobile_cards)
+	_refresh_kick_preview_mesh()
 
 func _reaction_channel_gap(origin: Vector3, lateral: float, defenders_at_read: Array[Vector3]) -> float:
 	var sample := Vector2(origin.x + lateral, origin.z - 3.0)
