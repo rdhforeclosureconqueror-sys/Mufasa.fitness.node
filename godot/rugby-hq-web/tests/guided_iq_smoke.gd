@@ -616,8 +616,31 @@ func check_sequential_possession() -> void:
 	state.stop()
 	check(not state.release_second(), "touch prevents planned second release")
 
+func check_first_kick_possession() -> void:
+	var state = preload("res://playbook/sequential_possession.gd").new()
+	for receiver in range(3):
+		state.reset(0)
+		check(state.release_first_kick(), "first kick release")
+		check(state.carrier == -1 and state.kick_in_flight and state.history == [0], "loose ball preserves prior history")
+		check(not state.release_first_kick() and not state.release(1) and not state.receive(1), "kick flight excludes competing transfer")
+		check(not state.recover_second_kick(-1) and not state.recover_second_kick(3), "invalid kick recovery rejected")
+		check(state.recover_second_kick(receiver), "eligible identity recovers first kick")
+		check(state.carrier == receiver and state.history == [0, receiver] and state.transfers == 1, "first recovery records actual identity")
+		check(not state.kick_in_flight and not state.release_first_kick() and not state.recover_second_kick(receiver), "first kick cannot repeat")
+		state.reset(0)
+		check(state.history == [0] and state.carrier == 0 and state.transfers == 0 and not state.kick_in_flight, "first kick replay resets state")
+	state.reset(0)
+	check(state.release_first_kick() and state.concede_second_kick(), "first kick defensive recovery")
+	check(state.stopped and state.kick_recovered_by_defense and state.carrier == -1, "defensive recovery clears attacking possession")
+	check(not state.recover_second_kick(1), "defensive recovery cannot be reversed")
+	state.reset(0)
+	check(not state.kick_recovered_by_defense and state.release_first_kick(), "replay clears defensive recovery")
+	state.stop()
+	check(not state.kick_in_flight and not state.recover_second_kick(0), "interruption cancels kick recovery")
+
 func _run() -> void:
 	check_sequential_possession()
+	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(arena)
 	await process_frame
