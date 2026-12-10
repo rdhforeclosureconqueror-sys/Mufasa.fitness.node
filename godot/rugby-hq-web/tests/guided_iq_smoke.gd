@@ -51,6 +51,46 @@ func check_modeled_pass_direction(arena) -> void:
 	check(not arena._switch_active(), "modeled launch fixture restores ordinary pass mode")
 	print("V2 modeled launch fixtures: 78 route/timing combinations")
 
+func check_kick_recovery(arena) -> void:
+	for defensive_win in [false, true]:
+		arena._load_phase(5)
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(0)
+		arena.second_action_choice.select(6)
+		arena._start_reaction()
+		var kicker: Node3D = arena._possession_player(1)
+		var ahead: Node3D = arena._possession_player(2)
+		var behind: Node3D = arena._possession_player(0)
+		kicker.position = Vector3(0, 0.03, 8)
+		ahead.position = Vector3(0, 0.03, 4)
+		behind.position = Vector3(0, 0.03, 10)
+		arena._capture_second_kick_eligibility(kicker)
+		check(1 in arena.second_kick_eligible and 0 in arena.second_kick_eligible and 2 not in arena.second_kick_eligible, "kick eligibility at release")
+		check(arena.sequential_possession.release(1) and arena.sequential_possession.receive(1), "kick fixture first catch")
+		check(arena.sequential_possession.release_second_kick(), "second kick releases possession")
+		check(arena.sequential_possession.carrier == -1, "kick flight has no carrier")
+		arena.second_release_at = 2.0
+		arena.progress = 4.0
+		arena.second_release_origin = Vector3(0, 1.4, 8)
+		arena.second_kick_landing = Vector3(0, 0.25, -7)
+		kicker.position = Vector3(0, 0.03, 0)
+		ahead.position = Vector3(0, 0.03, -7)
+		behind.position = Vector3(0.4, 0.03, -7) if not defensive_win else Vector3(0, 0.03, 3)
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		pair[0].position = Vector3(0, 0.03, -7) if defensive_win else Vector3(8, 0.03, 0)
+		pair[1].position = Vector3(-8, 0.03, 0)
+		var outcome: String = arena._advance_second_kick(0.0, pair)
+		if defensive_win:
+			check(outcome.contains("Defense recovered kick") and arena.sequential_possession.stopped, "defense recovery terminates possession")
+		else:
+			check(outcome.is_empty() and arena.playing, "attacking recovery does not terminate play")
+			check(arena.sequential_possession.carrier == 0 and arena.sequential_possession.transfers == 2, "eligible attacker recovers instead of closer offside attacker")
+			check(arena.second_kick_recovered_at == arena.progress, "recovery starts continuation window")
+		arena._start_reaction()
+		check(arena.second_kick_eligible.is_empty() and arena.second_kick_recovered_at < 0.0, "replay clears kick recovery and eligibility")
+	arena.second_action_choice.select(0)
+	arena._load_phase(4)
+
 func check_directional_kicks(arena) -> void:
 	var origin := Vector3(2, 0.03, 8)
 	for direction in [-1, 0, 1]:
@@ -584,6 +624,7 @@ func _run() -> void:
 	check(not arena.guided_mode, "Free Play default")
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
+	check_kick_recovery(arena)
 	check_directional_kicks(arena)
 	check_second_selection(arena)
 	check_second_arena_transfer(arena)
