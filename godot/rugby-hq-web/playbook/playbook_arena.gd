@@ -1346,6 +1346,8 @@ func _load_reaction() -> void:
 	second_release_at = -1.0
 	second_switch_side = 0.0
 	second_kick_landing = Vector3.ZERO
+	second_kick_eligible.clear()
+	second_kicker_id = -1
 	status.text = _reaction_title() + " | Preview the defense or choose your play"
 	_position_camera()
 
@@ -1582,13 +1584,34 @@ var second_release_origin := Vector3.ZERO
 var second_release_at := -1.0
 var second_switch_side := 0.0
 var second_kick_landing := Vector3.ZERO
+var second_kick_eligible: Array[int] = []
+var second_kicker_id: int = -1
+
+func _capture_second_kick_eligibility(kicker: Node3D) -> void:
+	second_kick_eligible.clear()
+	second_kicker_id = -1
+	for identity in range(3):
+		var attacker := _possession_player(identity)
+		if attacker == kicker:
+			second_kicker_id = identity
+		if attacker == kicker or attacker.position.z >= kicker.position.z:
+			second_kick_eligible.append(identity)
 
 func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	var flight := clampf((progress - second_release_at) / SECOND_KICK_FLIGHT, 0.0, 1.0)
 	var ground := Vector3(second_kick_landing.x, 0.03, second_kick_landing.z)
 	for identity in range(3):
 		var attacker := _possession_player(identity)
-		_reaction_move(attacker, attacker.position.move_toward(ground, 5.4 * step), step)
+		if identity in second_kick_eligible:
+			_reaction_move(attacker, attacker.position.move_toward(ground, 5.4 * step), step)
+		else:
+			var retreat := attacker.position + Vector3(0, 0, 3.2 * step)
+			_reaction_move(attacker, retreat, step)
+	if second_kicker_id >= 0:
+		var kicker := _possession_player(second_kicker_id)
+		for identity in range(3):
+			if identity not in second_kick_eligible and kicker.position.z <= _possession_player(identity).position.z:
+				second_kick_eligible.append(identity)
 	for defender in pair:
 		_reaction_move(defender, defender.position.move_toward(ground, 5.4 * step), step)
 	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0)
@@ -1597,6 +1620,8 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	var best := 1.0
 	var winner := -1
 	for identity in range(3):
+		if identity not in second_kick_eligible:
+			continue
 		var distance := _possession_player(identity).position.distance_to(ground)
 		if distance < best:
 			best = distance
@@ -1671,6 +1696,7 @@ func _update_second_reaction(delta: float) -> void:
 		second_release_origin = _reaction_hands(first)
 		second_release_at = progress
 		second_kick_landing = _directional_kick_landing(first.position, second_kick_direction)
+		_capture_second_kick_eligibility(first)
 		return
 	var switch_crossed: bool = not switching or (target.position.x - first.position.x) * second_switch_side <= -0.5
 	if outcome.is_empty() and sequential_possession.can_release_second() and switch_crossed and progress >= _pass_catch_time() + 0.45 and target.position.z >= first.position.z + 0.5:
