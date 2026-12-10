@@ -1654,6 +1654,8 @@ func _update_second_reaction(delta: float) -> void:
 	var pair := _reaction_defenders()
 	var first := _selected_support()
 	var target := _possession_player(sequential_possession.second_receiver)
+	if target == null and sequential_possession.second_action == 0:
+		target = first
 	if target == null:
 		sequential_possession.stop()
 		playing = false
@@ -1784,7 +1786,7 @@ func _update_reaction(delta: float) -> void:
 	if first_kick_recoverer != null:
 		_continue_first_kick(delta)
 		return
-	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action in [4, 5]):
+	if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and sequential_possession.transfers >= 1 and (sequential_possession.can_release_second() or sequential_possession.pending_receiver >= 0 or sequential_possession.transfers == 2 or sequential_possession.second_action in [0, 4, 5]):
 		_update_second_reaction(delta)
 		return
 	var duration := REACTION_DURATION if reaction_finish == 3 else 5.25
