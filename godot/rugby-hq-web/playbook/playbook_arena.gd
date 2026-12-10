@@ -1281,6 +1281,9 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	pass_timing_choice = _reaction_choice(actions, ["Pass: Auto timing", "Pass: Early", "Pass: After draw"])
 	support_line_choice = _reaction_choice(actions, ["Legacy", "Straight", "Unders", "Overs", "Hold width", "Switch / Scissors"])
 	support_line_choice.hide()
+	second_action_choice = _reaction_choice(actions, ["Second: Carry", "Second: Pass to original carrier", "Second: Pass to third attacker"])
+	second_action_choice.hide()
+	second_action_choice.item_selected.connect(func(_index: int): _sync_second_action_choice())
 	reaction_finish_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	reaction_support_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	support_line_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
@@ -1395,6 +1398,17 @@ func _apply_reaction_choices() -> void:
 
 
 # Canonical pre-play plan; carry remains the default for existing lessons.
+var second_action_choice: OptionButton
+
+func _sync_second_action_choice() -> void:
+	if not is_instance_valid(second_action_choice):
+		return
+	var first_id := 2 if reaction_support_choice.selected == 1 else 1
+	match second_action_choice.selected:
+		1: _configure_second_action(1, 0)
+		2: _configure_second_action(2, 3 - first_id)
+		_: _configure_second_action(0, -1)
+
 var planned_second_action: int = 0
 var planned_second_receiver: int = -1
 
@@ -1406,6 +1420,7 @@ func _start_reaction() -> void:
 	if defense_look < 0:
 		_deal_defense()
 	_apply_reaction_choices()
+	_sync_second_action_choice()
 	_load_phase(phase)
 	if phase == THREE_V_TWO_PHASE and reaction_finish == 0:
 		sequential_possession.reset(0, planned_second_action, planned_second_receiver)
@@ -2090,6 +2105,11 @@ func _update_pass_timing_control() -> void:
 		support_line_choice.select(0)
 	pass_timing_choice.visible = not is_instance_valid(_mobile_cards) and _can_choose_pass_timing()
 	support_line_choice.visible = not is_instance_valid(_mobile_cards) and _is_reaction_phase()
+	if is_instance_valid(second_action_choice):
+		second_action_choice.visible = not is_instance_valid(_mobile_cards) and phase == THREE_V_TWO_PHASE and reaction_finish_choice.selected == 0 and not guided_mode
+		if not second_action_choice.visible and not is_instance_valid(_mobile_cards):
+			second_action_choice.select(0)
+			_sync_second_action_choice()
 
 func _reaction_channel_gap(origin: Vector3, lateral: float, defenders_at_read: Array[Vector3]) -> float:
 	var sample := Vector2(origin.x + lateral, origin.z - 3.0)
