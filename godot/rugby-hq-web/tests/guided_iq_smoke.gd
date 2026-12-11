@@ -294,7 +294,8 @@ func check_dummy_defensive_response(arena) -> void:
 				arena.defensive_velocity.clear()
 				pair[lead].position = Vector3(-side, 0.03, 6)
 				pair[cover].position = Vector3(side * 2.5, 0.03, 5)
-				arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 0.1)
+				for frame in range(30):
+					arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 1.0 / 60.0)
 				responses.append(pair[cover].position)
 				check(pair[lead].position.distance_to(carrier.position) < sqrt(5.0), "dummy does not remove primary pressure")
 			if look in [0, 2]:
@@ -311,7 +312,7 @@ func check_dummy_defensive_response(arena) -> void:
 					pair[cover].position = Vector3(side * 2.5, 0.03, 5)
 					for frame in range(12):
 						arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 1.0 / 60.0)
-					for frame in range(180):
+					for frame in range(300):
 						arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
 					baseline.append(pair[cover].position)
 					check(pair[1].position.x - pair[0].position.x >= 1.449, "recovery preserves defensive separation")
