@@ -692,7 +692,7 @@ func check_second_arena_transfer(arena) -> void:
 		check(not arena.playing, "live double switch terminates")
 		check(arena.sequential_possession.transfers >= 1, "live double switch completes first connection")
 		print("DOUBLE_SWITCH lane=", lane, " transfers=", arena.sequential_possession.transfers, " history=", arena.sequential_possession.history, " stopped=", arena.sequential_possession.stopped)
-		check(arena.sequential_possession.transfers <= 2, "live double switch respects transfer limit")
+		check(arena.sequential_possession.transfers == 2, "live double switch completes both transfers against hold defense")
 		if arena.sequential_possession.transfers == 2:
 			check(arena.sequential_possession.history.back() == 0, "double switch returns to original carrier")
 		arena._load_phase(5)
