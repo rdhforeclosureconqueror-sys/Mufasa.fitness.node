@@ -1244,6 +1244,31 @@ func check_interactive_launch() -> void:
 		check(not returned._interactive_formation_allowed(4 if phase_index == 5 else 5), "incompatible formation rejected")
 		returned.free()
 
+func check_defensive_physical_limits(arena) -> void:
+	arena._load_phase(5)
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var opponent: Node3D = pair[0]
+	var carrier: Node3D = arena._possession_player(0)
+	var receiver: Node3D = arena._possession_player(1)
+	var origin := opponent.position
+	arena._bounded_defense_move(opponent, origin + Vector3(10, 0, 0), 3.6, 0.1)
+	check(opponent.position.distance_to(origin) <= 0.071, "defensive acceleration bounded from rest")
+	var before := opponent.position
+	arena._bounded_defense_move(opponent, before + Vector3(-10, 0, 0), 3.6, 0.05)
+	check(opponent.position.x >= before.x, "defender cannot instantly reverse momentum")
+	arena._load_phase(5)
+	opponent.position = carrier.position + Vector3(1, 0, 0)
+	arena.progress = 1.0
+	check(arena._observe_defensive_carrier(carrier, pair) == carrier, "initial carrier observed")
+	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "committed defender does not instantly retarget")
+	arena.progress = 1.44
+	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "commitment delay retained")
+	arena.progress = 1.46
+	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "receiver recognized after recovery")
+	arena._load_phase(5)
+	check(arena.defensive_velocity.is_empty() and arena.defensive_observed_carrier == null, "defensive state resets for replay")
+
+
 func _run() -> void:
 	check_interactive_launch()
 	check_sequential_possession()
@@ -1253,6 +1278,7 @@ func _run() -> void:
 	await process_frame
 	check(not arena.guided_mode, "Free Play default")
 	check_shared_tactical_card(arena)
+	check_defensive_physical_limits(arena)
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
 	check_first_kick_arena(arena)
