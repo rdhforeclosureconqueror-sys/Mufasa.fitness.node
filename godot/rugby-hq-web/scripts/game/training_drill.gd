@@ -2,6 +2,8 @@ extends Node3D
 class_name TrainingDrill
 
 var interactive_free_play_phase: int = -1
+var interactive_play_id: String = ""
+var interactive_defense_look: int = -1
 
 var decision_telemetry = preload("res://scripts/game/rugby_decision_telemetry.gd").new()
 
@@ -2124,6 +2126,8 @@ func _consume_free_play_launch() -> void:
 	if not selected_phase in [3, 4, 5] or scenario != (0 if selected_phase == 4 else (2 if selected_phase == 5 else 1)):
 		return
 	interactive_free_play_phase = selected_phase
+	interactive_play_id = str(launch.get("play_id", ""))
+	interactive_defense_look = int(launch.get("defense_look", -1))
 	scenario_selector.select(scenario)
 	_change_scenario(scenario)
 	_update_status("FREE PLAY | Interactive controls | READY")
@@ -2131,6 +2135,7 @@ func _consume_free_play_launch() -> void:
 func _return_to_playbook() -> void:
 	if interactive_free_play_phase >= 0:
 		get_tree().set_meta("interactive_free_play_return", interactive_free_play_phase)
+		get_tree().set_meta("interactive_free_play_selection", {"play_id": interactive_play_id, "defense_look": interactive_defense_look})
 	var result: Error = get_tree().change_scene_to_file("res://playbook/playbook_arena.tscn")
 	if result != OK:
 		_update_status("Unable to open Playbook Arena")
