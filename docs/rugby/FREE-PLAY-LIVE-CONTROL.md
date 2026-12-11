@@ -14,3 +14,6 @@ Owner acceptance of #1625 failed: planning card opens but player movement and pa
 Midfield logo: replace current text treatment with user-supplied image of rugby ball containing exact wording Milele Fit Rugby HQ. Do not modify logo until live control is addressed.
 
 Implementation pending. No merge before CI and owner authorization.
+
+## Owner clarification — learning simulator
+Owner accepts current switch movement and slower defensive pace for instructional use. Preserve these; do not increase difficulty in this sprint. Defenders must respond to live carrier and possession, with readable opportunities rather than competitive optimization. Competitive match gameplay is a separate future scope. Prioritize manual movement and explicit passing before logo or difficulty changes.
