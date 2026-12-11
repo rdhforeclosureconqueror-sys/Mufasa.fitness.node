@@ -1517,13 +1517,149 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(fresh_arena)
+	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
+	check(fresh_arena.premium_card.is_visible_in_tree(), "fresh free play immediately displays planning card")
+	check(not fresh_arena.tactical_top_panel.visible and not fresh_arena.reaction_panel.visible, "fresh entry has no overlapping legacy panels")
+	fresh_arena._toggle_guided_mode()
+	check(fresh_arena.guided_mode and not fresh_arena.premium_intensity.visible, "guided entry hides free play intensity")
+	fresh_arena._toggle_guided_mode()
+	check(not fresh_arena.guided_mode and fresh_arena.premium_card.visible, "guided exit returns to free play card")
+	fresh_arena.free()
+	var fairness_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(fairness_arena)
+	fairness_arena._select_premium_formation(5)
+	fairness_arena.interactive_play_id = "m04"
+	fairness_arena.interactive_defense_auto = false
+	fairness_arena.interactive_defense_picture = "rush"
+	var closure: Array[float] = []
+	for intensity in [0, 1]:
+		fairness_arena._select_free_play_intensity(intensity)
+		fairness_arena._start_reaction()
+		var pair: Array[Node3D] = fairness_arena._reaction_defenders()
+		var origin: Vector3 = pair[0].position
+		for tick in range(20):
+			fairness_arena._update_reaction(0.02)
+		closure.append(origin.distance_to(pair[0].position))
+		for tick in range(600):
+			if not fairness_arena.playing:
+				break
+			fairness_arena._update_reaction(0.02)
+		check(not fairness_arena.playing and fairness_arena.reaction_report_ready, "free play intensity rep completes with report")
+	check(closure[1] > closure[0], "match intensity increases actual arena defender displacement")
+	var caught_count := 0
+	for play_id in ["m03", "m04", "m05", "m06"]:
+		for intensity in [0, 1]:
+			for timing in [1, 2]:
+				fairness_arena.interactive_play_id = play_id
+				fairness_arena.interactive_defense_picture = "hold"
+				fairness_arena._select_free_play_intensity(intensity)
+				fairness_arena.support_line_choice.select(0)
+				fairness_arena.reaction_finish_choice.select(0)
+				fairness_arena.pass_timing_choice.select(timing)
+				fairness_arena._start_reaction()
+				for tick in range(600):
+					if not fairness_arena.playing:
+						break
+					fairness_arena._update_reaction(0.02)
+				check(not fairness_arena.playing and fairness_arena.reaction_report_ready, "catalog fairness repetition completes")
+				var caught: bool = not fairness_arena.feedback_catch_defense.is_empty()
+				if caught:
+					caught_count += 1
+					check(is_finite(fairness_arena.selected_pass_space) and fairness_arena.selected_pass_space >= 0.0, "catalog catch records valid receiver clearance")
+				print("FREE_PLAY_FAIRNESS ", play_id, " intensity=", intensity, " timing=", timing, " caught=", caught, " clearance=", fairness_arena.selected_pass_space, " alternative=", fairness_arena.other_pass_space)
+	check(caught_count > 0, "catalog passing matrix produces at least one completed catch")
+	fairness_arena.free()
+	var session_arena = load("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(session_arena)
+	session_arena._open_mobile_playbook_menu()
+	check(session_arena.phase == 5 and session_arena.premium_card.visible, "pick play opens tactical card directly")
+	check(not session_arena.has_meta("interactive_free_play_launch") and not has_meta("interactive_free_play_launch"), "pick play does not launch training")
+	session_arena.interactive_play_id = "m04"
+	session_arena.interactive_defense_picture = "wide"
+	session_arena.interactive_defense_auto = true
+	session_arena.premium_replay_requested = true
+	session_arena._start_reaction()
+	session_arena._sync_execution_hud()
+	check(session_arena.playing and not session_arena.premium_card.visible, "active arena hides tactical card")
+	check(session_arena.interactive_defense_picture == "wide", "replay retains automatic picture")
+	check(not session_arena.premium_replay_requested, "replay flag consumed")
+	for tick in range(600):
+		if not session_arena.playing:
+			break
+		session_arena._update_reaction(0.02)
+	check(not session_arena.playing, "arena repetition naturally terminates")
+	check(session_arena.reaction_report_ready, "completed repetition generates coaching report")
+	session_arena._sync_execution_hud()
+	check(session_arena.premium_card.visible, "completed repetition restores tactical card")
+	session_arena._reset_premium_rep()
+	check(session_arena.premium_card.visible and session_arena.interactive_play_id == "m04", "reset restores card and selected play")
+	var saved: Dictionary = session_arena.free_play_replay_snapshot.duplicate(true)
+	session_arena.interactive_play_id = "m01"
+	session_arena._select_premium_formation(4)
+	session_arena.interactive_defense_picture = "rush"
+	session_arena.free_play_match_intensity = not bool(saved["match"])
+	session_arena.reaction_finish_choice.select(1)
+	session_arena._restore_free_play_replay()
+	check(session_arena.phase == int(saved["phase"]) and session_arena.interactive_play_id == saved["play"], "replay restores formation and original play")
+	check(session_arena.interactive_defense_picture == saved["picture"] and session_arena.free_play_match_intensity == saved["match"], "replay restores picture and intensity")
+	check(session_arena.reaction_finish_choice.selected == int(saved["choices"][2]), "replay restores attacking decision")
+	session_arena.premium_replay_requested = true
+	session_arena._start_reaction()
+	check(session_arena.free_play_replay_snapshot == saved, "replayed tactical snapshot matches original")
+	for tick in range(600):
+		if not session_arena.playing:
+			break
+		session_arena._update_reaction(0.02)
+	session_arena._sync_execution_hud()
+	check(not session_arena.playing and session_arena.premium_card.visible, "replay completes and restores card")
+	session_arena.free()
+	var route_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(route_arena)
+	route_arena._select_premium_formation(5)
+	route_arena.interactive_defense_picture = "hold"
+	route_arena.support_line = 0
+	route_arena.reaction_finish = 0
+	route_arena.interactive_play_id = "m03"
+	var seam: Vector3 = route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true)
+	route_arena.interactive_play_id = "m04"
+	var arc: Vector3 = route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true)
+	check(seam.x < 0.0 and arc.x > 0.0, "original seam and arc routes produce opposite lateral movement")
+	check(route_arena._original_support_offset(0.0, 4.0, true).is_zero_approx(), "original route starts without displacement jump")
+	route_arena.support_line = 1
+	check(route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true).is_zero_approx(), "explicit running line overrides original offset")
+	route_arena.support_line = 0
+	route_arena.interactive_play_id = "m05"
+	route_arena.reaction_finish = 0
+	route_arena._load_reaction()
+	var short_start: Vector3 = route_arena._selected_support().position
+	var deep_start: Vector3 = route_arena._other_support().position
+	check(deep_start.z > short_start.z + 2.0, "short or deep catalog creates staggered support depth")
+	check(is_equal_approx(route_arena._pass_lane_at(0.0, route_arena.reaction_lane, true).z, short_start.z), "receiver route begins at catalog spawn depth")
+	check(is_equal_approx(route_arena._pass_lane_at(0.0, -route_arena.reaction_lane, false).z, deep_start.z), "spare route begins at catalog spawn depth")
+	route_arena.support_line = 1
+	check(is_zero_approx(route_arena._original_support_depth(true)), "explicit running line overrides catalog depth")
+	route_arena.support_line = 0
+	route_arena.interactive_play_id = "m06"
+	route_arena.reaction_draw = 1.0
+	var catalog_draw: float = route_arena._original_carrier_draw(route_arena._pass_release_time())
+	check(catalog_draw > 0.0 and catalog_draw <= 1.5, "catalog carrier draw is positive and bounded")
+	check(is_zero_approx(route_arena._original_carrier_draw(0.0)), "carrier route starts without displacement jump")
+	route_arena.reaction_draw = -1.0
+	check(is_equal_approx(route_arena._original_carrier_draw(route_arena._pass_release_time()), -catalog_draw), "manual draw direction mirrors catalog contribution")
+	route_arena.support_line = 1
+	check(is_zero_approx(route_arena._original_carrier_draw(route_arena._pass_release_time())), "explicit running line overrides catalog carrier contribution")
+	route_arena.free()
 	for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
 		set_meta("interactive_free_play_return", 5)
 		set_meta("interactive_free_play_selection", {"play_id": "m04", "defense_look": 0, "defense_picture": picture})
 		var arena = load("res://playbook/playbook_arena.tscn").instantiate()
 		root.add_child(arena)
 		check(arena.interactive_defense_picture == picture, "canonical return restores picture")
-		check(arena.premium_defense.item_count == 6, "canonical selector exposes six pictures")
+		check(arena.premium_defense.item_count == 7, "canonical selector exposes automatic and six pictures")
+		check(arena.premium_defense.get_item_text(0) == "Automatic", "automatic defense is first option")
+		check(not arena.interactive_defense_auto, "explicit restored picture disables automatic selection")
 		check(arena.premium_defense.get_item_text(arena.premium_defense.selected).to_lower() == picture, "canonical selector restores label")
 		var frames: Array = arena._canonical_preview_frames()
 		check(not frames.is_empty(), "canonical preview resolves frames")
@@ -1621,7 +1757,22 @@ func check_defensive_physical_limits(arena) -> void:
 	arena.progress = 1.44
 	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "commitment delay retained")
 	arena.progress = 1.46
-	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "receiver recognized after recovery")
+	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "training extends commitment recovery")
+	arena.progress = 1.61
+	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "training receiver recognized after recovery")
+	arena._select_free_play_intensity(1)
+	arena._load_phase(5)
+	opponent.position = carrier.position + Vector3(1, 0, 0)
+	arena.progress = 1.0
+	arena._observe_defensive_carrier(carrier, pair)
+	arena._observe_defensive_carrier(receiver, pair)
+	arena.progress = 1.46
+	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "match receiver recognized after recovery")
+	arena._load_phase(5)
+	origin = opponent.position
+	arena._bounded_defense_move(opponent, origin + Vector3(10, 0, 0), 3.6, 0.1)
+	check(opponent.position.distance_to(origin) > 0.071 and opponent.position.distance_to(origin) <= 0.086, "match acceleration higher but bounded")
+	arena._select_free_play_intensity(0)
 	arena._load_phase(5)
 	check(arena.defensive_velocity.is_empty() and arena.defensive_observed_carrier == null, "defensive state resets for replay")
 
