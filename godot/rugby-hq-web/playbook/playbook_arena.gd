@@ -666,6 +666,7 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	premium_camera = _premium_camera_control(view_actions)
 	premium_camera.tooltip_text = "Camera angle for the 3D field and the next rep"
 	premium_routes_button = _premium_button(view_actions, "ROUTE ARROWS", _toggle_premium_routes)
+	_premium_button(view_actions, "REPLAY REP", _replay_premium_rep)
 	_premium_button(view_actions, "RESET REP", _reset_premium_rep)
 	_premium_button(view_actions, "TRAINING", _open_training)
 	premium_mode_button = _premium_button(view_actions, "RETURN TO FREE PLAY", _toggle_guided_mode)
@@ -784,13 +785,24 @@ func _toggle_premium_routes() -> void:
 	_refresh_premium_card()
 
 
+var premium_replay_requested := false
+
+func _replay_premium_rep() -> void:
+	if not _mobile_playbook_idle() or not reaction_report_ready:
+		return
+	premium_replay_requested = true
+	_premium_execute()
+
 func _reset_premium_rep() -> void:
 	if not _mobile_playbook_idle():
 		return
+	premium_replay_requested = false
+	premium_field_open = false
 	_apply_reaction_choices()
 	_load_phase(phase)
 	guided_next.hide()
 	_refresh_premium_card()
+	_sync_execution_hud()
 
 
 func _open_training() -> void:
@@ -1646,12 +1658,13 @@ func _configure_second_action(action: int, receiver: int, direction: int = 0) ->
 	planned_second_receiver = receiver
 
 func _start_reaction() -> void:
-	if not guided_mode and not interactive_play_id.is_empty() and interactive_defense_auto:
+	if not guided_mode and not interactive_play_id.is_empty() and interactive_defense_auto and not premium_replay_requested:
 		interactive_defense_picture = INTERACTIVE_PICTURES[randi_range(0, INTERACTIVE_PICTURES.size() - 1)]
 	if not guided_mode and not interactive_play_id.is_empty():
 		defense_look = int({"drift": DefenseLook.DRIFT, "hold": DefenseLook.HOLD, "rush": DefenseLook.BLITZ}.get(interactive_defense_picture, DefenseLook.PRESS))
 	elif defense_look < 0:
 		_deal_defense()
+	premium_replay_requested = false
 	_apply_reaction_choices()
 	_sync_second_action_choice()
 	_load_phase(phase)
