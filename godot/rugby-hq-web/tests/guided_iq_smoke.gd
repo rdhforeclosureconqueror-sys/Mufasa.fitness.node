@@ -1531,7 +1531,14 @@ func check_canonical_preview_return() -> void:
 	check(session_arena.playing and not session_arena.premium_card.visible, "active arena hides tactical card")
 	check(session_arena.interactive_defense_picture == "wide", "replay retains automatic picture")
 	check(not session_arena.premium_replay_requested, "replay flag consumed")
-	session_arena.playing = false
+	for tick in range(600):
+		if not session_arena.playing:
+			break
+		session_arena._update_reaction(0.02)
+	check(not session_arena.playing, "arena repetition naturally terminates")
+	check(session_arena.reaction_report_ready, "completed repetition generates coaching report")
+	session_arena._sync_execution_hud()
+	check(session_arena.premium_card.visible, "completed repetition restores tactical card")
 	session_arena._reset_premium_rep()
 	check(session_arena.premium_card.visible and session_arena.interactive_play_id == "m04", "reset restores card and selected play")
 	session_arena.free()
