@@ -229,6 +229,13 @@ func _physics_process(delta: float) -> void:
 	if _diagnostics:
 		status_label.text = _message + "\n" + INSTRUCTIONS + "\n" + str(controlled_player.telemetry)
 
+func _free_defense_speed_scale(opponent: RugbyPlayer) -> float:
+	if interactive_free_play_phase < 0:
+		return defense_scale
+	var cap := 4.2 if interactive_defense_look == 1 else 3.6
+	return minf(defense_scale, cap / maxf(opponent.movement_speed, 0.01))
+
+
 func _update_free_defense_read(delta: float) -> void:
 	if interactive_free_play_phase < 0:
 		return
@@ -264,7 +271,7 @@ func _update_ai(_delta: float) -> void:
 			attacker.set_ai_velocity(ball.global_position - attacker.global_position)
 		if controlled_player != support:
 			support.set_ai_velocity(ball.global_position - support.global_position)
-		defender.set_ai_velocity(ball.global_position - defender.global_position, defense_scale)
+		defender.set_ai_velocity(ball.global_position - defender.global_position, _free_defense_speed_scale(defender))
 		return
 
 	_run_support(attacker, 0.0)
@@ -294,7 +301,7 @@ func _update_ai(_delta: float) -> void:
 	if _dummy_time > 0.0 and _dummy_target and possession:
 		target = _dummy_target.global_position
 
-	defender.set_ai_velocity(target - defender.global_position, defense_scale)
+	defender.set_ai_velocity(target - defender.global_position, _free_defense_speed_scale(defender))
 
 	if possession and not _is_defense(possession) and _tackle_cooldown <= 0.0:
 		if defender.global_position.distance_to(possession.global_position) < 0.85:
@@ -1069,7 +1076,7 @@ func _update_extra_players() -> void:
 		if scenario_mode >= 2 and controlled_player != support_two:
 			support_two.set_ai_velocity(ball.global_position - support_two.global_position)
 
-		defender_two.set_ai_velocity(ball.global_position - defender_two.global_position, defense_scale)
+		defender_two.set_ai_velocity(ball.global_position - defender_two.global_position, _free_defense_speed_scale(defender_two))
 		return
 
 	if scenario_mode >= 2:
@@ -1089,7 +1096,7 @@ func _update_extra_players() -> void:
 				if receiver:
 					target = receiver.global_position + Vector3(0, 0, -1.5)
 
-	defender_two.set_ai_velocity(target - defender_two.global_position, defense_scale)
+	defender_two.set_ai_velocity(target - defender_two.global_position, _free_defense_speed_scale(defender_two))
 
 	if possession and not _is_defense(possession) and _tackle_cooldown <= 0.0:
 		if defender_two.global_position.distance_to(possession.global_position) < 0.85:
