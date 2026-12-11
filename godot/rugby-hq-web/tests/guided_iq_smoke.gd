@@ -1306,6 +1306,33 @@ func check_interactive_possession() -> void:
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
 	drill.free()
 
+func check_interactive_defensive_outcomes() -> void:
+	for covered in [false, true]:
+		set_meta("interactive_free_play_launch", {"phase": 4, "scenario": 0, "play_id": "m01", "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		drill.waiting_to_start = false
+		var carrier: RugbyPlayer = drill._attack_roster()[0]
+		var receiver: RugbyPlayer = drill._attack_roster()[1]
+		var opponent: RugbyPlayer = drill._defense_roster()[0]
+		drill._tackle_cooldown = 0.0
+		if covered:
+			opponent.global_position = carrier.global_position + Vector3(0, 0, -0.4)
+			drill._update_ai(1.0 / 60.0)
+			check(drill.possession == opponent and drill._game_over, "interactive close defender can stop carrier")
+			drill.pending_receiver = receiver
+			drill._pass_ball()
+			check(drill.possession == opponent, "interactive stopped carrier cannot release pass")
+		else:
+			opponent.global_position = carrier.global_position + Vector3(0, 0, -4)
+			drill._update_ai(1.0 / 60.0)
+			check(drill.possession == carrier and not drill._game_over, "interactive open carrier retains early pass opportunity")
+			drill.pending_receiver = receiver
+			drill._pass_ball()
+			check(drill.pass_target == receiver and drill.possession == null, "interactive early pass releases before contact")
+		drill.free()
+
 func check_interactive_moving_receiver() -> void:
 	for lane in [1, 2]:
 		set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
@@ -1474,6 +1501,7 @@ func _run() -> void:
 	check_interactive_geometry()
 	check_interactive_possession()
 	check_interactive_moving_receiver()
+	check_interactive_defensive_outcomes()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
