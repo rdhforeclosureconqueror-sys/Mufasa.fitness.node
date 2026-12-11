@@ -1517,6 +1517,16 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(fresh_arena)
+	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
+	check(fresh_arena.premium_card.is_visible_in_tree(), "fresh free play immediately displays planning card")
+	check(not fresh_arena.tactical_top_panel.visible and not fresh_arena.reaction_panel.visible, "fresh entry has no overlapping legacy panels")
+	fresh_arena._toggle_guided_mode()
+	check(fresh_arena.guided_mode and not fresh_arena.premium_intensity.visible, "guided entry hides free play intensity")
+	fresh_arena._toggle_guided_mode()
+	check(not fresh_arena.guided_mode and fresh_arena.premium_card.visible, "guided exit returns to free play card")
+	fresh_arena.free()
 	var fairness_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fairness_arena)
 	fairness_arena._select_premium_formation(5)
