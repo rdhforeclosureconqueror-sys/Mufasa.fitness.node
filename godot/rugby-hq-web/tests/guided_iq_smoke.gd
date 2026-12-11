@@ -1541,6 +1541,25 @@ func check_canonical_preview_return() -> void:
 	check(session_arena.premium_card.visible, "completed repetition restores tactical card")
 	session_arena._reset_premium_rep()
 	check(session_arena.premium_card.visible and session_arena.interactive_play_id == "m04", "reset restores card and selected play")
+	var saved: Dictionary = session_arena.free_play_replay_snapshot.duplicate(true)
+	session_arena.interactive_play_id = "m01"
+	session_arena._select_premium_formation(4)
+	session_arena.interactive_defense_picture = "rush"
+	session_arena.free_play_match_intensity = not bool(saved["match"])
+	session_arena.reaction_finish_choice.select(1)
+	session_arena._restore_free_play_replay()
+	check(session_arena.phase == int(saved["phase"]) and session_arena.interactive_play_id == saved["play"], "replay restores formation and original play")
+	check(session_arena.interactive_defense_picture == saved["picture"] and session_arena.free_play_match_intensity == saved["match"], "replay restores picture and intensity")
+	check(session_arena.reaction_finish_choice.selected == int(saved["choices"][2]), "replay restores attacking decision")
+	session_arena.premium_replay_requested = true
+	session_arena._start_reaction()
+	check(session_arena.free_play_replay_snapshot == saved, "replayed tactical snapshot matches original")
+	for tick in range(600):
+		if not session_arena.playing:
+			break
+		session_arena._update_reaction(0.02)
+	session_arena._sync_execution_hud()
+	check(not session_arena.playing and session_arena.premium_card.visible, "replay completes and restores card")
 	session_arena.free()
 	var route_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(route_arena)
