@@ -1048,6 +1048,7 @@ func _load_phase(index: int) -> void:
 	playing = false
 	progress = 0.0
 
+	defensive_velocity.clear()
 	start_positions.clear()
 	end_positions.clear()
 
@@ -1659,6 +1660,23 @@ func _reaction_carrier_at(time: float) -> Vector3:
 		x += 4.0 * signf(reaction_lane if reaction_lane != 0.0 else -reaction_draw) * smoothstep(0.90, 1.85, time)
 	return Vector3(x, 0.03, z)
 
+var defensive_velocity: Dictionary = {}
+const DEFENSE_ACCELERATION := 7.0
+const DEFENSE_PURSUIT_SPEED := 3.6
+const DEFENSE_BLITZ_SPEED := 4.2
+
+func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: float) -> void:
+	if step <= 0.0:
+		return
+	var displacement := target - node.position
+	displacement.y = 0.0
+	var desired := displacement.limit_length(speed * step) / step
+	var previous: Vector3 = defensive_velocity.get(node, Vector3.ZERO)
+	var velocity := previous.move_toward(desired, DEFENSE_ACCELERATION * step).limit_length(speed)
+	defensive_velocity[node] = velocity
+	_reaction_move(node, node.position + velocity * step, step)
+
+
 func _reaction_move(node: Node3D, target: Vector3, delta: float) -> void:
 	var direction := target - node.position
 	node.position = target
@@ -1883,11 +1901,11 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 	targets[cover] = carrier.position + Vector3(side * 2.5, 0, -0.75)
 	if threat != carrier and defense_look == DefenseLook.PRESS:
 		targets[cover].x = lerpf(targets[cover].x, threat.position.x, 0.6)
-	var speeds: Array[float] = [5.4, 5.4]
+	var speeds: Array[float] = [DEFENSE_PURSUIT_SPEED, DEFENSE_PURSUIT_SPEED]
 	match defense_look:
 		DefenseLook.BLITZ:
 			targets[cover] = carrier.position + Vector3(side * 0.73, 0, 0)
-			speeds = [6.0, 6.0]
+			speeds = [DEFENSE_BLITZ_SPEED, DEFENSE_BLITZ_SPEED]
 		DefenseLook.DRIFT:
 			targets[lead] = carrier.position + Vector3(side * 0.6, 0, -0.4)
 			targets[cover] = carrier.position + Vector3(side * 3.5, 0, -1.0)
@@ -1897,13 +1915,7 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 			targets[cover].z -= 1.0
 			speeds[cover] = 3.2
 	for i in range(2):
-		targets[i] = pair[i].position.move_toward(targets[i], speeds[i] * step)
-	var center := (targets[0].x + targets[1].x) * 0.5
-	if targets[1].x - targets[0].x < 1.45:
-		targets[0].x = center - 0.725
-		targets[1].x = center + 0.725
-	for i in range(2):
-		_reaction_move(pair[i], targets[i], step)
+		_bounded_defense_move(pair[i], targets[i], speeds[i], step)
 
 func _update_second_reaction(delta: float) -> void:
 	var deadline := second_release_at + SECOND_KICK_CHASE_LIMIT if sequential_possession.kick_in_flight else 5.25
@@ -1941,7 +1953,7 @@ func _update_second_reaction(delta: float) -> void:
 	var switching: bool = sequential_possession.second_action == 3 and sequential_possession.transfers == 1
 	if switching and is_zero_approx(second_switch_side):
 		second_switch_side = -1.0 if target.position.x < first.position.x else 1.0
-	var speed := 2.2 if selling_dummy else (4.2 if dummy and dummy_elapsed >= 0.55 else 3.2)
+	var speed := 2.2 if selling_dummy else (4.2 if dummy and dummy_elapsed >= 0.55 else 4.2)
 	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -speed * step), step)
 	var active: Array[Node3D] = [_possession_player(0), _possession_player(1), _possession_player(2)]
 	var channels := _support_realign_targets(moving_carrier, active)
@@ -2209,7 +2221,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 	for i in range(2):
 		var side := -1.0 if i == 0 else 1.0
 		var target := Vector3(side * 2.5, 0.03, 2.2)
-		var speed := 5.4
+		var speed := DEFENSE_BLITZ_SPEED if defense_look == DefenseLook.BLITZ else DEFENSE_PURSUIT_SPEED
 		match defense_look:
 			DefenseLook.PRESS:
 				if i == lead:
@@ -2218,7 +2230,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 					target.x = cover_side * 4.0 if phase == THREE_V_TWO_PHASE else lerpf(carrier_pos.x, runner.position.x, 0.55)
 			DefenseLook.BLITZ:
 				target = carrier_pos + Vector3(side * 0.73, 0.0, 0.0)
-				speed = 5.4
+				speed = DEFENSE_BLITZ_SPEED
 			DefenseLook.DRIFT:
 				target.x = side * 2.5 + maxf(0.0, carrier_pos.x) * 0.45 + 2.1
 				target.z = 0.8
@@ -2227,10 +2239,10 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 			DefenseLook.HOLD:
 				if i == 0:
 					target = carrier_pos
-					speed = 5.4
+					speed = DEFENSE_PURSUIT_SPEED
 				else:
 					target = Vector3(4.2, 0.03, -3.0)
-					speed = 5.4
+					speed = DEFENSE_PURSUIT_SPEED
 
 		if caught:
 			var offset := -signf(receiver_cut) * 1.4 if i == lead else 0.0
@@ -2240,23 +2252,19 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 		elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 			target = _kick_landing()
 			target.y = 0.03
-			speed = 5.4
-		targets.append(pair[i].position.move_toward(target, speed * step))
+			speed = DEFENSE_PURSUIT_SPEED
+		targets.append(target)
 
-	var center := (targets[0].x + targets[1].x) * 0.5
-	if targets[1].x - targets[0].x < 1.45:
-		targets[0].x = center - 0.725
-		targets[1].x = center + 0.725
 	for i in range(2):
-		_reaction_move(pair[i], targets[i], step)
+		_bounded_defense_move(pair[i], targets[i], DEFENSE_BLITZ_SPEED if defense_look == DefenseLook.BLITZ else DEFENSE_PURSUIT_SPEED, step)
 
 func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
 	var target := carrier.position
-	var speed := 5.4
+	var speed := DEFENSE_PURSUIT_SPEED
 	if defense_look == DefenseLook.HOLD and not caught:
 		target.x = lerpf(carrier.position.x, runner.position.x, 0.6)
 		target.z = minf(0.1, carrier.position.z)
-		speed = 5.4
+		speed = DEFENSE_PURSUIT_SPEED
 		if carrier.position.distance_to(opponent.position) < 2.0:
 			target = carrier.position
 	if caught:
@@ -2264,8 +2272,8 @@ func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, st
 	elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 		target = _kick_landing()
 		target.y = 0.03
-		speed = 5.4
-	_reaction_move(opponent, opponent.position.move_toward(target, speed * step), step)
+		speed = DEFENSE_PURSUIT_SPEED
+	_bounded_defense_move(opponent, target, speed, step)
 
 func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3D]) -> void:
 	reaction_report_ready = true
