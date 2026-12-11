@@ -16,4 +16,24 @@ Owner feedback: Rugby IQ and Free Play defenders recover too perfectly after suc
 5. Replay same inputs deterministically; log recognition delay, speed, commitment, separation and outcome. Compare before/after for Rugby IQ and Free Play.
 6. Existing guided lessons, standalone Training, kicks and mobile controls regressions pass; owner confirms gameplay is enjoyable and fair.
 
-Status: requirements recorded; implementation and tuning not yet validated. No numerical tuning approved yet.
+## Implementation and evidence ledger
+
+Status: source implementation advanced; release and owner acceptance remain open.
+
+- Scripted Rugby IQ: bounded planar pursuit, acceleration and braking; target spacing without position teleportation; observed-carrier recognition delay.
+- Interactive Free Play: observed-carrier recognition, pursuit caps and opt-in vector acceleration. Standalone Training retains its original tuning.
+- Provisional tuning (subject to gameplay acceptance): standard pursuit 3.6 m/s, blitz 4.2 m/s, acceleration 7 m/s², recognition 0.25 s or 0.45 s when committed. These are simulator parameters, not validated athlete norms.
+
+| Gate | Evidence | Remaining |
+| --- | --- | --- |
+| 1 | Godot #269 matched early/delayed release and explicit late-touch fixture passed | Natural draw/pass terminal outcome comparison |
+| 2 | Godot #271 live mirrored double switches: histories [0,1,0] and [0,2,0], two transfers each; #267 physics regression passed | Strict two-transfer assertion at 94ba6e6 pending CI; no try guarantee |
+| 3 | #269 release timing passed | Open versus covered terminal outcomes |
+| 4 | Scripted defensive-picture and cover regression passed | Interactive picture differentiation |
+| 5 | Deterministic fixtures and possession telemetry | Full matched before/after replay evidence |
+| 6 | Godot #271 and acceptance #710 passed | Final candidate CI, mobile and owner gameplay acceptance |
+
+Do not equate successful possession transfer with scoring a try. Do not mark the complete PR release-ready until interactive playbook geometry, controls, package and deployment gates are satisfied.
+
+Evidence: https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/actions/runs/48702308898
+
