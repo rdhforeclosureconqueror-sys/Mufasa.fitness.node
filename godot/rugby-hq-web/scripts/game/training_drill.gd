@@ -397,18 +397,15 @@ func _pass_ball() -> void:
 	pass_sender = possession
 	decision_telemetry.record("PASS_RELEASE", self)
 	var launch := _ball_hold_position(possession)
-	var flight_duration := clampf(launch.distance_to(_ball_hold_position(pass_target)) / 13.0, 0.25, 0.65)
-	timing_v6_pass_velocity = Vector3(pass_target.velocity.x, 0, pass_target.velocity.z)
-	var lead := timing_v6_pass_velocity * flight_duration
-	var destination := _ball_hold_position(pass_target) + lead
+	var flight := preload("res://scripts/game/shared_pass_flight.gd").flight(launch, _ball_hold_position(pass_target), pass_target.velocity)
+	timing_v6_pass_velocity = flight["receiver_velocity"]
 	possession = null
 	ball.collision_layer = 2
 	ball.collision_mask = 1
 	ball.freeze = false
 	ball.sleeping = false
 	ball.global_position = launch
-	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
-	ball.linear_velocity = (destination - launch) / flight_duration + Vector3.UP * gravity * flight_duration * 0.5
+	ball.linear_velocity = flight["velocity"]
 	ball.angular_velocity = Vector3(0, 0, 7)
 	_flight_time = 0.0
 	_pass_cooldown = 0.18
