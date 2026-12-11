@@ -1517,6 +1517,28 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var fairness_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(fairness_arena)
+	fairness_arena._select_premium_formation(5)
+	fairness_arena.interactive_play_id = "m04"
+	fairness_arena.interactive_defense_auto = false
+	fairness_arena.interactive_defense_picture = "rush"
+	var closure: Array[float] = []
+	for intensity in [0, 1]:
+		fairness_arena._select_free_play_intensity(intensity)
+		fairness_arena._start_reaction()
+		var pair: Array[Node3D] = fairness_arena._reaction_defenders()
+		var origin: Vector3 = pair[0].position
+		for tick in range(20):
+			fairness_arena._update_reaction(0.02)
+		closure.append(origin.distance_to(pair[0].position))
+		for tick in range(600):
+			if not fairness_arena.playing:
+				break
+			fairness_arena._update_reaction(0.02)
+		check(not fairness_arena.playing and fairness_arena.reaction_report_ready, "free play intensity rep completes with report")
+	check(closure[1] > closure[0], "match intensity increases actual arena defender displacement")
+	fairness_arena.free()
 	var session_arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(session_arena)
 	session_arena._open_mobile_playbook_menu()
