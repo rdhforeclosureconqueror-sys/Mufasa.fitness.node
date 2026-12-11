@@ -1227,6 +1227,13 @@ func check_interactive_launch() -> void:
 	standalone.set_physics_process(false)
 	check(standalone.interactive_free_play_phase == -1, "standalone training isolated")
 	standalone.free()
+	for phase_index in [3, 4, 5]:
+		set_meta("interactive_free_play_return", phase_index)
+		var returned = load("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(returned)
+		check(returned.phase == phase_index and returned.free_phase_selector.selected == phase_index, "return restores selected formation")
+		check(not returned.guided_mode and not has_meta("interactive_free_play_return"), "return context consumed in Free Play")
+		returned.free()
 
 func _run() -> void:
 	check_interactive_launch()
