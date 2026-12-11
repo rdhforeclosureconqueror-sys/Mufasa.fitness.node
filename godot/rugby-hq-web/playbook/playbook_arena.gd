@@ -61,7 +61,13 @@ func _ready() -> void:
 	_position_camera()
 
 	_build_hud()
-	_load_phase(0)
+	var return_phase := int(get_tree().get_meta("interactive_free_play_return", 0))
+	if get_tree().has_meta("interactive_free_play_return"):
+		get_tree().remove_meta("interactive_free_play_return")
+	return_phase = clampi(return_phase, 0, 5)
+	free_phase_selector.select(return_phase)
+	_load_phase(return_phase)
+	_sync_execution_hud()
 	_verify_avatars()
 	_position_camera()
 	if OS.has_feature("web") and "--guided-iq" in OS.get_cmdline_user_args() and not get_tree().has_meta("guided_iq_launched"):
@@ -782,6 +788,11 @@ func _refresh_premium_card() -> void:
 
 
 func _premium_execute() -> void:
+	if not guided_mode and _is_reaction_phase() and _mobile_playbook_idle():
+		var scenario := 0 if phase == TWO_V_ONE_PHASE else (2 if phase == THREE_V_TWO_PHASE else 1)
+		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario})
+		get_tree().change_scene_to_file.call_deferred("res://scenes/training_drill.tscn")
+		return
 	if not _is_reaction_phase() or not _mobile_playbook_idle():
 		return
 	premium_pending = true
