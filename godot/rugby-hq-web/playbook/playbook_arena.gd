@@ -357,6 +357,7 @@ var premium_counter: Label
 var premium_formation: OptionButton
 var premium_play: OptionButton
 var interactive_play_id: String = ""
+var interactive_formats: Dictionary = {}
 var premium_second_labels: Array[Label] = []
 var premium_plan: Label
 var premium_mode_button: Button
@@ -535,6 +536,7 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 			var index := premium_play.item_count
 			var supported: bool = entry["formats"].has("2v1") or entry["formats"].has("2v2") or entry["formats"].has("3v2")
 			premium_play.add_item(str(entry["name"]) + ("" if supported else " (future 4v4)"))
+			interactive_formats[str(entry["id"])] = entry["formats"]
 			premium_play.set_item_metadata(index, entry["id"])
 			premium_play.set_item_disabled(index, not supported)
 	premium_play.item_selected.connect(_select_original_play)
@@ -657,13 +659,21 @@ func _select_original_play(index: int) -> void:
 		return
 	interactive_play_id = str(premium_play.get_item_metadata(index))
 	if interactive_play_id.is_empty():
+		_refresh_premium_card()
 		return
 	var target_phase := 4 if interactive_play_id in ["m01", "m02"] else 5
 	_select_premium_formation(target_phase)
 
 
+func _interactive_formation_allowed(index: int) -> bool:
+	if interactive_play_id.is_empty():
+		return true
+	var format: String = {3: "2v2", 4: "2v1", 5: "3v2"}.get(index, "")
+	return interactive_formats.get(interactive_play_id, []).has(format)
+
+
 func _select_premium_formation(index: int) -> void:
-	if guided_mode or not _mobile_playbook_idle():
+	if guided_mode or not _mobile_playbook_idle() or not _interactive_formation_allowed(index):
 		return
 	premium_field_open = false
 	free_phase_selector.select(index)
@@ -761,6 +771,8 @@ func _refresh_premium_card() -> void:
 	premium_formation.visible = not guided_mode
 	premium_play.visible = not guided_mode
 	premium_formation.select(phase)
+	for i in range(premium_formation.item_count):
+		premium_formation.set_item_disabled(i, not guided_mode and not _interactive_formation_allowed(i))
 	premium_progress.visible = guided_mode
 	premium_question.visible = guided_mode
 	premium_mode_button.text = "RETURN TO FREE PLAY" if guided_mode else "GUIDED RUGBY IQ"
@@ -814,8 +826,10 @@ func _refresh_premium_card() -> void:
 
 func _premium_execute() -> void:
 	if not guided_mode and _is_reaction_phase() and _mobile_playbook_idle():
+		if not _interactive_formation_allowed(phase):
+			return
 		var scenario := 0 if phase == TWO_V_ONE_PHASE else (2 if phase == THREE_V_TWO_PHASE else 1)
-		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario})
+		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario, "play_id": interactive_play_id, "defense_look": defense_look})
 		get_tree().change_scene_to_file.call_deferred("res://scenes/training_drill.tscn")
 		return
 	if not _is_reaction_phase() or not _mobile_playbook_idle():
