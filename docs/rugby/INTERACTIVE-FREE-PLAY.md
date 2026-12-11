@@ -26,3 +26,7 @@ FP-A10 CI and exported package pass; both Render services match merge; physical-
 
 ## Status
 Source inspection complete: training_drill.gd and playbook_arena.gd expose separate scene runtimes. No gameplay implementation or tests completed in this planning commit. Do not merge as completed functionality.
+
+## Owner clarification — shared tactical card and reactive opposition
+
+All eight canonical plays must be discoverable in the existing premium tactical card, not a separate viewer. Select play, compatible formation and defensive picture before launch. Preserve the card's existing support, route, camera and reset controls. Interactive execution must use Training movement, user-timed passes, actual receiver control and reactive opposition; scripted straight-line playback is not an acceptable substitute. Defensive pictures must affect actual initial geometry and behavior, not merely labels. Allow deviation from the intended play. Unsupported formations or defensive behaviors must be explicitly unavailable, never silently substituted. Return and reset preserve the selected play and defensive picture. Validate each supported play against at least two distinct defensive pictures; preserve Guided IQ and standalone Training. Four-player formations remain future scope unless separately approved.
