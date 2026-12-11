@@ -1212,12 +1212,14 @@ func check_shared_tactical_card(arena) -> void:
 func check_interactive_launch() -> void:
 	for phase_index in [4, 3, 5]:
 		var scenario := 0 if phase_index == 4 else (2 if phase_index == 5 else 1)
-		set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario})
+		var play_id := "m04" if phase_index == 5 else "m01"
+		set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario, "play_id": play_id, "defense_look": 0})
 		var drill = load("res://scenes/training_drill.tscn").instantiate()
 		root.add_child(drill)
 		drill.set_physics_process(false)
 		check(not has_meta("interactive_free_play_launch"), "launch context consumed once")
 		check(drill.interactive_free_play_phase == phase_index, "interactive phase retained")
+		check(drill.interactive_play_id == play_id and drill.interactive_defense_look == 0, "interactive tactical selection retained")
 		check(drill._attack_roster().size() == (3 if phase_index == 5 else 2), "interactive attacking roster")
 		check(drill._defense_roster().size() == (1 if phase_index == 4 else 2), "interactive defending roster")
 		check(drill.waiting_to_start, "interactive setup waits for user")
@@ -1229,10 +1231,17 @@ func check_interactive_launch() -> void:
 	standalone.free()
 	for phase_index in [3, 4, 5]:
 		set_meta("interactive_free_play_return", phase_index)
+		var play_id := "m04" if phase_index == 5 else "m01"
+		set_meta("interactive_free_play_selection", {"play_id": play_id, "defense_look": 0})
 		var returned = load("res://playbook/playbook_arena.tscn").instantiate()
 		root.add_child(returned)
 		check(returned.phase == phase_index and returned.free_phase_selector.selected == phase_index, "return restores selected formation")
 		check(not returned.guided_mode and not has_meta("interactive_free_play_return"), "return context consumed in Free Play")
+		check(returned.interactive_play_id == play_id and returned.defense_look == 0, "return restores tactical selection")
+		check(not has_meta("interactive_free_play_selection"), "selection consumed once")
+		check(returned.premium_play.item_count == 9, "all eight original plays discoverable")
+		check(returned._interactive_formation_allowed(phase_index), "compatible formation enabled")
+		check(not returned._interactive_formation_allowed(4 if phase_index == 5 else 5), "incompatible formation rejected")
 		returned.free()
 
 func _run() -> void:
