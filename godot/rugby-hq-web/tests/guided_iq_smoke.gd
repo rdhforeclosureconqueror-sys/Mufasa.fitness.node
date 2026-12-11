@@ -1289,6 +1289,19 @@ func check_interactive_possession() -> void:
 				break
 		print("INTERACTIVE_FLIGHT receiver=", receiver.name, " possession=", drill.possession, " launch_speed=", launch_velocity.length(), " distance=", launch.distance_to(drill._ball_hold_position(receiver)))
 		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive catch transfers control to actual receiver")
+		var carrier: RugbyPlayer = receiver
+		for shift in [Vector3.ZERO, Vector3(-1, 0, -2)]:
+			carrier.global_position += shift
+			var reconnect_targets: Array[Vector3] = []
+			for runner in roster:
+				if runner == carrier:
+					continue
+				var target: Vector3 = drill._interactive_reconnect_target(runner, carrier)
+				check(is_equal_approx(target.z - carrier.global_position.z, 2.0), "interactive support reconnects behind current carrier")
+				reconnect_targets.append(target)
+				drill._run_support(runner, 0.0)
+				check(runner.velocity_target.dot(target - runner.global_position) >= -0.001, "interactive support drives toward reconnect target")
+			check(reconnect_targets.size() == 2 and absf(reconnect_targets[0].x - reconnect_targets[1].x) >= 5.9, "interactive support maintains separate channels")
 	drill._reset_drill()
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
 	drill.free()
