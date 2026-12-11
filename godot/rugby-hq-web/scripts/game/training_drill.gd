@@ -1907,6 +1907,8 @@ func _apply_original_play_geometry() -> void:
 			var depth := 0.0 if i == 0 else 3.0 + i * 0.6
 			if interactive_play_id == "m05" and i == 2:
 				depth = 6.0
+			if interactive_play_id == "m06" and i == 1:
+				depth = 3.0
 			roster[i].global_position = Vector3(i * 4.0, 0.03, 5.0 + depth)
 		support_lane = 1.0
 		if roster.size() > 2:
@@ -1930,7 +1932,7 @@ func _build_original_play_routes() -> bool:
 			var runner: RugbyPlayer = roster[i]
 			var p := runner.global_position
 			var lateral := float(entry["routes"][i])
-			var points: Array[Vector3] = [p, p + Vector3(lateral * 0.5, 0, -3.5), p + Vector3(lateral, 0, -7.0), p + Vector3(lateral, 0, -10.0)]
+			var points: Array[Vector3] = [p, p + Vector3(lateral * 0.5, 0, -3.5), p + Vector3(lateral, 0, -7.0), p + Vector3(lateral, 0, -8.5), p + Vector3(lateral, 0, -10.0)]
 			if interactive_play_id == "m06":
 				if i == 0:
 					points = [p, Vector3(0, p.y, 2), Vector3(6, p.y, 1.5), Vector3(8, p.y, -1), Vector3(8, p.y, -1)]
