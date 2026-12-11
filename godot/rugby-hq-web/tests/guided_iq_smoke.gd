@@ -1482,6 +1482,40 @@ func check_interactive_geometry() -> void:
 				check(drill._attack_roster()[i].global_position.is_equal_approx(attack_positions[i]), "reset restores original attack geometry")
 		drill.free()
 
+func check_canonical_defensive_pictures() -> void:
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	for play_id in ["m01", "m02", "m03", "m04", "m05", "m06"]:
+		var formats := ["2v1", "2v2"] if play_id in ["m01", "m02"] else ["3v2"]
+		for format in formats:
+			var phase_index := 4 if format == "2v1" else (3 if format == "2v2" else 5)
+			var scenario := 0 if phase_index == 4 else (1 if phase_index == 3 else 2)
+			set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario, "play_id": play_id, "defense_picture": "hold", "defense_look": 0})
+			var drill = load("res://scenes/training_drill.tscn").instantiate()
+			root.add_child(drill)
+			drill.set_physics_process(false)
+			check(drill.interactive_defense_picture == "hold", "canonical launch retains picture")
+			for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
+				drill.interactive_defense_picture = picture
+				drill._reset_drill()
+				var frames: Array = catalog["geometry"][play_id][format][picture]
+				check(not frames.is_empty(), "canonical picture exists")
+				for side in ["attack", "defense"]:
+					var roster: Array = drill._attack_roster() if side == "attack" else drill._defense_roster()
+					var positions: Array = frames[0][side]
+					check(roster.size() == positions.size(), "canonical roster matches")
+					for i in range(mini(roster.size(), positions.size())):
+						var point: Dictionary = positions[i]
+						var expected := Vector3(float(point["y"]) - 7.0, 0.03, 12.0 - float(point["x"]))
+						check(roster[i].global_position.is_equal_approx(expected), "canonical starting coordinate matches")
+						roster[i].global_position += Vector3(1, 0, 1)
+				drill._reset_drill()
+				var opponent: RugbyPlayer = drill._defense_roster()[0]
+				var point: Dictionary = frames[0]["defense"][0]
+				check(opponent.global_position.is_equal_approx(Vector3(float(point["y"]) - 7.0, 0.03, 12.0 - float(point["x"]))), "canonical reset restores defender")
+				var cap := 4.2 if picture == "rush" else 3.6
+				check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= cap + 0.001, "canonical pursuit respects cap")
+			drill.free()
+
 func check_interactive_launch() -> void:
 	for phase_index in [4, 3, 5]:
 		var scenario := 0 if phase_index == 4 else (2 if phase_index == 5 else 1)
@@ -1578,6 +1612,7 @@ func check_defensive_physical_limits(arena) -> void:
 func _run() -> void:
 	check_interactive_launch()
 	check_interactive_geometry()
+	check_canonical_defensive_pictures()
 	check_interactive_possession()
 	check_interactive_moving_receiver()
 	check_interactive_defensive_outcomes()
