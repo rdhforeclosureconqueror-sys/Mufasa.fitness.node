@@ -1538,6 +1538,28 @@ func check_canonical_preview_return() -> void:
 			fairness_arena._update_reaction(0.02)
 		check(not fairness_arena.playing and fairness_arena.reaction_report_ready, "free play intensity rep completes with report")
 	check(closure[1] > closure[0], "match intensity increases actual arena defender displacement")
+	var caught_count := 0
+	for play_id in ["m03", "m04", "m05", "m06"]:
+		for intensity in [0, 1]:
+			for timing in [1, 2]:
+				fairness_arena.interactive_play_id = play_id
+				fairness_arena.interactive_defense_picture = "hold"
+				fairness_arena._select_free_play_intensity(intensity)
+				fairness_arena.support_line_choice.select(0)
+				fairness_arena.reaction_finish_choice.select(0)
+				fairness_arena.pass_timing_choice.select(timing)
+				fairness_arena._start_reaction()
+				for tick in range(600):
+					if not fairness_arena.playing:
+						break
+					fairness_arena._update_reaction(0.02)
+				check(not fairness_arena.playing and fairness_arena.reaction_report_ready, "catalog fairness repetition completes")
+				var caught: bool = not fairness_arena.feedback_catch_defense.is_empty()
+				if caught:
+					caught_count += 1
+					check(is_finite(fairness_arena.selected_pass_space) and fairness_arena.selected_pass_space >= 0.0, "catalog catch records valid receiver clearance")
+				print("FREE_PLAY_FAIRNESS ", play_id, " intensity=", intensity, " timing=", timing, " caught=", caught, " clearance=", fairness_arena.selected_pass_space, " alternative=", fairness_arena.other_pass_space)
+	check(caught_count > 0, "catalog passing matrix produces at least one completed catch")
 	fairness_arena.free()
 	var session_arena = load("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(session_arena)
