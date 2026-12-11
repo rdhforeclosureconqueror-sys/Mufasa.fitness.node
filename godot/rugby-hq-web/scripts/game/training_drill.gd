@@ -7,6 +7,7 @@ var free_defense_pending: RugbyPlayer
 var free_defense_delay := 0.0
 var interactive_play_id: String = ""
 var interactive_defense_look: int = -1
+var interactive_defense_picture: String = ""
 
 var decision_telemetry = preload("res://scripts/game/rugby_decision_telemetry.gd").new()
 
@@ -232,7 +233,7 @@ func _physics_process(delta: float) -> void:
 func _free_defense_speed_scale(opponent: RugbyPlayer) -> float:
 	if interactive_free_play_phase < 0:
 		return defense_scale
-	var cap := 4.2 if interactive_defense_look == 1 else 3.6
+	var cap := 4.2 if interactive_defense_picture == "rush" or (interactive_defense_picture.is_empty() and interactive_defense_look == 1) else 3.6
 	return minf(defense_scale, cap / maxf(opponent.movement_speed, 0.01))
 
 
@@ -266,6 +267,19 @@ func _interactive_defense_target(opponent: RugbyPlayer, observed_position: Vecto
 		return observed_position
 	var side := -1.0 if opponent == defender else 1.0
 	var lead := defender if defender.global_position.distance_to(observed_position) <= defender_two.global_position.distance_to(observed_position) else defender_two
+	match interactive_defense_picture:
+		"rush":
+			return observed_position + Vector3(side * 0.75, 0, 0)
+		"drift":
+			return observed_position + Vector3(side * 2.0 + 1.0, 0, -1.0)
+		"hold":
+			return observed_position if opponent == lead else observed_position + Vector3(side * 3.0, 0, -1.0)
+		"compressed":
+			return observed_position + Vector3(side * 1.25, 0, -0.5)
+		"wide":
+			return observed_position + Vector3(side * 4.0, 0, -1.0)
+		"dogleg":
+			return observed_position + Vector3(side * 2.0, 0, -2.5 if opponent == defender else 0.0)
 	match interactive_defense_look:
 		1:
 			return observed_position + Vector3(side * 0.75, 0, 0)
@@ -1871,6 +1885,15 @@ func _preview_triangle(
 
 # Transform the canonical teaching diagram's initial coordinates into field coordinates.
 func _apply_interactive_defense_geometry() -> void:
+	if not interactive_defense_picture.is_empty():
+		var frames := _original_geometry_frames()
+		var canonical_roster := _defense_roster()
+		if not frames.is_empty():
+			var positions: Array = frames[0]["defense"]
+			if positions.size() == canonical_roster.size():
+				for i in range(canonical_roster.size()):
+					canonical_roster[i].global_position = _original_frame_position(positions[i], 0.03)
+				return
 	if interactive_free_play_phase < 0 or interactive_defense_look < 0:
 		return
 	var roster := _defense_roster()
@@ -1901,7 +1924,7 @@ func _original_geometry_frames() -> Array:
 	var plays: Dictionary = catalog.get("geometry", {})
 	var formations: Dictionary = plays.get(interactive_play_id, {})
 	var pictures: Dictionary = formations.get(format, {})
-	return pictures.get("hold", [])
+	return pictures.get(interactive_defense_picture if not interactive_defense_picture.is_empty() else "hold", [])
 
 
 func _original_frame_position(point: Dictionary, height: float) -> Vector3:
@@ -2295,6 +2318,9 @@ func _consume_free_play_launch() -> void:
 	interactive_free_play_phase = selected_phase
 	interactive_play_id = str(launch.get("play_id", ""))
 	interactive_defense_look = int(launch.get("defense_look", -1))
+	interactive_defense_picture = str(launch.get("defense_picture", ""))
+	if not interactive_defense_picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
+		interactive_defense_picture = ""
 	scenario_selector.select(scenario)
 	_change_scenario(scenario)
 	_update_status("FREE PLAY | Interactive controls | READY")
@@ -2302,7 +2328,7 @@ func _consume_free_play_launch() -> void:
 func _return_to_playbook() -> void:
 	if interactive_free_play_phase >= 0:
 		get_tree().set_meta("interactive_free_play_return", interactive_free_play_phase)
-		get_tree().set_meta("interactive_free_play_selection", {"play_id": interactive_play_id, "defense_look": interactive_defense_look})
+		get_tree().set_meta("interactive_free_play_selection", {"play_id": interactive_play_id, "defense_look": interactive_defense_look, "defense_picture": interactive_defense_picture})
 	var result: Error = get_tree().change_scene_to_file("res://playbook/playbook_arena.tscn")
 	if result != OK:
 		_update_status("Unable to open Playbook Arena")
