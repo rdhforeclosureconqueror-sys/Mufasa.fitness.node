@@ -673,6 +673,30 @@ func check_second_dummy(arena) -> void:
 	arena._load_phase(4)
 
 func check_second_arena_transfer(arena) -> void:
+	# Full double-switch from normal starting geometry, with live defense.
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.defense_look = 3
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.support_line_choice.select(5)
+		arena.second_action_choice.select(3)
+		arena.second_action_choice.item_selected.emit(3)
+		arena._start_reaction()
+		var trace: Array[int] = []
+		for frame in range(420):
+			if not arena.playing:
+				break
+			arena._update_reaction(1.0 / 60.0)
+			trace.append(arena.sequential_possession.transfers)
+		check(not arena.playing, "live double switch terminates")
+		check(arena.sequential_possession.transfers >= 1, "live double switch completes first connection")
+		print("DOUBLE_SWITCH lane=", lane, " transfers=", arena.sequential_possession.transfers, " history=", arena.sequential_possession.history, " stopped=", arena.sequential_possession.stopped)
+		check(arena.sequential_possession.transfers <= 2, "live double switch respects transfer limit")
+		if arena.sequential_possession.transfers == 2:
+			check(arena.sequential_possession.history.back() == 0, "double switch returns to original carrier")
+		arena._load_phase(5)
+
 	for receiver in [0, 2]:
 		for side in [-1.0, 1.0]:
 			arena._load_phase(5)
