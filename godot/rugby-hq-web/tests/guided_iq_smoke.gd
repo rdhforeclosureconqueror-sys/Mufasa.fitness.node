@@ -1575,6 +1575,17 @@ func check_canonical_preview_return() -> void:
 	check(route_arena._original_support_offset(0.0, 4.0, true).is_zero_approx(), "original route starts without displacement jump")
 	route_arena.support_line = 1
 	check(route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true).is_zero_approx(), "explicit running line overrides original offset")
+	route_arena.support_line = 0
+	route_arena.interactive_play_id = "m05"
+	route_arena.reaction_finish = 0
+	route_arena._load_reaction()
+	var short_start: Vector3 = route_arena._selected_support().position
+	var deep_start: Vector3 = route_arena._other_support().position
+	check(deep_start.z > short_start.z + 2.0, "short or deep catalog creates staggered support depth")
+	check(is_equal_approx(route_arena._pass_lane_at(0.0, route_arena.reaction_lane, true).z, short_start.z), "receiver route begins at catalog spawn depth")
+	check(is_equal_approx(route_arena._pass_lane_at(0.0, -route_arena.reaction_lane, false).z, deep_start.z), "spare route begins at catalog spawn depth")
+	route_arena.support_line = 1
+	check(is_zero_approx(route_arena._original_support_depth(true)), "explicit running line overrides catalog depth")
 	route_arena.free()
 	for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
 		set_meta("interactive_free_play_return", 5)
