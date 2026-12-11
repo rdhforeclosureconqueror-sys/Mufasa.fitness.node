@@ -5,6 +5,11 @@ const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joys
 var live_control_enabled := false
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
+var live_pass_receiver: RugbyPlayer
+var live_pass_origin := Vector3.ZERO
+var live_pass_velocity := Vector3.ZERO
+var live_pass_duration := 0.0
+var live_pass_elapsed := 0.0
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
 var _mobile_cards: MobileCardLayer
@@ -1291,7 +1296,7 @@ func _process(delta: float) -> void:
 			_update_defense_preview(delta)
 		elif playing:
 			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
-				reaction_ball.position = _reaction_hands(live_controlled_player)
+				_update_live_pass(delta)
 			else:
 				_update_reaction(delta)
 		_frame_reaction_camera(delta)
@@ -3043,6 +3048,8 @@ func _activate_live_player(player: RugbyPlayer) -> void:
 	live_joystick.visible = DisplayServer.is_touchscreen_available() or MobileCardLayer.is_mobile()
 
 func _release_live_player() -> void:
+	live_pass_receiver = null
+	live_pass_elapsed = 0.0
 	if is_instance_valid(live_joystick):
 		live_joystick.call("cancel_controller_touch")
 		live_joystick.hide()
@@ -3065,3 +3072,36 @@ func _live_passing_options() -> Array[RugbyPlayer]:
 			continue
 		roster.append(attackers[index] as RugbyPlayer)
 	return preload("res://scripts/game/shared_pass_selection.gd").legal_receivers(live_controlled_player, roster)
+
+# Adapt the shared Training trajectory to the arena's visual ball.
+func _begin_live_pass(receiver: RugbyPlayer) -> bool:
+	if not live_control_enabled or not playing or guided_mode or not is_instance_valid(live_controlled_player) or is_instance_valid(live_pass_receiver):
+		return false
+	if receiver not in _live_passing_options():
+		return false
+	live_pass_origin = _reaction_hands(live_controlled_player)
+	var flight := preload("res://scripts/game/shared_pass_flight.gd").flight(live_pass_origin, _reaction_hands(receiver), receiver.velocity)
+	live_pass_velocity = flight["velocity"]
+	live_pass_duration = flight["duration"]
+	live_pass_elapsed = 0.0
+	live_pass_receiver = receiver
+	return true
+
+func _update_live_pass(delta: float) -> void:
+	if not is_instance_valid(live_pass_receiver):
+		reaction_ball.position = _reaction_hands(live_controlled_player)
+		return
+	live_pass_elapsed = minf(live_pass_elapsed + delta, live_pass_duration)
+	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+	reaction_ball.position = live_pass_origin + live_pass_velocity * live_pass_elapsed - Vector3.UP * gravity * live_pass_elapsed * live_pass_elapsed * 0.5
+	if live_pass_elapsed >= live_pass_duration:
+		var receiver := live_pass_receiver
+		if reaction_ball.position.distance_to(_reaction_hands(receiver)) <= 1.0:
+			var held_direction := live_controlled_player.touch_direction
+			_activate_live_player(receiver)
+			live_controlled_player.touch_direction = held_direction
+		else:
+			live_pass_receiver = null
+			status.text = "Pass missed — reset to try again"
+			playing = false
+			_release_live_player()
