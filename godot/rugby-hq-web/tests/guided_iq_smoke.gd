@@ -753,6 +753,23 @@ func check_reaction_pass_timing(arena) -> void:
 		check(arena.reaction_release == Vector3.ZERO, "after-draw choice holds the ball past the early release")
 		arena._load_phase(phase_index)
 
+	# Compare release timing under identical initial pressure, without changing defender speed.
+	for lane in [0, 1]:
+		for timing in [1, 2]:
+			arena._load_phase(4)
+			arena.defense_look = 0
+			arena.support_line_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.reaction_draw_choice.select(0)
+			arena.reaction_finish_choice.select(0)
+			arena.pass_timing_choice.select(timing)
+			arena._start_reaction()
+			for step in range(34):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check((arena.reaction_release != Vector3.ZERO) == (timing == 1), "matched initial setup distinguishes early and delayed release")
+			arena._load_phase(4)
 
 	# Reproduce the owner-reported late transfer against carrier rush, both sides.
 	for lane in [0, 1]:
