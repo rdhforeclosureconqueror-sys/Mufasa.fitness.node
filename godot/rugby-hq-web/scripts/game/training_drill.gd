@@ -2,6 +2,9 @@ extends Node3D
 class_name TrainingDrill
 
 var interactive_free_play_phase: int = -1
+var free_defense_observed: RugbyPlayer
+var free_defense_pending: RugbyPlayer
+var free_defense_delay := 0.0
 var interactive_play_id: String = ""
 var interactive_defense_look: int = -1
 
@@ -226,7 +229,33 @@ func _physics_process(delta: float) -> void:
 	if _diagnostics:
 		status_label.text = _message + "\n" + INSTRUCTIONS + "\n" + str(controlled_player.telemetry)
 
+func _update_free_defense_read(delta: float) -> void:
+	if interactive_free_play_phase < 0:
+		return
+	var actual: RugbyPlayer = possession
+	if actual == null or _is_defense(actual):
+		return
+	if free_defense_observed == null:
+		free_defense_observed = actual
+	if actual == free_defense_observed:
+		free_defense_pending = null
+		free_defense_delay = 0.0
+		return
+	if free_defense_pending != actual:
+		free_defense_pending = actual
+		free_defense_delay = 0.25
+		for opponent in _defense_roster():
+			if opponent.global_position.distance_to(free_defense_observed.global_position) <= 3.0:
+				free_defense_delay = 0.45
+		return
+	free_defense_delay = maxf(0.0, free_defense_delay - delta)
+	if free_defense_delay <= 0.0:
+		free_defense_observed = actual
+		free_defense_pending = null
+
+
 func _update_ai(_delta: float) -> void:
+	_update_free_defense_read(_delta)
 	if scenario_mode == 5:
 		_update_wedge_v7()
 		return
@@ -242,6 +271,8 @@ func _update_ai(_delta: float) -> void:
 	_run_support(support, support_lane)
 
 	var threat: RugbyPlayer = possession
+	if interactive_free_play_phase >= 0 and free_defense_observed != null:
+		threat = free_defense_observed
 
 	if threat == null and _flight_time < 0.25:
 		threat = pass_sender
@@ -253,9 +284,12 @@ func _update_ai(_delta: float) -> void:
 
 		if scenario_mode > 0:
 			if defender_two.global_position.distance_to(target) + 0.5 < defender.global_position.distance_to(target):
-				var receiver := _selected_receiver()
-				if receiver:
-					target = receiver.global_position + Vector3(0, 0, -1.5)
+				if interactive_free_play_phase >= 0:
+					target += Vector3(-2.5, 0, -1.5)
+				else:
+					var receiver := _selected_receiver()
+					if receiver:
+						target = receiver.global_position + Vector3(0, 0, -1.5)
 
 	if _dummy_time > 0.0 and _dummy_target and possession:
 		target = _dummy_target.global_position
@@ -355,6 +389,9 @@ func _ball_hold_position(player: RugbyPlayer) -> Vector3:
 	return player.global_position + Vector3.UP * 1.12 + right * 0.65 + forward * 0.25
 
 func _reset_drill() -> void:
+	free_defense_observed = null
+	free_defense_pending = null
+	free_defense_delay = 0.0
 	_pass_touch_index = -1
 	decision_telemetry.active = false
 	timing_v6_scales.clear()
@@ -1040,14 +1077,17 @@ func _update_extra_players() -> void:
 
 	var target := ball.global_position
 
-	if possession:
-		target = possession.global_position
+	var observed: RugbyPlayer = free_defense_observed if interactive_free_play_phase >= 0 else possession
+	if observed:
+		target = observed.global_position
 
 		if defender.global_position.distance_to(target) <= defender_two.global_position.distance_to(target) + 0.5:
-			var receiver := _selected_receiver()
-
-			if receiver:
-				target = receiver.global_position + Vector3(0, 0, -1.5)
+			if interactive_free_play_phase >= 0:
+				target += Vector3(2.5, 0, -1.5)
+			else:
+				var receiver := _selected_receiver()
+				if receiver:
+					target = receiver.global_position + Vector3(0, 0, -1.5)
 
 	defender_two.set_ai_velocity(target - defender_two.global_position, defense_scale)
 
