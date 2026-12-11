@@ -1517,6 +1517,25 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var live_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(live_arena)
+	live_arena.live_control_enabled = true
+	live_arena._start_reaction()
+	var carrier: RugbyPlayer = live_arena.live_controlled_player
+	check(is_instance_valid(carrier) and carrier.control_enabled and carrier.is_physics_processing(), "live path activates existing player physics")
+	var origin: Vector3 = carrier.position
+	for tick in range(12):
+		carrier._physics_process(0.016)
+	check(Vector2(carrier.position.x - origin.x, carrier.position.z - origin.z).length() < 0.01, "live carrier has no scripted planar movement without input")
+	carrier.touch_direction = Vector2(1, 0)
+	for tick in range(30):
+		carrier._physics_process(0.016)
+	check(Vector2(carrier.position.x - origin.x, carrier.position.z - origin.z).length() > 0.1, "existing touch direction moves live carrier")
+	live_arena._process(0.016)
+	check(live_arena.reaction_ball.position.distance_to(live_arena._reaction_hands(carrier)) < 0.01, "ball follows live carrier")
+	live_arena._load_phase(5)
+	check(not carrier.is_physics_processing() and not carrier.control_enabled and carrier.touch_direction == Vector2.ZERO and not live_arena.live_joystick.visible, "reset releases existing controller and joystick")
+	live_arena.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
 	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
