@@ -61,7 +61,30 @@ func _ready() -> void:
 	_position_camera()
 
 	_build_hud()
-	_load_phase(0)
+	var return_phase := int(get_tree().get_meta("interactive_free_play_return", 0))
+	if get_tree().has_meta("interactive_free_play_return"):
+		get_tree().remove_meta("interactive_free_play_return")
+	return_phase = clampi(return_phase, 0, 5)
+	free_phase_selector.select(return_phase)
+	_load_phase(return_phase)
+	if get_tree().has_meta("interactive_free_play_selection"):
+		var selection: Dictionary = get_tree().get_meta("interactive_free_play_selection")
+		get_tree().remove_meta("interactive_free_play_selection")
+		interactive_play_id = str(selection.get("play_id", ""))
+		if not _interactive_formation_allowed(return_phase):
+			interactive_play_id = ""
+		for i in range(premium_play.item_count):
+			if str(premium_play.get_item_metadata(i)) == interactive_play_id:
+				premium_play.select(i)
+				break
+		var restored_picture := str(selection.get("defense_picture", "hold"))
+		if restored_picture in INTERACTIVE_PICTURES:
+			interactive_defense_picture = restored_picture
+		var restored_look := int(selection.get("defense_look", -1))
+		if restored_look >= 0 and restored_look < DEFENSE_LABELS.size():
+			defense_look = restored_look
+		_refresh_premium_card()
+	_sync_execution_hud()
 	_verify_avatars()
 	_position_camera()
 	if OS.has_feature("web") and "--guided-iq" in OS.get_cmdline_user_args() and not get_tree().has_meta("guided_iq_launched"):
@@ -349,6 +372,9 @@ var premium_question: Label
 var premium_progress: ProgressBar
 var premium_counter: Label
 var premium_formation: OptionButton
+var premium_play: OptionButton
+var interactive_play_id: String = ""
+var interactive_formats: Dictionary = {}
 var premium_second_labels: Array[Label] = []
 var premium_plan: Label
 var premium_mode_button: Button
@@ -358,6 +384,8 @@ var premium_review: RichTextLabel
 var premium_next: Button
 var premium_execute_button: Button
 var premium_countdown: Label
+const INTERACTIVE_PICTURES := ["drift", "hold", "rush", "compressed", "wide", "dogleg"]
+var interactive_defense_picture: String = "hold"
 var premium_defense: OptionButton
 var premium_camera: OptionButton
 var premium_routes_button: Button
@@ -402,6 +430,20 @@ func _draw_premium_arrow(route: PackedVector3Array, tint: Color, offset: float) 
 	premium_pitch.draw_colored_polygon(PackedVector2Array([tip, base + wing, base - wing]), Color(tint, light))
 
 
+func _canonical_preview_frames() -> Array:
+	if guided_mode or interactive_play_id.is_empty():
+		return []
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if not catalog is Dictionary:
+		return []
+	var format: String = {3: "2v2", 4: "2v1", 5: "3v2"}.get(phase, "")
+	return catalog.get("geometry", {}).get(interactive_play_id, {}).get(format, {}).get(interactive_defense_picture, [])
+
+
+func _canonical_preview_position(point: Dictionary) -> Vector3:
+	return Vector3(float(point["y"]) - 7.0, 0.03, 12.0 - float(point["x"]))
+
+
 func _draw_premium_pitch() -> void:
 	var w := premium_pitch.size.x
 	var h := premium_pitch.size.y
@@ -415,6 +457,14 @@ func _draw_premium_pitch() -> void:
 	if ribbons.visible and not reaction_report_ready:
 		for i in range(premium_routes.size()):
 			_draw_premium_arrow(premium_routes[i], Color("#f5ce76") if i == 0 else Color("#79e3ba"), i * 0.45)
+	var canonical_frames := _canonical_preview_frames()
+	if not canonical_frames.is_empty():
+		for side in ["attack", "defense"]:
+			for point in canonical_frames[0][side]:
+				_premium_marker(_canonical_preview_position(point), str(point["number"]), Color("#79e3ba") if side == "attack" else Color("#ff8f8f"))
+		var carrier_point := _premium_point(_canonical_preview_position(canonical_frames[0]["attack"][0]))
+		premium_pitch.draw_circle(carrier_point + Vector2(10, -8), 4, Color.WHITE)
+		return
 	for player in attackers:
 		if player.visible:
 			var marker_position := player.position
@@ -434,6 +484,14 @@ func _draw_premium_pitch() -> void:
 
 func _sample_premium_routes() -> void:
 	premium_routes.clear()
+	var canonical_frames := _canonical_preview_frames()
+	if not canonical_frames.is_empty():
+		for i in range(canonical_frames[0]["attack"].size()):
+			var route := PackedVector3Array()
+			for frame in canonical_frames:
+				route.append(_canonical_preview_position(frame["attack"][i]))
+			premium_routes.append(route)
+		return
 	# Snapshot the engine choices while sampling the pre-release geometry.
 	var previous := Vector4(reaction_lane, reaction_draw, reaction_finish, pass_timing)
 	var previous_line := support_line
@@ -518,6 +576,19 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	for i in range(free_phase_selector.item_count):
 		premium_formation.add_item(free_phase_selector.get_item_text(i))
 	premium_formation.item_selected.connect(_select_premium_formation)
+	premium_play = _premium_option(layout, "FreePlayOriginalPlay")
+	premium_play.add_item("Choose original play")
+	premium_play.set_item_metadata(0, "")
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if catalog is Dictionary:
+		for entry in catalog.get("plays", []):
+			var index := premium_play.item_count
+			var supported: bool = entry["formats"].has("2v1") or entry["formats"].has("2v2") or entry["formats"].has("3v2")
+			premium_play.add_item(str(entry["name"]) + ("" if supported else " (future 4v4)"))
+			interactive_formats[str(entry["id"])] = entry["formats"]
+			premium_play.set_item_metadata(index, entry["id"])
+			premium_play.set_item_disabled(index, not supported)
+	premium_play.item_selected.connect(_select_original_play)
 	var actions := HFlowContainer.new()
 	layout.add_child(actions)
 	premium_execute_button = _premium_button(actions, "EXECUTE PLAY", _premium_execute)
@@ -632,8 +703,26 @@ func _layout_premium_card() -> void:
 	premium_columns.vertical = get_viewport().get_visible_rect().size.x < 850.0
 
 
-func _select_premium_formation(index: int) -> void:
+func _select_original_play(index: int) -> void:
 	if guided_mode or not _mobile_playbook_idle():
+		return
+	interactive_play_id = str(premium_play.get_item_metadata(index))
+	if interactive_play_id.is_empty():
+		_refresh_premium_card()
+		return
+	var target_phase := 4 if interactive_play_id in ["m01", "m02"] else 5
+	_select_premium_formation(target_phase)
+
+
+func _interactive_formation_allowed(index: int) -> bool:
+	if interactive_play_id.is_empty():
+		return true
+	var format: String = {3: "2v2", 4: "2v1", 5: "3v2"}.get(index, "")
+	return interactive_formats.get(interactive_play_id, []).has(format)
+
+
+func _select_premium_formation(index: int) -> void:
+	if guided_mode or not _mobile_playbook_idle() or not _interactive_formation_allowed(index):
 		return
 	premium_field_open = false
 	free_phase_selector.select(index)
@@ -657,7 +746,10 @@ func _select_premium_decision(index: int, source: OptionButton) -> void:
 func _select_premium_defense(index: int) -> void:
 	if not _mobile_playbook_idle():
 		return
-	defense_look = premium_defense.get_item_id(index)
+	if not guided_mode and not interactive_play_id.is_empty():
+		interactive_defense_picture = INTERACTIVE_PICTURES[index]
+	else:
+		defense_look = premium_defense.get_item_id(index)
 	_refresh_premium_card()
 
 
@@ -729,7 +821,10 @@ func _refresh_premium_card() -> void:
 	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
 	premium_formation.visible = not guided_mode
+	premium_play.visible = not guided_mode
 	premium_formation.select(phase)
+	for i in range(premium_formation.item_count):
+		premium_formation.set_item_disabled(i, not guided_mode and not _interactive_formation_allowed(i))
 	premium_progress.visible = guided_mode
 	premium_question.visible = guided_mode
 	premium_mode_button.text = "RETURN TO FREE PLAY" if guided_mode else "GUIDED RUGBY IQ"
@@ -765,10 +860,15 @@ func _refresh_premium_card() -> void:
 			if target.disabled:
 				target.text = "Switch: fixed timing" if support_line_choice.selected == 5 else "Select Pass"
 	premium_defense.clear()
-	var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
-	for look: int in looks:
-		premium_defense.add_item(_defense_label(look), look)
-	premium_defense.select(premium_defense.get_item_index(defense_look))
+	if not guided_mode and not interactive_play_id.is_empty():
+		for picture in INTERACTIVE_PICTURES:
+			premium_defense.add_item(picture.capitalize())
+		premium_defense.select(INTERACTIVE_PICTURES.find(interactive_defense_picture))
+	else:
+		var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
+		for look: int in looks:
+			premium_defense.add_item(_defense_label(look), look)
+		premium_defense.select(premium_defense.get_item_index(defense_look))
 	premium_camera.select(camera_mode)
 	premium_field_camera.select(camera_mode)
 	premium_routes_button.text = "ARROWS: ON" if ribbons.visible else "ARROWS: OFF"
@@ -782,6 +882,13 @@ func _refresh_premium_card() -> void:
 
 
 func _premium_execute() -> void:
+	if not guided_mode and _is_reaction_phase() and _mobile_playbook_idle():
+		if not _interactive_formation_allowed(phase):
+			return
+		var scenario := 0 if phase == TWO_V_ONE_PHASE else (2 if phase == THREE_V_TWO_PHASE else 1)
+		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario, "play_id": interactive_play_id, "defense_look": defense_look, "defense_picture": interactive_defense_picture if not interactive_play_id.is_empty() else ""})
+		get_tree().change_scene_to_file.call_deferred("res://scenes/training_drill.tscn")
+		return
 	if not _is_reaction_phase() or not _mobile_playbook_idle():
 		return
 	premium_pending = true
@@ -984,6 +1091,10 @@ func _load_phase(index: int) -> void:
 	playing = false
 	progress = 0.0
 
+	defensive_velocity.clear()
+	defensive_observed_carrier = null
+	defensive_pending_carrier = null
+	defensive_recognition_at = 0.0
 	start_positions.clear()
 	end_positions.clear()
 
@@ -1595,6 +1706,59 @@ func _reaction_carrier_at(time: float) -> Vector3:
 		x += 4.0 * signf(reaction_lane if reaction_lane != 0.0 else -reaction_draw) * smoothstep(0.90, 1.85, time)
 	return Vector3(x, 0.03, z)
 
+var defensive_velocity: Dictionary = {}
+var defensive_observed_carrier: Node3D
+var defensive_pending_carrier: Node3D
+var defensive_recognition_at := 0.0
+const DEFENSE_RECOGNITION_DELAY := 0.25
+const DEFENSE_COMMITMENT_DELAY := 0.45
+const DEFENSE_ACCELERATION := 7.0
+const DEFENSE_PURSUIT_SPEED := 3.6
+const DEFENSE_BLITZ_SPEED := 4.2
+
+func _observe_defensive_carrier(actual: Node3D, pair: Array[Node3D]) -> Node3D:
+	if defensive_observed_carrier == null:
+		defensive_observed_carrier = actual
+	if actual == defensive_observed_carrier:
+		defensive_pending_carrier = null
+		return actual
+	if defensive_pending_carrier != actual:
+		defensive_pending_carrier = actual
+		var committed := false
+		for opponent in pair:
+			if opponent.position.distance_to(defensive_observed_carrier.position) <= 3.0:
+				committed = true
+		defensive_recognition_at = progress + (DEFENSE_COMMITMENT_DELAY if committed else DEFENSE_RECOGNITION_DELAY)
+	if progress >= defensive_recognition_at:
+		defensive_observed_carrier = actual
+		defensive_pending_carrier = null
+	return defensive_observed_carrier
+
+
+# Separate intended destinations, never teleport the actual defenders.
+func _space_defensive_targets(targets: Array[Vector3]) -> void:
+	if targets.size() != 2:
+		return
+	if targets[1].x - targets[0].x < 1.45:
+		var center := (targets[0].x + targets[1].x) * 0.5
+		targets[0].x = center - 0.725
+		targets[1].x = center + 0.725
+
+
+func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: float) -> void:
+	if step <= 0.0:
+		return
+	var displacement := target - node.position
+	displacement.y = 0.0
+	# Brake before reaching the destination to avoid oscillating around cover slots.
+	var arrival_speed := minf(speed, sqrt(2.0 * DEFENSE_ACCELERATION * displacement.length()))
+	var desired := displacement.limit_length(minf(arrival_speed * step, displacement.length())) / step
+	var previous: Vector3 = defensive_velocity.get(node, Vector3.ZERO)
+	var velocity := previous.move_toward(desired, DEFENSE_ACCELERATION * step).limit_length(speed)
+	defensive_velocity[node] = velocity
+	_reaction_move(node, node.position + velocity * step, step)
+
+
 func _reaction_move(node: Node3D, target: Vector3, delta: float) -> void:
 	var direction := target - node.position
 	node.position = target
@@ -1810,7 +1974,8 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	return ""
 
 func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat: Node3D, step: float) -> void:
-	# Reassign the primary tackler from current geometry, not the first pass.
+	carrier = _observe_defensive_carrier(carrier, pair)
+	# Reassign the primary tackler from observed possession, not planned decisions.
 	var lead := 0 if pair[0].position.distance_squared_to(carrier.position) <= pair[1].position.distance_squared_to(carrier.position) else 1
 	var cover := 1 - lead
 	var side := -1.0 if cover == 0 else 1.0
@@ -1819,11 +1984,11 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 	targets[cover] = carrier.position + Vector3(side * 2.5, 0, -0.75)
 	if threat != carrier and defense_look == DefenseLook.PRESS:
 		targets[cover].x = lerpf(targets[cover].x, threat.position.x, 0.6)
-	var speeds: Array[float] = [5.4, 5.4]
+	var speeds: Array[float] = [DEFENSE_PURSUIT_SPEED, DEFENSE_PURSUIT_SPEED]
 	match defense_look:
 		DefenseLook.BLITZ:
 			targets[cover] = carrier.position + Vector3(side * 0.73, 0, 0)
-			speeds = [6.0, 6.0]
+			speeds = [DEFENSE_BLITZ_SPEED, DEFENSE_BLITZ_SPEED]
 		DefenseLook.DRIFT:
 			targets[lead] = carrier.position + Vector3(side * 0.6, 0, -0.4)
 			targets[cover] = carrier.position + Vector3(side * 3.5, 0, -1.0)
@@ -1832,14 +1997,9 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 		DefenseLook.HOLD:
 			targets[cover].z -= 1.0
 			speeds[cover] = 3.2
+	_space_defensive_targets(targets)
 	for i in range(2):
-		targets[i] = pair[i].position.move_toward(targets[i], speeds[i] * step)
-	var center := (targets[0].x + targets[1].x) * 0.5
-	if targets[1].x - targets[0].x < 1.45:
-		targets[0].x = center - 0.725
-		targets[1].x = center + 0.725
-	for i in range(2):
-		_reaction_move(pair[i], targets[i], step)
+		_bounded_defense_move(pair[i], targets[i], speeds[i], step)
 
 func _update_second_reaction(delta: float) -> void:
 	var deadline := second_release_at + SECOND_KICK_CHASE_LIMIT if sequential_possession.kick_in_flight else 5.25
@@ -1877,7 +2037,7 @@ func _update_second_reaction(delta: float) -> void:
 	var switching: bool = sequential_possession.second_action == 3 and sequential_possession.transfers == 1
 	if switching and is_zero_approx(second_switch_side):
 		second_switch_side = -1.0 if target.position.x < first.position.x else 1.0
-	var speed := 2.2 if selling_dummy else (4.2 if dummy and dummy_elapsed >= 0.55 else 3.2)
+	var speed := 2.2 if selling_dummy else (4.2 if dummy and dummy_elapsed >= 0.55 else 4.2)
 	_reaction_move(moving_carrier, moving_carrier.position + Vector3(0, 0, -speed * step), step)
 	var active: Array[Node3D] = [_possession_player(0), _possession_player(1), _possession_player(2)]
 	var channels := _support_realign_targets(moving_carrier, active)
@@ -2132,6 +2292,8 @@ func _update_reaction(delta: float) -> void:
 		_show_reaction_feedback(outcome, carrier, pair)
 
 func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
+	var observed := _observe_defensive_carrier(runner if caught else carrier, pair)
+	caught = caught and observed == runner
 	var carrier_pos := carrier.position
 	if phase == TWO_V_ONE_PHASE:
 		_move_single_defender(pair[0], carrier, runner, step, caught)
@@ -2145,7 +2307,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 	for i in range(2):
 		var side := -1.0 if i == 0 else 1.0
 		var target := Vector3(side * 2.5, 0.03, 2.2)
-		var speed := 5.4
+		var speed := DEFENSE_BLITZ_SPEED if defense_look == DefenseLook.BLITZ else DEFENSE_PURSUIT_SPEED
 		match defense_look:
 			DefenseLook.PRESS:
 				if i == lead:
@@ -2154,7 +2316,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 					target.x = cover_side * 4.0 if phase == THREE_V_TWO_PHASE else lerpf(carrier_pos.x, runner.position.x, 0.55)
 			DefenseLook.BLITZ:
 				target = carrier_pos + Vector3(side * 0.73, 0.0, 0.0)
-				speed = 5.4
+				speed = DEFENSE_BLITZ_SPEED
 			DefenseLook.DRIFT:
 				target.x = side * 2.5 + maxf(0.0, carrier_pos.x) * 0.45 + 2.1
 				target.z = 0.8
@@ -2163,10 +2325,10 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 			DefenseLook.HOLD:
 				if i == 0:
 					target = carrier_pos
-					speed = 5.4
+					speed = DEFENSE_PURSUIT_SPEED
 				else:
 					target = Vector3(4.2, 0.03, -3.0)
-					speed = 5.4
+					speed = DEFENSE_PURSUIT_SPEED
 
 		if caught:
 			var offset := -signf(receiver_cut) * 1.4 if i == lead else 0.0
@@ -2176,23 +2338,20 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 		elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 			target = _kick_landing()
 			target.y = 0.03
-			speed = 5.4
-		targets.append(pair[i].position.move_toward(target, speed * step))
+			speed = DEFENSE_PURSUIT_SPEED
+		targets.append(target)
 
-	var center := (targets[0].x + targets[1].x) * 0.5
-	if targets[1].x - targets[0].x < 1.45:
-		targets[0].x = center - 0.725
-		targets[1].x = center + 0.725
+	_space_defensive_targets(targets)
 	for i in range(2):
-		_reaction_move(pair[i], targets[i], step)
+		_bounded_defense_move(pair[i], targets[i], DEFENSE_BLITZ_SPEED if defense_look == DefenseLook.BLITZ else DEFENSE_PURSUIT_SPEED, step)
 
 func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
 	var target := carrier.position
-	var speed := 5.4
+	var speed := DEFENSE_PURSUIT_SPEED
 	if defense_look == DefenseLook.HOLD and not caught:
 		target.x = lerpf(carrier.position.x, runner.position.x, 0.6)
 		target.z = minf(0.1, carrier.position.z)
-		speed = 5.4
+		speed = DEFENSE_PURSUIT_SPEED
 		if carrier.position.distance_to(opponent.position) < 2.0:
 			target = carrier.position
 	if caught:
@@ -2200,8 +2359,8 @@ func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, st
 	elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 		target = _kick_landing()
 		target.y = 0.03
-		speed = 5.4
-	_reaction_move(opponent, opponent.position.move_toward(target, speed * step), step)
+		speed = DEFENSE_PURSUIT_SPEED
+	_bounded_defense_move(opponent, target, speed, step)
 
 func _show_reaction_feedback(outcome: String, carrier: Node3D, pair: Array[Node3D]) -> void:
 	reaction_report_ready = true

@@ -291,9 +291,11 @@ func check_dummy_defensive_response(arena) -> void:
 			arena.defense_look = look
 			var responses: Array[Vector3] = []
 			for selling in [false, true]:
+				arena.defensive_velocity.clear()
 				pair[lead].position = Vector3(-side, 0.03, 6)
 				pair[cover].position = Vector3(side * 2.5, 0.03, 5)
-				arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 0.1)
+				for frame in range(30):
+					arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 1.0 / 60.0)
 				responses.append(pair[cover].position)
 				check(pair[lead].position.distance_to(carrier.position) < sqrt(5.0), "dummy does not remove primary pressure")
 			if look in [0, 2]:
@@ -305,11 +307,12 @@ func check_dummy_defensive_response(arena) -> void:
 			if look in [0, 2]:
 				var baseline: Array[Vector3] = []
 				for selling in [false, true]:
+					arena.defensive_velocity.clear()
 					pair[lead].position = Vector3(-side, 0.03, 6)
 					pair[cover].position = Vector3(side * 2.5, 0.03, 5)
 					for frame in range(12):
 						arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 1.0 / 60.0)
-					for frame in range(180):
+					for frame in range(300):
 						arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
 					baseline.append(pair[cover].position)
 					check(pair[1].position.x - pair[0].position.x >= 1.449, "recovery preserves defensive separation")
@@ -329,13 +332,15 @@ func check_second_defensive_pictures(arena) -> void:
 		var widths: Array[float] = []
 		var depths: Array[float] = []
 		for look in range(4):
+			arena.defensive_velocity.clear()
 			arena.defense_look = look
 			pair[0].position = Vector3(-3, 0.03, 2)
 			pair[1].position = Vector3(3, 0.03, 2)
 			var origin: Vector3 = pair[lead].position
-			arena._move_connected_second_defense(pair, carrier, carrier, 0.1)
+			for frame in range(60):
+				arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
 			closing.append(origin.distance_to(pair[lead].position))
-			for frame in range(180):
+			for frame in range(240):
 				arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
 			widths.append(absf(pair[cover].position.x - carrier.position.x))
 			depths.append(carrier.position.z - pair[cover].position.z)
@@ -354,6 +359,8 @@ func check_connected_defensive_assignment(arena) -> void:
 	var first: Node3D = arena._possession_player(1)
 	var second: Node3D = arena._possession_player(2)
 	for side in [-1.0, 1.0]:
+		arena._load_phase(5)
+		arena.defense_look = 0
 		pair[0].position = Vector3(-3, 0.03, 2)
 		pair[1].position = Vector3(3, 0.03, 2)
 		first.position = Vector3(side * 3, 0.03, 8)
@@ -365,9 +372,10 @@ func check_connected_defensive_assignment(arena) -> void:
 		check(pair[lead].position.distance_to(first.position) < gap, "nearest defender closes first carrier")
 		gap = pair[cover].position.distance_to(second.position)
 		arena._move_connected_second_defense(pair, second, second, 0.1)
-		check(pair[cover].position.distance_to(second.position) < gap, "cover becomes primary after carrier changes")
+		check(arena.defensive_observed_carrier == first, "cover respects recognition delay")
 		check(pair[1].position.x - pair[0].position.x >= 1.449, "defenders preserve lateral separation")
-		for frame in range(90):
+		for frame in range(240):
+			arena.progress += 1.0 / 60.0
 			arena._move_connected_second_defense(pair, second, second, 1.0 / 60.0)
 		check(pair[cover].position.distance_to(second.position) < 1.0, "new primary reaches carrier")
 		check(absf(pair[lead].position.x - second.position.x) > 1.5, "other defender maintains cover channel")
@@ -665,6 +673,30 @@ func check_second_dummy(arena) -> void:
 	arena._load_phase(4)
 
 func check_second_arena_transfer(arena) -> void:
+	# Full double-switch from normal starting geometry, with live defense.
+	for lane in [0, 1]:
+		arena._load_phase(5)
+		arena.defense_look = 3
+		arena.reaction_finish_choice.select(0)
+		arena.reaction_support_choice.select(lane)
+		arena.support_line_choice.select(5)
+		arena.second_action_choice.select(3)
+		arena.second_action_choice.item_selected.emit(3)
+		arena._start_reaction()
+		var trace: Array[int] = []
+		for frame in range(420):
+			if not arena.playing:
+				break
+			arena._update_reaction(1.0 / 60.0)
+			trace.append(arena.sequential_possession.transfers)
+		check(not arena.playing, "live double switch terminates")
+		check(arena.sequential_possession.transfers >= 1, "live double switch completes first connection")
+		print("DOUBLE_SWITCH lane=", lane, " transfers=", arena.sequential_possession.transfers, " history=", arena.sequential_possession.history, " stopped=", arena.sequential_possession.stopped)
+		check(arena.sequential_possession.transfers == 2, "live double switch completes both transfers against hold defense")
+		if arena.sequential_possession.transfers == 2:
+			check(arena.sequential_possession.history.back() == 0, "double switch returns to original carrier")
+		arena._load_phase(5)
+
 	for receiver in [0, 2]:
 		for side in [-1.0, 1.0]:
 			arena._load_phase(5)
@@ -745,6 +777,23 @@ func check_reaction_pass_timing(arena) -> void:
 		check(arena.reaction_release == Vector3.ZERO, "after-draw choice holds the ball past the early release")
 		arena._load_phase(phase_index)
 
+	# Compare release timing under identical initial pressure, without changing defender speed.
+	for lane in [0, 1]:
+		for timing in [1, 2]:
+			arena._load_phase(4)
+			arena.defense_look = 0
+			arena.support_line_choice.select(0)
+			arena.reaction_support_choice.select(lane)
+			arena.reaction_draw_choice.select(0)
+			arena.reaction_finish_choice.select(0)
+			arena.pass_timing_choice.select(timing)
+			arena._start_reaction()
+			for step in range(34):
+				if not arena.playing:
+					break
+				arena._update_reaction(1.0 / 60.0)
+			check((arena.reaction_release != Vector3.ZERO) == (timing == 1), "matched initial setup distinguishes early and delayed release")
+			arena._load_phase(4)
 
 	# Reproduce the owner-reported late transfer against carrier rush, both sides.
 	for lane in [0, 1]:
@@ -756,11 +805,15 @@ func check_reaction_pass_timing(arena) -> void:
 		arena.reaction_finish_choice.select(0)
 		arena.pass_timing_choice.select(2)
 		arena._start_reaction()
+		var carrier: Node3D = arena._possession_player(0)
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		pair[0].position = carrier.position + Vector3(0, 0, -0.4)
 		for step in range(600):
 			if not arena.playing:
 				break
 			arena._update_reaction(1.0 / 60.0)
 		check(not arena.playing, "carrier rush fixture terminates")
+		# Explicitly position a committed defender in tackling range for the failed-release coaching fixture.
 		check(arena.reaction_release == Vector3.ZERO, "late transfer stopped before release")
 		var side := "outside" if lane == 0 else "inside"
 		check("The opportunity was " + side in arena.reaction_feedback.text, "support side prioritized over clearance")
@@ -1209,7 +1262,381 @@ func check_shared_tactical_card(arena) -> void:
 	arena._load_phase(4)
 
 
+func check_interactive_possession() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.follow_ball = true
+	drill.waiting_to_start = false
+	var roster: Array = drill._attack_roster()
+	var original: RugbyPlayer = roster[0]
+	check(drill.possession == original and drill.controlled_player == original, "interactive initial carrier controlled")
+	for receiver in [roster[1], roster[2], original]:
+		drill._pass_cooldown = 0.0
+		drill.pending_receiver = receiver
+		drill._pass_ball()
+		check(drill.possession == null and drill.pass_target == receiver, "interactive user pass selects intended receiver")
+		var launch: Vector3 = drill.ball.global_position
+		var launch_velocity: Vector3 = drill.ball.linear_velocity
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		check(launch_velocity.length() > 0.1, "interactive pass launches with velocity")
+		for frame in range(1, 121):
+			var elapsed := float(frame) / 120.0
+			drill.ball.global_position = launch + launch_velocity * elapsed + Vector3.DOWN * gravity * elapsed * elapsed * 0.5
+			drill._update_ball(1.0 / 120.0)
+			if drill.possession != null:
+				break
+		print("INTERACTIVE_FLIGHT receiver=", receiver.name, " possession=", drill.possession, " launch_speed=", launch_velocity.length(), " distance=", launch.distance_to(drill._ball_hold_position(receiver)))
+		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive catch transfers control to actual receiver")
+		var carrier: RugbyPlayer = receiver
+		for shift in [Vector3.ZERO, Vector3(-1, 0, -2)]:
+			carrier.global_position += shift
+			var reconnect_targets: Array[Vector3] = []
+			for runner in roster:
+				if runner == carrier:
+					continue
+				var target: Vector3 = drill._interactive_reconnect_target(runner, carrier)
+				check(is_equal_approx(target.z - carrier.global_position.z, 2.0), "interactive support reconnects behind current carrier")
+				reconnect_targets.append(target)
+				drill._run_support(runner, 0.0)
+				check(runner.velocity_target.dot(target - runner.global_position) >= -0.001, "interactive support drives toward reconnect target")
+			check(reconnect_targets.size() == 2 and absf(reconnect_targets[0].x - reconnect_targets[1].x) >= 5.9, "interactive support maintains separate channels")
+	drill._reset_drill()
+	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
+	drill.free()
+
+func check_interactive_connected_attack() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.waiting_to_start = false
+	drill.follow_ball = true
+	var roster: Array = drill._attack_roster()
+	var defenders: Array = drill._defense_roster()
+	for opponent in defenders:
+		opponent.control_enabled = true
+		opponent.velocity = Vector3.ZERO
+	for receiver in [roster[1], roster[2]]:
+		drill._pass_cooldown = 0.0
+		drill.pending_receiver = receiver
+		drill._pass_ball()
+		var launch: Vector3 = drill.ball.global_position
+		var velocity: Vector3 = drill.ball.linear_velocity
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		for frame in range(1, 121):
+			var elapsed := float(frame) / 120.0
+			drill._update_ai(1.0 / 120.0)
+			drill._update_extra_players()
+			for opponent in defenders:
+				opponent._physics_process(1.0 / 120.0)
+			drill.ball.global_position = launch + velocity * elapsed + Vector3.DOWN * gravity * elapsed * elapsed * 0.5
+			drill._update_ball(1.0 / 120.0)
+			if drill.possession != null:
+				break
+		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive connected attack completes pass against pursuing defenders")
+		if drill.possession != receiver:
+			break
+		for runner in roster:
+			if runner != receiver:
+				drill._run_support(runner, 0.0)
+				var target: Vector3 = drill._interactive_reconnect_target(runner, receiver)
+				check(runner.velocity_target.dot(target - runner.global_position) >= -0.001, "interactive connected attack restores support after reception")
+	drill.free()
+
+func check_interactive_route_freedom() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.waiting_to_start = false
+	var carrier: RugbyPlayer = drill.controlled_player
+	var origin: Vector3 = carrier.global_position
+	carrier.set_ai_velocity(Vector3.LEFT)
+	var commanded: Vector3 = carrier.velocity_target
+	drill._run_support(carrier, 0.0)
+	check(commanded.x < -0.1 and carrier.velocity_target == commanded, "interactive controlled carrier is not overridden by support route")
+	carrier.global_position = origin + Vector3(-2, 0, 0)
+	drill._update_ai(1.0 / 60.0)
+	check(carrier.global_position.distance_to(origin) >= 1.99, "interactive route does not snap controlled carrier to scripted position")
+	check(carrier.velocity_target == commanded, "interactive AI preserves controlled carrier direction")
+	drill._reset_drill()
+	check(carrier.global_position.distance_to(origin) < 0.01, "interactive reset restores playbook origin after deviation")
+	drill.free()
+
+func check_interactive_pursuit_motion() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.waiting_to_start = false
+	var carrier: RugbyPlayer = drill._attack_roster()[0]
+	var opponent: RugbyPlayer = drill._defense_roster()[0]
+	var origin: Vector3 = opponent.global_position
+	opponent.control_enabled = true
+	opponent.velocity = Vector3.ZERO
+	for frame in range(30):
+		carrier.global_position += Vector3(0.025, 0, -0.025)
+		drill._update_ai(1.0 / 60.0)
+		drill._update_extra_players()
+		opponent._physics_process(1.0 / 60.0)
+		check(Vector2(opponent.velocity.x, opponent.velocity.z).length() <= 3.601, "interactive pursuit respects speed cap during movement")
+	check(opponent.global_position.distance_to(origin) > 0.1, "interactive defender moves during continuous pursuit")
+	drill.free()
+
+func check_interactive_defensive_outcomes() -> void:
+	for covered in [false, true]:
+		set_meta("interactive_free_play_launch", {"phase": 4, "scenario": 0, "play_id": "m01", "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		drill.waiting_to_start = false
+		var carrier: RugbyPlayer = drill._attack_roster()[0]
+		var receiver: RugbyPlayer = drill._attack_roster()[1]
+		var opponent: RugbyPlayer = drill._defense_roster()[0]
+		drill._tackle_cooldown = 0.0
+		if covered:
+			opponent.global_position = carrier.global_position + Vector3(0, 0, -0.4)
+			drill._update_ai(1.0 / 60.0)
+			check(drill.possession == opponent and drill._game_over, "interactive close defender can stop carrier")
+			drill.pending_receiver = receiver
+			drill._pass_ball()
+			check(drill.possession == opponent, "interactive stopped carrier cannot release pass")
+		else:
+			opponent.global_position = carrier.global_position + Vector3(0, 0, -4)
+			drill._update_ai(1.0 / 60.0)
+			check(drill.possession == carrier and not drill._game_over, "interactive open carrier retains early pass opportunity")
+			drill.pending_receiver = receiver
+			drill._pass_ball()
+			check(drill.pass_target == receiver and drill.possession == null, "interactive early pass releases before contact")
+		drill.free()
+
+func check_interactive_moving_receiver() -> void:
+	for lane in [1, 2]:
+		set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		drill.follow_ball = true
+		drill.waiting_to_start = false
+		var receiver: RugbyPlayer = drill._attack_roster()[lane]
+		var origin: Vector3 = receiver.global_position
+		var running_velocity := Vector3(0, 0, -2.5)
+		receiver.velocity = running_velocity
+		drill.pending_receiver = receiver
+		drill._pass_ball()
+		var launch: Vector3 = drill.ball.global_position
+		var launch_velocity: Vector3 = drill.ball.linear_velocity
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		for frame in range(1, 121):
+			var elapsed := float(frame) / 120.0
+			receiver.global_position = origin + running_velocity * elapsed
+			drill.ball.global_position = launch + launch_velocity * elapsed + Vector3.DOWN * gravity * elapsed * elapsed * 0.5
+			drill._update_ball(1.0 / 120.0)
+			if drill.possession != null:
+				break
+		check(receiver.global_position.distance_to(origin) > 0.25, "interactive receiver moves during pass flight")
+		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive moving receiver catches and gains control")
+		drill.free()
+
+func check_interactive_geometry() -> void:
+	for play_id in ["m01", "m02", "m03", "m04", "m05", "m06"]:
+		var phase_index := 3 if play_id in ["m01", "m02"] else 5
+		var scenario := 1 if phase_index == 3 else 2
+		set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario, "play_id": play_id, "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		var pictures: Array = []
+		var pursuit_pictures: Array = []
+		for look in range(4):
+			drill.interactive_defense_look = look
+			drill._reset_drill()
+			var positions: Array[Vector3] = []
+			for opponent in drill._defense_roster():
+				positions.append(opponent.global_position)
+			check(not pictures.has(positions), "interactive defensive picture has distinct geometry")
+			pictures.append(positions)
+			var observed_position := Vector3(0, 0.03, 5)
+			var targets: Array[Vector3] = []
+			for opponent in drill._defense_roster():
+				targets.append(drill._interactive_defense_target(opponent, observed_position))
+			check(not pursuit_pictures.has(targets), "interactive defensive picture has distinct pursuit targets")
+			pursuit_pictures.append(targets)
+			if look == 3:
+				check(targets[1].z < targets[0].z - 2.9, "deep cover maintains depth relative to pressing defender")
+			if look == 1:
+				check(targets[0].distance_to(targets[1]) <= 1.51, "blitz converges through narrow channels")
+			var attack_positions: Array[Vector3] = []
+			for runner in drill._attack_roster():
+				attack_positions.append(runner.global_position)
+				var points: Array = drill.tactical_routes.get(runner, [])
+				check(points.size() >= 4 and points[0].is_equal_approx(runner.global_position), "original route starts at selected play position")
+				runner.global_position += Vector3(1, 0, 1)
+			drill._defense_roster()[0].global_position += Vector3(1, 0, 1)
+			drill._reset_drill()
+			for i in range(positions.size()):
+				check(drill._defense_roster()[i].global_position.is_equal_approx(positions[i]), "reset restores defensive picture")
+			for i in range(attack_positions.size()):
+				check(drill._attack_roster()[i].global_position.is_equal_approx(attack_positions[i]), "reset restores original attack geometry")
+		drill.free()
+
+func check_canonical_defensive_pictures() -> void:
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	for play_id in ["m01", "m02", "m03", "m04", "m05", "m06"]:
+		var formats := ["2v1", "2v2"] if play_id in ["m01", "m02"] else ["3v2"]
+		for format in formats:
+			var phase_index := 4 if format == "2v1" else (3 if format == "2v2" else 5)
+			var scenario := 0 if phase_index == 4 else (1 if phase_index == 3 else 2)
+			set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario, "play_id": play_id, "defense_picture": "hold", "defense_look": 0})
+			var drill = load("res://scenes/training_drill.tscn").instantiate()
+			root.add_child(drill)
+			drill.set_physics_process(false)
+			check(drill.interactive_defense_picture == "hold", "canonical launch retains picture")
+			for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
+				drill.interactive_defense_picture = picture
+				drill._reset_drill()
+				var frames: Array = catalog["geometry"][play_id][format][picture]
+				check(not frames.is_empty(), "canonical picture exists")
+				for side in ["attack", "defense"]:
+					var roster: Array = drill._attack_roster() if side == "attack" else drill._defense_roster()
+					var positions: Array = frames[0][side]
+					check(roster.size() == positions.size(), "canonical roster matches")
+					for i in range(mini(roster.size(), positions.size())):
+						var point: Dictionary = positions[i]
+						var expected := Vector3(float(point["y"]) - 7.0, 0.03, 12.0 - float(point["x"]))
+						check(roster[i].global_position.is_equal_approx(expected), "canonical starting coordinate matches")
+						roster[i].global_position += Vector3(1, 0, 1)
+				drill._reset_drill()
+				var opponent: RugbyPlayer = drill._defense_roster()[0]
+				var point: Dictionary = frames[0]["defense"][0]
+				check(opponent.global_position.is_equal_approx(Vector3(float(point["y"]) - 7.0, 0.03, 12.0 - float(point["x"]))), "canonical reset restores defender")
+				var cap := 4.2 if picture == "rush" else 3.6
+				check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= cap + 0.001, "canonical pursuit respects cap")
+			drill.free()
+
+func check_canonical_preview_return() -> void:
+	for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
+		set_meta("interactive_free_play_return", 5)
+		set_meta("interactive_free_play_selection", {"play_id": "m04", "defense_look": 0, "defense_picture": picture})
+		var arena = load("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(arena)
+		check(arena.interactive_defense_picture == picture, "canonical return restores picture")
+		check(arena.premium_defense.item_count == 6, "canonical selector exposes six pictures")
+		check(arena.premium_defense.get_item_text(arena.premium_defense.selected).to_lower() == picture, "canonical selector restores label")
+		var frames: Array = arena._canonical_preview_frames()
+		check(not frames.is_empty(), "canonical preview resolves frames")
+		if not frames.is_empty():
+			check(arena.premium_routes.size() == frames[0]["attack"].size(), "canonical preview route count")
+			for i in range(arena.premium_routes.size()):
+				check(arena.premium_routes[i][0].is_equal_approx(arena._canonical_preview_position(frames[0]["attack"][i])), "canonical preview starts at authoritative coordinate")
+		arena.free()
+
+func check_interactive_launch() -> void:
+	for phase_index in [4, 3, 5]:
+		var scenario := 0 if phase_index == 4 else (2 if phase_index == 5 else 1)
+		var play_id := "m04" if phase_index == 5 else "m01"
+		set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario, "play_id": play_id, "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		check(not has_meta("interactive_free_play_launch"), "launch context consumed once")
+		check(drill.interactive_free_play_phase == phase_index, "interactive phase retained")
+		check(drill.interactive_play_id == play_id and drill.interactive_defense_look == 0, "interactive tactical selection retained")
+		check(drill._attack_roster().size() == (3 if phase_index == 5 else 2), "interactive attacking roster")
+		check(drill._defense_roster().size() == (1 if phase_index == 4 else 2), "interactive defending roster")
+		check(drill.waiting_to_start, "interactive setup waits for user")
+		var opponent: RugbyPlayer = drill._defense_roster()[0]
+		var initial: RugbyPlayer = drill._attack_roster()[0]
+		var receiver: RugbyPlayer = drill._attack_roster()[1]
+		check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= 3.601, "interactive pursuit cap")
+		check(is_equal_approx(opponent.planar_acceleration_limit, 7.0), "interactive acceleration configured")
+		check(is_zero_approx(initial.planar_acceleration_limit), "attacker acceleration unchanged")
+		opponent.control_enabled = true
+		opponent.velocity = Vector3.ZERO
+		opponent.set_ai_velocity(Vector3(1, 0, 1), drill._free_defense_speed_scale(opponent))
+		opponent._physics_process(0.1)
+		var first_velocity := Vector2(opponent.velocity.x, opponent.velocity.z)
+		check(first_velocity.length() <= 0.701 and first_velocity.length() > 0.01, "interactive diagonal acceleration bounded")
+		opponent.velocity = Vector3(3.0, 0, 0)
+		opponent.set_ai_velocity(Vector3.LEFT, drill._free_defense_speed_scale(opponent))
+		opponent._physics_process(0.1)
+		check(opponent.velocity.x > 0.0 and opponent.velocity.x >= 2.299, "interactive defender cannot instantly reverse")
+		drill.interactive_defense_look = 1
+		check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= 4.201, "interactive blitz cap")
+		drill.possession = initial
+		drill._update_free_defense_read(0.01)
+		opponent.global_position = initial.global_position + Vector3(1, 0, 0)
+		drill.possession = receiver
+		drill._update_free_defense_read(0.01)
+		drill._update_free_defense_read(0.44)
+		check(drill.free_defense_observed == initial, "interactive committed recognition delayed")
+		drill._update_free_defense_read(0.02)
+		check(drill.free_defense_observed == receiver, "interactive recognition recovers")
+		drill._reset_drill()
+		check(drill.free_defense_observed == null and drill.free_defense_pending == null, "interactive recognition resets")
+		drill.free()
+	var standalone = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(standalone)
+	standalone.set_physics_process(false)
+	check(standalone.interactive_free_play_phase == -1, "standalone training isolated")
+	check(is_equal_approx(standalone._free_defense_speed_scale(standalone._defense_roster()[0]), standalone.defense_scale), "standalone difficulty unchanged")
+	check(is_zero_approx(standalone._defense_roster()[0].planar_acceleration_limit), "standalone acceleration unchanged")
+	standalone._update_free_defense_read(1.0)
+	check(standalone.free_defense_observed == null, "standalone recognition unchanged")
+	standalone.free()
+	for phase_index in [3, 4, 5]:
+		set_meta("interactive_free_play_return", phase_index)
+		var play_id := "m04" if phase_index == 5 else "m01"
+		set_meta("interactive_free_play_selection", {"play_id": play_id, "defense_look": 0})
+		var returned = load("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(returned)
+		check(returned.phase == phase_index and returned.free_phase_selector.selected == phase_index, "return restores selected formation")
+		check(not returned.guided_mode and not has_meta("interactive_free_play_return"), "return context consumed in Free Play")
+		check(returned.interactive_play_id == play_id and returned.defense_look == 0, "return restores tactical selection")
+		check(not has_meta("interactive_free_play_selection"), "selection consumed once")
+		check(returned.premium_play.item_count == 9, "all eight original plays discoverable")
+		check(returned._interactive_formation_allowed(phase_index), "compatible formation enabled")
+		check(not returned._interactive_formation_allowed(4 if phase_index == 5 else 5), "incompatible formation rejected")
+		returned.free()
+
+func check_defensive_physical_limits(arena) -> void:
+	arena._load_phase(5)
+	var pair: Array[Node3D] = arena._reaction_defenders()
+	var opponent: Node3D = pair[0]
+	var carrier: Node3D = arena._possession_player(0)
+	var receiver: Node3D = arena._possession_player(1)
+	var origin := opponent.position
+	arena._bounded_defense_move(opponent, origin + Vector3(10, 0, 0), 3.6, 0.1)
+	check(opponent.position.distance_to(origin) <= 0.071, "defensive acceleration bounded from rest")
+	var before := opponent.position
+	arena._bounded_defense_move(opponent, before + Vector3(-10, 0, 0), 3.6, 0.05)
+	check(opponent.position.x >= before.x, "defender cannot instantly reverse momentum")
+	arena._load_phase(5)
+	opponent.position = carrier.position + Vector3(1, 0, 0)
+	arena.progress = 1.0
+	check(arena._observe_defensive_carrier(carrier, pair) == carrier, "initial carrier observed")
+	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "committed defender does not instantly retarget")
+	arena.progress = 1.44
+	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "commitment delay retained")
+	arena.progress = 1.46
+	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "receiver recognized after recovery")
+	arena._load_phase(5)
+	check(arena.defensive_velocity.is_empty() and arena.defensive_observed_carrier == null, "defensive state resets for replay")
+
+
 func _run() -> void:
+	check_interactive_launch()
+	check_interactive_geometry()
+	check_canonical_defensive_pictures()
+	check_canonical_preview_return()
+	check_interactive_possession()
+	check_interactive_moving_receiver()
+	check_interactive_defensive_outcomes()
+	check_interactive_pursuit_motion()
+	check_interactive_route_freedom()
+	check_interactive_connected_attack()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
@@ -1217,6 +1644,7 @@ func _run() -> void:
 	await process_frame
 	check(not arena.guided_mode, "Free Play default")
 	check_shared_tactical_card(arena)
+	check_defensive_physical_limits(arena)
 	check(arena.get_node("PitchBrand").text.replace("\n", " ") == "MILELE FIT RUGBY HQ", "Playbook turf branding")
 	check_modeled_pass_direction(arena)
 	check_first_kick_arena(arena)

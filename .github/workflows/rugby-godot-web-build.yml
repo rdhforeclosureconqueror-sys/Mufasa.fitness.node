@@ -5,6 +5,7 @@ on:
       - 'godot/rugby-hq-web/**'
       - '.github/workflows/rugby-godot-web-build.yml'
       - 'test/rugby-godot-web.test.js'
+      - 'public/rugby-playbook-data.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +47,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify authoritative interactive catalog
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const source = require('./public/rugby-playbook-data.js');
+          const catalog = require('./godot/rugby-hq-web/playbook/interactive_catalog.json');
+          assert.equal(catalog.version, source.version);
+          assert.deepEqual(catalog.plays, source.plays.map(({id,name,players,routes,formats}) => ({id,name,players,routes,formats})));
+          NODE
       - name: Install matching Godot and Web export templates
         shell: bash
         run: |
@@ -90,6 +100,7 @@ jobs:
           if grep -Ei 'SCRIPT ERROR|Parse Error|ERROR:.*(export|resource)' "$RUNNER_TEMP/export.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/rugby-web/index.wasm"
           test -s "$RUNNER_TEMP/rugby-web/index.pck"
+          grep -aFq "playbook/interactive_catalog.json" "$RUNNER_TEMP/rugby-web/index.pck"
           test -s "$RUNNER_TEMP/rugby-web/index.html"
       - name: Generate candidate manifest and run package contracts
         shell: bash
@@ -122,7 +133,7 @@ jobs:
   publish-v8c-candidate:
     # Only this same-repository development branch can receive the candidate.
     # Never push main or execute PR source with a write token.
-    if: needs.classify.outputs.build == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/rugby-v8c-mobile-cards' || github.event.pull_request.head.ref == 'feat/milele-original-playbook' || github.event.pull_request.head.ref == 'feat/guided-rugby-iq' || github.event.pull_request.head.ref == 'feat/rugby-tactical-hud' || github.event.pull_request.head.ref == 'fix/rugby-clear-field' || github.event.pull_request.head.ref == 'feat/rugby-premium-tactical-card' || github.event.pull_request.head.ref == 'fix/rugby-guided-hud-layout' || github.event.pull_request.head.ref == 'fix/rugby-mobile-play-action' || github.event.pull_request.head.ref == 'fix/rugby-ui04-parity' || github.event.pull_request.head.ref == 'feat/rugby-pass-timing-stadium' || github.event.pull_request.head.ref == 'feat/rugby-intelligence-v2-foundation' || github.event.pull_request.head.ref == 'feat/rugby-v2-running-lines' || github.event.pull_request.head.ref == 'feat/rugby-v2-route-parity' || github.event.pull_request.head.ref == 'feat/rugby-v2-switch' || github.event.pull_request.head.ref == 'feat/rugby-v2-coaching' || github.event.pull_request.head.ref == 'feat/rugby-v2-four-ps' || github.event.pull_request.head.ref == 'feat/rugby-v2-coaching-quality' || github.event.pull_request.head.ref == 'docs/rugby-v2-closure' || github.event.pull_request.head.ref == 'fix/v2-closure-coaching-profiles' || github.event.pull_request.head.ref == 'fix/v2-coaching-cue-dedup' || github.event.pull_request.head.ref == 'feat/rugby-v21-sequential-possession' || github.event.pull_request.head.ref == 'fix/rugby-shared-tactical-card') && github.event.pull_request.base.ref == 'main'
+    if: needs.classify.outputs.build == 'true' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/rugby-v8c-mobile-cards' || github.event.pull_request.head.ref == 'feat/milele-original-playbook' || github.event.pull_request.head.ref == 'feat/guided-rugby-iq' || github.event.pull_request.head.ref == 'feat/rugby-tactical-hud' || github.event.pull_request.head.ref == 'fix/rugby-clear-field' || github.event.pull_request.head.ref == 'feat/rugby-premium-tactical-card' || github.event.pull_request.head.ref == 'fix/rugby-guided-hud-layout' || github.event.pull_request.head.ref == 'fix/rugby-mobile-play-action' || github.event.pull_request.head.ref == 'fix/rugby-ui04-parity' || github.event.pull_request.head.ref == 'feat/rugby-pass-timing-stadium' || github.event.pull_request.head.ref == 'feat/rugby-intelligence-v2-foundation' || github.event.pull_request.head.ref == 'feat/rugby-v2-running-lines' || github.event.pull_request.head.ref == 'feat/rugby-v2-route-parity' || github.event.pull_request.head.ref == 'feat/rugby-v2-switch' || github.event.pull_request.head.ref == 'feat/rugby-v2-coaching' || github.event.pull_request.head.ref == 'feat/rugby-v2-four-ps' || github.event.pull_request.head.ref == 'feat/rugby-v2-coaching-quality' || github.event.pull_request.head.ref == 'docs/rugby-v2-closure' || github.event.pull_request.head.ref == 'fix/v2-closure-coaching-profiles' || github.event.pull_request.head.ref == 'fix/v2-coaching-cue-dedup' || github.event.pull_request.head.ref == 'feat/rugby-v21-sequential-possession' || github.event.pull_request.head.ref == 'fix/rugby-shared-tactical-card' || github.event.pull_request.head.ref == 'feat/rugby-interactive-free-play') && github.event.pull_request.base.ref == 'main'
     needs: [classify, compile-export]
     runs-on: ubuntu-24.04
     permissions:
@@ -144,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           branch="$CANDIDATE_BRANCH"
-          case "$branch" in feat/rugby-v8c-mobile-cards|feat/milele-original-playbook|feat/guided-rugby-iq|feat/rugby-tactical-hud|fix/rugby-clear-field|fix/rugby-guided-hud-layout|fix/rugby-mobile-play-action|feat/rugby-premium-tactical-card|fix/rugby-ui04-parity|feat/rugby-pass-timing-stadium|feat/rugby-intelligence-v2-foundation|feat/rugby-v2-running-lines|feat/rugby-v2-route-parity|feat/rugby-v2-switch|feat/rugby-v2-coaching|feat/rugby-v2-four-ps|feat/rugby-v2-coaching-quality|docs/rugby-v2-closure|fix/v2-closure-coaching-profiles|fix/v2-coaching-cue-dedup|feat/rugby-v21-sequential-possession|fix/rugby-shared-tactical-card) ;; *) exit 1 ;; esac
+          case "$branch" in feat/rugby-v8c-mobile-cards|feat/milele-original-playbook|feat/guided-rugby-iq|feat/rugby-tactical-hud|fix/rugby-clear-field|fix/rugby-guided-hud-layout|fix/rugby-mobile-play-action|feat/rugby-premium-tactical-card|fix/rugby-ui04-parity|feat/rugby-pass-timing-stadium|feat/rugby-intelligence-v2-foundation|feat/rugby-v2-running-lines|feat/rugby-v2-route-parity|feat/rugby-v2-switch|feat/rugby-v2-coaching|feat/rugby-v2-four-ps|feat/rugby-v2-coaching-quality|docs/rugby-v2-closure|fix/v2-closure-coaching-profiles|fix/v2-coaching-cue-dedup|feat/rugby-v21-sequential-possession|fix/rugby-shared-tactical-card|feat/rugby-interactive-free-play) ;; *) exit 1 ;; esac
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$EXPECTED_HEAD"
           python3 - "$RUNNER_TEMP/validated-rugby" <<'PY'

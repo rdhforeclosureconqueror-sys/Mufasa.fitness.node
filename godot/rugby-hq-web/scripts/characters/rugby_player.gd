@@ -8,6 +8,7 @@ enum Role { ATTACKER, SUPPORT, DEFENDER }
 const RUN_SCENE: PackedScene = preload("res://assets/characters/rashad/rashad_rugby_kit.glb")
 const WALK_SCENE: PackedScene = preload("res://assets/characters/rashad/rashad_walk_corrected.glb")
 var velocity_target := Vector3.ZERO
+var planar_acceleration_limit := 0.0
 var control_enabled := true
 var turbo_energy: float = 100.0
 var turbo_touch := false
@@ -66,8 +67,13 @@ func _physics_process(delta: float) -> void:
 		_update_turbo(delta, false)
 	if not control_enabled:
 		velocity_target = Vector3.ZERO
-	velocity.x = move_toward(velocity.x, velocity_target.x, 18.0 * delta)
-	velocity.z = move_toward(velocity.z, velocity_target.z, 18.0 * delta)
+	if planar_acceleration_limit > 0.0:
+		var planar := Vector2(velocity.x, velocity.z).move_toward(Vector2(velocity_target.x, velocity_target.z), planar_acceleration_limit * delta)
+		velocity.x = planar.x
+		velocity.z = planar.y
+	else:
+		velocity.x = move_toward(velocity.x, velocity_target.x, 18.0 * delta)
+		velocity.z = move_toward(velocity.z, velocity_target.z, 18.0 * delta)
 	velocity.y = -0.1 if is_on_floor() else velocity.y - 24.0 * delta
 	var before := global_position
 	move_and_slide()

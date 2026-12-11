@@ -1,6 +1,14 @@
 extends Node3D
 class_name TrainingDrill
 
+var interactive_free_play_phase: int = -1
+var free_defense_observed: RugbyPlayer
+var free_defense_pending: RugbyPlayer
+var free_defense_delay := 0.0
+var interactive_play_id: String = ""
+var interactive_defense_look: int = -1
+var interactive_defense_picture: String = ""
+
 var decision_telemetry = preload("res://scripts/game/rugby_decision_telemetry.gd").new()
 
 const ATTACKER_COLOR := Color(0.12, 0.62, 1.0)
@@ -149,6 +157,7 @@ func _ready() -> void:
 	_diagnostics = "--rugby-diagnostics" in OS.get_cmdline_user_args()
 	_reset_drill()
 	_setup_mobile_play_card()
+	_consume_free_play_launch()
 
 func _input(event: InputEvent) -> void:
 	# Modal GUI must receive its own input; do not invoke raw gameplay gestures.
@@ -221,7 +230,81 @@ func _physics_process(delta: float) -> void:
 	if _diagnostics:
 		status_label.text = _message + "\n" + INSTRUCTIONS + "\n" + str(controlled_player.telemetry)
 
+func _free_defense_speed_scale(opponent: RugbyPlayer) -> float:
+	if interactive_free_play_phase < 0:
+		return defense_scale
+	var cap := 4.2 if interactive_defense_picture == "rush" or (interactive_defense_picture.is_empty() and interactive_defense_look == 1) else 3.6
+	return minf(defense_scale, cap / maxf(opponent.movement_speed, 0.01))
+
+
+func _update_free_defense_read(delta: float) -> void:
+	if interactive_free_play_phase < 0:
+		return
+	var actual: RugbyPlayer = possession
+	if actual == null or _is_defense(actual):
+		return
+	if free_defense_observed == null:
+		free_defense_observed = actual
+	if actual == free_defense_observed:
+		free_defense_pending = null
+		free_defense_delay = 0.0
+		return
+	if free_defense_pending != actual:
+		free_defense_pending = actual
+		free_defense_delay = 0.25
+		for opponent in _defense_roster():
+			if opponent.global_position.distance_to(free_defense_observed.global_position) <= 3.0:
+				free_defense_delay = 0.45
+		return
+	free_defense_delay = maxf(0.0, free_defense_delay - delta)
+	if free_defense_delay <= 0.0:
+		free_defense_observed = actual
+		free_defense_pending = null
+
+
+func _interactive_defense_target(opponent: RugbyPlayer, observed_position: Vector3) -> Vector3:
+	if scenario_mode == 0:
+		# One defender cannot form a connected line; only individual pressure and leverage apply.
+		match interactive_defense_picture:
+			"drift":
+				return observed_position + Vector3(1.0, 0, -0.75)
+			"hold":
+				return observed_position + Vector3(0, 0, -1.0)
+			"wide":
+				return observed_position + Vector3(1.5, 0, -0.5)
+		return observed_position
+	var side := -1.0 if opponent == defender else 1.0
+	var lead := defender if defender.global_position.distance_to(observed_position) <= defender_two.global_position.distance_to(observed_position) else defender_two
+	match interactive_defense_picture:
+		"rush":
+			return observed_position + Vector3(side * 0.75, 0, 0)
+		"drift":
+			return observed_position + Vector3(side * 2.0 + 1.0, 0, -1.0)
+		"hold":
+			return observed_position if opponent == lead else observed_position + Vector3(side * 3.0, 0, -1.0)
+		"compressed":
+			return observed_position + Vector3(side * 1.25, 0, -0.5)
+		"wide":
+			return observed_position + Vector3(side * 4.0, 0, -1.0)
+		"dogleg":
+			return observed_position + Vector3(side * 2.0, 0, -2.5 if opponent == defender else 0.0)
+	match interactive_defense_look:
+		1:
+			return observed_position + Vector3(side * 0.75, 0, 0)
+		2:
+			return observed_position + Vector3(side * 2.0 + 1.0, 0, -1.0)
+		3:
+			if opponent == defender_two:
+				return observed_position + Vector3(2.5, 0, -3.0)
+			return observed_position
+		_:
+			if opponent != lead:
+				return observed_position + Vector3(side * 2.5, 0, -1.5)
+	return observed_position
+
+
 func _update_ai(_delta: float) -> void:
+	_update_free_defense_read(_delta)
 	if scenario_mode == 5:
 		_update_wedge_v7()
 		return
@@ -230,13 +313,15 @@ func _update_ai(_delta: float) -> void:
 			attacker.set_ai_velocity(ball.global_position - attacker.global_position)
 		if controlled_player != support:
 			support.set_ai_velocity(ball.global_position - support.global_position)
-		defender.set_ai_velocity(ball.global_position - defender.global_position, defense_scale)
+		defender.set_ai_velocity(ball.global_position - defender.global_position, _free_defense_speed_scale(defender))
 		return
 
 	_run_support(attacker, 0.0)
 	_run_support(support, support_lane)
 
 	var threat: RugbyPlayer = possession
+	if interactive_free_play_phase >= 0 and free_defense_observed != null:
+		threat = free_defense_observed
 
 	if threat == null and _flight_time < 0.25:
 		threat = pass_sender
@@ -248,14 +333,19 @@ func _update_ai(_delta: float) -> void:
 
 		if scenario_mode > 0:
 			if defender_two.global_position.distance_to(target) + 0.5 < defender.global_position.distance_to(target):
-				var receiver := _selected_receiver()
-				if receiver:
-					target = receiver.global_position + Vector3(0, 0, -1.5)
+				if interactive_free_play_phase >= 0:
+					target += Vector3(-2.5, 0, -1.5)
+				else:
+					var receiver := _selected_receiver()
+					if receiver:
+						target = receiver.global_position + Vector3(0, 0, -1.5)
 
+	if interactive_free_play_phase >= 0 and threat:
+		target = _interactive_defense_target(defender, threat.global_position)
 	if _dummy_time > 0.0 and _dummy_target and possession:
 		target = _dummy_target.global_position
 
-	defender.set_ai_velocity(target - defender.global_position, defense_scale)
+	defender.set_ai_velocity(target - defender.global_position, _free_defense_speed_scale(defender))
 
 	if possession and not _is_defense(possession) and _tackle_cooldown <= 0.0:
 		if defender.global_position.distance_to(possession.global_position) < 0.85:
@@ -350,6 +440,11 @@ func _ball_hold_position(player: RugbyPlayer) -> Vector3:
 	return player.global_position + Vector3.UP * 1.12 + right * 0.65 + forward * 0.25
 
 func _reset_drill() -> void:
+	free_defense_observed = null
+	free_defense_pending = null
+	free_defense_delay = 0.0
+	for opponent in _defense_roster():
+		opponent.planar_acceleration_limit = 7.0 if interactive_free_play_phase >= 0 else 0.0
 	_pass_touch_index = -1
 	decision_telemetry.active = false
 	timing_v6_scales.clear()
@@ -382,6 +477,8 @@ func _reset_drill() -> void:
 	defender.global_position = Vector3(0.0, 0.03, -3.0)
 	_reset_extra_positions()
 	_apply_starting_lane()
+	_apply_original_play_geometry()
+	_apply_interactive_defense_geometry()
 	_build_tactical_routes()
 	_refresh_control_tags()
 	_set_possession(attacker)
@@ -1026,7 +1123,7 @@ func _update_extra_players() -> void:
 		if scenario_mode >= 2 and controlled_player != support_two:
 			support_two.set_ai_velocity(ball.global_position - support_two.global_position)
 
-		defender_two.set_ai_velocity(ball.global_position - defender_two.global_position, defense_scale)
+		defender_two.set_ai_velocity(ball.global_position - defender_two.global_position, _free_defense_speed_scale(defender_two))
 		return
 
 	if scenario_mode >= 2:
@@ -1034,16 +1131,21 @@ func _update_extra_players() -> void:
 
 	var target := ball.global_position
 
-	if possession:
-		target = possession.global_position
+	var observed: RugbyPlayer = free_defense_observed if interactive_free_play_phase >= 0 else possession
+	if observed:
+		target = observed.global_position
 
 		if defender.global_position.distance_to(target) <= defender_two.global_position.distance_to(target) + 0.5:
-			var receiver := _selected_receiver()
+			if interactive_free_play_phase >= 0:
+				target += Vector3(2.5, 0, -1.5)
+			else:
+				var receiver := _selected_receiver()
+				if receiver:
+					target = receiver.global_position + Vector3(0, 0, -1.5)
 
-			if receiver:
-				target = receiver.global_position + Vector3(0, 0, -1.5)
-
-	defender_two.set_ai_velocity(target - defender_two.global_position, defense_scale)
+	if interactive_free_play_phase >= 0 and observed:
+		target = _interactive_defense_target(defender_two, observed.global_position)
+	defender_two.set_ai_velocity(target - defender_two.global_position, _free_defense_speed_scale(defender_two))
 
 	if possession and not _is_defense(possession) and _tackle_cooldown <= 0.0:
 		if defender_two.global_position.distance_to(possession.global_position) < 0.85:
@@ -1253,6 +1355,19 @@ func _action_direction() -> Vector3:
 	return direction.normalized()
 
 
+func _interactive_reconnect_target(runner: RugbyPlayer, carrier: RugbyPlayer) -> Vector3:
+	var side := -1.0 if runner.global_position.x < carrier.global_position.x else 1.0
+	var others: Array = _attack_roster()
+	others.erase(carrier)
+	if others.size() == 2:
+		var other: RugbyPlayer = others[1] if others[0] == runner else others[0]
+		if is_equal_approx(runner.global_position.x, other.global_position.x):
+			side = -1.0 if others[0] == runner else 1.0
+		else:
+			side = -1.0 if runner.global_position.x < other.global_position.x else 1.0
+	return Vector3(clampf(carrier.global_position.x + side * 3.0, -14.0, 14.0), runner.global_position.y, carrier.global_position.z + 2.0)
+
+
 func _run_support(runner: RugbyPlayer, lane: float) -> void:
 	if runner == controlled_player:
 		return
@@ -1260,6 +1375,11 @@ func _run_support(runner: RugbyPlayer, lane: float) -> void:
 		timing_v6_scales.erase(runner)
 		timing_v6_states.erase(runner)
 		runner.set_ai_velocity(_support_escape_direction(runner))
+		return
+	if interactive_free_play_phase >= 0 and pass_count > 0 and possession and not _is_defense(possession):
+		var reconnect := _interactive_reconnect_target(runner, possession) - runner.global_position
+		reconnect.y = 0.0
+		_timing_v6_drive(runner, reconnect, 0, [])
 		return
 	var points: Array = tactical_routes.get(runner, [])
 	if points.is_empty():
@@ -1771,9 +1891,92 @@ func _preview_triangle(
 		preview_angles_mesh.surface_set_color(color)
 		preview_angles_mesh.surface_add_vertex(point)
 
+# Transform the canonical teaching diagram's initial coordinates into field coordinates.
+func _apply_interactive_defense_geometry() -> void:
+	if not interactive_defense_picture.is_empty():
+		var frames := _original_geometry_frames()
+		var canonical_roster := _defense_roster()
+		if not frames.is_empty():
+			var positions: Array = frames[0]["defense"]
+			if positions.size() == canonical_roster.size():
+				for i in range(canonical_roster.size()):
+					canonical_roster[i].global_position = _original_frame_position(positions[i], 0.03)
+				return
+	if interactive_free_play_phase < 0 or interactive_defense_look < 0:
+		return
+	var roster := _defense_roster()
+	for i in range(roster.size()):
+		var lateral := 0.0 if roster.size() == 1 else lerpf(-4.0, 4.0, float(i) / float(roster.size() - 1))
+		var depth := -3.0
+		match interactive_defense_look:
+			1:
+				depth = -2.0
+				lateral *= 0.75
+			2:
+				lateral += 2.0
+				depth -= float(i)
+			3:
+				depth = -3.0 if i == 0 else -6.0
+				if roster.size() == 1:
+					depth = -5.0
+		roster[i].global_position = Vector3(lateral, 0.03, depth)
+
+
+func _original_geometry_frames() -> Array:
+	if interactive_play_id.is_empty():
+		return []
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if not catalog is Dictionary:
+		return []
+	var format := "%dv%d" % [_attack_roster().size(), _defense_roster().size()]
+	var plays: Dictionary = catalog.get("geometry", {})
+	var formations: Dictionary = plays.get(interactive_play_id, {})
+	var pictures: Dictionary = formations.get(format, {})
+	return pictures.get(interactive_defense_picture if not interactive_defense_picture.is_empty() else "hold", [])
+
+
+func _original_frame_position(point: Dictionary, height: float) -> Vector3:
+	return Vector3(float(point["y"]) - 7.0, height, 12.0 - float(point["x"]))
+
+
+func _apply_original_play_geometry() -> void:
+	var frames := _original_geometry_frames()
+	if frames.is_empty():
+		return
+	var roster := _attack_roster()
+	var positions: Array = frames[0]["attack"]
+	if positions.size() != roster.size():
+		return
+	for i in range(roster.size()):
+		roster[i].global_position = _original_frame_position(positions[i], 0.03)
+	support_lane = 1.0
+	if roster.size() > 2:
+		support_two_lane = 2.0
+
+
+func _build_original_play_routes() -> bool:
+	var frames := _original_geometry_frames()
+	if frames.is_empty():
+		return false
+	var roster := _attack_roster()
+	for frame in frames:
+		if frame["attack"].size() != roster.size():
+			return false
+	for i in range(roster.size()):
+		var runner: RugbyPlayer = roster[i]
+		var points: Array[Vector3] = []
+		for frame in frames:
+			points.append(_original_frame_position(frame["attack"][i], runner.global_position.y))
+		tactical_routes[runner] = points
+		tactical_route_steps[runner] = 1
+	return true
+
+
 func _build_tactical_routes() -> void:
 	tactical_routes.clear()
 	tactical_route_steps.clear()
+	if _build_original_play_routes():
+		return
 	if scenario_mode == 5:
 		_build_wedge_v7_routes()
 		return
@@ -2111,7 +2314,29 @@ func _setup_playbook_navigation() -> void:
 	return_button.pressed.connect(_return_to_playbook, CONNECT_DEFERRED)
 	print("[ARENA NAVIGATION V8A.2] READY")
 
+func _consume_free_play_launch() -> void:
+	if not get_tree().has_meta("interactive_free_play_launch"):
+		return
+	var launch: Dictionary = get_tree().get_meta("interactive_free_play_launch")
+	get_tree().remove_meta("interactive_free_play_launch")
+	var selected_phase := int(launch.get("phase", -1))
+	var scenario := int(launch.get("scenario", -1))
+	if not selected_phase in [3, 4, 5] or scenario != (0 if selected_phase == 4 else (2 if selected_phase == 5 else 1)):
+		return
+	interactive_free_play_phase = selected_phase
+	interactive_play_id = str(launch.get("play_id", ""))
+	interactive_defense_look = int(launch.get("defense_look", -1))
+	interactive_defense_picture = str(launch.get("defense_picture", ""))
+	if not interactive_defense_picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
+		interactive_defense_picture = ""
+	scenario_selector.select(scenario)
+	_change_scenario(scenario)
+	_update_status("FREE PLAY | Interactive controls | READY")
+
 func _return_to_playbook() -> void:
+	if interactive_free_play_phase >= 0:
+		get_tree().set_meta("interactive_free_play_return", interactive_free_play_phase)
+		get_tree().set_meta("interactive_free_play_selection", {"play_id": interactive_play_id, "defense_look": interactive_defense_look, "defense_picture": interactive_defense_picture})
 	var result: Error = get_tree().change_scene_to_file("res://playbook/playbook_arena.tscn")
 	if result != OK:
 		_update_status("Unable to open Playbook Arena")
