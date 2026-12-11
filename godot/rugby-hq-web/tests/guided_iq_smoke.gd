@@ -1306,6 +1306,34 @@ func check_interactive_possession() -> void:
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
 	drill.free()
 
+func check_interactive_moving_receiver() -> void:
+	for lane in [1, 2]:
+		set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		drill.follow_ball = true
+		drill.waiting_to_start = false
+		var receiver: RugbyPlayer = drill._attack_roster()[lane]
+		var origin: Vector3 = receiver.global_position
+		var running_velocity := Vector3(0, 0, -2.5)
+		receiver.velocity = running_velocity
+		drill.pending_receiver = receiver
+		drill._pass_ball()
+		var launch: Vector3 = drill.ball.global_position
+		var launch_velocity: Vector3 = drill.ball.linear_velocity
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		for frame in range(1, 121):
+			var elapsed := float(frame) / 120.0
+			receiver.global_position = origin + running_velocity * elapsed
+			drill.ball.global_position = launch + launch_velocity * elapsed + Vector3.DOWN * gravity * elapsed * elapsed * 0.5
+			drill._update_ball(1.0 / 120.0)
+			if drill.possession != null:
+				break
+		check(receiver.global_position.distance_to(origin) > 0.25, "interactive receiver moves during pass flight")
+		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive moving receiver catches and gains control")
+		drill.free()
+
 func check_interactive_geometry() -> void:
 	for play_id in ["m01", "m02", "m03", "m04", "m05", "m06"]:
 		var phase_index := 3 if play_id in ["m01", "m02"] else 5
@@ -1445,6 +1473,7 @@ func _run() -> void:
 	check_interactive_launch()
 	check_interactive_geometry()
 	check_interactive_possession()
+	check_interactive_moving_receiver()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
