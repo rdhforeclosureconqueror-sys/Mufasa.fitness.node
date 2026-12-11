@@ -430,6 +430,20 @@ func _draw_premium_arrow(route: PackedVector3Array, tint: Color, offset: float) 
 	premium_pitch.draw_colored_polygon(PackedVector2Array([tip, base + wing, base - wing]), Color(tint, light))
 
 
+func _canonical_preview_frames() -> Array:
+	if guided_mode or interactive_play_id.is_empty():
+		return []
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if not catalog is Dictionary:
+		return []
+	var format: String = {3: "2v2", 4: "2v1", 5: "3v2"}.get(phase, "")
+	return catalog.get("geometry", {}).get(interactive_play_id, {}).get(format, {}).get(interactive_defense_picture, [])
+
+
+func _canonical_preview_position(point: Dictionary) -> Vector3:
+	return Vector3(float(point["y"]) - 7.0, 0.03, 12.0 - float(point["x"]))
+
+
 func _draw_premium_pitch() -> void:
 	var w := premium_pitch.size.x
 	var h := premium_pitch.size.y
@@ -443,6 +457,14 @@ func _draw_premium_pitch() -> void:
 	if ribbons.visible and not reaction_report_ready:
 		for i in range(premium_routes.size()):
 			_draw_premium_arrow(premium_routes[i], Color("#f5ce76") if i == 0 else Color("#79e3ba"), i * 0.45)
+	var canonical_frames := _canonical_preview_frames()
+	if not canonical_frames.is_empty():
+		for side in ["attack", "defense"]:
+			for point in canonical_frames[0][side]:
+				_premium_marker(_canonical_preview_position(point), str(point["number"]), Color("#79e3ba") if side == "attack" else Color("#ff8f8f"))
+		var carrier_point := _premium_point(_canonical_preview_position(canonical_frames[0]["attack"][0]))
+		premium_pitch.draw_circle(carrier_point + Vector2(10, -8), 4, Color.WHITE)
+		return
 	for player in attackers:
 		if player.visible:
 			var marker_position := player.position
@@ -462,6 +484,14 @@ func _draw_premium_pitch() -> void:
 
 func _sample_premium_routes() -> void:
 	premium_routes.clear()
+	var canonical_frames := _canonical_preview_frames()
+	if not canonical_frames.is_empty():
+		for i in range(canonical_frames[0]["attack"].size()):
+			var route := PackedVector3Array()
+			for frame in canonical_frames:
+				route.append(_canonical_preview_position(frame["attack"][i]))
+			premium_routes.append(route)
+		return
 	# Snapshot the engine choices while sampling the pre-release geometry.
 	var previous := Vector4(reaction_lane, reaction_draw, reaction_finish, pass_timing)
 	var previous_line := support_line
