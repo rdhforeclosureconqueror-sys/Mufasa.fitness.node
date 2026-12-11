@@ -432,14 +432,18 @@ func _draw_premium_arrow(route: PackedVector3Array, tint: Color, offset: float) 
 	premium_pitch.draw_colored_polygon(PackedVector2Array([tip, base + wing, base - wing]), Color(tint, light))
 
 
+var canonical_geometry_cache: Dictionary = {}
+
 func _canonical_preview_frames() -> Array:
 	if guided_mode or interactive_play_id.is_empty():
 		return []
-	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
-	if not catalog is Dictionary:
-		return []
+	if canonical_geometry_cache.is_empty():
+		var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+		if not catalog is Dictionary:
+			return []
+		canonical_geometry_cache = catalog.get("geometry", {})
 	var format: String = {3: "2v2", 4: "2v1", 5: "3v2"}.get(phase, "")
-	return catalog.get("geometry", {}).get(interactive_play_id, {}).get(format, {}).get(interactive_defense_picture, [])
+	return canonical_geometry_cache.get(interactive_play_id, {}).get(format, {}).get(interactive_defense_picture, [])
 
 
 func _canonical_preview_position(point: Dictionary) -> Vector3:
