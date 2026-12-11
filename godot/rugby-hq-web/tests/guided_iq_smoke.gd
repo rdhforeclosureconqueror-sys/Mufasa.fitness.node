@@ -1262,6 +1262,37 @@ func check_shared_tactical_card(arena) -> void:
 	arena._load_phase(4)
 
 
+func check_interactive_geometry() -> void:
+	for play_id in ["m01", "m02", "m03", "m04", "m05", "m06"]:
+		var phase_index := 3 if play_id in ["m01", "m02"] else 5
+		var scenario := 1 if phase_index == 3 else 2
+		set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario, "play_id": play_id, "defense_look": 0})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		var pictures: Array = []
+		for look in range(4):
+			drill.interactive_defense_look = look
+			drill._reset_drill()
+			var positions: Array[Vector3] = []
+			for opponent in drill._defense_roster():
+				positions.append(opponent.global_position)
+			check(not pictures.has(positions), "interactive defensive picture has distinct geometry")
+			pictures.append(positions)
+			var attack_positions: Array[Vector3] = []
+			for runner in drill._attack_roster():
+				attack_positions.append(runner.global_position)
+				var points: Array = drill.tactical_routes.get(runner, [])
+				check(points.size() >= 4 and points[0].is_equal_approx(runner.global_position), "original route starts at selected play position")
+				runner.global_position += Vector3(1, 0, 1)
+			drill._defense_roster()[0].global_position += Vector3(1, 0, 1)
+			drill._reset_drill()
+			for i in range(positions.size()):
+				check(drill._defense_roster()[i].global_position.is_equal_approx(positions[i]), "reset restores defensive picture")
+			for i in range(attack_positions.size()):
+				check(drill._attack_roster()[i].global_position.is_equal_approx(attack_positions[i]), "reset restores original attack geometry")
+		drill.free()
+
 func check_interactive_launch() -> void:
 	for phase_index in [4, 3, 5]:
 		var scenario := 0 if phase_index == 4 else (2 if phase_index == 5 else 1)
@@ -1357,6 +1388,7 @@ func check_defensive_physical_limits(arena) -> void:
 
 func _run() -> void:
 	check_interactive_launch()
+	check_interactive_geometry()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
