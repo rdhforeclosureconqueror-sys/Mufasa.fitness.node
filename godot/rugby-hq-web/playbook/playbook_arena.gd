@@ -1692,6 +1692,16 @@ func _observe_defensive_carrier(actual: Node3D, pair: Array[Node3D]) -> Node3D:
 	return defensive_observed_carrier
 
 
+# Separate intended destinations, never teleport the actual defenders.
+func _space_defensive_targets(targets: Array[Vector3]) -> void:
+	if targets.size() != 2:
+		return
+	if targets[1].x - targets[0].x < 1.45:
+		var center := (targets[0].x + targets[1].x) * 0.5
+		targets[0].x = center - 0.725
+		targets[1].x = center + 0.725
+
+
 func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: float) -> void:
 	if step <= 0.0:
 		return
@@ -1942,6 +1952,7 @@ func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat
 		DefenseLook.HOLD:
 			targets[cover].z -= 1.0
 			speeds[cover] = 3.2
+	_space_defensive_targets(targets)
 	for i in range(2):
 		_bounded_defense_move(pair[i], targets[i], speeds[i], step)
 
@@ -2285,6 +2296,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 			speed = DEFENSE_PURSUIT_SPEED
 		targets.append(target)
 
+	_space_defensive_targets(targets)
 	for i in range(2):
 		_bounded_defense_move(pair[i], targets[i], DEFENSE_BLITZ_SPEED if defense_look == DefenseLook.BLITZ else DEFENSE_PURSUIT_SPEED, step)
 
