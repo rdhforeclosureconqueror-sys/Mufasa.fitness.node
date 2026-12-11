@@ -912,6 +912,8 @@ func _refresh_premium_card() -> void:
 func _premium_execute() -> void:
 	if not _is_reaction_phase() or not _mobile_playbook_idle():
 		return
+	if not guided_mode and not _interactive_formation_allowed(phase):
+		return
 	premium_pending = true
 	for choice in premium_selectors + [premium_defense, premium_camera, premium_field_camera]:
 		choice.get_popup().hide()
