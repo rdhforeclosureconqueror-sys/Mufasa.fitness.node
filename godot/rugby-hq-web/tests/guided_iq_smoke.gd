@@ -1277,8 +1277,16 @@ func check_interactive_possession() -> void:
 		drill.pending_receiver = receiver
 		drill._pass_ball()
 		check(drill.possession == null and drill.pass_target == receiver, "interactive user pass selects intended receiver")
-		drill.ball.global_position = drill._ball_hold_position(receiver)
-		drill._update_ball(0.016)
+		var launch: Vector3 = drill.ball.global_position
+		var launch_velocity: Vector3 = drill.ball.linear_velocity
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		check(launch_velocity.length() > 0.1, "interactive pass launches with velocity")
+		for frame in range(1, 61):
+			var elapsed := float(frame) / 120.0
+			drill.ball.global_position = launch + launch_velocity * elapsed + Vector3.DOWN * gravity * elapsed * elapsed * 0.5
+			drill._update_ball(1.0 / 120.0)
+			if drill.possession != null:
+				break
 		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive catch transfers control to actual receiver")
 	drill._reset_drill()
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
