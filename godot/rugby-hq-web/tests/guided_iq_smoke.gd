@@ -1533,6 +1533,27 @@ func check_canonical_preview_return() -> void:
 	check(Vector2(carrier.position.x - live_origin.x, carrier.position.z - live_origin.z).length() > 0.1, "existing touch direction moves live carrier")
 	live_arena._process(0.016)
 	check(live_arena.reaction_ball.position.distance_to(live_arena._reaction_hands(carrier)) < 0.01, "ball follows live carrier")
+	carrier.touch_direction = Vector2.ZERO
+	var live_receivers: Array[RugbyPlayer] = live_arena._live_passing_options()
+	check(live_receivers.size() == 2, "live 3v2 has two eligible receivers")
+	if live_receivers.size() == 2:
+		var first_receiver: RugbyPlayer = live_receivers[0]
+		var second_receiver: RugbyPlayer = live_receivers[1]
+		first_receiver.position = carrier.position + Vector3(3, 0, 2)
+		second_receiver.position = carrier.position + Vector3(-3, 0, 4)
+		check(live_arena._begin_live_pass(first_receiver), "first live pass releases")
+		check(live_arena.live_controlled_player == carrier, "control remains with sender before catch")
+		for live_tick in range(100):
+			if live_arena.live_controlled_player != carrier or not live_arena.playing:
+				break
+			live_arena._update_live_pass(0.016)
+		check(live_arena.live_controlled_player == first_receiver, "first catch transfers control")
+		check(live_arena._begin_live_pass(second_receiver), "second live pass releases")
+		for live_tick in range(100):
+			if live_arena.live_controlled_player != first_receiver or not live_arena.playing:
+				break
+			live_arena._update_live_pass(0.016)
+		check(live_arena.live_controlled_player == second_receiver, "second catch transfers control to third attacker")
 	live_arena._load_phase(5)
 	check(not carrier.is_physics_processing() and not carrier.control_enabled and carrier.touch_direction == Vector2.ZERO and not live_arena.live_joystick.visible, "reset releases existing controller and joystick")
 	live_arena.free()
