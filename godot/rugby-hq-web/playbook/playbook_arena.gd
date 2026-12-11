@@ -1699,6 +1699,23 @@ func _pass_release_time() -> float:
 func _pass_catch_time() -> float:
 	return _pass_release_time() + CATCH_TIME - RELEASE_TIME
 
+func _original_support_offset(time: float, lane: float, receiving: bool) -> Vector3:
+	if guided_mode or interactive_play_id.is_empty() or _switch_active() or support_line != 0:
+		return Vector3.ZERO
+	var frames := _canonical_preview_frames()
+	if frames.size() < 2:
+		return Vector3.ZERO
+	var slot := 1 if receiving else 2
+	if frames[0]["attack"].size() <= slot:
+		return Vector3.ZERO
+	var sample := clampf(time / maxf(_pass_catch_time(), 0.1), 0.0, 1.0) * float(frames.size() - 1)
+	var index := mini(int(floor(sample)), frames.size() - 2)
+	var origin := _canonical_preview_position(frames[0]["attack"][slot])
+	var point := _canonical_preview_position(frames[index]["attack"][slot]).lerp(_canonical_preview_position(frames[index + 1]["attack"][slot]), sample - float(index))
+	var lateral := point.x - origin.x
+	return Vector3(lateral * (-1.0 if lane < 0.0 else 1.0), 0, 0)
+
+
 func _reaction_carrier_at(time: float) -> Vector3:
 	if _switch_active():
 		return SwitchLine.carrier_at(minf(time, _pass_catch_time()), reaction_lane, _pass_release_time())
@@ -1806,7 +1823,7 @@ func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
 		var exit_time := time - _pass_catch_time()
 		x += receiver_cut * smoothstep(0.0, 1.30, exit_time)
 		z -= 2.8 * exit_time
-	return Vector3(x, 0.03, z)
+	return Vector3(x, 0.03, z) + _original_support_offset(time, lane, receiving)
 
 func _read_receiver_exit(catch_point: Vector3, pair: Array[Node3D]) -> float:
 	# Read both defenders at the catch. Compare two exits upfield.
