@@ -3056,3 +3056,12 @@ func _release_live_player() -> void:
 		live_controlled_player.set_physics_process(false)
 		live_controlled_player.set_process_input(false)
 	live_controlled_player = null
+
+# Use the same receiver eligibility and ordering as standalone Training.
+func _live_passing_options() -> Array[RugbyPlayer]:
+	var roster: Array[RugbyPlayer] = []
+	for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
+			continue
+		roster.append(attackers[index] as RugbyPlayer)
+	return preload("res://scripts/game/shared_pass_selection.gd").legal_receivers(live_controlled_player, roster)
