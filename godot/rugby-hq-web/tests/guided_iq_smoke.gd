@@ -1239,6 +1239,18 @@ func check_interactive_launch() -> void:
 		var initial: RugbyPlayer = drill._attack_roster()[0]
 		var receiver: RugbyPlayer = drill._attack_roster()[1]
 		check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= 3.601, "interactive pursuit cap")
+		check(is_equal_approx(opponent.planar_acceleration_limit, 7.0), "interactive acceleration configured")
+		check(is_zero_approx(initial.planar_acceleration_limit), "attacker acceleration unchanged")
+		opponent.control_enabled = true
+		opponent.velocity = Vector3.ZERO
+		opponent.set_ai_velocity(Vector3(1, 0, 1), drill._free_defense_speed_scale(opponent))
+		opponent._physics_process(0.1)
+		var first_velocity := Vector2(opponent.velocity.x, opponent.velocity.z)
+		check(first_velocity.length() <= 0.701 and first_velocity.length() > 0.01, "interactive diagonal acceleration bounded")
+		opponent.velocity = Vector3(3.0, 0, 0)
+		opponent.set_ai_velocity(Vector3.LEFT, drill._free_defense_speed_scale(opponent))
+		opponent._physics_process(0.1)
+		check(opponent.velocity.x > 0.0 and opponent.velocity.x >= 2.299, "interactive defender cannot instantly reverse")
 		drill.interactive_defense_look = 1
 		check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= 4.201, "interactive blitz cap")
 		drill.possession = initial
@@ -1258,6 +1270,7 @@ func check_interactive_launch() -> void:
 	standalone.set_physics_process(false)
 	check(standalone.interactive_free_play_phase == -1, "standalone training isolated")
 	check(is_equal_approx(standalone._free_defense_speed_scale(standalone._defense_roster()[0]), standalone.defense_scale), "standalone difficulty unchanged")
+	check(is_zero_approx(standalone._defense_roster()[0].planar_acceleration_limit), "standalone acceleration unchanged")
 	standalone._update_free_defense_read(1.0)
 	check(standalone.free_defense_observed == null, "standalone recognition unchanged")
 	standalone.free()
