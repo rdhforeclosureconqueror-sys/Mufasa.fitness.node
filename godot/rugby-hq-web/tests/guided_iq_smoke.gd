@@ -1262,6 +1262,28 @@ func check_shared_tactical_card(arena) -> void:
 	arena._load_phase(4)
 
 
+func check_interactive_possession() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.follow_ball = true
+	drill.waiting_to_start = false
+	var roster: Array = drill._attack_roster()
+	var original: RugbyPlayer = roster[0]
+	check(drill.possession == original and drill.controlled_player == original, "interactive initial carrier controlled")
+	for receiver in [roster[1], roster[2], original]:
+		drill._pass_cooldown = 0.0
+		drill.pending_receiver = receiver
+		drill._pass_ball()
+		check(drill.possession == null and drill.pass_target == receiver, "interactive user pass selects intended receiver")
+		drill.ball.global_position = drill._ball_hold_position(receiver)
+		drill._update_ball(0.016)
+		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive catch transfers control to actual receiver")
+	drill._reset_drill()
+	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
+	drill.free()
+
 func check_interactive_geometry() -> void:
 	for play_id in ["m01", "m02", "m03", "m04", "m05", "m06"]:
 		var phase_index := 3 if play_id in ["m01", "m02"] else 5
@@ -1400,6 +1422,7 @@ func check_defensive_physical_limits(arena) -> void:
 func _run() -> void:
 	check_interactive_launch()
 	check_interactive_geometry()
+	check_interactive_possession()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
