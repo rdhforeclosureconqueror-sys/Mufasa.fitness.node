@@ -1,6 +1,10 @@
 extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/characters/rashad_player.tscn")
+const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joystick_cf.tscn")
+var live_control_enabled := false
+var live_controlled_player: RugbyPlayer
+var live_joystick: Control
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
 var _mobile_cards: MobileCardLayer
@@ -163,6 +167,14 @@ func _box(size: Vector3, position_value: Vector3, color: Color) -> void:
 
 func _build_pitch() -> void:
 	_box(Vector3(70, 0.15, 110), Vector3(0, -0.1, 0), Color("#24653e"))
+	var floor_body := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(70, 0.15, 110)
+	floor_shape.shape = floor_box
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
+	floor_body.position.y = -0.1
 
 	for i in range(10):
 		if i % 2 == 0:
@@ -1049,6 +1061,7 @@ func _build_hud() -> void:
 	var training_button := _button(controls, "TRAINING", _open_training)
 
 	_setup_reaction_hud(hud)
+	_setup_training_joystick(hud)
 	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
 	guided_question = Label.new()
 	guided_question.custom_minimum_size.x = 0
@@ -1140,6 +1153,7 @@ func _load_phase(index: int) -> void:
 	if index != phase:
 		defense_look = -1
 		defense_deck.clear()
+	_release_live_player()
 	phase = index
 	previewing_defense = false
 	playing = false
@@ -1276,7 +1290,10 @@ func _process(delta: float) -> void:
 		if previewing_defense:
 			_update_defense_preview(delta)
 		elif playing:
-			_update_reaction(delta)
+			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
+				reaction_ball.position = _reaction_hands(live_controlled_player)
+			else:
+				_update_reaction(delta)
 		_frame_reaction_camera(delta)
 		return
 	if camera_mode == 0:
@@ -1731,6 +1748,8 @@ func _start_reaction() -> void:
 		iq_attempt["question"] = lesson["question"]
 		guided_next.hide()
 	playing = true
+	if live_control_enabled and not guided_mode:
+		_activate_live_player(attackers[REACTION_CARRIER] as RugbyPlayer)
 	status.text = _reaction_title() + " | Defense steps up"
 
 func _reaction_hands(player: Node3D) -> Vector3:
@@ -2997,3 +3016,43 @@ func _mobile_select_decision(selector: OptionButton, index: int) -> void:
 
 func _open_mobile_review() -> void:
 	_mobile_cards.open_feedback("COACHING REVIEW", reaction_feedback.text, _mobile_review_button)
+
+func _setup_training_joystick(hud: CanvasLayer) -> void:
+	live_joystick = TRAINING_JOYSTICK.instantiate() as Control
+	live_joystick.name = "VirtualJoystick"
+	hud.add_child(live_joystick)
+	live_joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	live_joystick.offset_left = 32.0
+	live_joystick.offset_top = -210.0
+	live_joystick.offset_right = 176.0
+	live_joystick.offset_bottom = -66.0
+	live_joystick.set("action_enabled", false)
+	live_joystick.connect("direction_changed", func(value: Vector2):
+		if is_instance_valid(live_controlled_player):
+			live_controlled_player.touch_direction = value)
+	live_joystick.hide()
+
+func _activate_live_player(player: RugbyPlayer) -> void:
+	_release_live_player()
+	live_controlled_player = player
+	player.role = RugbyPlayer.Role.ATTACKER
+	player.control_enabled = true
+	player.collision_mask = 1
+	player.set_physics_process(true)
+	player.set_process_input(true)
+	live_joystick.visible = DisplayServer.is_touchscreen_available() or MobileCardLayer.is_mobile()
+
+func _release_live_player() -> void:
+	if is_instance_valid(live_joystick):
+		live_joystick.call("cancel_controller_touch")
+		live_joystick.hide()
+	if is_instance_valid(live_controlled_player):
+		live_controlled_player.touch_direction = Vector2.ZERO
+		live_controlled_player.velocity = Vector3.ZERO
+		live_controlled_player.velocity_target = Vector3.ZERO
+		live_controlled_player.control_enabled = false
+		live_controlled_player.role = RugbyPlayer.Role.SUPPORT
+		live_controlled_player.collision_mask = 0
+		live_controlled_player.set_physics_process(false)
+		live_controlled_player.set_process_input(false)
+	live_controlled_player = null
