@@ -1663,7 +1663,22 @@ func check_defensive_physical_limits(arena) -> void:
 	arena.progress = 1.44
 	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "commitment delay retained")
 	arena.progress = 1.46
-	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "receiver recognized after recovery")
+	check(arena._observe_defensive_carrier(receiver, pair) == carrier, "training extends commitment recovery")
+	arena.progress = 1.61
+	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "training receiver recognized after recovery")
+	arena._select_free_play_intensity(1)
+	arena._load_phase(5)
+	opponent.position = carrier.position + Vector3(1, 0, 0)
+	arena.progress = 1.0
+	arena._observe_defensive_carrier(carrier, pair)
+	arena._observe_defensive_carrier(receiver, pair)
+	arena.progress = 1.46
+	check(arena._observe_defensive_carrier(receiver, pair) == receiver, "match receiver recognized after recovery")
+	arena._load_phase(5)
+	origin = opponent.position
+	arena._bounded_defense_move(opponent, origin + Vector3(10, 0, 0), 3.6, 0.1)
+	check(opponent.position.distance_to(origin) > 0.071 and opponent.position.distance_to(origin) <= 0.086, "match acceleration higher but bounded")
+	arena._select_free_play_intensity(0)
 	arena._load_phase(5)
 	check(arena.defensive_velocity.is_empty() and arena.defensive_observed_carrier == null, "defensive state resets for replay")
 
