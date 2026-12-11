@@ -20,3 +20,10 @@ Owner accepts current switch movement and slower defensive pace for instructiona
 
 ## Owner correction — reuse existing controls
 Supersedes proposed new directional controls and independent speed defaults. Audit standalone Training's existing joystick, input, movement, passing, target selection and possession transfer. Reuse existing components and behavior via an arena adapter or shared extraction where necessary; do not introduce a new control UI or duplicate control engine. Preserve Training and Guided IQ. Verify control parity and actual reactive support in Free Play. The experimental LC-02 directional implementation was removed before merge.
+
+## Verified reuse inventory
+- `addons/virtual_joystick_cf/virtual_joystick_cf.tscn`: existing joystick scene; input action synchronization in companion script.
+- `scripts/characters/rugby_player.gd`: `_physics_process`, `_ensure_input_actions`, `control_enabled`, `touch_direction`; camera-relative input, acceleration, movement and animation already implemented.
+- `scripts/game/training_drill.gd`: `_input`, `_begin_pass_gesture`, `_release_pass_gesture`, `_pass_ball`, `_selected_receiver`, `_setup_possession_control`, `_transfer_control`, `_setup_controller_profiles`; existing multitouch deduplication, pass flight and receiver selection. Training uses rigid-body ball while playbook uses MeshInstance3D; direct reuse requires an explicit ball/possession adapter or shared extraction, not copying entire scene.
+- `docs/rugby/pr1400-mobile-controls.md`: existing browser multitouch regression history; preserve joystick + PASS simultaneous behavior.
+Next: inspect Training scene HUD wiring and playbook player physics lifecycle, then integrate shared joystick and RugbyPlayer control before adapting pass behavior. No runtime integration claimed by this audit.
