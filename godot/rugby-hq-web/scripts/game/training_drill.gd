@@ -399,6 +399,8 @@ func _reset_drill() -> void:
 	free_defense_observed = null
 	free_defense_pending = null
 	free_defense_delay = 0.0
+	for opponent in _defense_roster():
+		opponent.planar_acceleration_limit = 7.0 if interactive_free_play_phase >= 0 else 0.0
 	_pass_touch_index = -1
 	decision_telemetry.active = false
 	timing_v6_scales.clear()
