@@ -882,13 +882,6 @@ func _refresh_premium_card() -> void:
 
 
 func _premium_execute() -> void:
-	if not guided_mode and _is_reaction_phase() and _mobile_playbook_idle():
-		if not _interactive_formation_allowed(phase):
-			return
-		var scenario := 0 if phase == TWO_V_ONE_PHASE else (2 if phase == THREE_V_TWO_PHASE else 1)
-		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario, "play_id": interactive_play_id, "defense_look": defense_look, "defense_picture": interactive_defense_picture if not interactive_play_id.is_empty() else ""})
-		get_tree().change_scene_to_file.call_deferred("res://scenes/training_drill.tscn")
-		return
 	if not _is_reaction_phase() or not _mobile_playbook_idle():
 		return
 	premium_pending = true
@@ -2782,12 +2775,14 @@ func _mobile_playbook_idle() -> bool:
 func _open_mobile_playbook_menu() -> void:
 	if guided_mode or not _mobile_playbook_idle():
 		return
-	var entries: Array[Dictionary] = [
-		{"label": "Seam Runner — 3v3", "action": _mobile_select_phase.bind(0)},
-		{"label": "Set plays", "action": _open_mobile_phase_group.bind("SET PLAYS", 1, 2)},
-		{"label": "Decision training", "action": _open_mobile_phase_group.bind("DECISION TRAINING", 3, 5)}
-	]
-	_mobile_cards.open_card("PICK YOUR PLAY", entries)
+	if is_instance_valid(_mobile_cards) and _mobile_cards.is_open():
+		_mobile_cards.close_card()
+	premium_field_open = false
+	if not _is_reaction_phase():
+		_select_premium_formation(THREE_V_TWO_PHASE)
+	_refresh_premium_card()
+	_sync_execution_hud()
+
 
 func _open_mobile_phase_group(heading: String, first: int, last: int) -> void:
 	var entries: Array[Dictionary] = []
@@ -2801,7 +2796,10 @@ func _mobile_select_phase(index: int) -> void:
 	_mobile_phase_selector.select(index)
 	_mobile_phase_selector.item_selected.emit(index)
 	if _is_reaction_phase():
-		_open_mobile_decisions()
+		if is_instance_valid(_mobile_cards) and _mobile_cards.is_open():
+			_mobile_cards.close_card()
+		premium_field_open = false
+		_sync_execution_hud()
 
 func _open_mobile_view_settings() -> void:
 	if not _mobile_playbook_idle():
