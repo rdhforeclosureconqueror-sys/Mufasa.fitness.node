@@ -1235,11 +1235,31 @@ func check_interactive_launch() -> void:
 		check(drill._attack_roster().size() == (3 if phase_index == 5 else 2), "interactive attacking roster")
 		check(drill._defense_roster().size() == (1 if phase_index == 4 else 2), "interactive defending roster")
 		check(drill.waiting_to_start, "interactive setup waits for user")
+		var opponent: RugbyPlayer = drill._defense_roster()[0]
+		var initial: RugbyPlayer = drill._attack_roster()[0]
+		var receiver: RugbyPlayer = drill._attack_roster()[1]
+		check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= 3.601, "interactive pursuit cap")
+		drill.interactive_defense_look = 1
+		check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= 4.201, "interactive blitz cap")
+		drill.possession = initial
+		drill._update_free_defense_read(0.01)
+		opponent.global_position = initial.global_position + Vector3(1, 0, 0)
+		drill.possession = receiver
+		drill._update_free_defense_read(0.01)
+		drill._update_free_defense_read(0.44)
+		check(drill.free_defense_observed == initial, "interactive committed recognition delayed")
+		drill._update_free_defense_read(0.02)
+		check(drill.free_defense_observed == receiver, "interactive recognition recovers")
+		drill._reset_drill()
+		check(drill.free_defense_observed == null and drill.free_defense_pending == null, "interactive recognition resets")
 		drill.free()
 	var standalone = load("res://scenes/training_drill.tscn").instantiate()
 	root.add_child(standalone)
 	standalone.set_physics_process(false)
 	check(standalone.interactive_free_play_phase == -1, "standalone training isolated")
+	check(is_equal_approx(standalone._free_defense_speed_scale(standalone._defense_roster()[0]), standalone.defense_scale), "standalone difficulty unchanged")
+	standalone._update_free_defense_read(1.0)
+	check(standalone.free_defense_observed == null, "standalone recognition unchanged")
 	standalone.free()
 	for phase_index in [3, 4, 5]:
 		set_meta("interactive_free_play_return", phase_index)
