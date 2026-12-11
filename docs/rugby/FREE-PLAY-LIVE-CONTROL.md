@@ -17,3 +17,6 @@ Implementation pending. No merge before CI and owner authorization.
 
 ## Owner clarification — learning simulator
 Owner accepts current switch movement and slower defensive pace for instructional use. Preserve these; do not increase difficulty in this sprint. Defenders must respond to live carrier and possession, with readable opportunities rather than competitive optimization. Competitive match gameplay is a separate future scope. Prioritize manual movement and explicit passing before logo or difficulty changes.
+
+## Owner correction — reuse existing controls
+Supersedes proposed new directional controls and independent speed defaults. Audit standalone Training's existing joystick, input, movement, passing, target selection and possession transfer. Reuse existing components and behavior via an arena adapter or shared extraction where necessary; do not introduce a new control UI or duplicate control engine. Preserve Training and Guided IQ. Verify control parity and actual reactive support in Free Play. The experimental LC-02 directional implementation was removed before merge.
