@@ -2347,6 +2347,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 	var lead := maxi(reaction_lead, 0)
 	var cover_side := -1.0 if lead == 1 else 1.0
 	var targets: Array[Vector3] = []
+	var speeds: Array[float] = []
 	for i in range(2):
 		var side := -1.0 if i == 0 else 1.0
 		var target := Vector3(side * 2.5, 0.03, 2.2)
@@ -2388,10 +2389,11 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 			target.y = 0.03
 			speed = DEFENSE_PURSUIT_SPEED
 		targets.append(target)
+		speeds.append(speed)
 
 	_space_defensive_targets(targets)
 	for i in range(2):
-		_bounded_defense_move(pair[i], targets[i], DEFENSE_BLITZ_SPEED if defense_look == DefenseLook.BLITZ else DEFENSE_PURSUIT_SPEED, step)
+		_bounded_defense_move(pair[i], targets[i], speeds[i], step)
 
 func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
 	var target := carrier.position
