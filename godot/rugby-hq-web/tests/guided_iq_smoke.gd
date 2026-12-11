@@ -1517,6 +1517,21 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var route_arena = load("res://playbook/playbook_route_arena.tscn").instantiate()
+	root.add_child(route_arena)
+	route_arena._select_premium_formation(5)
+	route_arena.interactive_defense_picture = "hold"
+	route_arena.support_line = 0
+	route_arena.reaction_finish = 0
+	route_arena.interactive_play_id = "m03"
+	var seam: Vector3 = route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true)
+	route_arena.interactive_play_id = "m04"
+	var arc: Vector3 = route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true)
+	check(seam.x < 0.0 and arc.x > 0.0, "original seam and arc routes produce opposite lateral movement")
+	check(route_arena._original_support_offset(0.0, 4.0, true).is_zero_approx(), "original route starts without displacement jump")
+	route_arena.support_line = 1
+	check(route_arena._original_support_offset(route_arena._pass_catch_time(), 4.0, true).is_zero_approx(), "explicit running line overrides original offset")
+	route_arena.free()
 	for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
 		set_meta("interactive_free_play_return", 5)
 		set_meta("interactive_free_play_selection", {"play_id": "m04", "defense_look": 0, "defense_picture": picture})
