@@ -1817,6 +1817,15 @@ func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: fl
 	var velocity := previous.move_toward(desired, acceleration * step).limit_length(speed)
 	defensive_velocity[node] = velocity
 	_reaction_move(node, node.position + velocity * step, step)
+	if not guided_mode:
+		var player := node as RugbyPlayer
+		if player != null and player._animation_player != null:
+			var actual_speed := velocity.length()
+			if actual_speed < 0.12:
+				player._animation_player.speed_scale = 1.0
+				player._play_animation(player._idle_name)
+			else:
+				player._animation_player.speed_scale = clampf(actual_speed / 3.6, 0.15, 1.5)
 
 
 func _reaction_move(node: Node3D, target: Vector3, delta: float) -> void:
