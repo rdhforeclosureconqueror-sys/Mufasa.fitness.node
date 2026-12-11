@@ -61,7 +61,7 @@ func _ready() -> void:
 	_position_camera()
 
 	_build_hud()
-	var return_phase := int(get_tree().get_meta("interactive_free_play_return", 0))
+	var return_phase := int(get_tree().get_meta("interactive_free_play_return", THREE_V_TWO_PHASE))
 	if get_tree().has_meta("interactive_free_play_return"):
 		get_tree().remove_meta("interactive_free_play_return")
 	return_phase = clampi(return_phase, 0, 5)
