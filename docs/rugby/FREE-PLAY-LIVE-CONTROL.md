@@ -1,0 +1,16 @@
+# Free Play live control — corrective acceptance
+
+Owner acceptance of #1625 failed: planning card opens but player movement and pass target are not controllable. Source audit confirms playbook arena uses scripted reaction trajectories and has no Input or joystick handling. Do not equate scripted execution with Free Play.
+
+## Required implementation
+- Keep existing tactical card and arena; use card choices as AI support assignments, not compulsory carrier movement or automatic pass timing.
+- Add mobile directional control and desktop keyboard control during live Free Play; no movement during countdown.
+- User controls current carrier; explicit eligible receiver selection and pass trigger; transfer control only on completed catch. No automatic pass in live Free Play. Reject forward passes and invalid targets with feedback.
+- AI support follows assigned lines relative to live carrier position, maintains depth and spacing, and adapts after possession transfer. Defenders pursue actual possession with bounded reaction and speed.
+- Preserve Guided IQ scripted lessons and standalone Training. Keep countdown, camera, reset, feedback and card return. Replay semantics must distinguish interactive repetition from recorded playback.
+- Test movement in multiple directions, no input/no forced motion, both receivers, transfer after catch, invalid pass, support reaction, defense, mobile touch and round-trip. Verify actual production gameplay with owner before closure.
+
+## Deferred
+Midfield logo: replace current text treatment with user-supplied image of rugby ball containing exact wording Milele Fit Rugby HQ. Do not modify logo until live control is addressed.
+
+Implementation pending. No merge before CI and owner authorization.
