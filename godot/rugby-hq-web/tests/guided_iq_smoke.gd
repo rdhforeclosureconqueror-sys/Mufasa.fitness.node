@@ -1209,7 +1209,27 @@ func check_shared_tactical_card(arena) -> void:
 	arena._load_phase(4)
 
 
+func check_interactive_launch() -> void:
+	for phase_index in [4, 3, 5]:
+		var scenario := 0 if phase_index == 4 else (2 if phase_index == 5 else 1)
+		set_meta("interactive_free_play_launch", {"phase": phase_index, "scenario": scenario})
+		var drill = load("res://scenes/training_drill.tscn").instantiate()
+		root.add_child(drill)
+		drill.set_physics_process(false)
+		check(not has_meta("interactive_free_play_launch"), "launch context consumed once")
+		check(drill.interactive_free_play_phase == phase_index, "interactive phase retained")
+		check(drill._attack_roster().size() == (3 if phase_index == 5 else 2), "interactive attacking roster")
+		check(drill._defense_roster().size() == (1 if phase_index == 4 else 2), "interactive defending roster")
+		check(drill.waiting_to_start, "interactive setup waits for user")
+		drill.free()
+	var standalone = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(standalone)
+	standalone.set_physics_process(false)
+	check(standalone.interactive_free_play_phase == -1, "standalone training isolated")
+	standalone.free()
+
 func _run() -> void:
+	check_interactive_launch()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
