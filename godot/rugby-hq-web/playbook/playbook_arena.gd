@@ -1707,7 +1707,9 @@ func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: fl
 		return
 	var displacement := target - node.position
 	displacement.y = 0.0
-	var desired := displacement.limit_length(speed * step) / step
+	# Brake before reaching the destination to avoid oscillating around cover slots.
+	var arrival_speed := minf(speed, sqrt(2.0 * DEFENSE_ACCELERATION * displacement.length()))
+	var desired := displacement.limit_length(minf(arrival_speed * step, displacement.length())) / step
 	var previous: Vector3 = defensive_velocity.get(node, Vector3.ZERO)
 	var velocity := previous.move_toward(desired, DEFENSE_ACCELERATION * step).limit_length(speed)
 	defensive_velocity[node] = velocity
