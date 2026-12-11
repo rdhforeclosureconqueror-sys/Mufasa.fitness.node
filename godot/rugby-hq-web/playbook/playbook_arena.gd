@@ -3091,17 +3091,24 @@ func _update_live_pass(delta: float) -> void:
 	if not is_instance_valid(live_pass_receiver):
 		reaction_ball.position = _reaction_hands(live_controlled_player)
 		return
-	live_pass_elapsed = minf(live_pass_elapsed + delta, live_pass_duration)
+	live_pass_elapsed += delta
 	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	reaction_ball.position = live_pass_origin + live_pass_velocity * live_pass_elapsed - Vector3.UP * gravity * live_pass_elapsed * live_pass_elapsed * 0.5
-	if live_pass_elapsed >= live_pass_duration:
+	# Match Training's catch and interception distances and loose-ball timeout.
+	if reaction_ball.position.distance_to(_reaction_hands(live_pass_receiver)) < 1.05:
 		var receiver := live_pass_receiver
-		if reaction_ball.position.distance_to(_reaction_hands(receiver)) <= 1.0:
-			var held_direction := live_controlled_player.touch_direction
-			_activate_live_player(receiver)
-			live_controlled_player.touch_direction = held_direction
-		else:
-			live_pass_receiver = null
-			status.text = "Pass missed — reset to try again"
-			playing = false
-			_release_live_player()
+		var held_direction := live_controlled_player.touch_direction
+		_activate_live_player(receiver)
+		live_controlled_player.touch_direction = held_direction
+		return
+	if live_pass_elapsed > 0.22:
+		for opponent in _reaction_defenders():
+			if reaction_ball.position.distance_to(opponent.position + Vector3.UP) < 0.65:
+				status.text = "Intercepted — reset to try again"
+				playing = false
+				_release_live_player()
+				return
+	if live_pass_elapsed > 3.0 or reaction_ball.position.y < -1.0:
+		status.text = "Loose ball — reset to try again"
+		playing = false
+		_release_live_player()
