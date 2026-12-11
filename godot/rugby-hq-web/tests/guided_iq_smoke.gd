@@ -291,6 +291,7 @@ func check_dummy_defensive_response(arena) -> void:
 			arena.defense_look = look
 			var responses: Array[Vector3] = []
 			for selling in [false, true]:
+				arena.defensive_velocity.clear()
 				pair[lead].position = Vector3(-side, 0.03, 6)
 				pair[cover].position = Vector3(side * 2.5, 0.03, 5)
 				arena._move_connected_second_defense(pair, carrier, threat if selling else carrier, 0.1)
@@ -305,6 +306,7 @@ func check_dummy_defensive_response(arena) -> void:
 			if look in [0, 2]:
 				var baseline: Array[Vector3] = []
 				for selling in [false, true]:
+					arena.defensive_velocity.clear()
 					pair[lead].position = Vector3(-side, 0.03, 6)
 					pair[cover].position = Vector3(side * 2.5, 0.03, 5)
 					for frame in range(12):
@@ -329,13 +331,15 @@ func check_second_defensive_pictures(arena) -> void:
 		var widths: Array[float] = []
 		var depths: Array[float] = []
 		for look in range(4):
+			arena.defensive_velocity.clear()
 			arena.defense_look = look
 			pair[0].position = Vector3(-3, 0.03, 2)
 			pair[1].position = Vector3(3, 0.03, 2)
 			var origin: Vector3 = pair[lead].position
-			arena._move_connected_second_defense(pair, carrier, carrier, 0.1)
+			for frame in range(60):
+				arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
 			closing.append(origin.distance_to(pair[lead].position))
-			for frame in range(180):
+			for frame in range(240):
 				arena._move_connected_second_defense(pair, carrier, carrier, 1.0 / 60.0)
 			widths.append(absf(pair[cover].position.x - carrier.position.x))
 			depths.append(carrier.position.z - pair[cover].position.z)
@@ -354,6 +358,8 @@ func check_connected_defensive_assignment(arena) -> void:
 	var first: Node3D = arena._possession_player(1)
 	var second: Node3D = arena._possession_player(2)
 	for side in [-1.0, 1.0]:
+		arena._load_phase(5)
+		arena.defense_look = 0
 		pair[0].position = Vector3(-3, 0.03, 2)
 		pair[1].position = Vector3(3, 0.03, 2)
 		first.position = Vector3(side * 3, 0.03, 8)
@@ -365,9 +371,10 @@ func check_connected_defensive_assignment(arena) -> void:
 		check(pair[lead].position.distance_to(first.position) < gap, "nearest defender closes first carrier")
 		gap = pair[cover].position.distance_to(second.position)
 		arena._move_connected_second_defense(pair, second, second, 0.1)
-		check(pair[cover].position.distance_to(second.position) < gap, "cover becomes primary after carrier changes")
+		check(arena.defensive_observed_carrier == first, "cover respects recognition delay")
 		check(pair[1].position.x - pair[0].position.x >= 1.449, "defenders preserve lateral separation")
-		for frame in range(90):
+		for frame in range(240):
+			arena.progress += 1.0 / 60.0
 			arena._move_connected_second_defense(pair, second, second, 1.0 / 60.0)
 		check(pair[cover].position.distance_to(second.position) < 1.0, "new primary reaches carrier")
 		check(absf(pair[lead].position.x - second.position.x) > 1.5, "other defender maintains cover channel")
