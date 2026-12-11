@@ -1271,6 +1271,7 @@ func check_interactive_geometry() -> void:
 		root.add_child(drill)
 		drill.set_physics_process(false)
 		var pictures: Array = []
+		var pursuit_pictures: Array = []
 		for look in range(4):
 			drill.interactive_defense_look = look
 			drill._reset_drill()
@@ -1279,6 +1280,16 @@ func check_interactive_geometry() -> void:
 				positions.append(opponent.global_position)
 			check(not pictures.has(positions), "interactive defensive picture has distinct geometry")
 			pictures.append(positions)
+			var observed_position := Vector3(0, 0.03, 5)
+			var targets: Array[Vector3] = []
+			for opponent in drill._defense_roster():
+				targets.append(drill._interactive_defense_target(opponent, observed_position))
+			check(not pursuit_pictures.has(targets), "interactive defensive picture has distinct pursuit targets")
+			pursuit_pictures.append(targets)
+			if look == 3:
+				check(targets[1].z < targets[0].z - 2.9, "deep cover maintains depth relative to pressing defender")
+			if look == 1:
+				check(targets[0].distance_to(targets[1]) <= 1.51, "blitz converges through narrow channels")
 			var attack_positions: Array[Vector3] = []
 			for runner in drill._attack_roster():
 				attack_positions.append(runner.global_position)
