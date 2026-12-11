@@ -67,6 +67,20 @@ func _ready() -> void:
 	return_phase = clampi(return_phase, 0, 5)
 	free_phase_selector.select(return_phase)
 	_load_phase(return_phase)
+	if get_tree().has_meta("interactive_free_play_selection"):
+		var selection: Dictionary = get_tree().get_meta("interactive_free_play_selection")
+		get_tree().remove_meta("interactive_free_play_selection")
+		interactive_play_id = str(selection.get("play_id", ""))
+		if not _interactive_formation_allowed(return_phase):
+			interactive_play_id = ""
+		for i in range(premium_play.item_count):
+			if str(premium_play.get_item_metadata(i)) == interactive_play_id:
+				premium_play.select(i)
+				break
+		var restored_look := int(selection.get("defense_look", -1))
+		if restored_look >= 0 and restored_look < DEFENSE_LABELS.size():
+			defense_look = restored_look
+		_refresh_premium_card()
 	_sync_execution_hud()
 	_verify_avatars()
 	_position_camera()
