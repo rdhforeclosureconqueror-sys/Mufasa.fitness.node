@@ -261,6 +261,26 @@ func _update_free_defense_read(delta: float) -> void:
 		free_defense_pending = null
 
 
+func _interactive_defense_target(opponent: RugbyPlayer, observed_position: Vector3) -> Vector3:
+	if scenario_mode == 0:
+		return observed_position
+	var side := -1.0 if opponent == defender else 1.0
+	var lead := defender if defender.global_position.distance_to(observed_position) <= defender_two.global_position.distance_to(observed_position) else defender_two
+	match interactive_defense_look:
+		1:
+			return observed_position + Vector3(side * 0.75, 0, 0)
+		2:
+			return observed_position + Vector3(side * 2.0 + 1.0, 0, -1.0)
+		3:
+			if opponent == defender_two:
+				return observed_position + Vector3(2.5, 0, -3.0)
+			return observed_position
+		_:
+			if opponent != lead:
+				return observed_position + Vector3(side * 2.5, 0, -1.5)
+	return observed_position
+
+
 func _update_ai(_delta: float) -> void:
 	_update_free_defense_read(_delta)
 	if scenario_mode == 5:
@@ -298,6 +318,8 @@ func _update_ai(_delta: float) -> void:
 					if receiver:
 						target = receiver.global_position + Vector3(0, 0, -1.5)
 
+	if interactive_free_play_phase >= 0 and threat:
+		target = _interactive_defense_target(defender, threat.global_position)
 	if _dummy_time > 0.0 and _dummy_target and possession:
 		target = _dummy_target.global_position
 
@@ -1099,6 +1121,8 @@ func _update_extra_players() -> void:
 				if receiver:
 					target = receiver.global_position + Vector3(0, 0, -1.5)
 
+	if interactive_free_play_phase >= 0 and observed:
+		target = _interactive_defense_target(defender_two, observed.global_position)
 	defender_two.set_ai_velocity(target - defender_two.global_position, _free_defense_speed_scale(defender_two))
 
 	if possession and not _is_defense(possession) and _tackle_cooldown <= 0.0:
