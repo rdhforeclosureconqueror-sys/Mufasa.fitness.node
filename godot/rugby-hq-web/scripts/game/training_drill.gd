@@ -1,6 +1,8 @@
 extends Node3D
 class_name TrainingDrill
 
+var interactive_free_play_phase: int = -1
+
 var decision_telemetry = preload("res://scripts/game/rugby_decision_telemetry.gd").new()
 
 const ATTACKER_COLOR := Color(0.12, 0.62, 1.0)
@@ -149,6 +151,7 @@ func _ready() -> void:
 	_diagnostics = "--rugby-diagnostics" in OS.get_cmdline_user_args()
 	_reset_drill()
 	_setup_mobile_play_card()
+	_consume_free_play_launch()
 
 func _input(event: InputEvent) -> void:
 	# Modal GUI must receive its own input; do not invoke raw gameplay gestures.
@@ -2111,7 +2114,23 @@ func _setup_playbook_navigation() -> void:
 	return_button.pressed.connect(_return_to_playbook, CONNECT_DEFERRED)
 	print("[ARENA NAVIGATION V8A.2] READY")
 
+func _consume_free_play_launch() -> void:
+	if not get_tree().has_meta("interactive_free_play_launch"):
+		return
+	var launch: Dictionary = get_tree().get_meta("interactive_free_play_launch")
+	get_tree().remove_meta("interactive_free_play_launch")
+	var selected_phase := int(launch.get("phase", -1))
+	var scenario := int(launch.get("scenario", -1))
+	if not selected_phase in [3, 4, 5] or scenario != (0 if selected_phase == 4 else (2 if selected_phase == 5 else 1)):
+		return
+	interactive_free_play_phase = selected_phase
+	scenario_selector.select(scenario)
+	_change_scenario(scenario)
+	_update_status("FREE PLAY | Interactive controls | READY")
+
 func _return_to_playbook() -> void:
+	if interactive_free_play_phase >= 0:
+		get_tree().set_meta("interactive_free_play_return", interactive_free_play_phase)
 	var result: Error = get_tree().change_scene_to_file("res://playbook/playbook_arena.tscn")
 	if result != OK:
 		_update_status("Unable to open Playbook Arena")
