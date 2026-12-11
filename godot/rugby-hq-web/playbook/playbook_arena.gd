@@ -390,6 +390,7 @@ var interactive_defense_picture: String = "hold"
 var interactive_defense_auto := true
 var premium_defense: OptionButton
 var premium_intensity: OptionButton
+var premium_intensity_label: Label
 var free_play_match_intensity := false
 var premium_camera: OptionButton
 var premium_routes_button: Button
@@ -654,7 +655,7 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	_premium_label(settings, "Defender setup", 21, Color("#c6d9cf"))
 	premium_defense = _premium_option(settings, "DefenseSetup")
 	premium_defense.item_selected.connect(_select_premium_defense)
-	_premium_label(settings, "Defensive intensity (Free Play)", 21, Color("#c6d9cf"))
+	premium_intensity_label = _premium_label(settings, "Defensive intensity (Free Play)", 21, Color("#c6d9cf"))
 	premium_intensity = _premium_option(settings, "DefenseIntensity")
 	premium_intensity.add_item("Training")
 	premium_intensity.add_item("Match")
@@ -847,6 +848,9 @@ func _planned_combination_text() -> String:
 func _refresh_premium_card() -> void:
 	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
+	premium_intensity.visible = not guided_mode
+	premium_intensity_label.visible = not guided_mode
+	premium_intensity.select(1 if free_play_match_intensity else 0)
 	premium_formation.visible = not guided_mode
 	premium_play.visible = not guided_mode
 	premium_formation.select(phase)
@@ -1801,7 +1805,8 @@ func _space_defensive_targets(targets: Array[Vector3]) -> void:
 
 
 func _select_free_play_intensity(index: int) -> void:
-	free_play_match_intensity = index == 1
+	if not guided_mode:
+		free_play_match_intensity = index == 1
 
 func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: float) -> void:
 	if step <= 0.0:
