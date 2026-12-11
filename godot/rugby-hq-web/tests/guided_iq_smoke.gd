@@ -1586,6 +1586,16 @@ func check_canonical_preview_return() -> void:
 	check(is_equal_approx(route_arena._pass_lane_at(0.0, -route_arena.reaction_lane, false).z, deep_start.z), "spare route begins at catalog spawn depth")
 	route_arena.support_line = 1
 	check(is_zero_approx(route_arena._original_support_depth(true)), "explicit running line overrides catalog depth")
+	route_arena.support_line = 0
+	route_arena.interactive_play_id = "m06"
+	route_arena.reaction_draw = 1.0
+	var catalog_draw: float = route_arena._original_carrier_draw(route_arena._pass_release_time())
+	check(catalog_draw > 0.0 and catalog_draw <= 1.5, "catalog carrier draw is positive and bounded")
+	check(is_zero_approx(route_arena._original_carrier_draw(0.0)), "carrier route starts without displacement jump")
+	route_arena.reaction_draw = -1.0
+	check(is_equal_approx(route_arena._original_carrier_draw(route_arena._pass_release_time()), -catalog_draw), "manual draw direction mirrors catalog contribution")
+	route_arena.support_line = 1
+	check(is_zero_approx(route_arena._original_carrier_draw(route_arena._pass_release_time())), "explicit running line overrides catalog carrier contribution")
 	route_arena.free()
 	for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
 		set_meta("interactive_free_play_return", 5)
