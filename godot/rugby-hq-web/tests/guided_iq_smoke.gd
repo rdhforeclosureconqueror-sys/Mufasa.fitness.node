@@ -1535,7 +1535,7 @@ func check_canonical_preview_return() -> void:
 	session_arena._reset_premium_rep()
 	check(session_arena.premium_card.visible and session_arena.interactive_play_id == "m04", "reset restores card and selected play")
 	session_arena.free()
-	var route_arena = load("res://playbook/playbook_route_arena.tscn").instantiate()
+	var route_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(route_arena)
 	route_arena._select_premium_formation(5)
 	route_arena.interactive_defense_picture = "hold"
