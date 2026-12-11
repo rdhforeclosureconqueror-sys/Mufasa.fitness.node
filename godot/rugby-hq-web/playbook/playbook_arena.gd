@@ -355,6 +355,8 @@ var premium_question: Label
 var premium_progress: ProgressBar
 var premium_counter: Label
 var premium_formation: OptionButton
+var premium_play: OptionButton
+var interactive_play_id: String = ""
 var premium_second_labels: Array[Label] = []
 var premium_plan: Label
 var premium_mode_button: Button
@@ -524,6 +526,18 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	for i in range(free_phase_selector.item_count):
 		premium_formation.add_item(free_phase_selector.get_item_text(i))
 	premium_formation.item_selected.connect(_select_premium_formation)
+	premium_play = _premium_option(layout, "FreePlayOriginalPlay")
+	premium_play.add_item("Choose original play")
+	premium_play.set_item_metadata(0, "")
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if catalog is Dictionary:
+		for entry in catalog.get("plays", []):
+			var index := premium_play.item_count
+			var supported: bool = entry["formats"].has("2v1") or entry["formats"].has("2v2") or entry["formats"].has("3v2")
+			premium_play.add_item(str(entry["name"]) + ("" if supported else " (future 4v4)"))
+			premium_play.set_item_metadata(index, entry["id"])
+			premium_play.set_item_disabled(index, not supported)
+	premium_play.item_selected.connect(_select_original_play)
 	var actions := HFlowContainer.new()
 	layout.add_child(actions)
 	premium_execute_button = _premium_button(actions, "EXECUTE PLAY", _premium_execute)
@@ -638,6 +652,16 @@ func _layout_premium_card() -> void:
 	premium_columns.vertical = get_viewport().get_visible_rect().size.x < 850.0
 
 
+func _select_original_play(index: int) -> void:
+	if guided_mode or not _mobile_playbook_idle():
+		return
+	interactive_play_id = str(premium_play.get_item_metadata(index))
+	if interactive_play_id.is_empty():
+		return
+	var target_phase := 4 if interactive_play_id in ["m01", "m02"] else 5
+	_select_premium_formation(target_phase)
+
+
 func _select_premium_formation(index: int) -> void:
 	if guided_mode or not _mobile_playbook_idle():
 		return
@@ -735,6 +759,7 @@ func _refresh_premium_card() -> void:
 	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
 	premium_formation.visible = not guided_mode
+	premium_play.visible = not guided_mode
 	premium_formation.select(phase)
 	premium_progress.visible = guided_mode
 	premium_question.visible = guided_mode
