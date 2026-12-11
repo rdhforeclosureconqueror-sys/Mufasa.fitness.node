@@ -1850,9 +1850,39 @@ func _apply_original_play_geometry() -> void:
 		return
 
 
+func _build_original_play_routes() -> bool:
+	if interactive_play_id.is_empty():
+		return false
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if not catalog is Dictionary:
+		return false
+	for entry in catalog.get("plays", []):
+		if entry["id"] != interactive_play_id:
+			continue
+		var roster := _attack_roster()
+		if roster.size() != entry["routes"].size():
+			return false
+		for i in range(roster.size()):
+			var runner: RugbyPlayer = roster[i]
+			var p := runner.global_position
+			var lateral := float(entry["routes"][i])
+			var points: Array[Vector3] = [p, p + Vector3(lateral * 0.5, 0, -3.5), p + Vector3(lateral, 0, -7.0), p + Vector3(lateral, 0, -10.0)]
+			if interactive_play_id == "m06":
+				if i == 0:
+					points = [p, Vector3(0, p.y, 2), Vector3(6, p.y, 1.5), Vector3(8, p.y, -1), Vector3(8, p.y, -1)]
+				elif i == 1:
+					points = [p, Vector3(4, p.y, 4), Vector3(4, p.y, 3), Vector3(4, p.y, -2), Vector3(4, p.y, -4)]
+			tactical_routes[runner] = points
+			tactical_route_steps[runner] = 1
+		return true
+	return false
+
+
 func _build_tactical_routes() -> void:
 	tactical_routes.clear()
 	tactical_route_steps.clear()
+	if _build_original_play_routes():
+		return
 	if scenario_mode == 5:
 		_build_wedge_v7_routes()
 		return
