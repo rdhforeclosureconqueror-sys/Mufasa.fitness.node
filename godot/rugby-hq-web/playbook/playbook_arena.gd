@@ -77,6 +77,9 @@ func _ready() -> void:
 			if str(premium_play.get_item_metadata(i)) == interactive_play_id:
 				premium_play.select(i)
 				break
+		var restored_picture := str(selection.get("defense_picture", "hold"))
+		if restored_picture in INTERACTIVE_PICTURES:
+			interactive_defense_picture = restored_picture
 		var restored_look := int(selection.get("defense_look", -1))
 		if restored_look >= 0 and restored_look < DEFENSE_LABELS.size():
 			defense_look = restored_look
@@ -381,6 +384,8 @@ var premium_review: RichTextLabel
 var premium_next: Button
 var premium_execute_button: Button
 var premium_countdown: Label
+const INTERACTIVE_PICTURES := ["drift", "hold", "rush", "compressed", "wide", "dogleg"]
+var interactive_defense_picture: String = "hold"
 var premium_defense: OptionButton
 var premium_camera: OptionButton
 var premium_routes_button: Button
@@ -711,7 +716,10 @@ func _select_premium_decision(index: int, source: OptionButton) -> void:
 func _select_premium_defense(index: int) -> void:
 	if not _mobile_playbook_idle():
 		return
-	defense_look = premium_defense.get_item_id(index)
+	if not guided_mode and not interactive_play_id.is_empty():
+		interactive_defense_picture = INTERACTIVE_PICTURES[index]
+	else:
+		defense_look = premium_defense.get_item_id(index)
 	_refresh_premium_card()
 
 
@@ -822,10 +830,15 @@ func _refresh_premium_card() -> void:
 			if target.disabled:
 				target.text = "Switch: fixed timing" if support_line_choice.selected == 5 else "Select Pass"
 	premium_defense.clear()
-	var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
-	for look: int in looks:
-		premium_defense.add_item(_defense_label(look), look)
-	premium_defense.select(premium_defense.get_item_index(defense_look))
+	if not guided_mode and not interactive_play_id.is_empty():
+		for picture in INTERACTIVE_PICTURES:
+			premium_defense.add_item(picture.capitalize())
+		premium_defense.select(INTERACTIVE_PICTURES.find(interactive_defense_picture))
+	else:
+		var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
+		for look: int in looks:
+			premium_defense.add_item(_defense_label(look), look)
+		premium_defense.select(premium_defense.get_item_index(defense_look))
 	premium_camera.select(camera_mode)
 	premium_field_camera.select(camera_mode)
 	premium_routes_button.text = "ARROWS: ON" if ribbons.visible else "ARROWS: OFF"
@@ -843,7 +856,7 @@ func _premium_execute() -> void:
 		if not _interactive_formation_allowed(phase):
 			return
 		var scenario := 0 if phase == TWO_V_ONE_PHASE else (2 if phase == THREE_V_TWO_PHASE else 1)
-		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario, "play_id": interactive_play_id, "defense_look": defense_look})
+		get_tree().set_meta("interactive_free_play_launch", {"phase": phase, "scenario": scenario, "play_id": interactive_play_id, "defense_look": defense_look, "defense_picture": interactive_defense_picture if not interactive_play_id.is_empty() else ""})
 		get_tree().change_scene_to_file.call_deferred("res://scenes/training_drill.tscn")
 		return
 	if not _is_reaction_phase() or not _mobile_playbook_idle():
