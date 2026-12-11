@@ -1568,10 +1568,10 @@ func _load_reaction() -> void:
 	reaction_space_inside.visible = false
 	reaction_space_outside.visible = false
 	attackers[REACTION_CARRIER].position = Vector3(0, 0.03, 7.0)
-	_selected_support().position = Vector3(reaction_lane, 0.03, 11.0)
+	_selected_support().position = Vector3(reaction_lane, 0.03, 11.0 + _original_support_depth(true))
 	if phase == THREE_V_TWO_PHASE:
 		var spare := _other_support() as RugbyPlayer
-		spare.position = Vector3(-reaction_lane, 0.03, 11.0 if reaction_finish == 0 else 11.5)
+		spare.position = Vector3(-reaction_lane, 0.03, 11.0 + _original_support_depth(false) if reaction_finish == 0 else 11.5)
 		spare._play_animation(spare._idle_name)
 	defenders[REACTION_INSIDE_DEFENDER].position = Vector3(0.0 if phase == TWO_V_ONE_PHASE else -2.5, 0.03, -2.0)
 	defenders[REACTION_OUTSIDE_DEFENDER].position = Vector3(2.5, 0.03, -2.0)
@@ -1758,6 +1758,18 @@ func _pass_release_time() -> float:
 func _pass_catch_time() -> float:
 	return _pass_release_time() + CATCH_TIME - RELEASE_TIME
 
+func _original_support_depth(receiving: bool) -> float:
+	if guided_mode or interactive_play_id.is_empty() or _switch_active() or support_line != 0 or reaction_finish != 0:
+		return 0.0
+	var frames := _canonical_preview_frames()
+	var slot := 1 if receiving else 2
+	if frames.is_empty() or frames[0]["attack"].size() <= slot:
+		return 0.0
+	var origin := _canonical_preview_position(frames[0]["attack"][0])
+	var support := _canonical_preview_position(frames[0]["attack"][slot])
+	return support.z - origin.z - 4.0
+
+
 func _original_support_offset(time: float, lane: float, receiving: bool) -> Vector3:
 	if guided_mode or interactive_play_id.is_empty() or _switch_active() or support_line != 0:
 		return Vector3.ZERO
@@ -1902,7 +1914,7 @@ func _pass_lane_at(time: float, lane: float, receiving: bool) -> Vector3:
 		var exit_time := time - _pass_catch_time()
 		x += receiver_cut * smoothstep(0.0, 1.30, exit_time)
 		z -= 2.8 * exit_time
-	return Vector3(x, 0.03, z) + _original_support_offset(time, lane, receiving)
+	return Vector3(x, 0.03, z + _original_support_depth(receiving)) + _original_support_offset(time, lane, receiving)
 
 func _read_receiver_exit(catch_point: Vector3, pair: Array[Node3D]) -> float:
 	# Read both defenders at the catch. Compare two exits upfield.
