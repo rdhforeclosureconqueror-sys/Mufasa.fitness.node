@@ -1516,6 +1516,23 @@ func check_canonical_defensive_pictures() -> void:
 				check(drill._free_defense_speed_scale(opponent) * opponent.movement_speed <= cap + 0.001, "canonical pursuit respects cap")
 			drill.free()
 
+func check_canonical_preview_return() -> void:
+	for picture in ["drift", "hold", "rush", "compressed", "wide", "dogleg"]:
+		set_meta("interactive_free_play_return", 5)
+		set_meta("interactive_free_play_selection", {"play_id": "m04", "defense_look": 0, "defense_picture": picture})
+		var arena = load("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(arena)
+		check(arena.interactive_defense_picture == picture, "canonical return restores picture")
+		check(arena.premium_defense.item_count == 6, "canonical selector exposes six pictures")
+		check(arena.premium_defense.get_item_text(arena.premium_defense.selected).to_lower() == picture, "canonical selector restores label")
+		var frames: Array = arena._canonical_preview_frames()
+		check(not frames.is_empty(), "canonical preview resolves frames")
+		if not frames.is_empty():
+			check(arena.premium_routes.size() == frames[0]["attack"].size(), "canonical preview route count")
+			for i in range(arena.premium_routes.size()):
+				check(arena.premium_routes[i][0].is_equal_approx(arena._canonical_preview_position(frames[0]["attack"][i])), "canonical preview starts at authoritative coordinate")
+		arena.free()
+
 func check_interactive_launch() -> void:
 	for phase_index in [4, 3, 5]:
 		var scenario := 0 if phase_index == 4 else (2 if phase_index == 5 else 1)
@@ -1613,6 +1630,7 @@ func _run() -> void:
 	check_interactive_launch()
 	check_interactive_geometry()
 	check_canonical_defensive_pictures()
+	check_canonical_preview_return()
 	check_interactive_possession()
 	check_interactive_moving_receiver()
 	check_interactive_defensive_outcomes()
