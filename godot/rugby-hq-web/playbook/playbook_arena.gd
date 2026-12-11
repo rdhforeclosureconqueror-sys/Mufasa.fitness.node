@@ -5,6 +5,7 @@ const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joys
 var live_control_enabled := false
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
+var live_pass_button: Button
 var live_pass_receiver: RugbyPlayer
 var live_pass_origin := Vector3.ZERO
 var live_pass_velocity := Vector3.ZERO
@@ -3036,6 +3037,19 @@ func _setup_training_joystick(hud: CanvasLayer) -> void:
 		if is_instance_valid(live_controlled_player):
 			live_controlled_player.touch_direction = value)
 	live_joystick.hide()
+	# Match the existing Training HUD PASS button layout.
+	live_pass_button = Button.new()
+	live_pass_button.name = "PassButton"
+	live_pass_button.text = "PASS"
+	live_pass_button.focus_mode = Control.FOCUS_NONE
+	hud.add_child(live_pass_button)
+	live_pass_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	live_pass_button.offset_left = -150.0
+	live_pass_button.offset_top = -105.0
+	live_pass_button.offset_right = -25.0
+	live_pass_button.offset_bottom = -35.0
+	live_pass_button.pressed.connect(_request_live_pass)
+	live_pass_button.hide()
 
 func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) -> void:
 	_release_live_player(preserve_touch)
@@ -3046,10 +3060,13 @@ func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) ->
 	player.set_physics_process(true)
 	player.set_process_input(true)
 	live_joystick.visible = DisplayServer.is_touchscreen_available() or MobileCardLayer.is_mobile()
+	live_pass_button.show()
 
 func _release_live_player(preserve_touch: bool = false) -> void:
 	live_pass_receiver = null
 	live_pass_elapsed = 0.0
+	if is_instance_valid(live_pass_button) and not preserve_touch:
+		live_pass_button.hide()
 	if is_instance_valid(live_joystick) and not preserve_touch:
 		live_joystick.call("cancel_controller_touch")
 		live_joystick.hide()
@@ -3134,3 +3151,13 @@ func _live_selected_receiver() -> RugbyPlayer:
 	if direction.length() < 0.1:
 		direction = Vector3.FORWARD
 	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), direction.normalized())
+
+func _request_live_pass() -> void:
+	var receiver := _live_selected_receiver()
+	if not _begin_live_pass(receiver) and not is_instance_valid(live_pass_receiver):
+		status.text = "No legal support receiver"
+
+func _unhandled_input(event: InputEvent) -> void:
+	if live_control_enabled and playing and not guided_mode and event.is_action_pressed("pass_ball") and not event.is_echo():
+		_request_live_pass()
+		get_viewport().set_input_as_handled()
