@@ -794,9 +794,36 @@ func _toggle_premium_routes() -> void:
 
 
 var premium_replay_requested := false
+var free_play_replay_snapshot: Dictionary = {}
+
+func _capture_free_play_replay() -> void:
+	free_play_replay_snapshot = {"phase": phase, "play": interactive_play_id, "picture": interactive_defense_picture, "auto": interactive_defense_auto, "look": defense_look, "match": free_play_match_intensity, "choices": [reaction_support_choice.selected, reaction_draw_choice.selected, reaction_finish_choice.selected, pass_timing_choice.selected, support_line_choice.selected, second_action_choice.selected, second_timing_choice.selected]}
+
+func _restore_free_play_replay() -> void:
+	var snapshot := free_play_replay_snapshot
+	interactive_play_id = snapshot["play"]
+	interactive_defense_picture = snapshot["picture"]
+	interactive_defense_auto = snapshot["auto"]
+	defense_look = snapshot["look"]
+	free_play_match_intensity = snapshot["match"]
+	_select_premium_formation(int(snapshot["phase"]))
+	var controls: Array[OptionButton] = [reaction_support_choice, reaction_draw_choice, reaction_finish_choice, pass_timing_choice, support_line_choice, second_action_choice, second_timing_choice]
+	for i in range(controls.size()):
+		controls[i].select(int(snapshot["choices"][i]))
+	for i in range(premium_play.item_count):
+		if str(premium_play.get_item_metadata(i)) == interactive_play_id:
+			premium_play.select(i)
+			break
+	_apply_reaction_choices()
+	_sync_second_action_choice()
+	_refresh_premium_card()
 
 func _replay_premium_rep() -> void:
-	if not _mobile_playbook_idle() or not reaction_report_ready:
+	if not _mobile_playbook_idle():
+		return
+	if not guided_mode and not free_play_replay_snapshot.is_empty():
+		_restore_free_play_replay()
+	elif not reaction_report_ready:
 		return
 	premium_replay_requested = true
 	_premium_execute()
@@ -1685,6 +1712,8 @@ func _start_reaction() -> void:
 		sequential_possession.reset(0, planned_second_action, planned_second_receiver)
 		second_kick_direction = planned_second_kick_direction
 	second_pass_timing = second_timing_choice.selected if phase == THREE_V_TWO_PHASE and reaction_finish == 0 and planned_second_action in [1, 2] else 0
+	if not guided_mode:
+		_capture_free_play_replay()
 	iq_attempt = {
 		"question_id": "", "question_version": 0, "question": "",
 		"phase": phase, "defense": defense_look, "support_lane": reaction_lane,
