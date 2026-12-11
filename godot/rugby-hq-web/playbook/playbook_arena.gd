@@ -3112,3 +3112,25 @@ func _update_live_pass(delta: float) -> void:
 		status.text = "Loose ball — reset to try again"
 		playing = false
 		_release_live_player()
+
+# Directional selection uses Training's original camera-relative input rules.
+func _live_selected_receiver() -> RugbyPlayer:
+	if not is_instance_valid(live_controlled_player):
+		return null
+	var direction := live_controlled_player.velocity_target
+	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if live_controlled_player.touch_direction.length_squared() > movement.length_squared():
+		movement = live_controlled_player.touch_direction
+	if movement.length() > 0.1:
+		var right := camera.global_basis.x
+		var back := camera.global_basis.z
+		right.y = 0.0
+		back.y = 0.0
+		direction = right.normalized() * movement.x + back.normalized() * movement.y
+	direction.y = 0.0
+	if direction.length() < 0.1:
+		direction = live_controlled_player.visual.global_basis.z
+		direction.y = 0.0
+	if direction.length() < 0.1:
+		direction = Vector3.FORWARD
+	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), direction.normalized())
