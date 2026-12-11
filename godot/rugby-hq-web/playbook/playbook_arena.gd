@@ -42,6 +42,10 @@ var reaction_camera_distance := 0.0
 var phase := 0
 var playing := false
 var progress := 0.0
+var live_control_enabled := false
+var live_move_panel: VBoxContainer
+var live_move_buttons: Array[Button] = []
+const LIVE_CARRIER_SPEED := 4.0
 
 var start_positions: Array[Vector3] = []
 var end_positions: Array[Vector3] = []
@@ -970,6 +974,8 @@ func _premium_execute() -> void:
 
 func _sync_execution_hud() -> void:
 	var active := not _mobile_playbook_idle()
+	if is_instance_valid(live_move_panel):
+		live_move_panel.visible = live_control_enabled and playing and not guided_mode and _is_reaction_phase()
 	var shared_card := _is_reaction_phase() and is_instance_valid(premium_card)
 	if active and is_instance_valid(_mobile_cards) and _mobile_cards.is_open():
 		_mobile_cards.close_card()
@@ -1049,6 +1055,7 @@ func _build_hud() -> void:
 	var training_button := _button(controls, "TRAINING", _open_training)
 
 	_setup_reaction_hud(hud)
+	_setup_live_move_controls(hud)
 	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
 	guided_question = Label.new()
 	guided_question.custom_minimum_size.x = 0
@@ -1276,7 +1283,10 @@ func _process(delta: float) -> void:
 		if previewing_defense:
 			_update_defense_preview(delta)
 		elif playing:
-			_update_reaction(delta)
+			if live_control_enabled and not guided_mode:
+				_update_live_carrier(delta)
+			else:
+				_update_reaction(delta)
 		_frame_reaction_camera(delta)
 		return
 	if camera_mode == 0:
@@ -2997,3 +3007,46 @@ func _mobile_select_decision(selector: OptionButton, index: int) -> void:
 
 func _open_mobile_review() -> void:
 	_mobile_cards.open_feedback("COACHING REVIEW", reaction_feedback.text, _mobile_review_button)
+
+func _setup_live_move_controls(hud: CanvasLayer) -> void:
+	live_move_panel = VBoxContainer.new()
+	hud.add_child(live_move_panel)
+	live_move_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	live_move_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	live_move_panel.position += Vector2(16, -16)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	live_move_panel.add_child(grid)
+	for label in ["", "↑", "", "←", "↓", "→"]:
+		if label.is_empty():
+			grid.add_child(Control.new())
+			continue
+		var button := Button.new()
+		button.text = label
+		button.custom_minimum_size = Vector2(64, 56)
+		button.focus_mode = Control.FOCUS_NONE
+		grid.add_child(button)
+		live_move_buttons.append(button)
+	live_move_panel.hide()
+
+func _live_move_axis() -> Vector2:
+	var axis := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
+	var directions := [Vector2.UP, Vector2.LEFT, Vector2.DOWN, Vector2.RIGHT]
+	for i in range(live_move_buttons.size()):
+		if live_move_buttons[i].button_pressed:
+			axis += directions[i]
+	return axis.limit_length(1.0)
+
+func _live_carrier_target(origin: Vector3, axis: Vector2, delta: float) -> Vector3:
+	var movement := axis.limit_length(1.0) * LIVE_CARRIER_SPEED * maxf(delta, 0.0)
+	return Vector3(clampf(origin.x + movement.x, -10.0, 10.0), origin.y, clampf(origin.z + movement.y, DRILL_TRY_LINE, 15.0))
+
+func _update_live_carrier(delta: float) -> void:
+	var carrier := attackers[REACTION_CARRIER]
+	var target := _live_carrier_target(carrier.position, _live_move_axis(), delta)
+	if target.distance_squared_to(carrier.position) > 0.000001:
+		_reaction_move(carrier, target, delta)
+	else:
+		var player := carrier as RugbyPlayer
+		player._play_animation(player._idle_name)
+	reaction_ball.position = _reaction_hands(carrier)
