@@ -1306,6 +1306,45 @@ func check_interactive_possession() -> void:
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
 	drill.free()
 
+func check_interactive_connected_attack() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.waiting_to_start = false
+	drill.follow_ball = true
+	var roster: Array = drill._attack_roster()
+	var defenders: Array = drill._defense_roster()
+	for opponent in defenders:
+		opponent.control_enabled = true
+		opponent.velocity = Vector3.ZERO
+	for receiver in [roster[1], roster[2]]:
+		drill._pass_cooldown = 0.0
+		drill.pending_receiver = receiver
+		drill._pass_ball()
+		var launch: Vector3 = drill.ball.global_position
+		var velocity: Vector3 = drill.ball.linear_velocity
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		for frame in range(1, 121):
+			var elapsed := float(frame) / 120.0
+			drill._update_ai(1.0 / 120.0)
+			drill._update_extra_players()
+			for opponent in defenders:
+				opponent._physics_process(1.0 / 120.0)
+			drill.ball.global_position = launch + velocity * elapsed + Vector3.DOWN * gravity * elapsed * elapsed * 0.5
+			drill._update_ball(1.0 / 120.0)
+			if drill.possession != null:
+				break
+		check(drill.possession == receiver and drill.controlled_player == receiver, "interactive connected attack completes pass against pursuing defenders")
+		if drill.possession != receiver:
+			break
+		for runner in roster:
+			if runner != receiver:
+				drill._run_support(runner, 0.0)
+				var target: Vector3 = drill._interactive_reconnect_target(runner, receiver)
+				check(runner.velocity_target.dot(target - runner.global_position) >= -0.001, "interactive connected attack restores support after reception")
+	drill.free()
+
 func check_interactive_route_freedom() -> void:
 	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
 	var drill = load("res://scenes/training_drill.tscn").instantiate()
@@ -1544,6 +1583,7 @@ func _run() -> void:
 	check_interactive_defensive_outcomes()
 	check_interactive_pursuit_motion()
 	check_interactive_route_freedom()
+	check_interactive_connected_attack()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
