@@ -11,6 +11,7 @@ var live_pass_origin := Vector3.ZERO
 var live_pass_velocity := Vector3.ZERO
 var live_pass_duration := 0.0
 var live_pass_elapsed := 0.0
+var live_support_elapsed := 0.0
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
 var _mobile_cards: MobileCardLayer
@@ -1297,6 +1298,7 @@ func _process(delta: float) -> void:
 			_update_defense_preview(delta)
 		elif playing:
 			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
+				_update_live_support(delta)
 				_update_live_pass(delta)
 				if playing and is_instance_valid(live_controlled_player):
 					_update_live_defense(delta)
@@ -3054,6 +3056,7 @@ func _setup_training_joystick(hud: CanvasLayer) -> void:
 	live_pass_button.hide()
 
 func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) -> void:
+	live_support_elapsed = 0.0
 	_release_live_player(preserve_touch)
 	live_controlled_player = player
 	player.role = RugbyPlayer.Role.ATTACKER
@@ -3175,3 +3178,34 @@ func _update_live_defense(delta: float) -> void:
 			support = candidate
 			break
 	_move_reaction_defense(pair, observed, support, delta, false)
+
+# Translate existing tactical routes relative to the actual carrier, never move the carrier.
+func _update_live_support(delta: float) -> void:
+	live_support_elapsed += delta
+	var carrier := live_controlled_player
+	var original_carrier := attackers[REACTION_CARRIER] as RugbyPlayer
+	var selected := _selected_support()
+	var route_time := minf(live_support_elapsed, _pass_catch_time())
+	var reference := _reaction_carrier_at(route_time)
+	var slot := 0
+	for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
+			continue
+		var teammate := attackers[index] as RugbyPlayer
+		if teammate == carrier:
+			continue
+		var offset: Vector3
+		if carrier == original_carrier:
+			var receiving := teammate == selected
+			var lane := reaction_lane if receiving else -reaction_lane
+			offset = _pass_lane_at(route_time, lane, receiving) - reference
+		else:
+			# Reconnect after possession changes using the existing support width and depth.
+			var side := -1.0 if slot == 0 else 1.0
+			offset = Vector3(side * 4.0, 0, 4.0 + float(slot) * 0.5)
+		slot += 1
+		offset.z = maxf(offset.z, 0.5)
+		var target := carrier.position + offset
+		target.y = teammate.position.y
+		var next := teammate.position.move_toward(target, teammate.movement_speed * delta)
+		_reaction_move(teammate, next, delta)
