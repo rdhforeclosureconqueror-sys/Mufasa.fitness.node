@@ -1306,6 +1306,26 @@ func check_interactive_possession() -> void:
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
 	drill.free()
 
+func check_interactive_route_freedom() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.waiting_to_start = false
+	var carrier: RugbyPlayer = drill.controlled_player
+	var origin: Vector3 = carrier.global_position
+	carrier.set_ai_velocity(Vector3.LEFT)
+	var commanded: Vector3 = carrier.velocity_target
+	drill._run_support(carrier, 0.0)
+	check(commanded.x < -0.1 and carrier.velocity_target == commanded, "interactive controlled carrier is not overridden by support route")
+	carrier.global_position = origin + Vector3(-2, 0, 0)
+	drill._update_ai(1.0 / 60.0)
+	check(carrier.global_position.distance_to(origin) >= 1.99, "interactive route does not snap controlled carrier to scripted position")
+	check(carrier.velocity_target == commanded, "interactive AI preserves controlled carrier direction")
+	drill._reset_drill()
+	check(carrier.global_position.distance_to(origin) < 0.01, "interactive reset restores playbook origin after deviation")
+	drill.free()
+
 func check_interactive_pursuit_motion() -> void:
 	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
 	var drill = load("res://scenes/training_drill.tscn").instantiate()
@@ -1523,6 +1543,7 @@ func _run() -> void:
 	check_interactive_moving_receiver()
 	check_interactive_defensive_outcomes()
 	check_interactive_pursuit_motion()
+	check_interactive_route_freedom()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
