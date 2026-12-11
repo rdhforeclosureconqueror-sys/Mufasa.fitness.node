@@ -387,6 +387,7 @@ func _reset_drill() -> void:
 	defender.global_position = Vector3(0.0, 0.03, -3.0)
 	_reset_extra_positions()
 	_apply_starting_lane()
+	_apply_original_play_geometry()
 	_build_tactical_routes()
 	_refresh_control_tags()
 	_set_possession(attacker)
@@ -1775,6 +1776,30 @@ func _preview_triangle(
 	for point in [a, b, c]:
 		preview_angles_mesh.surface_set_color(color)
 		preview_angles_mesh.surface_add_vertex(point)
+
+# Transform the canonical teaching diagram's initial coordinates into field coordinates.
+func _apply_original_play_geometry() -> void:
+	if interactive_play_id.is_empty():
+		return
+	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
+	if not catalog is Dictionary:
+		return
+	for entry in catalog.get("plays", []):
+		if entry["id"] != interactive_play_id:
+			continue
+		var roster := _attack_roster()
+		if roster.size() != entry["players"].size():
+			return
+		for i in range(roster.size()):
+			var depth := 0.0 if i == 0 else 3.0 + i * 0.6
+			if interactive_play_id == "m05" and i == 2:
+				depth = 6.0
+			roster[i].global_position = Vector3(i * 4.0, 0.03, 5.0 + depth)
+		support_lane = 1.0
+		if roster.size() > 2:
+			support_two_lane = 2.0
+		return
+
 
 func _build_tactical_routes() -> void:
 	tactical_routes.clear()
