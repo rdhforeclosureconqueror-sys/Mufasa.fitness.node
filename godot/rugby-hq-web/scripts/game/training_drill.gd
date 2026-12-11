@@ -1891,57 +1891,54 @@ func _apply_interactive_defense_geometry() -> void:
 		roster[i].global_position = Vector3(lateral, 0.03, depth)
 
 
-func _apply_original_play_geometry() -> void:
+func _original_geometry_frames() -> Array:
 	if interactive_play_id.is_empty():
-		return
+		return []
 	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
 	if not catalog is Dictionary:
+		return []
+	var format := "%dv%d" % [_attack_roster().size(), _defense_roster().size()]
+	var plays: Dictionary = catalog.get("geometry", {})
+	var formations: Dictionary = plays.get(interactive_play_id, {})
+	var pictures: Dictionary = formations.get(format, {})
+	return pictures.get("hold", [])
+
+
+func _original_frame_position(point: Dictionary, height: float) -> Vector3:
+	return Vector3(float(point["y"]) - 7.0, height, 12.0 - float(point["x"]))
+
+
+func _apply_original_play_geometry() -> void:
+	var frames := _original_geometry_frames()
+	if frames.is_empty():
 		return
-	for entry in catalog.get("plays", []):
-		if entry["id"] != interactive_play_id:
-			continue
-		var roster := _attack_roster()
-		if roster.size() != entry["players"].size():
-			return
-		for i in range(roster.size()):
-			var depth := 0.0 if i == 0 else 3.0 + i * 0.6
-			if interactive_play_id == "m05" and i == 2:
-				depth = 6.0
-			if interactive_play_id == "m06" and i == 1:
-				depth = 3.0
-			roster[i].global_position = Vector3(i * 4.0, 0.03, 5.0 + depth)
-		support_lane = 1.0
-		if roster.size() > 2:
-			support_two_lane = 2.0
+	var roster := _attack_roster()
+	var positions: Array = frames[0]["attack"]
+	if positions.size() != roster.size():
 		return
+	for i in range(roster.size()):
+		roster[i].global_position = _original_frame_position(positions[i], 0.03)
+	support_lane = 1.0
+	if roster.size() > 2:
+		support_two_lane = 2.0
 
 
 func _build_original_play_routes() -> bool:
-	if interactive_play_id.is_empty():
+	var frames := _original_geometry_frames()
+	if frames.is_empty():
 		return false
-	var catalog = JSON.parse_string(FileAccess.get_file_as_string("res://playbook/interactive_catalog.json"))
-	if not catalog is Dictionary:
-		return false
-	for entry in catalog.get("plays", []):
-		if entry["id"] != interactive_play_id:
-			continue
-		var roster := _attack_roster()
-		if roster.size() != entry["routes"].size():
+	var roster := _attack_roster()
+	for frame in frames:
+		if frame["attack"].size() != roster.size():
 			return false
-		for i in range(roster.size()):
-			var runner: RugbyPlayer = roster[i]
-			var p := runner.global_position
-			var lateral := float(entry["routes"][i])
-			var points: Array[Vector3] = [p, p + Vector3(lateral * 0.5, 0, -3.5), p + Vector3(lateral, 0, -7.0), p + Vector3(lateral, 0, -8.5), p + Vector3(lateral, 0, -10.0)]
-			if interactive_play_id == "m06":
-				if i == 0:
-					points = [p, Vector3(0, p.y, 2), Vector3(6, p.y, 1.5), Vector3(8, p.y, -1), Vector3(8, p.y, -1)]
-				elif i == 1:
-					points = [p, Vector3(4, p.y, 4), Vector3(4, p.y, 3), Vector3(4, p.y, -2), Vector3(4, p.y, -4)]
-			tactical_routes[runner] = points
-			tactical_route_steps[runner] = 1
-		return true
-	return false
+	for i in range(roster.size()):
+		var runner: RugbyPlayer = roster[i]
+		var points: Array[Vector3] = []
+		for frame in frames:
+			points.append(_original_frame_position(frame["attack"][i], runner.global_position.y))
+		tactical_routes[runner] = points
+		tactical_route_steps[runner] = 1
+	return true
 
 
 func _build_tactical_routes() -> void:
