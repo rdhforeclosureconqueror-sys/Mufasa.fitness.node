@@ -1306,6 +1306,26 @@ func check_interactive_possession() -> void:
 	check(drill.possession == original and drill.controlled_player == original, "interactive reset restores initial carrier")
 	drill.free()
 
+func check_interactive_pursuit_motion() -> void:
+	set_meta("interactive_free_play_launch", {"phase": 5, "scenario": 2, "play_id": "m04", "defense_look": 0})
+	var drill = load("res://scenes/training_drill.tscn").instantiate()
+	root.add_child(drill)
+	drill.set_physics_process(false)
+	drill.waiting_to_start = false
+	var carrier: RugbyPlayer = drill._attack_roster()[0]
+	var opponent: RugbyPlayer = drill._defense_roster()[0]
+	var origin: Vector3 = opponent.global_position
+	opponent.control_enabled = true
+	opponent.velocity = Vector3.ZERO
+	for frame in range(30):
+		carrier.global_position += Vector3(0.025, 0, -0.025)
+		drill._update_ai(1.0 / 60.0)
+		drill._update_extra_players()
+		opponent._physics_process(1.0 / 60.0)
+		check(Vector2(opponent.velocity.x, opponent.velocity.z).length() <= 3.601, "interactive pursuit respects speed cap during movement")
+	check(opponent.global_position.distance_to(origin) > 0.1, "interactive defender moves during continuous pursuit")
+	drill.free()
+
 func check_interactive_defensive_outcomes() -> void:
 	for covered in [false, true]:
 		set_meta("interactive_free_play_launch", {"phase": 4, "scenario": 0, "play_id": "m01", "defense_look": 0})
@@ -1502,6 +1522,7 @@ func _run() -> void:
 	check_interactive_possession()
 	check_interactive_moving_receiver()
 	check_interactive_defensive_outcomes()
+	check_interactive_pursuit_motion()
 	check_sequential_possession()
 	check_first_kick_possession()
 	var arena = load("res://playbook/playbook_arena.tscn").instantiate()
