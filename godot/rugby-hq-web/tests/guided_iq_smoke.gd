@@ -1517,6 +1517,24 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var session_arena = load("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(session_arena)
+	session_arena._open_mobile_playbook_menu()
+	check(session_arena.phase == 5 and session_arena.premium_card.visible, "pick play opens tactical card directly")
+	check(not session_arena.has_meta("interactive_free_play_launch") and not has_meta("interactive_free_play_launch"), "pick play does not launch training")
+	session_arena.interactive_play_id = "m04"
+	session_arena.interactive_defense_picture = "wide"
+	session_arena.interactive_defense_auto = true
+	session_arena.premium_replay_requested = true
+	session_arena._start_reaction()
+	session_arena._sync_execution_hud()
+	check(session_arena.playing and not session_arena.premium_card.visible, "active arena hides tactical card")
+	check(session_arena.interactive_defense_picture == "wide", "replay retains automatic picture")
+	check(not session_arena.premium_replay_requested, "replay flag consumed")
+	session_arena.playing = false
+	session_arena._reset_premium_rep()
+	check(session_arena.premium_card.visible and session_arena.interactive_play_id == "m04", "reset restores card and selected play")
+	session_arena.free()
 	var route_arena = load("res://playbook/playbook_route_arena.tscn").instantiate()
 	root.add_child(route_arena)
 	route_arena._select_premium_formation(5)
