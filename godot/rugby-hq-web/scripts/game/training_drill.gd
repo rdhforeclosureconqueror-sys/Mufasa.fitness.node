@@ -1843,7 +1843,9 @@ func _apply_interactive_defense_geometry() -> void:
 				lateral += 2.0
 				depth -= float(i)
 			3:
-				depth = -5.0
+				depth = -3.0 if i == 0 else -6.0
+				if roster.size() == 1:
+					depth = -5.0
 		roster[i].global_position = Vector3(lateral, 0.03, depth)
 
 
