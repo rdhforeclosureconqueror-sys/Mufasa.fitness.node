@@ -764,11 +764,15 @@ func check_reaction_pass_timing(arena) -> void:
 		arena.reaction_finish_choice.select(0)
 		arena.pass_timing_choice.select(2)
 		arena._start_reaction()
+		var carrier: Node3D = arena._possession_player(0)
+		var pair: Array[Node3D] = arena._reaction_defenders()
+		pair[0].position = carrier.position + Vector3(0, 0, -0.4)
 		for step in range(600):
 			if not arena.playing:
 				break
 			arena._update_reaction(1.0 / 60.0)
 		check(not arena.playing, "carrier rush fixture terminates")
+		# Explicitly position a committed defender in tackling range for the failed-release coaching fixture.
 		check(arena.reaction_release == Vector3.ZERO, "late transfer stopped before release")
 		var side := "outside" if lane == 0 else "inside"
 		check("The opportunity was " + side in arena.reaction_feedback.text, "support side prioritized over clearance")
