@@ -1787,6 +1787,20 @@ func _original_support_offset(time: float, lane: float, receiving: bool) -> Vect
 	return Vector3(lateral * (-1.0 if lane < 0.0 else 1.0), 0, 0)
 
 
+func _original_carrier_draw(time: float) -> float:
+	if guided_mode or interactive_play_id.is_empty() or support_line != 0 or reaction_finish != 0:
+		return 0.0
+	var frames := _canonical_preview_frames()
+	if frames.size() < 2:
+		return 0.0
+	var sample := clampf(time / maxf(_pass_release_time(), 0.1), 0.0, 1.0) * float(frames.size() - 1)
+	var index := mini(int(floor(sample)), frames.size() - 2)
+	var origin := _canonical_preview_position(frames[0]["attack"][0])
+	var point := _canonical_preview_position(frames[index]["attack"][0]).lerp(_canonical_preview_position(frames[index + 1]["attack"][0]), sample - float(index))
+	# Keep the player's chosen draw direction and bound the catalog contribution.
+	return minf(absf(point.x - origin.x), 1.5) * signf(reaction_draw)
+
+
 func _reaction_carrier_at(time: float) -> Vector3:
 	if _switch_active():
 		return SwitchLine.carrier_at(minf(time, _pass_catch_time()), reaction_lane, _pass_release_time())
@@ -1801,7 +1815,7 @@ func _reaction_carrier_at(time: float) -> Vector3:
 		z = maxf(z, -0.15)
 	elif reaction_finish == 2:
 		x += 4.0 * signf(reaction_lane if reaction_lane != 0.0 else -reaction_draw) * smoothstep(0.90, 1.85, time)
-	return Vector3(x, 0.03, z)
+	return Vector3(x + _original_carrier_draw(time), 0.03, z)
 
 var defensive_velocity: Dictionary = {}
 var defensive_observed_carrier: Node3D
