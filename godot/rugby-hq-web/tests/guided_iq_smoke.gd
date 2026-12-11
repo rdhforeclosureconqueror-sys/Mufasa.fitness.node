@@ -1523,14 +1523,14 @@ func check_canonical_preview_return() -> void:
 	live_arena._start_reaction()
 	var carrier: RugbyPlayer = live_arena.live_controlled_player
 	check(is_instance_valid(carrier) and carrier.control_enabled and carrier.is_physics_processing(), "live path activates existing player physics")
-	var origin: Vector3 = carrier.position
+	var live_origin: Vector3 = carrier.position
 	for tick in range(12):
 		carrier._physics_process(0.016)
-	check(Vector2(carrier.position.x - origin.x, carrier.position.z - origin.z).length() < 0.01, "live carrier has no scripted planar movement without input")
+	check(Vector2(carrier.position.x - live_origin.x, carrier.position.z - live_origin.z).length() < 0.01, "live carrier has no scripted planar movement without input")
 	carrier.touch_direction = Vector2(1, 0)
 	for tick in range(30):
 		carrier._physics_process(0.016)
-	check(Vector2(carrier.position.x - origin.x, carrier.position.z - origin.z).length() > 0.1, "existing touch direction moves live carrier")
+	check(Vector2(carrier.position.x - live_origin.x, carrier.position.z - live_origin.z).length() > 0.1, "existing touch direction moves live carrier")
 	live_arena._process(0.016)
 	check(live_arena.reaction_ball.position.distance_to(live_arena._reaction_hands(carrier)) < 0.01, "ball follows live carrier")
 	live_arena._load_phase(5)
