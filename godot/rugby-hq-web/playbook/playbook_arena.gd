@@ -389,6 +389,8 @@ const INTERACTIVE_PICTURES := ["drift", "hold", "rush", "compressed", "wide", "d
 var interactive_defense_picture: String = "hold"
 var interactive_defense_auto := true
 var premium_defense: OptionButton
+var premium_intensity: OptionButton
+var free_play_match_intensity := false
 var premium_camera: OptionButton
 var premium_routes_button: Button
 var premium_field_controls: HFlowContainer
@@ -652,6 +654,11 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 	_premium_label(settings, "Defender setup", 21, Color("#c6d9cf"))
 	premium_defense = _premium_option(settings, "DefenseSetup")
 	premium_defense.item_selected.connect(_select_premium_defense)
+	_premium_label(settings, "Defensive intensity (Free Play)", 21, Color("#c6d9cf"))
+	premium_intensity = _premium_option(settings, "DefenseIntensity")
+	premium_intensity.add_item("Training")
+	premium_intensity.add_item("Match")
+	premium_intensity.item_selected.connect(_select_free_play_intensity)
 
 	var field := VBoxContainer.new()
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1771,7 +1778,10 @@ func _observe_defensive_carrier(actual: Node3D, pair: Array[Node3D]) -> Node3D:
 		for opponent in pair:
 			if opponent.position.distance_to(defensive_observed_carrier.position) <= 3.0:
 				committed = true
-		defensive_recognition_at = progress + (DEFENSE_COMMITMENT_DELAY if committed else DEFENSE_RECOGNITION_DELAY)
+		var delay := DEFENSE_COMMITMENT_DELAY if committed else DEFENSE_RECOGNITION_DELAY
+		if not guided_mode and not free_play_match_intensity:
+			delay = 0.60 if committed else 0.35
+		defensive_recognition_at = progress + delay
 	if progress >= defensive_recognition_at:
 		defensive_observed_carrier = actual
 		defensive_pending_carrier = null
@@ -1788,16 +1798,23 @@ func _space_defensive_targets(targets: Array[Vector3]) -> void:
 		targets[1].x = center + 0.725
 
 
+func _select_free_play_intensity(index: int) -> void:
+	free_play_match_intensity = index == 1
+
 func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: float) -> void:
 	if step <= 0.0:
 		return
 	var displacement := target - node.position
 	displacement.y = 0.0
+	var acceleration := DEFENSE_ACCELERATION
+	if not guided_mode and free_play_match_intensity:
+		acceleration = 8.5
+		speed += 0.6
 	# Brake before reaching the destination to avoid oscillating around cover slots.
-	var arrival_speed := minf(speed, sqrt(2.0 * DEFENSE_ACCELERATION * displacement.length()))
+	var arrival_speed := minf(speed, sqrt(2.0 * acceleration * displacement.length()))
 	var desired := displacement.limit_length(minf(arrival_speed * step, displacement.length())) / step
 	var previous: Vector3 = defensive_velocity.get(node, Vector3.ZERO)
-	var velocity := previous.move_toward(desired, DEFENSE_ACCELERATION * step).limit_length(speed)
+	var velocity := previous.move_toward(desired, acceleration * step).limit_length(speed)
 	defensive_velocity[node] = velocity
 	_reaction_move(node, node.position + velocity * step, step)
 
