@@ -3037,8 +3037,8 @@ func _setup_training_joystick(hud: CanvasLayer) -> void:
 			live_controlled_player.touch_direction = value)
 	live_joystick.hide()
 
-func _activate_live_player(player: RugbyPlayer) -> void:
-	_release_live_player()
+func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) -> void:
+	_release_live_player(preserve_touch)
 	live_controlled_player = player
 	player.role = RugbyPlayer.Role.ATTACKER
 	player.control_enabled = true
@@ -3047,10 +3047,10 @@ func _activate_live_player(player: RugbyPlayer) -> void:
 	player.set_process_input(true)
 	live_joystick.visible = DisplayServer.is_touchscreen_available() or MobileCardLayer.is_mobile()
 
-func _release_live_player() -> void:
+func _release_live_player(preserve_touch: bool = false) -> void:
 	live_pass_receiver = null
 	live_pass_elapsed = 0.0
-	if is_instance_valid(live_joystick):
+	if is_instance_valid(live_joystick) and not preserve_touch:
 		live_joystick.call("cancel_controller_touch")
 		live_joystick.hide()
 	if is_instance_valid(live_controlled_player):
@@ -3098,7 +3098,7 @@ func _update_live_pass(delta: float) -> void:
 	if reaction_ball.position.distance_to(_reaction_hands(live_pass_receiver)) < 1.05:
 		var receiver := live_pass_receiver
 		var held_direction := live_controlled_player.touch_direction
-		_activate_live_player(receiver)
+		_activate_live_player(receiver, true)
 		live_controlled_player.touch_direction = held_direction
 		return
 	if live_pass_elapsed > 0.22:
