@@ -5,6 +5,7 @@ on:
       - 'godot/rugby-hq-web/**'
       - '.github/workflows/rugby-godot-web-build.yml'
       - 'test/rugby-godot-web.test.js'
+      - 'public/rugby-playbook-data.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,6 +47,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify authoritative interactive catalog
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const source = require('./public/rugby-playbook-data.js');
+          const catalog = require('./godot/rugby-hq-web/playbook/interactive_catalog.json');
+          assert.equal(catalog.version, source.version);
+          assert.deepEqual(catalog.plays, source.plays.map(({id,name,players,routes,formats}) => ({id,name,players,routes,formats})));
+          NODE
       - name: Install matching Godot and Web export templates
         shell: bash
         run: |
@@ -90,6 +100,7 @@ jobs:
           if grep -Ei 'SCRIPT ERROR|Parse Error|ERROR:.*(export|resource)' "$RUNNER_TEMP/export.log"; then exit 1; fi
           test -s "$RUNNER_TEMP/rugby-web/index.wasm"
           test -s "$RUNNER_TEMP/rugby-web/index.pck"
+          grep -aFq "playbook/interactive_catalog.json" "$RUNNER_TEMP/rugby-web/index.pck"
           test -s "$RUNNER_TEMP/rugby-web/index.html"
       - name: Generate candidate manifest and run package contracts
         shell: bash
