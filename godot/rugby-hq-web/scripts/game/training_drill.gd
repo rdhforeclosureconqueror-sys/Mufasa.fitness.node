@@ -769,31 +769,9 @@ func _update_advanced_gestures(delta: float) -> void:
 
 
 func _passing_options() -> Array[RugbyPlayer]:
-	var candidates: Array[RugbyPlayer] = []
-
+	var candidates: Array[RugbyPlayer] = preload("res://scripts/game/shared_pass_selection.gd").legal_receivers(possession, _attack_roster())
 	if possession == null:
 		return candidates
-
-	var teammates: Array[RugbyPlayer] = _attack_roster()
-
-	for teammate in teammates:
-		if teammate == possession:
-			continue
-
-		# Attack direction is negative Z.
-		# Require a level or deeper receiving position.
-		if teammate.global_position.z < possession.global_position.z:
-			continue
-
-		candidates.append(teammate)
-
-	candidates.sort_custom(
-		func(a: RugbyPlayer, b: RugbyPlayer) -> bool:
-			return (
-				a.global_position.distance_squared_to(possession.global_position)
-				< b.global_position.distance_squared_to(possession.global_position)
-			)
-	)
 
 	if scenario_mode == 5:
 		var preferred: Array[RugbyPlayer] = []
