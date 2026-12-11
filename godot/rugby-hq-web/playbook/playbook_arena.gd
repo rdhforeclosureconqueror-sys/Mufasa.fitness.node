@@ -80,6 +80,7 @@ func _ready() -> void:
 		var restored_picture := str(selection.get("defense_picture", "hold"))
 		if restored_picture in INTERACTIVE_PICTURES:
 			interactive_defense_picture = restored_picture
+			interactive_defense_auto = false
 		var restored_look := int(selection.get("defense_look", -1))
 		if restored_look >= 0 and restored_look < DEFENSE_LABELS.size():
 			defense_look = restored_look
@@ -386,6 +387,7 @@ var premium_execute_button: Button
 var premium_countdown: Label
 const INTERACTIVE_PICTURES := ["drift", "hold", "rush", "compressed", "wide", "dogleg"]
 var interactive_defense_picture: String = "hold"
+var interactive_defense_auto := true
 var premium_defense: OptionButton
 var premium_camera: OptionButton
 var premium_routes_button: Button
@@ -747,7 +749,9 @@ func _select_premium_defense(index: int) -> void:
 	if not _mobile_playbook_idle():
 		return
 	if not guided_mode and not interactive_play_id.is_empty():
-		interactive_defense_picture = INTERACTIVE_PICTURES[index]
+		interactive_defense_auto = index == 0
+		if not interactive_defense_auto:
+			interactive_defense_picture = INTERACTIVE_PICTURES[index - 1]
 	else:
 		defense_look = premium_defense.get_item_id(index)
 	_refresh_premium_card()
@@ -861,9 +865,10 @@ func _refresh_premium_card() -> void:
 				target.text = "Switch: fixed timing" if support_line_choice.selected == 5 else "Select Pass"
 	premium_defense.clear()
 	if not guided_mode and not interactive_play_id.is_empty():
+		premium_defense.add_item("Automatic")
 		for picture in INTERACTIVE_PICTURES:
 			premium_defense.add_item(picture.capitalize())
-		premium_defense.select(INTERACTIVE_PICTURES.find(interactive_defense_picture))
+		premium_defense.select(0 if interactive_defense_auto else INTERACTIVE_PICTURES.find(interactive_defense_picture) + 1)
 	else:
 		var looks := [DefenseLook.PRESS, DefenseLook.HOLD] if phase == TWO_V_ONE_PHASE else range(DEFENSE_LABELS.size())
 		for look: int in looks:
@@ -1630,6 +1635,8 @@ func _configure_second_action(action: int, receiver: int, direction: int = 0) ->
 	planned_second_receiver = receiver
 
 func _start_reaction() -> void:
+	if not guided_mode and not interactive_play_id.is_empty() and interactive_defense_auto:
+		interactive_defense_picture = INTERACTIVE_PICTURES[randi_range(0, INTERACTIVE_PICTURES.size() - 1)]
 	if defense_look < 0:
 		_deal_defense()
 	_apply_reaction_choices()
