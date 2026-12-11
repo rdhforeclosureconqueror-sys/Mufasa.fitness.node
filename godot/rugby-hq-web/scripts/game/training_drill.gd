@@ -1333,6 +1333,19 @@ func _action_direction() -> Vector3:
 	return direction.normalized()
 
 
+func _interactive_reconnect_target(runner: RugbyPlayer, carrier: RugbyPlayer) -> Vector3:
+	var side := -1.0 if runner.global_position.x < carrier.global_position.x else 1.0
+	var others: Array = _attack_roster()
+	others.erase(carrier)
+	if others.size() == 2:
+		var other: RugbyPlayer = others[1] if others[0] == runner else others[0]
+		if is_equal_approx(runner.global_position.x, other.global_position.x):
+			side = -1.0 if others[0] == runner else 1.0
+		else:
+			side = -1.0 if runner.global_position.x < other.global_position.x else 1.0
+	return Vector3(clampf(carrier.global_position.x + side * 3.0, -14.0, 14.0), runner.global_position.y, carrier.global_position.z + 2.0)
+
+
 func _run_support(runner: RugbyPlayer, lane: float) -> void:
 	if runner == controlled_player:
 		return
@@ -1340,6 +1353,11 @@ func _run_support(runner: RugbyPlayer, lane: float) -> void:
 		timing_v6_scales.erase(runner)
 		timing_v6_states.erase(runner)
 		runner.set_ai_velocity(_support_escape_direction(runner))
+		return
+	if interactive_free_play_phase >= 0 and pass_count > 0 and possession and not _is_defense(possession):
+		var reconnect := _interactive_reconnect_target(runner, possession) - runner.global_position
+		reconnect.y = 0.0
+		_timing_v6_drive(runner, reconnect, 0, [])
 		return
 	var points: Array = tactical_routes.get(runner, [])
 	if points.is_empty():
