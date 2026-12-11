@@ -434,6 +434,7 @@ func _reset_drill() -> void:
 	_reset_extra_positions()
 	_apply_starting_lane()
 	_apply_original_play_geometry()
+	_apply_interactive_defense_geometry()
 	_build_tactical_routes()
 	_refresh_control_tags()
 	_set_possession(attacker)
@@ -1827,6 +1828,25 @@ func _preview_triangle(
 		preview_angles_mesh.surface_add_vertex(point)
 
 # Transform the canonical teaching diagram's initial coordinates into field coordinates.
+func _apply_interactive_defense_geometry() -> void:
+	if interactive_free_play_phase < 0 or interactive_defense_look < 0:
+		return
+	var roster := _defense_roster()
+	for i in range(roster.size()):
+		var lateral := 0.0 if roster.size() == 1 else lerpf(-4.0, 4.0, float(i) / float(roster.size() - 1))
+		var depth := -3.0
+		match interactive_defense_look:
+			1:
+				depth = -2.0
+				lateral *= 0.75
+			2:
+				lateral += 2.0
+				depth -= float(i)
+			3:
+				depth = -5.0
+		roster[i].global_position = Vector3(lateral, 0.03, depth)
+
+
 func _apply_original_play_geometry() -> void:
 	if interactive_play_id.is_empty():
 		return
