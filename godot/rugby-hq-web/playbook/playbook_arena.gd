@@ -1298,6 +1298,8 @@ func _process(delta: float) -> void:
 		elif playing:
 			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
 				_update_live_pass(delta)
+				if playing and is_instance_valid(live_controlled_player):
+					_update_live_defense(delta)
 			else:
 				_update_reaction(delta)
 		_frame_reaction_camera(delta)
@@ -3161,3 +3163,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if live_control_enabled and playing and not guided_mode and event.is_action_pressed("pass_ball") and not event.is_echo():
 		_request_live_pass()
 		get_viewport().set_input_as_handled()
+
+# Preserve the arena's bounded instructional defense; observe actual possession.
+func _update_live_defense(delta: float) -> void:
+	progress += delta
+	var pair := _reaction_defenders()
+	var observed := _observe_defensive_carrier(live_controlled_player, pair)
+	var support: Node3D = observed
+	for candidate in _live_passing_options():
+		if candidate != observed:
+			support = candidate
+			break
+	_move_reaction_defense(pair, observed, support, delta, false)
