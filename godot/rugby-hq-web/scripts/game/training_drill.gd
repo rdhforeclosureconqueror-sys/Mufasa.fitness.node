@@ -264,6 +264,14 @@ func _update_free_defense_read(delta: float) -> void:
 
 func _interactive_defense_target(opponent: RugbyPlayer, observed_position: Vector3) -> Vector3:
 	if scenario_mode == 0:
+		# One defender cannot form a connected line; only individual pressure and leverage apply.
+		match interactive_defense_picture:
+			"drift":
+				return observed_position + Vector3(1.0, 0, -0.75)
+			"hold":
+				return observed_position + Vector3(0, 0, -1.0)
+			"wide":
+				return observed_position + Vector3(1.5, 0, -0.5)
 		return observed_position
 	var side := -1.0 if opponent == defender else 1.0
 	var lead := defender if defender.global_position.distance_to(observed_position) <= defender_two.global_position.distance_to(observed_position) else defender_two
