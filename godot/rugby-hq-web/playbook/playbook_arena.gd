@@ -1049,6 +1049,9 @@ func _load_phase(index: int) -> void:
 	progress = 0.0
 
 	defensive_velocity.clear()
+	defensive_observed_carrier = null
+	defensive_pending_carrier = null
+	defensive_recognition_at = 0.0
 	start_positions.clear()
 	end_positions.clear()
 
@@ -1661,9 +1664,33 @@ func _reaction_carrier_at(time: float) -> Vector3:
 	return Vector3(x, 0.03, z)
 
 var defensive_velocity: Dictionary = {}
+var defensive_observed_carrier: Node3D
+var defensive_pending_carrier: Node3D
+var defensive_recognition_at := 0.0
+const DEFENSE_RECOGNITION_DELAY := 0.25
+const DEFENSE_COMMITMENT_DELAY := 0.45
 const DEFENSE_ACCELERATION := 7.0
 const DEFENSE_PURSUIT_SPEED := 3.6
 const DEFENSE_BLITZ_SPEED := 4.2
+
+func _observe_defensive_carrier(actual: Node3D, pair: Array[Node3D]) -> Node3D:
+	if defensive_observed_carrier == null:
+		defensive_observed_carrier = actual
+	if actual == defensive_observed_carrier:
+		defensive_pending_carrier = null
+		return actual
+	if defensive_pending_carrier != actual:
+		defensive_pending_carrier = actual
+		var committed := false
+		for opponent in pair:
+			if opponent.position.distance_to(defensive_observed_carrier.position) <= 3.0:
+				committed = true
+		defensive_recognition_at = progress + (DEFENSE_COMMITMENT_DELAY if committed else DEFENSE_RECOGNITION_DELAY)
+	if progress >= defensive_recognition_at:
+		defensive_observed_carrier = actual
+		defensive_pending_carrier = null
+	return defensive_observed_carrier
+
 
 func _bounded_defense_move(node: Node3D, target: Vector3, speed: float, step: float) -> void:
 	if step <= 0.0:
@@ -1892,7 +1919,8 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	return ""
 
 func _move_connected_second_defense(pair: Array[Node3D], carrier: Node3D, threat: Node3D, step: float) -> void:
-	# Reassign the primary tackler from current geometry, not the first pass.
+	carrier = _observe_defensive_carrier(carrier, pair)
+	# Reassign the primary tackler from observed possession, not planned decisions.
 	var lead := 0 if pair[0].position.distance_squared_to(carrier.position) <= pair[1].position.distance_squared_to(carrier.position) else 1
 	var cover := 1 - lead
 	var side := -1.0 if cover == 0 else 1.0
@@ -2208,6 +2236,8 @@ func _update_reaction(delta: float) -> void:
 		_show_reaction_feedback(outcome, carrier, pair)
 
 func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
+	var observed := _observe_defensive_carrier(runner if caught else carrier, pair)
+	caught = caught and observed == runner
 	var carrier_pos := carrier.position
 	if phase == TWO_V_ONE_PHASE:
 		_move_single_defender(pair[0], carrier, runner, step, caught)
