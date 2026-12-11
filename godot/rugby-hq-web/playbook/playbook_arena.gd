@@ -1519,6 +1519,13 @@ func _load_reaction() -> void:
 		spare._play_animation(spare._idle_name)
 	defenders[REACTION_INSIDE_DEFENDER].position = Vector3(0.0 if phase == TWO_V_ONE_PHASE else -2.5, 0.03, -2.0)
 	defenders[REACTION_OUTSIDE_DEFENDER].position = Vector3(2.5, 0.03, -2.0)
+	var canonical_frames := _canonical_preview_frames()
+	if not canonical_frames.is_empty():
+		var pair := _reaction_defenders()
+		var points: Array = canonical_frames[0]["defense"]
+		if points.size() == pair.size():
+			for i in range(pair.size()):
+				pair[i].position = _canonical_preview_position(points[i])
 	for node in [attackers[REACTION_CARRIER], attackers[REACTION_SUPPORT], defenders[REACTION_INSIDE_DEFENDER], defenders[REACTION_OUTSIDE_DEFENDER]]:
 		var player := node as RugbyPlayer
 		player._play_animation(player._idle_name)
@@ -1637,7 +1644,9 @@ func _configure_second_action(action: int, receiver: int, direction: int = 0) ->
 func _start_reaction() -> void:
 	if not guided_mode and not interactive_play_id.is_empty() and interactive_defense_auto:
 		interactive_defense_picture = INTERACTIVE_PICTURES[randi_range(0, INTERACTIVE_PICTURES.size() - 1)]
-	if defense_look < 0:
+	if not guided_mode and not interactive_play_id.is_empty():
+		defense_look = int({"drift": DefenseLook.DRIFT, "hold": DefenseLook.HOLD, "rush": DefenseLook.BLITZ}.get(interactive_defense_picture, DefenseLook.PRESS))
+	elif defense_look < 0:
 		_deal_defense()
 	_apply_reaction_choices()
 	_sync_second_action_choice()
@@ -2330,6 +2339,11 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 					target = Vector3(4.2, 0.03, -3.0)
 					speed = DEFENSE_PURSUIT_SPEED
 
+		if not guided_mode and not interactive_play_id.is_empty() and not caught:
+			match interactive_defense_picture:
+				"compressed": target = Vector3(carrier_pos.x + side * 1.25, 0.03, carrier_pos.z - 1.0)
+				"wide": target = Vector3(carrier_pos.x + side * 4.0, 0.03, carrier_pos.z - 1.0)
+				"dogleg": target = Vector3(carrier_pos.x + side * 2.5, 0.03, carrier_pos.z - (2.5 if i == 0 else 0.5))
 		if caught:
 			var offset := -signf(receiver_cut) * 1.4 if i == lead else 0.0
 			target = runner.position + Vector3(offset, 0, -0.75 if i != lead else 0.0)
