@@ -1,9 +1,9 @@
-name: Stage RDH Gallery Candidate
+name: Stage RDH Portal Candidate
 
 on:
   push:
     branches:
-      - feat/rdh-gallery-stage
+      - feat/rdh-portal-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 270aee395e45d4f955c015af8b32a7d37db181b8
-      GODOT_CANDIDATE_COMMIT: 76470051aa55e66d042ea8e6dd539f884f0efe43
+      GODOT_SOURCE_COMMIT: 82a9b4c7a9902fbbf937fa656e40a18adbaf855a
+      GODOT_CANDIDATE_COMMIT: 8cc2dc15e1f1fdcee1ff26833c02009220505caf
       GODOT_GENERATED_BRANCH: generated/web-candidate
-      WEB_BRANCH: feat/rdh-gallery-stage
+      WEB_BRANCH: feat/rdh-portal-stage
     steps:
       - name: Checkout web repository
         uses: actions/checkout@v4
         with:
-          ref: feat/rdh-gallery-stage
+          ref: feat/rdh-portal-stage
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -41,7 +41,7 @@ jobs:
         run: npm ci
 
       - name: Run Living Lobby server tests
-        run: node --test test/world-lobby-bridge.test.js
+        run: node --test test/world-bridge.test.js test/world-lobby-bridge.test.js test/world-lobby-session-revocation.test.js
 
       - name: Protect arena control tests
         run: node --test test/arena-phone-flow.test.js test/arena-phone-ui.test.js test/arena-locomotion-mode.test.js
@@ -110,7 +110,7 @@ jobs:
           const wasm = info('index.wasm');
           const manifest = {
             protocolVersion: 1,
-            buildId: `pocketpt-rdh-gallery-${source.slice(0, 7)}`,
+            buildId: `pocketpt-rdh-portal-${source.slice(0, 7)}`,
             godotVersion: '4.5.1',
             godotSourceCommit: source,
             reportedGodotSourceCommit: source,
@@ -139,7 +139,7 @@ jobs:
               reconnectNoGhost: 'pending',
               threeDistinctMembersVisible: 'pending'
             },
-            note: 'Pinned RDH gallery candidate staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending.'
+            note: 'Pinned RDH portal candidate staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending.'
           };
           fs.writeFileSync('pocketpt-world-build.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
@@ -165,7 +165,7 @@ jobs:
             echo "sha=$SHA" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git commit -m "Stage pinned RDH gallery Godot candidate"
+          git commit -m "Stage pinned RDH portal Godot candidate"
           SHA="$(git rev-parse HEAD)"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           git push origin HEAD:"${WEB_BRANCH}"

@@ -1,4 +1,5 @@
 name: Living Lobby checks
+# Validate staged runtime on the final pull request revision.
 
 on:
   pull_request:
