@@ -1583,6 +1583,35 @@ func check_canonical_preview_return() -> void:
 	live_arena._load_phase(5)
 	check(not carrier.is_physics_processing() and not carrier.control_enabled and carrier.touch_direction == Vector2.ZERO and not live_arena.live_joystick.visible, "reset releases existing controller and joystick")
 	live_arena.free()
+	# Isolated manual kick lifecycle, without scripted tactical movement.
+	var kick_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(kick_arena)
+	kick_arena._start_reaction()
+	var kicker: RugbyPlayer = kick_arena.live_controlled_player
+	check(kick_arena.live_kick_button.visible, "manual rep exposes KICK")
+	var direction: Vector3 = kick_arena._live_action_direction()
+	kick_arena.live_kick_button.pressed.emit()
+	check(kick_arena.live_kick_active, "KICK releases loose ball")
+	check(kick_arena.live_kick_velocity.normalized().dot(direction) > 0.99, "kick follows action direction")
+	var kick_origin: Vector3 = kick_arena.reaction_ball.position
+	kick_arena._update_live_kick(0.016)
+	check(kick_arena.reaction_ball.position.distance_to(kick_origin) > 0.1, "kick advances ball")
+	for receiver in kick_arena._live_passing_options():
+		check(not kick_arena._begin_live_pass(receiver), "loose kick blocks passing")
+	check(kick_arena.live_controlled_player == kicker, "kicker retains chase control")
+	var outlet: RugbyPlayer = kick_arena.attackers[kick_arena.REACTION_SUPPORT]
+	for opponent in kick_arena._reaction_defenders():
+		opponent.position = Vector3(40, 0, 40)
+	kicker.position = Vector3(-40, 0, 40)
+	kick_arena.live_kick_elapsed = 0.3
+	kick_arena.live_kick_velocity = Vector3.ZERO
+	kick_arena.reaction_ball.position = outlet.position + Vector3.UP * 0.15
+	kick_arena._update_live_kick(0.016)
+	check(not kick_arena.live_kick_active and kick_arena.live_controlled_player == outlet, "attacking recovery transfers control")
+	kick_arena._request_live_kick()
+	kick_arena._load_phase(5)
+	check(not kick_arena.live_kick_active and not kick_arena.live_kick_button.visible, "reset clears kick and hides HUD")
+	kick_arena.free()
 	# Isolate possession-gated tactical stages in both mirrored directions.
 	for lane in [-1.0, 1.0]:
 		var switch_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
