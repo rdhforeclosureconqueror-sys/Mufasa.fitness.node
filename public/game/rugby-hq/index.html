@@ -42,6 +42,12 @@ body.immersive #exit-immersive{display:block;position:absolute;z-index:4;bottom:
  #canvas,body.immersive #canvas{width:100%;max-width:100%;height:auto;aspect-ratio:16/9;max-height:100%;justify-self:center;align-self:center}
  body[data-rugby-scene="playbook"] #canvas{height:100%;aspect-ratio:auto}
 }
+#rdh-arrival{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+#rdh-arrival[hidden]{display:none}
+#rdh-arrival span{position:absolute;top:0;bottom:0;width:50%;background:#29332f;border:1px solid #82734d;transition:transform .45s ease}
+#rdh-arrival span:first-child{left:0}#rdh-arrival span:last-child{right:0}
+#rdh-arrival.open span:first-child{transform:translateX(-101%)}#rdh-arrival.open span:last-child{transform:translateX(101%)}
+@media(prefers-reduced-motion:reduce){#rdh-arrival span{transition:none}}
 </style><link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 </head><body>
@@ -52,6 +58,7 @@ body.immersive #exit-immersive{display:block;position:absolute;z-index:4;bottom:
 <progress id="progress" hidden></progress><button id="start" type="button">PLAY RUGBY HQ</button><button id="start-guided" type="button">GUIDED RUGBY IQ</button>
 <a href="/rugby.html">Back to Rugby HQ</a>
 </div></section>
+<div id="rdh-arrival" hidden aria-hidden="true"><span></span><span></span></div>
 <span id="rotate-hint">Rotate phone for a larger field.</span><button id="exit-immersive" type="button">Exit fullscreen</button></main>
 <noscript>Enable JavaScript to play Rugby HQ.</noscript>
 <script src="index.js"></script><script>
@@ -78,9 +85,17 @@ function resizeCanvas(){
  if(canvas.height!==h)canvas.height=h;
 } new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
 let started=false,ready=false,watchdog;
+const rdhParams=new URLSearchParams(location.search);
+const rdhArrival=rdhParams.get('entry')==='rdh-training'&&['rugby_backs','rugby_forwards','rugby_coaching'].includes(rdhParams.get('destination'));
+function revealRdhArrival(){
+ if(!rdhArrival)return;
+ const doors=document.getElementById('rdh-arrival');
+ doors.hidden=false;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{doors.classList.add('open');setTimeout(()=>{doors.hidden=true;},500);}));
+}
 window.rugbyErrors=[];
 function fail(error){clearTimeout(watchdog);document.body.dataset.gameState='error';overlay.hidden=false;progress.hidden=true;message.textContent='The game could not start: '+String(error)+'. Try an up-to-date desktop Chrome, Edge or Firefox browser with WebGL 2 enabled.';guidedStart.hidden=true;start.hidden=false;start.disabled=false;start.textContent='Reload game';start.onclick=()=>location.reload();}
-window.rugbyReady=(scene)=>{if(scene)document.body.dataset.rugbyScene=scene;ready=true;clearTimeout(watchdog);overlay.hidden=true;document.body.dataset.gameState='ready';canvas.focus({preventScroll:true});};
+window.rugbyReady=(scene)=>{if(scene)document.body.dataset.rugbyScene=scene;ready=true;clearTimeout(watchdog);overlay.hidden=true;revealRdhArrival();document.body.dataset.gameState='ready';canvas.focus({preventScroll:true});};
 window.rugbyReport=(state)=>{if(qa){window.rugbySnapshot=JSON.parse(state);}};
 window.addEventListener('error',e=>{window.rugbyErrors.push(e.message);if(!ready)fail(e.message);});
 window.addEventListener('unhandledrejection',e=>{window.rugbyErrors.push(String(e.reason));if(!ready)fail(e.reason);});
