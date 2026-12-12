@@ -37,10 +37,10 @@ function init(){
      mark("WORLD_SESSION","RUNNING","Reusing existing /api/game/sessions");
      const launcher=global.PocketPTWorldLaunch;
      if(typeof launcher?.createArenaSession!=="function"){mark("WORLD_SESSION","FAIL","Existing world launcher unavailable");message.textContent="Gym connection isn't available. Open diagnostics.";return;}
-     const launch=await launcher.createArenaSession();
+     const launch=await launcher.createArenaSession({roomId:"community"});
      if(!launch?.launchUrl){mark("WORLD_SESSION","FAIL","No world launch URL");message.textContent="Gym session couldn't be created.";return;}
      mark("WORLD_SESSION","PASS","Original one-time Godot session created");
-     mark("GYM_NAVIGATION","PASS","Opening existing Lion's Den");
+     mark("GYM_NAVIGATION","PASS","Opening Community Lounge");
      // Keep the authenticated session and fragment untouched; only opt into
      // compact community presentation on the existing arena shell.
      const url=new URL(launch.launchUrl,global.location.href);
