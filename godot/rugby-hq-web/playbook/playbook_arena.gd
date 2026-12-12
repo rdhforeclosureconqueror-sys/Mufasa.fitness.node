@@ -2,8 +2,8 @@ extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/characters/rashad_player.tscn")
 const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joystick_cf.tscn")
-# Free Play defaults to automated demonstrations; manual possession control is opt-in.
-var live_control_enabled := false
+# Free Play defaults to manual possession control; automated simulation is opt-in.
+var live_control_enabled := true
 var premium_control_mode: OptionButton
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
@@ -625,8 +625,8 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 			premium_play.set_item_disabled(index, not supported)
 	premium_play.item_selected.connect(_select_original_play)
 	premium_control_mode = _premium_option(layout, "FreePlayControlMode")
-	premium_control_mode.add_item("Control: Auto Play")
-	premium_control_mode.add_item("Control: Player Control")
+	premium_control_mode.add_item("Player Control (Default)")
+	premium_control_mode.add_item("Activate Simulation")
 	premium_control_mode.item_selected.connect(_select_free_play_control_mode)
 	var actions := HFlowContainer.new()
 	layout.add_child(actions)
@@ -836,7 +836,7 @@ func _restore_free_play_replay() -> void:
 	interactive_defense_auto = snapshot["auto"]
 	defense_look = snapshot["look"]
 	free_play_match_intensity = snapshot["match"]
-	live_control_enabled = bool(snapshot.get("manual_control", false))
+	live_control_enabled = bool(snapshot.get("manual_control", true))
 	_select_premium_formation(int(snapshot["phase"]))
 	var controls: Array[OptionButton] = [reaction_support_choice, reaction_draw_choice, reaction_finish_choice, pass_timing_choice, support_line_choice, second_action_choice, second_timing_choice]
 	for i in range(controls.size()):
@@ -906,14 +906,14 @@ func _planned_combination_text() -> String:
 func _select_free_play_control_mode(index: int) -> void:
 	if guided_mode or not _mobile_playbook_idle():
 		return
-	live_control_enabled = index == 1
+	live_control_enabled = index == 0
 	_refresh_premium_card()
 
 func _refresh_premium_card() -> void:
 	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
 	premium_control_mode.visible = not guided_mode
-	premium_control_mode.select(1 if live_control_enabled else 0)
+	premium_control_mode.select(0 if live_control_enabled else 1)
 	premium_intensity.visible = not guided_mode
 	premium_intensity_label.visible = not guided_mode
 	premium_intensity.select(1 if free_play_match_intensity else 0)
