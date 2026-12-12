@@ -153,7 +153,7 @@ function createLobbyBridge(options = {}) {
 
   function sweepInvalidPresences(exceptPresenceId = null) {
     for (const presence of [...presencesById.values()]) {
-      if (presence.presenceId === exceptPresenceId || presence.roomId !== payload.roomId) continue;
+      if (presence.presenceId === exceptPresenceId) continue;
       ensureSessionAuthority(presence);
     }
   }
