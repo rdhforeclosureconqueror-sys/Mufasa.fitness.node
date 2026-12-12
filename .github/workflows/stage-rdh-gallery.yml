@@ -1,9 +1,9 @@
-name: Stage RDH Elevator Candidate
+name: Stage RDH Elevator Corrective Candidate
 
 on:
   push:
     branches:
-      - feat/rdh-elevator-stage
+      - fix/rdh-elevator-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 9682a366494cae40f14d8aa789d4d7f2133603d4
-      GODOT_CANDIDATE_COMMIT: 09fdf17ecefb0796bf86e06641204814ed8f88c8
+      GODOT_SOURCE_COMMIT: acb70ce4ba1f5520f021c753c4fb0932e21e858d
+      GODOT_CANDIDATE_COMMIT: c4397878ff40b4b2523b684dfe6bb263dcbe3052
       GODOT_GENERATED_BRANCH: generated/web-candidate
-      WEB_BRANCH: feat/rdh-elevator-stage
+      WEB_BRANCH: fix/rdh-elevator-stage
     steps:
       - name: Checkout web repository
         uses: actions/checkout@v4
         with:
-          ref: feat/rdh-elevator-stage
+          ref: fix/rdh-elevator-stage
 
       - name: Setup Node
         uses: actions/setup-node@v4
