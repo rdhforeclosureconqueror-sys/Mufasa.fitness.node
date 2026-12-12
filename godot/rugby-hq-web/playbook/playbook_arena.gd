@@ -3212,7 +3212,19 @@ func _update_live_support(delta: float) -> void:
 		var offset: Vector3
 		var compact_switch := phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3
 		var outside := -signf(reaction_lane)
-		if compact_switch and live_switch_stage == 0 and teammate != selected:
+		if compact_switch and live_switch_stage == 0 and teammate == selected and carrier == original_carrier:
+			# Threaten the defender on the initiating side before crossing underneath.
+			var pair := _reaction_defenders()
+			var threat: Node3D = pair[0]
+			for defender in pair:
+				if defender.position.x * signf(reaction_lane) > threat.position.x * signf(reaction_lane):
+					threat = defender
+			var shoulder_x := threat.position.x + signf(reaction_lane) * 0.65
+			var shoulder_offset := Vector3(clampf(shoulder_x - carrier.position.x, -4.0, 4.0), 0, maxf(0.75, threat.position.z + 1.0 - carrier.position.z))
+			var cross_offset := _pass_lane_at(route_time, reaction_lane, true) - reference
+			var cross := smoothstep(0.25, 0.75, live_support_elapsed)
+			offset = shoulder_offset.lerp(cross_offset, cross)
+		elif compact_switch and live_switch_stage == 0 and teammate != selected:
 			# Brief outward threat while the first scissors develops; stay connected.
 			offset = Vector3(outside * (3.0 + 0.8 * smoothstep(0.0, 0.35, live_support_elapsed)), 0, 2.5)
 		elif compact_switch and live_switch_stage == 1 and teammate != original_carrier:
