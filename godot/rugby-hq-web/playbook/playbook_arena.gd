@@ -2,7 +2,8 @@ extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/characters/rashad_player.tscn")
 const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joystick_cf.tscn")
-var live_control_enabled := false
+# Free Play uses manual possession control; Guided Rugby IQ remains scripted.
+var live_control_enabled := true
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
 var live_pass_button: Button
