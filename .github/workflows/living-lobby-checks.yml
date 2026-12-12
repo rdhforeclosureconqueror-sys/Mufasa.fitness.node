@@ -30,3 +30,5 @@ jobs:
       - run: node --test test/world-bridge.test.js test/world-lobby-bridge.test.js test/world-lobby-session-revocation.test.js
 
 # Validate relocated RDH portal on the final staged revision.
+
+# RDH branded splash: validate final staged runtime revision.
