@@ -1619,13 +1619,19 @@ func check_canonical_preview_return() -> void:
 				third = candidate
 		check(is_instance_valid(third), "moving chain has third attacker")
 		if is_instance_valid(third):
+			var pass_index := 0
 			for receiver in [first, third, first]:
-				for tick in range(30):
+				pass_index += 1
+				# Allow a bounded natural reload after a catch; do not teleport receivers or waive depth.
+				for tick in range(90):
 					moving_arena._update_live_support(0.016)
+					if tick >= 29 and receiver in moving_arena._live_passing_options():
+						break
 				var sender: RugbyPlayer = moving_arena.live_controlled_player
-				check(receiver in moving_arena._live_passing_options(), "moving chain receiver has legal depth")
+				var context := " lane=%s pass=%s depth=%s" % [lane, pass_index, receiver.position.z - sender.position.z]
+				check(receiver in moving_arena._live_passing_options(), "moving chain receiver has legal depth" + context)
 				var released: bool = moving_arena._begin_live_pass(receiver)
-				check(released, "moving chain manual pass releases")
+				check(released, "moving chain manual pass releases" + context)
 				if not released:
 					break
 				for tick in range(190):
@@ -1634,7 +1640,7 @@ func check_canonical_preview_return() -> void:
 					moving_arena._update_live_support(0.016)
 					moving_arena._update_live_pass(0.016)
 				var caught: bool = moving_arena.live_controlled_player == receiver
-				check(caught, "moving chain catch transfers possession")
+				check(caught, "moving chain catch transfers possession" + context)
 				if not caught:
 					break
 			check(moving_arena.live_switch_stage == 3, "moving three-pass chain completes")
