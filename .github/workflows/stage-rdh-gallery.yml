@@ -1,9 +1,9 @@
-name: Stage RDH Portal Candidate
+name: Stage RDH Elevator Candidate
 
 on:
   push:
     branches:
-      - feat/rdh-branded-loading-stage
+      - feat/rdh-elevator-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 60981e76e5aecc6cfc1843aa09a90327096d7864
-      GODOT_CANDIDATE_COMMIT: 4691dd8951a94dbff79bb0fc7eebba9e4ad2ebda
+      GODOT_SOURCE_COMMIT: 9682a366494cae40f14d8aa789d4d7f2133603d4
+      GODOT_CANDIDATE_COMMIT: 09fdf17ecefb0796bf86e06641204814ed8f88c8
       GODOT_GENERATED_BRANCH: generated/web-candidate
-      WEB_BRANCH: feat/rdh-branded-loading-stage
+      WEB_BRANCH: feat/rdh-elevator-stage
     steps:
       - name: Checkout web repository
         uses: actions/checkout@v4
         with:
-          ref: feat/rdh-branded-loading-stage
+          ref: feat/rdh-elevator-stage
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -131,7 +131,7 @@ jobs:
           const splash = info('index.png');
           const manifest = {
             protocolVersion: 1,
-            buildId: `pocketpt-rdh-portal-${source.slice(0, 7)}`,
+            buildId: `pocketpt-rdh-elevator-${source.slice(0, 7)}`,
             godotVersion: '4.5.1',
             godotSourceCommit: source,
             reportedGodotSourceCommit: source,
@@ -140,7 +140,7 @@ jobs:
             mainScene: 'res://Main.tscn',
             pckBytes: pck.bytes,
             pckSha256: pck.sha256,
-            producerHtmlSha256: '5774196e2e44b64025af3e1542d106ebc0212978cefe30092d09deaf3f7e6120',
+            producerHtmlSha256: fs.readFileSync('/tmp/MULTIPLAYER_BUILD_PROVENANCE.txt','utf8').split('\n').find(line => line.endsWith('  build/ci-web/index.html')).split(/\s+/)[0],
             htmlPresentationTransform: 'rdh-branding-v1',
             htmlBytes: html.bytes,
             htmlSha256: html.sha256,
