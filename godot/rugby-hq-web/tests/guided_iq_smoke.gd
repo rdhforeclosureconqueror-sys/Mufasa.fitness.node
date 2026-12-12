@@ -1602,6 +1602,43 @@ func check_canonical_preview_return() -> void:
 			switch_arena._activate_live_player(initial)
 			check(switch_arena.live_switch_stage == 0, "new rep resets tactical chain")
 		switch_arena.free()
+	# Exercise actual pass flight and moving tactical support, without direct catch activation.
+	for lane in [-1.0, 1.0]:
+		var moving_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(moving_arena)
+		moving_arena.live_control_enabled = true
+		moving_arena._start_reaction()
+		moving_arena.support_line = 5
+		moving_arena.reaction_finish = 0
+		moving_arena.reaction_lane = lane
+		moving_arena.planned_second_action = 3
+		var first: RugbyPlayer = moving_arena._selected_support()
+		var third: RugbyPlayer
+		for candidate in moving_arena._live_passing_options():
+			if candidate != first:
+				third = candidate
+		check(is_instance_valid(third), "moving chain has third attacker")
+		if is_instance_valid(third):
+			for receiver in [first, third, first]:
+				for tick in range(30):
+					moving_arena._update_live_support(0.016)
+				var sender: RugbyPlayer = moving_arena.live_controlled_player
+				check(receiver in moving_arena._live_passing_options(), "moving chain receiver has legal depth")
+				var released: bool = moving_arena._begin_live_pass(receiver)
+				check(released, "moving chain manual pass releases")
+				if not released:
+					break
+				for tick in range(190):
+					if not moving_arena.playing or moving_arena.live_controlled_player != sender:
+						break
+					moving_arena._update_live_support(0.016)
+					moving_arena._update_live_pass(0.016)
+				var caught: bool = moving_arena.live_controlled_player == receiver
+				check(caught, "moving chain catch transfers possession")
+				if not caught:
+					break
+			check(moving_arena.live_switch_stage == 3, "moving three-pass chain completes")
+		moving_arena.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
 	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
