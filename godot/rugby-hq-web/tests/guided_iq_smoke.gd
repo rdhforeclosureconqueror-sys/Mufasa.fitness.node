@@ -1593,21 +1593,26 @@ func check_canonical_preview_return() -> void:
 	kick_arena.live_kick_button.pressed.emit()
 	check(kick_arena.live_kick_active, "KICK releases loose ball")
 	check(kick_arena.live_kick_velocity.normalized().dot(direction) > 0.99, "kick follows action direction")
+	var initial_ball_basis: Basis = kick_arena.reaction_ball.basis
 	var kick_origin: Vector3 = kick_arena.reaction_ball.position
 	kick_arena._update_live_kick(0.016)
 	check(kick_arena.reaction_ball.position.distance_to(kick_origin) > 0.1, "kick advances ball")
+	check(not kick_arena.reaction_ball.basis.is_equal_approx(initial_ball_basis), "kick rotates ball visual")
+	var roll_start := Vector3(0, 0.22, 0)
+	var roll_end: Vector3 = kick_arena._scripted_kick_roll(Vector3(0, 1, 5), roll_start, 0.8)
+	check(roll_end.z < -0.5, "scripted kick rolls beyond landing")
 	for receiver in kick_arena._live_passing_options():
 		check(not kick_arena._begin_live_pass(receiver), "loose kick blocks passing")
 	check(kick_arena.live_controlled_player == kicker, "kicker retains chase control")
-	var outlet: RugbyPlayer = kick_arena.attackers[kick_arena.REACTION_SUPPORT]
+	var kick_recovery_player: RugbyPlayer = kick_arena.attackers[kick_arena.REACTION_SUPPORT]
 	for opponent in kick_arena._reaction_defenders():
 		opponent.position = Vector3(40, 0, 40)
 	kicker.position = Vector3(-40, 0, 40)
 	kick_arena.live_kick_elapsed = 0.3
 	kick_arena.live_kick_velocity = Vector3.ZERO
-	kick_arena.reaction_ball.position = outlet.position + Vector3.UP * 0.15
+	kick_arena.reaction_ball.position = kick_recovery_player.position + Vector3.UP * 0.22
 	kick_arena._update_live_kick(0.016)
-	check(not kick_arena.live_kick_active and kick_arena.live_controlled_player == outlet, "attacking recovery transfers control")
+	check(not kick_arena.live_kick_active and kick_arena.live_controlled_player == kick_recovery_player, "attacking recovery transfers control")
 	kick_arena._request_live_kick()
 	kick_arena._load_phase(5)
 	check(not kick_arena.live_kick_active and not kick_arena.live_kick_button.visible, "reset clears kick and hides HUD")
