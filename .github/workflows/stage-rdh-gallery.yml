@@ -90,6 +90,25 @@ jobs:
           cp "$CANDIDATE/index.png" public/game/push-up-arena/index.png
           cp "$PROVENANCE" /tmp/MULTIPLAYER_BUILD_PROVENANCE.txt
 
+      - name: Apply branded browser presentation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("public/game/push-up-arena/index.html")
+          s = p.read_text()
+          assert "<title>avlobytest</title>" in s and s.count("</style>") == 1
+          s = s.replace("<title>avlobytest</title>", "<title>Milele Fit | Rugby Digital Headquarters</title>")
+          s = s.replace('href="index.icon.png"', 'href="index.png"').replace('href="index.apple-touch-icon.png"', 'href="index.png"')
+          s = s.replace("The following features required to run Godot projects on the Web are missing:", "Your browser is missing features required to enter this experience:")
+          s = s.replace("</style>", """#status-progress { accent-color: #d9bd7b; height: 12px; width: min(72%, 420px); border: 0; border-radius: 8px; overflow: hidden; background: #123b2b; }
+          #status-progress::-webkit-progress-bar { background: #123b2b; border-radius: 8px; }
+          #status-progress::-webkit-progress-value { background: #d9bd7b; border-radius: 8px; }
+          #status-progress::-moz-progress-bar { background: #d9bd7b; border-radius: 8px; }
+          </style>""")
+          p.write_text(s)
+          PY
+
       - name: Verify artifacts and write multiplayer provenance manifest
         shell: bash
         run: |
@@ -121,6 +140,8 @@ jobs:
             mainScene: 'res://Main.tscn',
             pckBytes: pck.bytes,
             pckSha256: pck.sha256,
+            producerHtmlSha256: '5774196e2e44b64025af3e1542d106ebc0212978cefe30092d09deaf3f7e6120',
+            htmlPresentationTransform: 'rdh-branding-v1',
             htmlBytes: html.bytes,
             htmlSha256: html.sha256,
             jsBytes: js.bytes,
@@ -143,7 +164,7 @@ jobs:
               reconnectNoGhost: 'pending',
               threeDistinctMembersVisible: 'pending'
             },
-            note: 'Pinned RDH portal candidate staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending.'
+            note: 'Pinned RDH candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending.'
           };
           fs.writeFileSync('pocketpt-world-build.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
