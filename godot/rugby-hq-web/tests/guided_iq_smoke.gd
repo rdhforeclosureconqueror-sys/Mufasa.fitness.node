@@ -1707,6 +1707,38 @@ func check_canonical_preview_return() -> void:
 				combined._update_live_pass(0.016)
 			check(combined.live_controlled_player == receiver, "combined rep first catch transfers control lane=%s" % lane)
 			check(combined.live_switch_stage == 1, "combined rep catch activates second switch")
+			if combined.live_controlled_player == receiver:
+				var third: RugbyPlayer
+				for candidate in combined._live_passing_options():
+					if candidate != sender:
+						third = candidate
+				check(is_instance_valid(third), "combined rep third attacker available")
+				if is_instance_valid(third):
+					var pass_number := 1
+					for outlet in [third, receiver]:
+						pass_number += 1
+						var current: RugbyPlayer = combined.live_controlled_player
+						for tick in range(90):
+							combined._update_live_support(0.016)
+							combined._update_live_defense(0.016)
+							if tick >= 29 and outlet in combined._live_passing_options():
+								break
+						var context := " lane=%s pass=%s depth=%s" % [lane, pass_number, outlet.position.z - current.position.z]
+						var launched: bool = combined._begin_live_pass(outlet)
+						check(launched, "combined chain legal release" + context)
+						if not launched:
+							break
+						for tick in range(190):
+							if not combined.playing or combined.live_controlled_player != current:
+								break
+							combined._update_live_support(0.016)
+							combined._update_live_defense(0.016)
+							combined._update_live_pass(0.016)
+						var caught: bool = combined.live_controlled_player == outlet
+						check(caught, "combined chain actual catch" + context)
+						if not caught:
+							break
+					check(combined.live_switch_stage == 3, "combined chain completes both switches and width outlet")
 		combined.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
