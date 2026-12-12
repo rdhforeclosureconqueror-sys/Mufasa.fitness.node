@@ -1639,7 +1639,7 @@ func check_canonical_preview_return() -> void:
 					check(moving_arena.live_reload_targets.has(sender), "reload assigned at release" + context)
 					if moving_arena.live_reload_targets.has(sender):
 						var target: Vector3 = moving_arena.live_reload_targets[sender]
-						var side := lane if pass_index == 1 else -lane
+						var side: float = float(lane) if pass_index == 1 else -float(lane)
 						check(target.is_equal_approx(release_position + Vector3(side * 4.0, 0, 4.0)), "reload exact mirrored four-by-four target" + context)
 						moving_arena._update_live_support(0.016)
 						var displacement: Vector3 = sender.position - release_position
