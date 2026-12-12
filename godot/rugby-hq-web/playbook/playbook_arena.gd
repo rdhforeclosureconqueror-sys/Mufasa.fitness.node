@@ -11,6 +11,7 @@ var live_pass_button: Button
 var live_kick_button: Button
 var live_kick_active := false
 var live_kick_elapsed := 0.0
+var live_kick_release_z := 0.0
 var live_kick_velocity := Vector3.ZERO
 var live_pass_touch_index := -1
 var live_pass_receiver: RugbyPlayer
@@ -1322,13 +1323,14 @@ func _process(delta: float) -> void:
 			_update_defense_preview(delta)
 		elif playing:
 			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
-				_update_live_support(delta)
 				if live_kick_active:
+					_update_live_kick_chase(delta)
 					_update_live_kick(delta)
 				else:
+					_update_live_support(delta)
 					_update_live_pass(delta)
-				if playing and is_instance_valid(live_controlled_player):
-					_update_live_defense(delta)
+					if playing and is_instance_valid(live_controlled_player):
+						_update_live_defense(delta)
 			else:
 				_update_reaction(delta)
 		_frame_reaction_camera(delta)
@@ -3247,12 +3249,31 @@ func _request_live_kick() -> void:
 		return
 	var direction := _live_action_direction()
 	live_kick_active = true
+	live_kick_release_z = live_controlled_player.position.z
 	live_kick_elapsed = 0.0
 	live_kick_velocity = direction * 12.0 + Vector3.UP * 0.8
 	reaction_ball.position = live_controlled_player.position + Vector3.UP * 0.35 + direction * 0.8
 	status.text = "GRUBBER! Chase the ball"
 
 # Visual-ball adapter: bounded ground roll, with Training recovery thresholds.
+func _update_live_kick_chase(delta: float) -> void:
+	var target := reaction_ball.position
+	target.y = 0.0
+	for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
+			continue
+		var teammate := attackers[index] as RugbyPlayer
+		if teammate == live_controlled_player:
+			continue
+		# Only players behind the release point may chase until put onside.
+		if teammate.position.z < live_kick_release_z:
+			continue
+		var next := teammate.position.move_toward(Vector3(target.x, teammate.position.y, target.z), teammate.movement_speed * delta)
+		_reaction_move(teammate, next, delta)
+	for opponent in _reaction_defenders():
+		var next := opponent.position.move_toward(Vector3(target.x, opponent.position.y, target.z), 3.6 * delta)
+		_reaction_move(opponent, next, delta)
+
 func _update_live_kick(delta: float) -> void:
 	live_kick_elapsed += delta
 	live_kick_velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
@@ -3270,6 +3291,8 @@ func _update_live_kick(delta: float) -> void:
 				roster.append(attackers[index])
 		for candidate in roster:
 			if candidate == live_controlled_player and live_kick_elapsed < 0.6:
+				continue
+			if candidate != live_controlled_player and candidate not in _reaction_defenders() and candidate.position.z < live_kick_release_z:
 				continue
 			var offset := reaction_ball.position - candidate.position
 			if offset.y >= 1.5 or offset.y <= -0.2:
