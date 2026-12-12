@@ -3214,6 +3214,9 @@ func _update_live_pass(delta: float) -> void:
 func _live_selected_receiver() -> RugbyPlayer:
 	if not is_instance_valid(live_controlled_player):
 		return null
+	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), _live_action_direction())
+
+func _live_action_direction() -> Vector3:
 	var direction := live_controlled_player.velocity_target
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if live_controlled_player.touch_direction.length_squared() > movement.length_squared():
@@ -3230,7 +3233,7 @@ func _live_selected_receiver() -> RugbyPlayer:
 		direction.y = 0.0
 	if direction.length() < 0.1:
 		direction = Vector3.FORWARD
-	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), direction.normalized())
+	return direction.normalized()
 
 func _request_live_pass() -> void:
 	if live_kick_active:
@@ -3242,11 +3245,7 @@ func _request_live_pass() -> void:
 func _request_live_kick() -> void:
 	if not live_control_enabled or not playing or guided_mode or live_kick_active or not is_instance_valid(live_controlled_player) or is_instance_valid(live_pass_receiver):
 		return
-	var direction := live_controlled_player.velocity_target
-	direction.y = 0.0
-	if direction.length() < 0.1:
-		direction = Vector3.FORWARD
-	direction = direction.normalized()
+	var direction := _live_action_direction()
 	live_kick_active = true
 	live_kick_elapsed = 0.0
 	live_kick_velocity = direction * 12.0 + Vector3.UP * 0.8
