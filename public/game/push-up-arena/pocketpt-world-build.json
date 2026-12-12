@@ -1,27 +1,33 @@
 {
   "protocolVersion": 1,
-  "buildId": "pocketpt-multiplayer-arm-round2-7492057-20260914",
+  "buildId": "pocketpt-rdh-gallery-270aee3",
   "godotVersion": "4.5.1",
-  "godotSourceCommit": "7492057e951d863cb64125b20451643688e01bb1",
-  "godotCandidateCommit": "c8dccbcba54aa3d892a595ccd390f93cd79ef568",
+  "godotSourceCommit": "270aee395e45d4f955c015af8b32a7d37db181b8",
+  "reportedGodotSourceCommit": "270aee395e45d4f955c015af8b32a7d37db181b8",
+  "godotCandidateCommit": "76470051aa55e66d042ea8e6dd539f884f0efe43",
   "producerHashVerification": "pass",
   "mainScene": "res://Main.tscn",
-  "pckBytes": 47671364,
-  "pckSha256": "14fa7fed3d3c5775cfd550e3084e149cb2158693af251a046b2a8a0cfe1c28be",
+  "pckBytes": 51425512,
+  "pckSha256": "e53f4c1dea0d00ea76c0e0319927600220dd910688ae39ffb93203405766b4f9",
   "htmlBytes": 5443,
-  "htmlSha256": "8c9bf9e2730a6dc14e343e1c7eac604b89715af985144d0ca30ccf4366d17544",
+  "htmlSha256": "507ff3549dfc1791522e41d848ed4c8232c30c411b51e0390a5fa9ac487235c9",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "wasmBytes": 38034280,
   "wasmSha256": "6498359ba889796a0d95a2f71113ac184badc0f2d84cf28f4103c7e399d2d547",
-  "regressionFix": {
-    "firstFailureObserved": "STATE_TRANSPORT_SEND_FAILED",
-    "stateRateLimitRepairIncluded": true,
-    "browserSendAcknowledgementRepairIncluded": true,
-    "localRestArmRetargetIncluded": true,
-    "multiplayerPhysicalAcceptance": "pending",
-    "armPhysicalAcceptance": "pending",
-    "mazePreserved": true
+  "localRuntimeAcceptance": "pending",
+  "localPackagedAcceptance": "pass",
+  "authenticatedVisualAcceptance": "pending",
+  "authenticatedProductionVisualAcceptance": "pending",
+  "multiplayerAcceptance": {
+    "sourceRegression": "pass",
+    "packagedCandidate": "pass",
+    "websocketConnection": "pending",
+    "twoDistinctMembersVisible": "pending",
+    "bidirectionalMovement": "pending",
+    "leaveDespawn": "pending",
+    "reconnectNoGhost": "pending",
+    "threeDistinctMembersVisible": "pending"
   },
-  "note": "Stages the exact hash-verified generated/web-candidate for Godot source 7492057. Multiplayer movement and arm/elbow visual acceptance remain pending authorized two-device physical verification."
+  "note": "Pinned RDH gallery candidate staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
 }
