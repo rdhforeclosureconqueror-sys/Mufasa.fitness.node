@@ -64,7 +64,7 @@ function createWorldBridge(options = {}) {
     for (const [key, value] of arenaSessions) if (value.expiresAt <= timestamp) arenaSessions.delete(key);
   }
 
-  function createTicket(auth) {
+  function createTicket(auth, roomId = "lions_den") {
     prune();
     const ticket = crypto.randomBytes(32).toString("base64url");
     const sessionId = crypto.randomUUID();
@@ -75,6 +75,7 @@ function createWorldBridge(options = {}) {
       displayName: safeDisplayName(auth),
       sourceTokenId: auth.jti || null,
       experience: EXPERIENCE,
+      roomId,
       expiresAt
     });
     return { ticket, sessionId, expiresAt };
@@ -144,7 +145,9 @@ function createWorldBridge(options = {}) {
       if (requestedType !== EXPERIENCE.type || requestedChallengeId !== EXPERIENCE.challengeId) {
         return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_EXPERIENCE", message: "Unsupported world experience" } });
       }
-      const created = createTicket(req.auth);
+      const roomId = req.body?.roomId ?? "lions_den";
+      if (!["lions_den", "community"].includes(roomId)) return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_ROOM", message: "Unsupported world room" } });
+      const created = createTicket(req.auth, roomId);
       const launchBase = backendPublicUrl || `${req.protocol}://${req.get("host")}`;
       res.set("Cache-Control", "private, no-store");
       return res.status(201).json({
@@ -153,7 +156,7 @@ function createWorldBridge(options = {}) {
           protocolVersion: PROTOCOL_VERSION,
           session: { id: created.sessionId, expiresAt: new Date(created.expiresAt).toISOString() },
           experience: { ...EXPERIENCE },
-          launchUrl: `${launchBase}/arena/push-up#ticket=${created.ticket}`
+          launchUrl: `${launchBase}/arena/push-up${roomId === "community" ? "?mode=community" : ""}#ticket=${created.ticket}`
         }
       });
     });
@@ -179,6 +182,7 @@ function createWorldBridge(options = {}) {
         ok: true,
         data: {
           ready: true,
+          roomId: exchanged.session.roomId || "lions_den",
           session: { id: exchanged.session.sessionId, expiresAt: new Date(exchanged.session.expiresAt).toISOString() },
           experience: { ...EXPERIENCE }
         }

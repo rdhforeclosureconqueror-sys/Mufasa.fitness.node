@@ -30,7 +30,7 @@ test("gym gateway delegates to original world session launcher and preserves exp
  const launcher=read("public/world-bridge-launch.js");
  const protocol=read("src/world/worldBridge.js");
  assert.match(gym,/PocketPTWorldLaunch/);
- assert.match(gym,/createArenaSession\(\)/);
+ assert.match(gym,/createArenaSession\(\{roomId:"community"\}\)/);
  assert.match(gym,/FIRST FAILURE/);
  assert.match(launcher,/POST|\/api\/game\/sessions/);
  assert.match(protocol,/PUSH_UP_ARENA/);

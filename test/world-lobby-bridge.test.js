@@ -11,8 +11,8 @@ const { WebSocket } = require("ws");
 const { createWorldBridge } = require("../src/world/worldBridge");
 const { createLobbyBridge } = require("../src/world/lobbyBridge");
 
-function createArenaCookie(bridge, userId, displayName) {
-  const ticket = bridge.createTicket({ userId, name: displayName });
+function createArenaCookie(bridge, userId, displayName, roomId) {
+  const ticket = bridge.createTicket({ userId, name: displayName }, roomId);
   const exchanged = bridge.exchangeTicket(ticket.ticket);
   return `${bridge.constants.ARENA_COOKIE}=${exchanged.credential}`;
 }
@@ -398,4 +398,31 @@ test("expired arena sessions are removed before they can keep broadcasting lobby
   } finally {
     await stopFixture(fixture, clients);
   }
+});
+
+test("community and gym isolate snapshots, joins, movement and departures", async () => {
+  const fixture = await startFixture();
+  const clients = [];
+  try {
+    async function join(id, room) {
+      const client = connectClient(fixture.url, createArenaCookie(fixture.bridge, id, id, room));
+      clients.push(client);
+      await client.opened;
+      return [client, await client.next("ROOM_SNAPSHOT")];
+    }
+    const [gym, gs] = await join("gym", "lions_den");
+    const [a, as] = await join("community_a", "community");
+    assert.equal(gs.roomId, "lions_den");
+    assert.equal(as.roomId, "community");
+    assert.equal(as.players.length, 1);
+    const [b, bs] = await join("community_b", "community");
+    assert.equal(bs.players.length, 2);
+    assert.equal((await a.next("PLAYER_JOINED")).roomId, "community");
+    a.ws.send(JSON.stringify({type:"PLAYER_STATE",seq:1,position:[1,0,2],yaw:0,locomotion:"WALK",roomId:"lions_den"}));
+    assert.equal((await b.next("PLAYER_STATE")).roomId, "community");
+    a.ws.close();
+    assert.equal((await b.next("PLAYER_LEFT")).roomId, "community");
+    await Promise.all(["PLAYER_JOINED","PLAYER_STATE","PLAYER_LEFT"].map(type =>
+      assert.rejects(gym.next(type, 250), /Timed out/)));
+  } finally { await stopFixture(fixture, clients); }
 });

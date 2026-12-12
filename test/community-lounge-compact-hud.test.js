@@ -7,7 +7,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,"..",file),"utf8");
 
 test("community entrance sets presentation mode without replacing session launcher",()=>{
   const source=read("public/community-gym-gateway.js");
-  assert.match(source,/launcher\.createArenaSession\(\)/);
+  assert.match(source,/launcher\.createArenaSession\(\{roomId:"community"\}\)/);
   assert.match(source,/new URL\(launch\.launchUrl,global\.location\.href\)/);
   assert.match(source,/url\.searchParams\.set\("mode","community"\)/);
   assert.match(source,/global\.location\.assign\(url\.href\)/);

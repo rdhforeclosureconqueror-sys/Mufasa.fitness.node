@@ -154,7 +154,7 @@
     return null;
   }
 
-  async function createArenaSession() {
+  async function createArenaSession(options = {}) {
     mark("AUTH_READY", "RUNNING", "Waiting for canonical PocketPT authentication");
     const auth = await resolveArenaAuth();
     const token = auth?.token;
@@ -178,7 +178,7 @@
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ experienceType: "PUSH_UP_ARENA", challengeId: "push_up" })
+        body: JSON.stringify({ experienceType: "PUSH_UP_ARENA", challengeId: "push_up", ...(options.roomId ? {roomId: options.roomId} : {}) })
       });
     } catch (error) {
       mark("SESSION_CREATE", "FAIL", `Network error: ${error?.message || "request failed"}`);
