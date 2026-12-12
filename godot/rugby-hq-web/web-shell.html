@@ -77,7 +77,7 @@ function resizeCanvas(){
 } new ResizeObserver(resizeCanvas).observe(canvas);resizeCanvas();
 let started=false,ready=false,watchdog;
 window.rugbyErrors=[];
-function fail(error){clearTimeout(watchdog);document.body.dataset.gameState='error';overlay.hidden=false;progress.hidden=true;message.textContent='The game could not start: '+String(error)+'. Try an up-to-date desktop Chrome, Edge or Firefox browser with WebGL 2 enabled.';guidedStart.hidden=true;start.disabled=false;start.textContent='Reload game';start.onclick=()=>location.reload();}
+function fail(error){clearTimeout(watchdog);document.body.dataset.gameState='error';overlay.hidden=false;progress.hidden=true;message.textContent='The game could not start: '+String(error)+'. Try an up-to-date desktop Chrome, Edge or Firefox browser with WebGL 2 enabled.';guidedStart.hidden=true;start.hidden=false;start.disabled=false;start.textContent='Reload game';start.onclick=()=>location.reload();}
 window.rugbyReady=(scene)=>{if(scene)document.body.dataset.rugbyScene=scene;ready=true;clearTimeout(watchdog);overlay.hidden=true;document.body.dataset.gameState='ready';canvas.focus({preventScroll:true});};
 window.rugbyReport=(state)=>{if(qa){window.rugbySnapshot=JSON.parse(state);}};
 window.addEventListener('error',e=>{window.rugbyErrors.push(e.message);if(!ready)fail(e.message);});
@@ -138,4 +138,9 @@ const engine=new Engine(configuration);await engine.startGame({onProgress:(curre
 }catch(error){fail(error);}}
 start.onclick=()=>startGame(false);
 guidedStart.onclick=()=>startGame(true);
+// RDH portal uses the same existing training launch, without a second click.
+if(new URLSearchParams(location.search).get('entry')==='rdh-training'){
+ start.hidden=true;guidedStart.hidden=true;
+ startGame(false);
+}
 </script></body></html>

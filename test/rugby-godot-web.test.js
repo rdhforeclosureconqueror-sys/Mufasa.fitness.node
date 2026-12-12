@@ -91,3 +91,19 @@ test('the static build loads a versioned pack and retains both simulator entries
  assert.match(html, /id="start"[^>]*>PLAY RUGBY HQ/);
  assert.match(html, /id="start-guided"[^>]*>GUIDED RUGBY IQ/);
 });
+
+test('RDH entry invokes existing training launch only for explicit portal entry',()=>{
+ const vm=require('node:vm');
+ for(const p of ['godot/rugby-hq-web/web-shell.html','public/game/rugby-hq/index.html']){
+  const html=read(p),marker="if(new URLSearchParams(location.search).get('entry')==='rdh-training'){";
+  const i=html.indexOf(marker);assert.ok(i>=0,p);
+  const source=html.slice(i,html.indexOf('\n}',i)+2);
+  for(const search of ['', '?entry=rdh-training','?entry=other']){
+   const calls=[],start={},guidedStart={};
+   vm.runInNewContext(source,{URLSearchParams,location:{search},start,guidedStart,startGame:v=>calls.push(v)});
+   assert.deepEqual(calls,search==='?entry=rdh-training'?[false]:[]);
+   assert.equal(!!start.hidden,search==='?entry=rdh-training');
+   assert.equal(!!guidedStart.hidden,search==='?entry=rdh-training');
+  }
+ }
+});

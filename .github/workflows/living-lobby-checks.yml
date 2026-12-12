@@ -1,8 +1,10 @@
 name: Living Lobby checks
+# Validate staged runtime on the final pull request revision.
 
 on:
   pull_request:
     paths:
+      - 'public/game/push-up-arena/**'
       - 'world-bridge-server.js'
       - 'src/world/worldBridge.js'
       - 'src/world/lobbyBridge.js'
@@ -26,3 +28,7 @@ jobs:
       - run: node --check src/world/lobbyBridge.js
       - run: node --check world-bridge-server.js
       - run: node --test test/world-bridge.test.js test/world-lobby-bridge.test.js test/world-lobby-session-revocation.test.js
+
+# Validate relocated RDH portal on the final staged revision.
+
+# RDH branded splash: validate final staged runtime revision.
