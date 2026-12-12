@@ -1519,7 +1519,10 @@ func check_canonical_defensive_pictures() -> void:
 func check_canonical_preview_return() -> void:
 	var live_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(live_arena)
-	check(live_arena.live_control_enabled, "ordinary Free Play enables manual control by default")
+	check(not live_arena.live_control_enabled, "ordinary Free Play defaults to Auto Play")
+	check(live_arena.premium_control_mode.visible and live_arena.premium_control_mode.selected == 0, "Free Play control selector defaults to Auto Play")
+	live_arena.premium_control_mode.item_selected.emit(1)
+	check(live_arena.live_control_enabled and live_arena.premium_control_mode.selected == 1, "Player Control selection activates manual mode")
 	live_arena._start_reaction()
 	var carrier: RugbyPlayer = live_arena.live_controlled_player
 	check(is_instance_valid(carrier) and carrier.control_enabled and carrier.is_physics_processing(), "live path activates existing player physics")

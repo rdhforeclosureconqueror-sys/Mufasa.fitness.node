@@ -2,8 +2,9 @@ extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/characters/rashad_player.tscn")
 const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joystick_cf.tscn")
-# Free Play uses manual possession control; Guided Rugby IQ remains scripted.
-var live_control_enabled := true
+# Free Play defaults to automated demonstrations; manual possession control is opt-in.
+var live_control_enabled := false
+var premium_control_mode: OptionButton
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
 var live_pass_button: Button
@@ -623,6 +624,10 @@ func _build_premium_card(hud: CanvasLayer) -> void:
 			premium_play.set_item_metadata(index, entry["id"])
 			premium_play.set_item_disabled(index, not supported)
 	premium_play.item_selected.connect(_select_original_play)
+	premium_control_mode = _premium_option(layout, "FreePlayControlMode")
+	premium_control_mode.add_item("Control: Auto Play")
+	premium_control_mode.add_item("Control: Player Control")
+	premium_control_mode.item_selected.connect(_select_free_play_control_mode)
 	var actions := HFlowContainer.new()
 	layout.add_child(actions)
 	premium_execute_button = _premium_button(actions, "EXECUTE PLAY", _premium_execute)
@@ -822,7 +827,7 @@ var premium_replay_requested := false
 var free_play_replay_snapshot: Dictionary = {}
 
 func _capture_free_play_replay() -> void:
-	free_play_replay_snapshot = {"phase": phase, "play": interactive_play_id, "picture": interactive_defense_picture, "auto": interactive_defense_auto, "look": defense_look, "match": free_play_match_intensity, "choices": [reaction_support_choice.selected, reaction_draw_choice.selected, reaction_finish_choice.selected, pass_timing_choice.selected, support_line_choice.selected, second_action_choice.selected, second_timing_choice.selected]}
+	free_play_replay_snapshot = {"phase": phase, "play": interactive_play_id, "picture": interactive_defense_picture, "auto": interactive_defense_auto, "look": defense_look, "match": free_play_match_intensity, "manual_control": live_control_enabled, "choices": [reaction_support_choice.selected, reaction_draw_choice.selected, reaction_finish_choice.selected, pass_timing_choice.selected, support_line_choice.selected, second_action_choice.selected, second_timing_choice.selected]}
 
 func _restore_free_play_replay() -> void:
 	var snapshot := free_play_replay_snapshot
@@ -831,6 +836,7 @@ func _restore_free_play_replay() -> void:
 	interactive_defense_auto = snapshot["auto"]
 	defense_look = snapshot["look"]
 	free_play_match_intensity = snapshot["match"]
+	live_control_enabled = bool(snapshot.get("manual_control", false))
 	_select_premium_formation(int(snapshot["phase"]))
 	var controls: Array[OptionButton] = [reaction_support_choice, reaction_draw_choice, reaction_finish_choice, pass_timing_choice, support_line_choice, second_action_choice, second_timing_choice]
 	for i in range(controls.size()):
@@ -897,9 +903,17 @@ func _planned_combination_text() -> String:
 	return plan
 
 
+func _select_free_play_control_mode(index: int) -> void:
+	if guided_mode or not _mobile_playbook_idle():
+		return
+	live_control_enabled = index == 1
+	_refresh_premium_card()
+
 func _refresh_premium_card() -> void:
 	if not is_instance_valid(premium_card) or not _is_reaction_phase():
 		return
+	premium_control_mode.visible = not guided_mode
+	premium_control_mode.select(1 if live_control_enabled else 0)
 	premium_intensity.visible = not guided_mode
 	premium_intensity_label.visible = not guided_mode
 	premium_intensity.select(1 if free_play_match_intensity else 0)
