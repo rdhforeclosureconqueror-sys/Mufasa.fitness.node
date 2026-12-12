@@ -8,6 +8,11 @@ var premium_control_mode: OptionButton
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
 var live_pass_button: Button
+var live_kick_button: Button
+var live_kick_active := false
+var live_kick_elapsed := 0.0
+var live_kick_release_z := 0.0
+var live_kick_velocity := Vector3.ZERO
 var live_pass_touch_index := -1
 var live_pass_receiver: RugbyPlayer
 var live_pass_origin := Vector3.ZERO
@@ -1318,10 +1323,14 @@ func _process(delta: float) -> void:
 			_update_defense_preview(delta)
 		elif playing:
 			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
-				_update_live_support(delta)
-				_update_live_pass(delta)
-				if playing and is_instance_valid(live_controlled_player):
-					_update_live_defense(delta)
+				if live_kick_active:
+					_update_live_kick_chase(delta)
+					_update_live_kick(delta)
+				else:
+					_update_live_support(delta)
+					_update_live_pass(delta)
+					if playing and is_instance_valid(live_controlled_player):
+						_update_live_defense(delta)
 			else:
 				_update_reaction(delta)
 		_frame_reaction_camera(delta)
@@ -1586,13 +1595,10 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	support_line_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
 	_reaction_play_button = _button(actions, "PLAY / REPLAY", _start_reaction)
-	reaction_ball = MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.23
-	mesh.height = 0.46
-	reaction_ball.mesh = mesh
-	reaction_ball.scale = Vector3(1.4, 1.0, 1.0)
-	reaction_ball.material_override = _material(Color("#fff1ce"))
+	# Reuse the authoritative Training visual without adding a second physics body.
+	var training_ball := preload("res://scenes/ball/rugby_ball.tscn").instantiate()
+	reaction_ball = training_ball.get_node("Visual").duplicate() as MeshInstance3D
+	training_ball.free()
 	add_child(reaction_ball)
 	reaction_try_line = MeshInstance3D.new()
 	var stripe := BoxMesh.new()
@@ -2115,7 +2121,8 @@ func _capture_second_kick_eligibility(kicker: Node3D) -> void:
 
 func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	var flight := clampf((progress - second_release_at) / SECOND_KICK_FLIGHT, 0.0, 1.0)
-	var ground := Vector3(second_kick_landing.x, 0.03, second_kick_landing.z)
+	var rolling_target := _scripted_kick_roll(second_release_origin, second_kick_landing, progress - second_release_at - SECOND_KICK_FLIGHT)
+	var ground := Vector3(rolling_target.x, 0.03, rolling_target.z)
 	for identity in range(3):
 		var attacker := _possession_player(identity)
 		if identity in second_kick_eligible:
@@ -2130,7 +2137,9 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 				second_kick_eligible.append(identity)
 	for defender in pair:
 		_reaction_move(defender, defender.position.move_toward(ground, 5.4 * step), step)
-	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0)
+	var previous_ball_position := reaction_ball.position
+	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0) if flight < 1.0 else rolling_target
+	_rotate_reaction_ball_travel(previous_ball_position)
 	if flight < 1.0:
 		return ""
 	var best := 1.0
@@ -2399,7 +2408,9 @@ func _update_reaction(delta: float) -> void:
 		else:
 			var flight := clampf((time - release_time) / KICK_FLIGHT_TIME, 0.0, 1.0)
 			var landing := _kick_landing()
-			reaction_ball.position = reaction_release.lerp(landing, flight) + Vector3.UP * sin(PI * flight)
+			var previous_ball_position := reaction_ball.position
+			reaction_ball.position = reaction_release.lerp(landing, flight) + Vector3.UP * sin(PI * flight) if flight < 1.0 else _scripted_kick_roll(reaction_release, landing, time - release_time - KICK_FLIGHT_TIME)
+			_rotate_reaction_ball_travel(previous_ball_position)
 	else:
 		reaction_ball.position = _reaction_hands(carrier)
 
@@ -3075,6 +3086,19 @@ func _setup_training_joystick(hud: CanvasLayer) -> void:
 	live_pass_button.offset_bottom = -35.0
 	live_pass_button.pressed.connect(_request_live_pass)
 	live_pass_button.hide()
+	live_kick_button = Button.new()
+	live_kick_button.name = "KickButton"
+	live_kick_button.text = "KICK"
+	live_kick_button.focus_mode = Control.FOCUS_NONE
+	live_kick_button.add_theme_font_size_override("font_size", 22)
+	hud.add_child(live_kick_button)
+	live_kick_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	live_kick_button.offset_left = -150.0
+	live_kick_button.offset_right = -25.0
+	live_kick_button.offset_top = -270.0
+	live_kick_button.offset_bottom = -200.0
+	live_kick_button.pressed.connect(_request_live_kick)
+	live_kick_button.hide()
 
 func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) -> void:
 	live_support_elapsed = 0.0
@@ -3100,8 +3124,14 @@ func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) ->
 	player.set_process_input(true)
 	live_joystick.visible = DisplayServer.is_touchscreen_available() or MobileCardLayer.is_mobile()
 	live_pass_button.show()
+	live_kick_button.show()
 
 func _release_live_player(preserve_touch: bool = false) -> void:
+	live_kick_active = false
+	live_kick_elapsed = 0.0
+	live_kick_velocity = Vector3.ZERO
+	if is_instance_valid(live_kick_button) and not preserve_touch:
+		live_kick_button.hide()
 	if not preserve_touch:
 		live_pass_touch_index = -1
 	if not preserve_touch:
@@ -3137,7 +3167,7 @@ func _live_passing_options() -> Array[RugbyPlayer]:
 func _begin_live_pass(receiver: RugbyPlayer) -> bool:
 	if not live_control_enabled or not playing or guided_mode or not is_instance_valid(live_controlled_player) or is_instance_valid(live_pass_receiver):
 		return false
-	if receiver not in _live_passing_options():
+	if live_kick_active or receiver not in _live_passing_options():
 		return false
 	live_pass_origin = _reaction_hands(live_controlled_player)
 	var flight := preload("res://scripts/game/shared_pass_flight.gd").flight(live_pass_origin, _reaction_hands(receiver), receiver.velocity)
@@ -3188,6 +3218,9 @@ func _update_live_pass(delta: float) -> void:
 func _live_selected_receiver() -> RugbyPlayer:
 	if not is_instance_valid(live_controlled_player):
 		return null
+	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), _live_action_direction())
+
+func _live_action_direction() -> Vector3:
 	var direction := live_controlled_player.velocity_target
 	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if live_controlled_player.touch_direction.length_squared() > movement.length_squared():
@@ -3204,12 +3237,109 @@ func _live_selected_receiver() -> RugbyPlayer:
 		direction.y = 0.0
 	if direction.length() < 0.1:
 		direction = Vector3.FORWARD
-	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), direction.normalized())
+	return direction.normalized()
 
 func _request_live_pass() -> void:
+	if live_kick_active:
+		return
 	var receiver := _live_selected_receiver()
 	if not _begin_live_pass(receiver) and not is_instance_valid(live_pass_receiver):
 		status.text = "No legal support receiver"
+
+func _request_live_kick() -> void:
+	if not live_control_enabled or not playing or guided_mode or live_kick_active or not is_instance_valid(live_controlled_player) or is_instance_valid(live_pass_receiver):
+		return
+	var direction := _live_action_direction()
+	live_kick_active = true
+	live_kick_release_z = live_controlled_player.position.z
+	live_kick_elapsed = 0.0
+	live_kick_velocity = direction * 12.0 + Vector3.UP * 0.8
+	reaction_ball.position = live_controlled_player.position + Vector3.UP * 0.35 + direction * 0.8
+	status.text = "GRUBBER! Chase the ball"
+
+# Visual-ball adapter: bounded ground roll, with Training recovery thresholds.
+func _update_live_kick_chase(delta: float) -> void:
+	var target := reaction_ball.position
+	target.y = 0.0
+	for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
+			continue
+		var teammate := attackers[index] as RugbyPlayer
+		if teammate == live_controlled_player:
+			continue
+		# Only players behind the release point may chase until put onside.
+		if teammate.position.z < live_kick_release_z:
+			continue
+		var next := teammate.position.move_toward(Vector3(target.x, teammate.position.y, target.z), teammate.movement_speed * delta)
+		_reaction_move(teammate, next, delta)
+	for opponent in _reaction_defenders():
+		var next := opponent.position.move_toward(Vector3(target.x, opponent.position.y, target.z), 3.6 * delta)
+		_reaction_move(opponent, next, delta)
+
+# Bounded post-landing roll preserves the authored tactical landing zone.
+func _scripted_kick_roll(origin: Vector3, landing: Vector3, elapsed: float) -> Vector3:
+	var direction := landing - origin
+	direction.y = 0.0
+	var t := clampf(elapsed, 0.0, 0.8)
+	var distance := 2.4 * t - 1.5 * t * t
+	var result := landing + direction.normalized() * distance
+	result.y = 0.22 + absf(sin(t * PI * 2.5)) * 0.12 * (1.0 - t / 0.8)
+	return result
+
+func _rotate_reaction_ball_travel(previous_position: Vector3) -> void:
+	var travel := reaction_ball.position - previous_position
+	travel.y = 0.0
+	if travel.length() > 0.001:
+		reaction_ball.rotate(Vector3.UP.cross(travel.normalized()), travel.length() / 0.22)
+
+func _update_live_kick(delta: float) -> void:
+	live_kick_elapsed += delta
+	live_kick_velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
+	reaction_ball.position += live_kick_velocity * delta
+	var planar := Vector3(live_kick_velocity.x, 0.0, live_kick_velocity.z)
+	if planar.length() > 0.01:
+		reaction_ball.rotate(Vector3.UP.cross(planar.normalized()), planar.length() * delta / 0.22)
+	if reaction_ball.position.y <= 0.22:
+		reaction_ball.position.y = 0.22
+		var impact := -live_kick_velocity.y
+		live_kick_velocity.y = impact * 0.38 if impact > 1.2 else 0.0
+		var ground_velocity := Vector3(live_kick_velocity.x, 0.0, live_kick_velocity.z).move_toward(Vector3.ZERO, 4.5 * delta)
+		live_kick_velocity.x = ground_velocity.x
+		live_kick_velocity.z = ground_velocity.z
+	if live_kick_elapsed > 0.25:
+		var closest: Node3D = null
+		var closest_distance := 0.95
+		var roster: Array[Node3D] = _reaction_defenders()
+		for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+			if index != EXTRA_SUPPORT or phase == THREE_V_TWO_PHASE:
+				roster.append(attackers[index])
+		for candidate in roster:
+			if candidate == live_controlled_player and live_kick_elapsed < 0.6:
+				continue
+			if candidate != live_controlled_player and candidate not in _reaction_defenders() and candidate.position.z < live_kick_release_z:
+				continue
+			var offset := reaction_ball.position - candidate.position
+			if offset.y >= 1.5 or offset.y <= -0.2:
+				continue
+			offset.y = 0.0
+			if offset.length() < closest_distance:
+				closest = candidate
+				closest_distance = offset.length()
+		if is_instance_valid(closest):
+			if closest in _reaction_defenders():
+				playing = false
+				_release_live_player()
+				status.text = "Defense recovered the kick"
+			else:
+				var held_direction := live_controlled_player.touch_direction
+				_activate_live_player(closest as RugbyPlayer, true)
+				live_controlled_player.touch_direction = held_direction
+				status.text = "Kick recovered! Keep attacking"
+			return
+	if live_kick_elapsed > 7.0:
+		playing = false
+		_release_live_player()
+		status.text = "Loose kick — reset to try again"
 
 func _input(event: InputEvent) -> void:
 	if not live_control_enabled or not playing or guided_mode or not is_instance_valid(live_pass_button) or not live_pass_button.is_visible_in_tree():
