@@ -1595,13 +1595,10 @@ func _setup_reaction_hud(hud: CanvasLayer) -> void:
 	support_line_choice.item_selected.connect(func(_index: int): _update_pass_timing_control())
 	guided_preview_button = _button(actions, "NEW LOOK / PREVIEW", _preview_new_defense)
 	_reaction_play_button = _button(actions, "PLAY / REPLAY", _start_reaction)
-	reaction_ball = MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.23
-	mesh.height = 0.46
-	reaction_ball.mesh = mesh
-	reaction_ball.scale = Vector3(1.4, 1.0, 1.0)
-	reaction_ball.material_override = _material(Color("#fff1ce"))
+	# Reuse the authoritative Training visual without adding a second physics body.
+	var training_ball := preload("res://scenes/ball/rugby_ball.tscn").instantiate()
+	reaction_ball = training_ball.get_node("Visual").duplicate() as MeshInstance3D
+	training_ball.free()
 	add_child(reaction_ball)
 	reaction_try_line = MeshInstance3D.new()
 	var stripe := BoxMesh.new()
@@ -3278,6 +3275,9 @@ func _update_live_kick(delta: float) -> void:
 	live_kick_elapsed += delta
 	live_kick_velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
 	reaction_ball.position += live_kick_velocity * delta
+	var planar := Vector3(live_kick_velocity.x, 0.0, live_kick_velocity.z)
+	if planar.length() > 0.01:
+		reaction_ball.rotate(Vector3.UP.cross(planar.normalized()), planar.length() * delta / 0.22)
 	if reaction_ball.position.y <= 0.15:
 		reaction_ball.position.y = 0.15
 		live_kick_velocity.y = 0.0
