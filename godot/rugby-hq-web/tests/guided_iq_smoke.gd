@@ -1670,6 +1670,44 @@ func check_canonical_preview_return() -> void:
 		check(defense_arena.defensive_observed_carrier == first, "active defense recognizes first receiver")
 		check(defense_arena.live_switch_cut_elapsed > 0.0, "second cut begins after recognition window")
 		defense_arena.free()
+	# Combined live movement, support, defense and actual first-pass flight.
+	for lane in [-1.0, 1.0]:
+		var combined = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(combined)
+		combined.live_control_enabled = true
+		combined._start_reaction()
+		combined.support_line = 5
+		combined.reaction_finish = 0
+		combined.reaction_lane = lane
+		combined.planned_second_action = 3
+		var sender: RugbyPlayer = combined.live_controlled_player
+		var receiver: RugbyPlayer = combined._selected_support()
+		var origin: Vector3 = sender.position
+		sender.touch_direction = Vector2(lane, 0)
+		for tick in range(30):
+			sender._physics_process(0.016)
+			combined._update_live_support(0.016)
+			combined._update_live_defense(0.016)
+			combined._update_live_pass(0.016)
+		check(sender.position.distance_to(origin) > 0.1, "combined rep manual carrier moves")
+		sender.touch_direction = Vector2.ZERO
+		for tick in range(90):
+			if receiver in combined._live_passing_options():
+				break
+			combined._update_live_support(0.016)
+			combined._update_live_defense(0.016)
+		var released: bool = combined._begin_live_pass(receiver)
+		check(released, "combined rep legal first pass releases lane=%s" % lane)
+		if released:
+			for tick in range(190):
+				if not combined.playing or combined.live_controlled_player != sender:
+					break
+				combined._update_live_support(0.016)
+				combined._update_live_defense(0.016)
+				combined._update_live_pass(0.016)
+			check(combined.live_controlled_player == receiver, "combined rep first catch transfers control lane=%s" % lane)
+			check(combined.live_switch_stage == 1, "combined rep catch activates second switch")
+		combined.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
 	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
