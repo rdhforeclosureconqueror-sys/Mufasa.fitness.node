@@ -1630,10 +1630,21 @@ func check_canonical_preview_return() -> void:
 				var sender: RugbyPlayer = moving_arena.live_controlled_player
 				var context := " lane=%s pass=%s depth=%s" % [lane, pass_index, receiver.position.z - sender.position.z]
 				check(receiver in moving_arena._live_passing_options(), "moving chain receiver has legal depth" + context)
+				var release_position: Vector3 = sender.position
 				var released: bool = moving_arena._begin_live_pass(receiver)
 				check(released, "moving chain manual pass releases" + context)
 				if not released:
 					break
+				if pass_index <= 2:
+					check(moving_arena.live_reload_targets.has(sender), "reload assigned at release" + context)
+					if moving_arena.live_reload_targets.has(sender):
+						var target: Vector3 = moving_arena.live_reload_targets[sender]
+						var side := lane if pass_index == 1 else -lane
+						check(target.is_equal_approx(release_position + Vector3(side * 4.0, 0, 4.0)), "reload exact mirrored four-by-four target" + context)
+						moving_arena._update_live_support(0.016)
+						var displacement: Vector3 = sender.position - release_position
+						check(displacement.x * side > 0.0 and displacement.z > 0.0, "reload moves diagonally before catch" + context)
+						check(moving_arena.live_controlled_player == sender, "reload preserves ownership before catch" + context)
 				for tick in range(190):
 					if not moving_arena.playing or moving_arena.live_controlled_player != sender:
 						break
