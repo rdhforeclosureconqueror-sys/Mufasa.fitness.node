@@ -73,7 +73,7 @@ function createLobbyBridge(options = {}) {
   function broadcast(payload, exceptPresenceId = null) {
     const encoded = JSON.stringify(payload);
     for (const presence of presencesById.values()) {
-      if (presence.presenceId === exceptPresenceId) continue;
+      if (presence.presenceId === exceptPresenceId || presence.roomId !== payload.roomId) continue;
       if (presence.ws.readyState === WebSocket.OPEN) presence.ws.send(encoded);
     }
   }
@@ -84,7 +84,7 @@ function createLobbyBridge(options = {}) {
     presencesById.delete(presenceId);
     if (presenceIdByUserId.get(presence.userId) === presenceId) presenceIdByUserId.delete(presence.userId);
     if (presenceIdBySessionId.get(presence.sessionId) === presenceId) presenceIdBySessionId.delete(presence.sessionId);
-    broadcast({ type: "PLAYER_LEFT", protocolVersion: LOBBY_PROTOCOL_VERSION, roomId: ROOM_ID, presenceId, reason }, presenceId);
+    broadcast({ type: "PLAYER_LEFT", protocolVersion: LOBBY_PROTOCOL_VERSION, roomId: presence.roomId, presenceId, reason }, presenceId);
     return true;
   }
 
@@ -116,7 +116,7 @@ function createLobbyBridge(options = {}) {
     send(presence.ws, {
       type: "ERROR",
       protocolVersion: LOBBY_PROTOCOL_VERSION,
-      roomId: ROOM_ID,
+      roomId: presence.roomId,
       code: "ARENA_SESSION_EXPIRED",
       message: "Arena session expired; reconnect through the authenticated arena flow"
     });
@@ -130,7 +130,7 @@ function createLobbyBridge(options = {}) {
     send(presence.ws, {
       type: "ERROR",
       protocolVersion: LOBBY_PROTOCOL_VERSION,
-      roomId: ROOM_ID,
+      roomId: presence.roomId,
       code: "ARENA_SESSION_INVALID",
       message: "Arena session is no longer active; reconnect through the authenticated arena flow"
     });
@@ -153,7 +153,7 @@ function createLobbyBridge(options = {}) {
 
   function sweepInvalidPresences(exceptPresenceId = null) {
     for (const presence of [...presencesById.values()]) {
-      if (presence.presenceId === exceptPresenceId) continue;
+      if (presence.presenceId === exceptPresenceId || presence.roomId !== payload.roomId) continue;
       ensureSessionAuthority(presence);
     }
   }
@@ -164,7 +164,7 @@ function createLobbyBridge(options = {}) {
     const existing = presencesById.get(existingId);
     removePresence(existingId, "REPLACED");
     if (existing?.ws.readyState === WebSocket.OPEN) {
-      send(existing.ws, { type: "SESSION_REPLACED", protocolVersion: LOBBY_PROTOCOL_VERSION, roomId: ROOM_ID });
+      send(existing.ws, { type: "SESSION_REPLACED", protocolVersion: LOBBY_PROTOCOL_VERSION, roomId: existing.roomId });
       existing.ws.close(4001, "Newer lobby connection");
     }
   }
@@ -203,7 +203,7 @@ function createLobbyBridge(options = {}) {
     const presenceId = crypto.randomUUID();
     const presence = {
       presenceId,
-      roomId: ROOM_ID,
+      roomId: session.roomId || ROOM_ID,
       sessionId: session.sessionId,
       userId: session.userId,
       displayName: session.displayName,
@@ -230,11 +230,11 @@ function createLobbyBridge(options = {}) {
     send(ws, {
       type: "ROOM_SNAPSHOT",
       protocolVersion: LOBBY_PROTOCOL_VERSION,
-      roomId: ROOM_ID,
+      roomId: presence.roomId,
       selfPresenceId: presenceId,
-      players: [...presencesById.values()].map(publicPlayer)
+      players: [...presencesById.values()].filter(player => player.roomId === presence.roomId).map(publicPlayer)
     });
-    broadcast({ type: "PLAYER_JOINED", protocolVersion: LOBBY_PROTOCOL_VERSION, roomId: ROOM_ID, player: publicPlayer(presence) }, presenceId);
+    broadcast({ type: "PLAYER_JOINED", protocolVersion: LOBBY_PROTOCOL_VERSION, roomId: presence.roomId, player: publicPlayer(presence) }, presenceId);
 
     ws.on("pong", () => { presence.isAlive = true; presence.lastSeenAt = now(); });
     ws.on("message", (raw) => {
@@ -256,7 +256,7 @@ function createLobbyBridge(options = {}) {
       broadcast({
         type: "PLAYER_STATE",
         protocolVersion: LOBBY_PROTOCOL_VERSION,
-        roomId: ROOM_ID,
+        roomId: presence.roomId,
         presenceId,
         memberId: presence.userId,
         state: { ...presence.state, position: [...presence.state.position] }
@@ -316,7 +316,7 @@ function createLobbyBridge(options = {}) {
         ok: true,
         data: {
           protocolVersion: LOBBY_PROTOCOL_VERSION,
-          roomId: ROOM_ID,
+          roomId: resolved.session.roomId || ROOM_ID,
           websocketPath: LOBBY_PATH,
           maxStateMessagesPerSecond: MAX_STATE_MESSAGES_PER_SECOND,
           playerCollision: false
