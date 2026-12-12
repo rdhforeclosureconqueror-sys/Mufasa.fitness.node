@@ -1641,7 +1641,9 @@ func check_canonical_preview_return() -> void:
 						var target: Vector3 = moving_arena.live_reload_targets[sender]
 						var side: float = float(lane) if pass_index == 1 else -float(lane)
 						check(target.is_equal_approx(release_position + Vector3(side * 4.0, 0, 4.0)), "reload exact mirrored four-by-four target" + context)
+						check(not sender.is_physics_processing(), "reload suspends competing carrier physics" + context)
 						moving_arena._update_live_support(0.016)
+						moving_arena._update_live_pass(0.016)
 						var displacement: Vector3 = sender.position - release_position
 						check(displacement.x * side > 0.0 and displacement.z > 0.0, "reload moves diagonally before catch" + context)
 						check(moving_arena.live_controlled_player == sender, "reload preserves ownership before catch" + context)
@@ -1654,6 +1656,8 @@ func check_canonical_preview_return() -> void:
 				check(caught, "moving chain catch transfers possession" + context)
 				if not caught:
 					break
+				check(receiver.is_physics_processing(), "catch restores receiver physics" + context)
+				check(not moving_arena.live_reload_targets.has(receiver), "catch clears receiver reload assignment" + context)
 			check(moving_arena.live_switch_stage == 3, "moving three-pass chain completes")
 		moving_arena.free()
 	# Active defense must recognize the actual new carrier without instantly teleporting.
