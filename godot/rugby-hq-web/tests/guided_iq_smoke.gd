@@ -1645,6 +1645,31 @@ func check_canonical_preview_return() -> void:
 					break
 			check(moving_arena.live_switch_stage == 3, "moving three-pass chain completes")
 		moving_arena.free()
+	# Active defense must recognize the actual new carrier without instantly teleporting.
+	for lane in [-1.0, 1.0]:
+		var defense_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(defense_arena)
+		defense_arena.live_control_enabled = true
+		defense_arena._start_reaction()
+		defense_arena.support_line = 5
+		defense_arena.reaction_finish = 0
+		defense_arena.reaction_lane = lane
+		defense_arena.planned_second_action = 3
+		var initial: RugbyPlayer = defense_arena.live_controlled_player
+		var first: RugbyPlayer = defense_arena._selected_support()
+		defense_arena._update_live_defense(0.016)
+		check(defense_arena.defensive_observed_carrier == initial, "active defense observes initial carrier")
+		defense_arena._activate_live_player(first, true)
+		defense_arena._update_live_defense(0.016)
+		check(defense_arena.defensive_observed_carrier == initial, "active defense retains recognition delay after switch")
+		defense_arena._update_live_support(0.016)
+		check(is_zero_approx(defense_arena.live_switch_cut_elapsed), "second cut waits for defensive recognition")
+		for tick in range(45):
+			defense_arena._update_live_defense(0.016)
+			defense_arena._update_live_support(0.016)
+		check(defense_arena.defensive_observed_carrier == first, "active defense recognizes first receiver")
+		check(defense_arena.live_switch_cut_elapsed > 0.0, "second cut begins after recognition window")
+		defense_arena.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
 	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
