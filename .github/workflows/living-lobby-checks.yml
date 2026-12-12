@@ -3,6 +3,7 @@ name: Living Lobby checks
 on:
   pull_request:
     paths:
+      - 'public/game/push-up-arena/**'
       - 'world-bridge-server.js'
       - 'src/world/worldBridge.js'
       - 'src/world/lobbyBridge.js'
