@@ -3,7 +3,7 @@ name: Stage RDH Elevator Corrective Candidate
 on:
   push:
     branches:
-      - fix/rdh-elevator-stage-ready
+      - fix/rdh-elevator-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 25
     env:
       GODOT_SOURCE_COMMIT: acb70ce4ba1f5520f021c753c4fb0932e21e858d
-      GODOT_CANDIDATE_COMMIT: PENDING_VERIFIED_CANDIDATE
+      GODOT_CANDIDATE_COMMIT: c4397878ff40b4b2523b684dfe6bb263dcbe3052
       GODOT_GENERATED_BRANCH: generated/web-candidate
       WEB_BRANCH: fix/rdh-elevator-stage
     steps:
