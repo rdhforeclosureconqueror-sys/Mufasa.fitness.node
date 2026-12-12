@@ -3209,4 +3209,6 @@ func _update_live_support(delta: float) -> void:
 		var target := carrier.position + offset
 		target.y = teammate.position.y
 		var next := teammate.position.move_toward(target, teammate.movement_speed * delta)
+		# Support is moved directly, so publish its measured velocity for shared pass prediction.
+		teammate.velocity = (next - teammate.position) / delta if delta > 0.0 else Vector3.ZERO
 		_reaction_move(teammate, next, delta)
