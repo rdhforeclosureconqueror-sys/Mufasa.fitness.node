@@ -13,6 +13,7 @@ var live_pass_duration := 0.0
 var live_pass_elapsed := 0.0
 var live_support_elapsed := 0.0
 var live_switch_stage := 0
+var live_reload_targets: Dictionary = {}
 var live_switch_cut_elapsed := 0.0
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
@@ -3074,6 +3075,7 @@ func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) ->
 			live_switch_stage = 3
 	_release_live_player(preserve_touch)
 	live_controlled_player = player
+	live_reload_targets.erase(player)
 	player.role = RugbyPlayer.Role.ATTACKER
 	player.control_enabled = true
 	player.collision_mask = 1
@@ -3083,6 +3085,8 @@ func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) ->
 	live_pass_button.show()
 
 func _release_live_player(preserve_touch: bool = false) -> void:
+	if not preserve_touch:
+		live_reload_targets.clear()
 	live_pass_receiver = null
 	live_pass_elapsed = 0.0
 	if is_instance_valid(live_pass_button) and not preserve_touch:
@@ -3122,6 +3126,14 @@ func _begin_live_pass(receiver: RugbyPlayer) -> bool:
 	live_pass_duration = flight["duration"]
 	live_pass_elapsed = 0.0
 	live_pass_receiver = receiver
+	if phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3:
+		var first := _selected_support()
+		var original := attackers[REACTION_CARRIER]
+		var side := signf(reaction_lane)
+		if live_switch_stage == 0 and live_controlled_player == original and receiver == first:
+			live_reload_targets[original] = original.position + Vector3(side * 4.0, 0, 4.0)
+		elif live_switch_stage == 1 and live_controlled_player == first and receiver != original and receiver != first:
+			live_reload_targets[first] = first.position + Vector3(-side * 4.0, 0, 4.0)
 	return true
 
 func _update_live_pass(delta: float) -> void:
@@ -3207,6 +3219,14 @@ func _update_live_support(delta: float) -> void:
 		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
 			continue
 		var teammate := attackers[index] as RugbyPlayer
+		if live_reload_targets.has(teammate) and (teammate != carrier or is_instance_valid(live_pass_receiver)):
+			var reload_target: Vector3 = live_reload_targets[teammate]
+			if teammate != carrier:
+				reload_target.z = maxf(reload_target.z, carrier.position.z + 0.5)
+			var reload_next := teammate.position.move_toward(reload_target, teammate.movement_speed * delta)
+			teammate.velocity = (reload_next - teammate.position) / delta if delta > 0.0 else Vector3.ZERO
+			_reaction_move(teammate, reload_next, delta)
+			continue
 		if teammate == carrier:
 			continue
 		var offset: Vector3
