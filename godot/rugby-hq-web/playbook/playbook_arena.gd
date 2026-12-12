@@ -1,6 +1,23 @@
 extends Node3D
 
 const PLAYER_SCENE = preload("res://scenes/characters/rashad_player.tscn")
+const TRAINING_JOYSTICK = preload("res://addons/virtual_joystick_cf/virtual_joystick_cf.tscn")
+# Free Play uses manual possession control; Guided Rugby IQ remains scripted.
+var live_control_enabled := true
+var live_controlled_player: RugbyPlayer
+var live_joystick: Control
+var live_pass_button: Button
+var live_pass_touch_index := -1
+var live_pass_receiver: RugbyPlayer
+var live_pass_origin := Vector3.ZERO
+var live_pass_velocity := Vector3.ZERO
+var live_pass_duration := 0.0
+var live_pass_elapsed := 0.0
+var live_support_elapsed := 0.0
+var live_switch_stage := 0
+var live_reload_targets: Dictionary = {}
+var live_reload_pass_anchor := Vector3.ZERO
+var live_switch_cut_elapsed := 0.0
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
 var _mobile_cards: MobileCardLayer
@@ -163,6 +180,14 @@ func _box(size: Vector3, position_value: Vector3, color: Color) -> void:
 
 func _build_pitch() -> void:
 	_box(Vector3(70, 0.15, 110), Vector3(0, -0.1, 0), Color("#24653e"))
+	var floor_body := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(70, 0.15, 110)
+	floor_shape.shape = floor_box
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
+	floor_body.position.y = -0.1
 
 	for i in range(10):
 		if i % 2 == 0:
@@ -1049,6 +1074,7 @@ func _build_hud() -> void:
 	var training_button := _button(controls, "TRAINING", _open_training)
 
 	_setup_reaction_hud(hud)
+	_setup_training_joystick(hud)
 	guided_mode_button = _button(panel, "GUIDED RUGBY IQ", _toggle_guided_mode)
 	guided_question = Label.new()
 	guided_question.custom_minimum_size.x = 0
@@ -1140,6 +1166,7 @@ func _load_phase(index: int) -> void:
 	if index != phase:
 		defense_look = -1
 		defense_deck.clear()
+	_release_live_player()
 	phase = index
 	previewing_defense = false
 	playing = false
@@ -1276,7 +1303,13 @@ func _process(delta: float) -> void:
 		if previewing_defense:
 			_update_defense_preview(delta)
 		elif playing:
-			_update_reaction(delta)
+			if live_control_enabled and not guided_mode and is_instance_valid(live_controlled_player):
+				_update_live_support(delta)
+				_update_live_pass(delta)
+				if playing and is_instance_valid(live_controlled_player):
+					_update_live_defense(delta)
+			else:
+				_update_reaction(delta)
 		_frame_reaction_camera(delta)
 		return
 	if camera_mode == 0:
@@ -1731,6 +1764,8 @@ func _start_reaction() -> void:
 		iq_attempt["question"] = lesson["question"]
 		guided_next.hide()
 	playing = true
+	if live_control_enabled and not guided_mode:
+		_activate_live_player(attackers[REACTION_CARRIER] as RugbyPlayer)
 	status.text = _reaction_title() + " | Defense steps up"
 
 func _reaction_hands(player: Node3D) -> Vector3:
@@ -2422,12 +2457,13 @@ func _update_reaction(delta: float) -> void:
 		status.text += " | " + _defense_label(defense_look)
 		_show_reaction_feedback(outcome, carrier, pair)
 
-func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
-	var observed := _observe_defensive_carrier(runner if caught else carrier, pair)
-	caught = caught and observed == runner
+func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool, live: bool = false) -> void:
+	if not live:
+		var observed := _observe_defensive_carrier(runner if caught else carrier, pair)
+		caught = caught and observed == runner
 	var carrier_pos := carrier.position
 	if phase == TWO_V_ONE_PHASE:
-		_move_single_defender(pair[0], carrier, runner, step, caught)
+		_move_single_defender(pair[0], carrier, runner, step, caught, live)
 		return
 	var line_z := (pair[0].position.z + pair[1].position.z) * 0.5
 	if reaction_lead < 0 and carrier_pos.z - line_z <= 4.57:
@@ -2470,9 +2506,9 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 		if caught:
 			var offset := -signf(receiver_cut) * 1.4 if i == lead else 0.0
 			target = runner.position + Vector3(offset, 0, -0.75 if i != lead else 0.0)
-		elif not previewing_defense and reaction_finish == 2 and i == lead and progress >= RELEASE_TIME and progress < CATCH_TIME:
+		elif not live and not previewing_defense and reaction_finish == 2 and i == lead and progress >= RELEASE_TIME and progress < CATCH_TIME:
 			target.x = lerpf(target.x, runner.position.x, 0.45)
-		elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
+		elif not live and not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 			target = _kick_landing()
 			target.y = 0.03
 			speed = DEFENSE_PURSUIT_SPEED
@@ -2483,7 +2519,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 	for i in range(2):
 		_bounded_defense_move(pair[i], targets[i], speeds[i], step)
 
-func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
+func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool, live: bool = false) -> void:
 	var target := carrier.position
 	var speed := DEFENSE_PURSUIT_SPEED
 	if defense_look == DefenseLook.HOLD and not caught:
@@ -2494,7 +2530,7 @@ func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, st
 			target = carrier.position
 	if caught:
 		target = runner.position
-	elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
+	elif not live and not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 		target = _kick_landing()
 		target.y = 0.03
 		speed = DEFENSE_PURSUIT_SPEED
@@ -2997,3 +3033,271 @@ func _mobile_select_decision(selector: OptionButton, index: int) -> void:
 
 func _open_mobile_review() -> void:
 	_mobile_cards.open_feedback("COACHING REVIEW", reaction_feedback.text, _mobile_review_button)
+
+func _setup_training_joystick(hud: CanvasLayer) -> void:
+	live_joystick = TRAINING_JOYSTICK.instantiate() as Control
+	live_joystick.name = "VirtualJoystick"
+	hud.add_child(live_joystick)
+	live_joystick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	live_joystick.offset_left = 32.0
+	live_joystick.offset_top = -210.0
+	live_joystick.offset_right = 176.0
+	live_joystick.offset_bottom = -66.0
+	live_joystick.set("action_enabled", false)
+	live_joystick.connect("direction_changed", func(value: Vector2):
+		if is_instance_valid(live_controlled_player):
+			live_controlled_player.touch_direction = value)
+	live_joystick.hide()
+	# Match the existing Training HUD PASS button layout.
+	live_pass_button = Button.new()
+	live_pass_button.name = "PassButton"
+	live_pass_button.text = "PASS"
+	live_pass_button.focus_mode = Control.FOCUS_NONE
+	hud.add_child(live_pass_button)
+	live_pass_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	live_pass_button.offset_left = -150.0
+	live_pass_button.offset_top = -105.0
+	live_pass_button.offset_right = -25.0
+	live_pass_button.offset_bottom = -35.0
+	live_pass_button.pressed.connect(_request_live_pass)
+	live_pass_button.hide()
+
+func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) -> void:
+	live_support_elapsed = 0.0
+	live_switch_cut_elapsed = 0.0
+	if not preserve_touch:
+		live_switch_stage = 0
+	elif phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3:
+		var first := _selected_support()
+		var original := attackers[REACTION_CARRIER]
+		if live_switch_stage == 0 and live_controlled_player == original and player == first:
+			live_switch_stage = 1
+		elif live_switch_stage == 1 and live_controlled_player == first and player != original and player != first:
+			live_switch_stage = 2
+		else:
+			live_switch_stage = 3
+	_release_live_player(preserve_touch)
+	live_controlled_player = player
+	live_reload_targets.erase(player)
+	player.role = RugbyPlayer.Role.ATTACKER
+	player.control_enabled = true
+	player.collision_mask = 1
+	player.set_physics_process(true)
+	player.set_process_input(true)
+	live_joystick.visible = DisplayServer.is_touchscreen_available() or MobileCardLayer.is_mobile()
+	live_pass_button.show()
+
+func _release_live_player(preserve_touch: bool = false) -> void:
+	if not preserve_touch:
+		live_pass_touch_index = -1
+	if not preserve_touch:
+		live_reload_targets.clear()
+	live_pass_receiver = null
+	live_pass_elapsed = 0.0
+	if is_instance_valid(live_pass_button) and not preserve_touch:
+		live_pass_button.hide()
+	if is_instance_valid(live_joystick) and not preserve_touch:
+		live_joystick.call("cancel_controller_touch")
+		live_joystick.hide()
+	if is_instance_valid(live_controlled_player):
+		live_controlled_player.touch_direction = Vector2.ZERO
+		live_controlled_player.velocity = Vector3.ZERO
+		live_controlled_player.velocity_target = Vector3.ZERO
+		live_controlled_player.control_enabled = false
+		live_controlled_player.role = RugbyPlayer.Role.SUPPORT
+		live_controlled_player.collision_mask = 0
+		live_controlled_player.set_physics_process(false)
+		live_controlled_player.set_process_input(false)
+	live_controlled_player = null
+
+# Use the same receiver eligibility and ordering as standalone Training.
+func _live_passing_options() -> Array[RugbyPlayer]:
+	var roster: Array[RugbyPlayer] = []
+	for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
+			continue
+		roster.append(attackers[index] as RugbyPlayer)
+	return preload("res://scripts/game/shared_pass_selection.gd").legal_receivers(live_controlled_player, roster)
+
+# Adapt the shared Training trajectory to the arena's visual ball.
+func _begin_live_pass(receiver: RugbyPlayer) -> bool:
+	if not live_control_enabled or not playing or guided_mode or not is_instance_valid(live_controlled_player) or is_instance_valid(live_pass_receiver):
+		return false
+	if receiver not in _live_passing_options():
+		return false
+	live_pass_origin = _reaction_hands(live_controlled_player)
+	var flight := preload("res://scripts/game/shared_pass_flight.gd").flight(live_pass_origin, _reaction_hands(receiver), receiver.velocity)
+	live_pass_velocity = flight["velocity"]
+	live_pass_duration = flight["duration"]
+	live_pass_elapsed = 0.0
+	live_pass_receiver = receiver
+	if phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3:
+		var first := _selected_support()
+		var original := attackers[REACTION_CARRIER]
+		var side := signf(reaction_lane)
+		if live_switch_stage == 0 and live_controlled_player == original and receiver == first:
+			live_reload_targets[original] = original.position + Vector3(side * 4.0, 0, 4.0)
+		elif live_switch_stage == 1 and live_controlled_player == first and receiver != original and receiver != first:
+			live_reload_targets[first] = first.position + Vector3(-side * 4.0, 0, 4.0)
+	if live_reload_targets.has(live_controlled_player):
+		live_reload_pass_anchor = live_controlled_player.position
+		live_controlled_player.set_physics_process(false)
+	return true
+
+func _update_live_pass(delta: float) -> void:
+	if not is_instance_valid(live_pass_receiver):
+		reaction_ball.position = _reaction_hands(live_controlled_player)
+		return
+	live_pass_elapsed += delta
+	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+	reaction_ball.position = live_pass_origin + live_pass_velocity * live_pass_elapsed - Vector3.UP * gravity * live_pass_elapsed * live_pass_elapsed * 0.5
+	# Match Training's catch and interception distances and loose-ball timeout.
+	if reaction_ball.position.distance_to(_reaction_hands(live_pass_receiver)) < 1.05:
+		var receiver := live_pass_receiver
+		var held_direction := live_controlled_player.touch_direction
+		_activate_live_player(receiver, true)
+		live_controlled_player.touch_direction = held_direction
+		return
+	if live_pass_elapsed > 0.22:
+		for opponent in _reaction_defenders():
+			if reaction_ball.position.distance_to(opponent.position + Vector3.UP) < 0.65:
+				status.text = "Intercepted — reset to try again"
+				playing = false
+				_release_live_player()
+				return
+	if live_pass_elapsed > 3.0 or reaction_ball.position.y < -1.0:
+		status.text = "Loose ball — reset to try again"
+		playing = false
+		_release_live_player()
+
+# Directional selection uses Training's original camera-relative input rules.
+func _live_selected_receiver() -> RugbyPlayer:
+	if not is_instance_valid(live_controlled_player):
+		return null
+	var direction := live_controlled_player.velocity_target
+	var movement := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if live_controlled_player.touch_direction.length_squared() > movement.length_squared():
+		movement = live_controlled_player.touch_direction
+	if movement.length() > 0.1:
+		var right := camera.global_basis.x
+		var back := camera.global_basis.z
+		right.y = 0.0
+		back.y = 0.0
+		direction = right.normalized() * movement.x + back.normalized() * movement.y
+	direction.y = 0.0
+	if direction.length() < 0.1:
+		direction = live_controlled_player.visual.global_basis.z
+		direction.y = 0.0
+	if direction.length() < 0.1:
+		direction = Vector3.FORWARD
+	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(live_controlled_player, _live_passing_options(), direction.normalized())
+
+func _request_live_pass() -> void:
+	var receiver := _live_selected_receiver()
+	if not _begin_live_pass(receiver) and not is_instance_valid(live_pass_receiver):
+		status.text = "No legal support receiver"
+
+func _input(event: InputEvent) -> void:
+	if not live_control_enabled or not playing or guided_mode or not is_instance_valid(live_pass_button) or not live_pass_button.is_visible_in_tree():
+		return
+	if event is InputEventMouseButton and event.device == -1 and live_pass_button.get_global_rect().has_point(event.position):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and live_pass_button.get_global_rect().has_point(event.position):
+			if live_pass_touch_index == -1:
+				live_pass_touch_index = event.index
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and event.index == live_pass_touch_index:
+			live_pass_touch_index = -1
+			if live_pass_button.get_global_rect().has_point(event.position):
+				_request_live_pass()
+			get_viewport().set_input_as_handled()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if live_control_enabled and playing and not guided_mode and event.is_action_pressed("pass_ball") and not event.is_echo():
+		_request_live_pass()
+		get_viewport().set_input_as_handled()
+
+# Preserve the arena's bounded instructional defense; observe actual possession.
+func _update_live_defense(delta: float) -> void:
+	progress += delta
+	var pair := _reaction_defenders()
+	var observed := _observe_defensive_carrier(live_controlled_player, pair)
+	var support: Node3D = observed
+	for candidate in _live_passing_options():
+		if candidate != observed:
+			support = candidate
+			break
+	_move_reaction_defense(pair, observed, support, delta, false, true)
+
+# Translate existing tactical routes relative to the actual carrier, never move the carrier.
+func _update_live_support(delta: float) -> void:
+	live_support_elapsed += delta
+	var carrier := live_controlled_player
+	var carrier_anchor := carrier.position
+	if is_instance_valid(live_pass_receiver) and live_reload_targets.has(carrier):
+		carrier_anchor = live_reload_pass_anchor
+	var original_carrier := attackers[REACTION_CARRIER] as RugbyPlayer
+	var selected := _selected_support()
+	var route_time := minf(live_support_elapsed, _pass_catch_time())
+	var reference := _reaction_carrier_at(route_time)
+	var slot := 0
+	for index in [REACTION_CARRIER, REACTION_SUPPORT, EXTRA_SUPPORT]:
+		if index == EXTRA_SUPPORT and phase != THREE_V_TWO_PHASE:
+			continue
+		var teammate := attackers[index] as RugbyPlayer
+		if live_reload_targets.has(teammate) and (teammate != carrier or is_instance_valid(live_pass_receiver)):
+			var reload_target: Vector3 = live_reload_targets[teammate]
+			if teammate != carrier:
+				reload_target.z = maxf(reload_target.z, carrier.position.z + 0.5)
+			var reload_next := teammate.position.move_toward(reload_target, teammate.movement_speed * delta)
+			teammate.velocity = (reload_next - teammate.position) / delta if delta > 0.0 else Vector3.ZERO
+			_reaction_move(teammate, reload_next, delta)
+			continue
+		if teammate == carrier:
+			continue
+		var offset: Vector3
+		var compact_switch := phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3
+		var outside := -signf(reaction_lane)
+		if compact_switch and live_switch_stage == 0 and teammate == selected and carrier == original_carrier:
+			# Threaten the defender on the initiating side before crossing underneath.
+			var pair := _reaction_defenders()
+			var threat: Node3D = pair[0]
+			for defender in pair:
+				if defender.position.x * signf(reaction_lane) > threat.position.x * signf(reaction_lane):
+					threat = defender
+			var shoulder_x := threat.position.x + signf(reaction_lane) * 0.65
+			var shoulder_offset := Vector3(clampf(shoulder_x - carrier_anchor.x, -4.0, 4.0), 0, maxf(0.75, threat.position.z + 1.0 - carrier_anchor.z))
+			var cross_offset := _pass_lane_at(route_time, reaction_lane, true) - reference
+			var cross := smoothstep(0.25, 0.75, live_support_elapsed)
+			offset = shoulder_offset.lerp(cross_offset, cross)
+		elif compact_switch and live_switch_stage == 0 and teammate != selected:
+			# Brief outward threat while the first scissors develops; stay connected.
+			offset = Vector3(outside * (3.0 + 0.8 * smoothstep(0.0, 0.35, live_support_elapsed)), 0, 2.5)
+		elif compact_switch and live_switch_stage == 1 and teammate != original_carrier:
+			# Cut underneath the actual first receiver, not a scripted carrier position.
+			# Begin the cut when defense recognizes the new carrier; bounded fallback keeps support available.
+			if defensive_observed_carrier == carrier or live_support_elapsed >= 0.65 or live_switch_cut_elapsed > 0.0:
+				live_switch_cut_elapsed += delta
+			var cut := smoothstep(0.0, 0.55, live_switch_cut_elapsed)
+			offset = Vector3(outside * lerpf(3.0, 0.7, cut), 0, lerpf(2.5, 1.0, cut))
+		elif compact_switch and live_switch_stage == 2 and teammate == selected:
+			# First receiver reloads wide for the optional third manual pass.
+			offset = Vector3(outside * 5.0, 0, 2.0)
+		elif carrier == original_carrier:
+			var receiving := teammate == selected
+			var lane := reaction_lane if receiving else -reaction_lane
+			offset = _pass_lane_at(route_time, lane, receiving) - reference
+		else:
+			# Reconnect after possession changes using the existing support width and depth.
+			var side := -1.0 if slot == 0 else 1.0
+			offset = Vector3(side * 4.0, 0, 4.0 + float(slot) * 0.5)
+		slot += 1
+		offset.z = maxf(offset.z, 0.5)
+		var target := carrier_anchor + offset
+		target.y = teammate.position.y
+		var next := teammate.position.move_toward(target, teammate.movement_speed * delta)
+		# Support is moved directly, so publish its measured velocity for shared pass prediction.
+		teammate.velocity = (next - teammate.position) / delta if delta > 0.0 else Vector3.ZERO
+		_reaction_move(teammate, next, delta)

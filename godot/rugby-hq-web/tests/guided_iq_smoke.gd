@@ -1517,6 +1517,256 @@ func check_canonical_defensive_pictures() -> void:
 			drill.free()
 
 func check_canonical_preview_return() -> void:
+	var live_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+	root.add_child(live_arena)
+	check(live_arena.live_control_enabled, "ordinary Free Play enables manual control by default")
+	live_arena._start_reaction()
+	var carrier: RugbyPlayer = live_arena.live_controlled_player
+	check(is_instance_valid(carrier) and carrier.control_enabled and carrier.is_physics_processing(), "live path activates existing player physics")
+	var live_origin: Vector3 = carrier.position
+	for tick in range(12):
+		carrier._physics_process(0.016)
+	check(Vector2(carrier.position.x - live_origin.x, carrier.position.z - live_origin.z).length() < 0.01, "live carrier has no scripted planar movement without input")
+	carrier.touch_direction = Vector2(1, 0)
+	for tick in range(30):
+		carrier._physics_process(0.016)
+	check(Vector2(carrier.position.x - live_origin.x, carrier.position.z - live_origin.z).length() > 0.1, "existing touch direction moves live carrier")
+	live_arena._process(0.016)
+	check(live_arena.reaction_ball.position.distance_to(live_arena._reaction_hands(carrier)) < 0.01, "ball follows live carrier")
+	carrier.touch_direction = Vector2.ZERO
+	var live_receivers: Array[RugbyPlayer] = live_arena._live_passing_options()
+	check(live_receivers.size() == 2, "live 3v2 has two eligible receivers")
+	if live_receivers.size() == 2:
+		var first_receiver: RugbyPlayer = live_receivers[0]
+		var second_receiver: RugbyPlayer = live_receivers[1]
+		first_receiver.position = carrier.position + Vector3(3, 0, 2)
+		second_receiver.position = carrier.position + Vector3(-3, 0, 4)
+		# This fixture advances only ball flight; explicitly make both receivers stationary.
+		first_receiver.velocity = Vector3.ZERO
+		second_receiver.velocity = Vector3.ZERO
+		check(live_arena._begin_live_pass(first_receiver), "first live pass releases")
+		check(live_arena.live_controlled_player == carrier, "control remains with sender before catch")
+		for live_tick in range(100):
+			if live_arena.live_controlled_player != carrier or not live_arena.playing:
+				break
+			live_arena._update_live_pass(0.016)
+		check(live_arena.live_controlled_player == first_receiver, "first catch transfers control")
+		check(live_arena._begin_live_pass(second_receiver), "second live pass releases")
+		for live_tick in range(100):
+			if live_arena.live_controlled_player != first_receiver or not live_arena.playing:
+				break
+			live_arena._update_live_pass(0.016)
+		check(live_arena.live_controlled_player == second_receiver, "second catch transfers control to third attacker")
+		if live_arena.live_controlled_player == second_receiver:
+			check(second_receiver.control_enabled and second_receiver.is_physics_processing(), "receiving avatar accepts manual input")
+			check(not first_receiver.control_enabled and not carrier.control_enabled, "previous carriers relinquish manual input")
+			var received_origin: Vector3 = second_receiver.position
+			second_receiver.touch_direction = Vector2(1, 0)
+			for tick in range(30):
+				second_receiver._physics_process(0.016)
+			check(Vector2(second_receiver.position.x - received_origin.x, second_receiver.position.z - received_origin.z).length() > 0.1, "receiving avatar moves under manual input after catch")
+			second_receiver.touch_direction = Vector2.ZERO
+		# Independently verify the shared flight predicts a genuinely moving receiver.
+		var moving_origin := Vector3(0, 1, 0)
+		var moving_target := Vector3(4, 1, 3)
+		var moving_velocity := Vector3(2, 0, -1)
+		var moving_flight := preload("res://scripts/game/shared_pass_flight.gd").flight(moving_origin, moving_target, moving_velocity)
+		var duration: float = moving_flight["duration"]
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		var arrival: Vector3 = moving_origin + moving_flight["velocity"] * duration - Vector3.UP * gravity * duration * duration * 0.5
+		check(arrival.distance_to(moving_target + moving_velocity * duration) < 0.01, "shared pass flight leads a moving receiver")
+	live_arena._load_phase(5)
+	check(not carrier.is_physics_processing() and not carrier.control_enabled and carrier.touch_direction == Vector2.ZERO and not live_arena.live_joystick.visible, "reset releases existing controller and joystick")
+	live_arena.free()
+	# Isolate possession-gated tactical stages in both mirrored directions.
+	for lane in [-1.0, 1.0]:
+		var switch_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(switch_arena)
+		switch_arena.live_control_enabled = true
+		switch_arena._start_reaction()
+		switch_arena.support_line = 5
+		switch_arena.reaction_finish = 0
+		switch_arena.reaction_lane = lane
+		switch_arena.planned_second_action = 3
+		var initial: RugbyPlayer = switch_arena.live_controlled_player
+		var first: RugbyPlayer = switch_arena._selected_support()
+		var third: RugbyPlayer
+		for candidate in switch_arena._live_passing_options():
+			if candidate != first:
+				third = candidate
+		check(is_instance_valid(third), "double switch has third receiver")
+		if is_instance_valid(third):
+			check(switch_arena.live_switch_stage == 0, "double switch starts in preparation")
+			switch_arena._activate_live_player(first, true)
+			check(switch_arena.live_switch_stage == 1, "first catch activates underneath stage")
+			switch_arena._activate_live_player(third, true)
+			check(switch_arena.live_switch_stage == 2, "second catch activates width reload")
+			first.position = third.position + Vector3(0, 0, 2)
+			var before: Vector3 = first.position
+			switch_arena._update_live_support(0.1)
+			check((first.position.x - before.x) * -signf(lane) > 0.0, "first receiver reloads toward mirrored outside")
+			check(first.position.distance_to(before) <= first.movement_speed * 0.1 + 0.001, "width reload respects movement speed")
+			switch_arena._activate_live_player(first, true)
+			check(switch_arena.live_switch_stage == 3, "third catch completes tactical chain")
+			switch_arena._activate_live_player(initial)
+			check(switch_arena.live_switch_stage == 0, "new rep resets tactical chain")
+		switch_arena.free()
+	# Exercise actual pass flight and moving tactical support, without direct catch activation.
+	for lane in [-1.0, 1.0]:
+		var moving_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(moving_arena)
+		moving_arena.live_control_enabled = true
+		moving_arena._start_reaction()
+		moving_arena.support_line = 5
+		moving_arena.reaction_finish = 0
+		moving_arena.reaction_lane = lane
+		moving_arena.planned_second_action = 3
+		var first: RugbyPlayer = moving_arena._selected_support()
+		var third: RugbyPlayer
+		for candidate in moving_arena._live_passing_options():
+			if candidate != first:
+				third = candidate
+		check(is_instance_valid(third), "moving chain has third attacker")
+		if is_instance_valid(third):
+			var pass_index := 0
+			for receiver in [first, third, first]:
+				pass_index += 1
+				# Allow a bounded natural reload after a catch; do not teleport receivers or waive depth.
+				for tick in range(90):
+					moving_arena._update_live_support(0.016)
+					if tick >= 29 and receiver in moving_arena._live_passing_options():
+						break
+				var sender: RugbyPlayer = moving_arena.live_controlled_player
+				var context := " lane=%s pass=%s depth=%s" % [lane, pass_index, receiver.position.z - sender.position.z]
+				check(receiver in moving_arena._live_passing_options(), "moving chain receiver has legal depth" + context)
+				var release_position: Vector3 = sender.position
+				var released: bool = moving_arena._begin_live_pass(receiver)
+				check(released, "moving chain manual pass releases" + context)
+				if not released:
+					break
+				if pass_index <= 2:
+					check(moving_arena.live_reload_targets.has(sender), "reload assigned at release" + context)
+					if moving_arena.live_reload_targets.has(sender):
+						var target: Vector3 = moving_arena.live_reload_targets[sender]
+						var side: float = float(lane) if pass_index == 1 else -float(lane)
+						check(target.is_equal_approx(release_position + Vector3(side * 4.0, 0, 4.0)), "reload exact mirrored four-by-four target" + context)
+						check(not sender.is_physics_processing(), "reload suspends competing carrier physics" + context)
+						moving_arena._update_live_support(0.016)
+						moving_arena._update_live_pass(0.016)
+						var displacement: Vector3 = sender.position - release_position
+						check(displacement.x * side > 0.0 and displacement.z > 0.0, "reload moves diagonally before catch" + context)
+						check(moving_arena.live_controlled_player == sender, "reload preserves ownership before catch" + context)
+				for tick in range(190):
+					if not moving_arena.playing or moving_arena.live_controlled_player != sender:
+						break
+					moving_arena._update_live_support(0.016)
+					moving_arena._update_live_pass(0.016)
+				var caught: bool = moving_arena.live_controlled_player == receiver
+				check(caught, "moving chain catch transfers possession" + context)
+				if not caught:
+					break
+				check(receiver.is_physics_processing(), "catch restores receiver physics" + context)
+				check(not moving_arena.live_reload_targets.has(receiver), "catch clears receiver reload assignment" + context)
+			check(moving_arena.live_switch_stage == 3, "moving three-pass chain completes")
+		moving_arena.free()
+	# Active defense must recognize the actual new carrier without instantly teleporting.
+	for lane in [-1.0, 1.0]:
+		var defense_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(defense_arena)
+		defense_arena.live_control_enabled = true
+		defense_arena._start_reaction()
+		defense_arena.support_line = 5
+		defense_arena.reaction_finish = 0
+		defense_arena.reaction_lane = lane
+		defense_arena.planned_second_action = 3
+		var initial: RugbyPlayer = defense_arena.live_controlled_player
+		var first: RugbyPlayer = defense_arena._selected_support()
+		defense_arena._update_live_defense(0.016)
+		check(defense_arena.defensive_observed_carrier == initial, "active defense observes initial carrier")
+		defense_arena._activate_live_player(first, true)
+		defense_arena._update_live_defense(0.016)
+		check(defense_arena.defensive_observed_carrier == initial, "active defense retains recognition delay after switch")
+		defense_arena._update_live_support(0.016)
+		check(is_zero_approx(defense_arena.live_switch_cut_elapsed), "second cut waits for defensive recognition")
+		for tick in range(45):
+			defense_arena._update_live_defense(0.016)
+			defense_arena._update_live_support(0.016)
+		check(defense_arena.defensive_observed_carrier == first, "active defense recognizes first receiver")
+		check(defense_arena.live_switch_cut_elapsed > 0.0, "second cut begins after recognition window")
+		defense_arena.free()
+	# Combined live movement, support, defense and actual first-pass flight.
+	for lane in [-1.0, 1.0]:
+		var combined = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(combined)
+		combined.live_control_enabled = true
+		combined._start_reaction()
+		combined.support_line = 5
+		combined.reaction_finish = 0
+		combined.reaction_lane = lane
+		combined.planned_second_action = 3
+		var sender: RugbyPlayer = combined.live_controlled_player
+		var receiver: RugbyPlayer = combined._selected_support()
+		var origin: Vector3 = sender.position
+		sender.touch_direction = Vector2(lane, 0)
+		for tick in range(30):
+			sender._physics_process(0.016)
+			combined._update_live_support(0.016)
+			combined._update_live_defense(0.016)
+			combined._update_live_pass(0.016)
+		check(sender.position.distance_to(origin) > 0.1, "combined rep manual carrier moves")
+		sender.touch_direction = Vector2.ZERO
+		for tick in range(90):
+			if receiver in combined._live_passing_options():
+				break
+			combined._update_live_support(0.016)
+			combined._update_live_defense(0.016)
+		var released: bool = combined._begin_live_pass(receiver)
+		check(released, "combined rep legal first pass releases lane=%s" % lane)
+		if released:
+			for tick in range(190):
+				if not combined.playing or combined.live_controlled_player != sender:
+					break
+				combined._update_live_support(0.016)
+				combined._update_live_defense(0.016)
+				combined._update_live_pass(0.016)
+			check(combined.live_controlled_player == receiver, "combined rep first catch transfers control lane=%s" % lane)
+			check(combined.live_switch_stage == 1, "combined rep catch activates second switch")
+			if combined.live_controlled_player == receiver:
+				var third: RugbyPlayer
+				# Identify the assigned attacker independently of transient legal passing depth.
+				for index in [combined.REACTION_SUPPORT, combined.EXTRA_SUPPORT]:
+					var candidate: RugbyPlayer = combined.attackers[index]
+					if candidate != receiver:
+						third = candidate
+						break
+				check(is_instance_valid(third), "combined rep third attacker assigned")
+				if is_instance_valid(third):
+					var pass_number := 1
+					for outlet in [third, receiver]:
+						pass_number += 1
+						var current: RugbyPlayer = combined.live_controlled_player
+						for tick in range(90):
+							combined._update_live_support(0.016)
+							combined._update_live_defense(0.016)
+							if tick >= 29 and outlet in combined._live_passing_options():
+								break
+						var context := " lane=%s pass=%s depth=%s" % [lane, pass_number, outlet.position.z - current.position.z]
+						var launched: bool = combined._begin_live_pass(outlet)
+						check(launched, "combined chain legal release" + context)
+						if not launched:
+							break
+						for tick in range(190):
+							if not combined.playing or combined.live_controlled_player != current:
+								break
+							combined._update_live_support(0.016)
+							combined._update_live_defense(0.016)
+							combined._update_live_pass(0.016)
+						var caught: bool = combined.live_controlled_player == outlet
+						check(caught, "combined chain actual catch" + context)
+						if not caught:
+							break
+					check(combined.live_switch_stage == 3, "combined chain completes both switches and width outlet")
+		combined.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
 	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")

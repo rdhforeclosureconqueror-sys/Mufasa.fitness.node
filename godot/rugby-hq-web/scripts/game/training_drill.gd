@@ -397,18 +397,15 @@ func _pass_ball() -> void:
 	pass_sender = possession
 	decision_telemetry.record("PASS_RELEASE", self)
 	var launch := _ball_hold_position(possession)
-	var flight_duration := clampf(launch.distance_to(_ball_hold_position(pass_target)) / 13.0, 0.25, 0.65)
-	timing_v6_pass_velocity = Vector3(pass_target.velocity.x, 0, pass_target.velocity.z)
-	var lead := timing_v6_pass_velocity * flight_duration
-	var destination := _ball_hold_position(pass_target) + lead
+	var flight := preload("res://scripts/game/shared_pass_flight.gd").flight(launch, _ball_hold_position(pass_target), pass_target.velocity)
+	timing_v6_pass_velocity = flight["receiver_velocity"]
 	possession = null
 	ball.collision_layer = 2
 	ball.collision_mask = 1
 	ball.freeze = false
 	ball.sleeping = false
 	ball.global_position = launch
-	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
-	ball.linear_velocity = (destination - launch) / flight_duration + Vector3.UP * gravity * flight_duration * 0.5
+	ball.linear_velocity = flight["velocity"]
 	ball.angular_velocity = Vector3(0, 0, 7)
 	_flight_time = 0.0
 	_pass_cooldown = 0.18
@@ -769,31 +766,9 @@ func _update_advanced_gestures(delta: float) -> void:
 
 
 func _passing_options() -> Array[RugbyPlayer]:
-	var candidates: Array[RugbyPlayer] = []
-
+	var candidates: Array[RugbyPlayer] = preload("res://scripts/game/shared_pass_selection.gd").legal_receivers(possession, _attack_roster())
 	if possession == null:
 		return candidates
-
-	var teammates: Array[RugbyPlayer] = _attack_roster()
-
-	for teammate in teammates:
-		if teammate == possession:
-			continue
-
-		# Attack direction is negative Z.
-		# Require a level or deeper receiving position.
-		if teammate.global_position.z < possession.global_position.z:
-			continue
-
-		candidates.append(teammate)
-
-	candidates.sort_custom(
-		func(a: RugbyPlayer, b: RugbyPlayer) -> bool:
-			return (
-				a.global_position.distance_squared_to(possession.global_position)
-				< b.global_position.distance_squared_to(possession.global_position)
-			)
-	)
 
 	if scenario_mode == 5:
 		var preferred: Array[RugbyPlayer] = []
@@ -1077,43 +1052,9 @@ func _start_scenario() -> void:
 func _selected_receiver() -> RugbyPlayer:
 	if possession == null:
 		return null
-
 	var candidates: Array[RugbyPlayer] = _attack_roster()
-
 	candidates.erase(possession)
-
-	if candidates.size() == 1:
-		return candidates[0]
-
-	var direction := _action_direction()
-	var side := 0
-
-	if direction.x < -0.25:
-		side = -1
-	elif direction.x > 0.25:
-		side = 1
-
-	var preferred: RugbyPlayer = null
-	var nearest: RugbyPlayer = null
-	var preferred_distance := INF
-	var nearest_distance := INF
-
-	for teammate in candidates:
-		var offset := teammate.global_position - possession.global_position
-		var distance := offset.length()
-
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest = teammate
-
-		var matches_side := side == 0 or (side < 0 and offset.x < -0.15) or (side > 0 and offset.x > 0.15)
-
-		if matches_side and distance < preferred_distance:
-			preferred_distance = distance
-			preferred = teammate
-
-	return preferred if preferred else nearest
-
+	return preload("res://scripts/game/shared_pass_selection.gd").directional_receiver(possession, candidates, _action_direction())
 
 func _update_extra_players() -> void:
 	if scenario_mode in [0, 5]:
