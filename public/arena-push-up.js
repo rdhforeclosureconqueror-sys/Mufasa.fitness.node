@@ -191,7 +191,7 @@
       try {
         const exchange = await jsonFetch('/api/game/session-exchange', {method: 'POST', body: JSON.stringify({ticket})});
         if (disposed || leaving) return;
-        if (exchange.ready !== true) throw {safeCode: 'INVALID_PAYLOAD'};
+        if (exchange.ready !== true || (communityLounge && exchange.roomId !== 'community')) throw {safeCode: 'INVALID_PAYLOAD'};
         mark('SESSION_EXCHANGE', 'PASS', 'EXCHANGE_OK');
       } catch (error) { showError('SESSION_EXCHANGE', errorCode(error)); return; }
       finally {
@@ -255,7 +255,7 @@
       else requestDiagnostics();
     };
     game.onerror = () => { mark('IFRAME_LOAD', 'FAIL', 'NETWORK_ERROR'); view.setOpen(true); };
-    game.src = underwaterPreview ? previewGameEntryPath : '/game/push-up-arena/index.html';
+    game.src = communityLounge ? '/game/push-up-arena/index.html?room=community' : underwaterPreview ? previewGameEntryPath : '/game/push-up-arena/index.html';
   }
   start().catch(() => showError('ARENA_SHELL', 'PAGE_ERROR'));
 })();
