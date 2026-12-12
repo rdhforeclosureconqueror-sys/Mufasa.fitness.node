@@ -1541,6 +1541,9 @@ func check_canonical_preview_return() -> void:
 		var second_receiver: RugbyPlayer = live_receivers[1]
 		first_receiver.position = carrier.position + Vector3(3, 0, 2)
 		second_receiver.position = carrier.position + Vector3(-3, 0, 4)
+		# This fixture advances only ball flight; explicitly make both receivers stationary.
+		first_receiver.velocity = Vector3.ZERO
+		second_receiver.velocity = Vector3.ZERO
 		check(live_arena._begin_live_pass(first_receiver), "first live pass releases")
 		check(live_arena.live_controlled_player == carrier, "control remains with sender before catch")
 		for live_tick in range(100):
@@ -1554,6 +1557,15 @@ func check_canonical_preview_return() -> void:
 				break
 			live_arena._update_live_pass(0.016)
 		check(live_arena.live_controlled_player == second_receiver, "second catch transfers control to third attacker")
+		# Independently verify the shared flight predicts a genuinely moving receiver.
+		var moving_origin := Vector3(0, 1, 0)
+		var moving_target := Vector3(4, 1, 3)
+		var moving_velocity := Vector3(2, 0, -1)
+		var moving_flight := preload("res://scripts/game/shared_pass_flight.gd").flight(moving_origin, moving_target, moving_velocity)
+		var duration: float = moving_flight["duration"]
+		var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		var arrival: Vector3 = moving_origin + moving_flight["velocity"] * duration - Vector3.UP * gravity * duration * duration * 0.5
+		check(arrival.distance_to(moving_target + moving_velocity * duration) < 0.01, "shared pass flight leads a moving receiver")
 	live_arena._load_phase(5)
 	check(not carrier.is_physics_processing() and not carrier.control_enabled and carrier.touch_direction == Vector2.ZERO and not live_arena.live_joystick.visible, "reset releases existing controller and joystick")
 	live_arena.free()
