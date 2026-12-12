@@ -1709,10 +1709,12 @@ func check_canonical_preview_return() -> void:
 			check(combined.live_switch_stage == 1, "combined rep catch activates second switch")
 			if combined.live_controlled_player == receiver:
 				var third: RugbyPlayer
-				for candidate in combined._live_passing_options():
-					if candidate != sender:
+				# Identify the assigned attacker independently of transient legal passing depth.
+				for candidate in combined.attackers:
+					if candidate is RugbyPlayer and candidate != sender and candidate != receiver:
 						third = candidate
-				check(is_instance_valid(third), "combined rep third attacker available")
+						break
+				check(is_instance_valid(third), "combined rep third attacker assigned")
 				if is_instance_valid(third):
 					var pass_number := 1
 					for outlet in [third, receiver]:
