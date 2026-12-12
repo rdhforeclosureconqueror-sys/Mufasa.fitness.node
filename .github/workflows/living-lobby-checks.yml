@@ -28,3 +28,5 @@ jobs:
       - run: node --check src/world/lobbyBridge.js
       - run: node --check world-bridge-server.js
       - run: node --test test/world-bridge.test.js test/world-lobby-bridge.test.js test/world-lobby-session-revocation.test.js
+
+# Validate relocated RDH portal on the final staged revision.
