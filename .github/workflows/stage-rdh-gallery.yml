@@ -3,7 +3,7 @@ name: Stage RDH Portal Candidate
 on:
   push:
     branches:
-      - feat/rdh-portal-clearance-stage
+      - feat/rdh-branded-loading-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 3df8f8994e1831841a251157d7a37718cda77237
-      GODOT_CANDIDATE_COMMIT: 85f249ae69c95eb39e51f0f104ebabbd883f9313
+      GODOT_SOURCE_COMMIT: 60981e76e5aecc6cfc1843aa09a90327096d7864
+      GODOT_CANDIDATE_COMMIT: 4691dd8951a94dbff79bb0fc7eebba9e4ad2ebda
       GODOT_GENERATED_BRANCH: generated/web-candidate
-      WEB_BRANCH: feat/rdh-portal-clearance-stage
+      WEB_BRANCH: feat/rdh-branded-loading-stage
     steps:
       - name: Checkout web repository
         uses: actions/checkout@v4
         with:
-          ref: feat/rdh-portal-clearance-stage
+          ref: feat/rdh-branded-loading-stage
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -62,7 +62,7 @@ jobs:
           fi
           git -C /tmp/mufasagodot-candidate sparse-checkout set build/ci-web
           CANDIDATE=/tmp/mufasagodot-candidate/build/ci-web
-          for file in index.html index.js index.pck index.wasm BUILD_PROVENANCE.txt; do
+          for file in index.html index.js index.pck index.wasm index.png BUILD_PROVENANCE.txt; do
             test -s "$CANDIDATE/$file"
           done
           grep -Fx "godot_source_commit=${GODOT_SOURCE_COMMIT}" "$CANDIDATE/BUILD_PROVENANCE.txt"
@@ -73,7 +73,7 @@ jobs:
           set -euo pipefail
           CANDIDATE=/tmp/mufasagodot-candidate/build/ci-web
           PROVENANCE="$CANDIDATE/BUILD_PROVENANCE.txt"
-          for file in index.html index.js index.pck index.wasm; do
+          for file in index.html index.js index.pck index.wasm index.png; do
             EXPECTED="$(awk -v wanted="build/ci-web/${file}" '$2 == wanted {print $1}' "$PROVENANCE")"
             test -n "$EXPECTED"
             ACTUAL="$(sha256sum "$CANDIDATE/$file" | awk '{print $1}')"
@@ -87,14 +87,34 @@ jobs:
           cp "$CANDIDATE/index.js" public/game/push-up-arena/index.js
           cp "$CANDIDATE/index.pck" public/game/push-up-arena/index.pck
           cp "$CANDIDATE/index.wasm" public/game/push-up-arena/index.wasm
+          cp "$CANDIDATE/index.png" public/game/push-up-arena/index.png
           cp "$PROVENANCE" /tmp/MULTIPLAYER_BUILD_PROVENANCE.txt
+
+      - name: Apply branded browser presentation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("public/game/push-up-arena/index.html")
+          s = p.read_text()
+          assert "<title>avlobytest</title>" in s and s.count("</style>") == 1
+          s = s.replace("<title>avlobytest</title>", "<title>Milele Fit | Rugby Digital Headquarters</title>")
+          s = s.replace('href="index.icon.png"', 'href="index.png"').replace('href="index.apple-touch-icon.png"', 'href="index.png"')
+          s = s.replace("The following features required to run Godot projects on the Web are missing:", "Your browser is missing features required to enter this experience:")
+          s = s.replace("</style>", """#status-progress { accent-color: #d9bd7b; height: 12px; width: min(72%, 420px); border: 0; border-radius: 8px; overflow: hidden; background: #123b2b; }
+          #status-progress::-webkit-progress-bar { background: #123b2b; border-radius: 8px; }
+          #status-progress::-webkit-progress-value { background: #d9bd7b; border-radius: 8px; }
+          #status-progress::-moz-progress-bar { background: #d9bd7b; border-radius: 8px; }
+          </style>""")
+          p.write_text(s)
+          PY
 
       - name: Verify artifacts and write multiplayer provenance manifest
         shell: bash
         run: |
           set -euo pipefail
           cd public/game/push-up-arena
-          sha256sum index.html index.js index.pck index.wasm
+          sha256sum index.html index.js index.pck index.wasm index.png
           node - <<'NODE'
           const fs = require('fs');
           const crypto = require('crypto');
@@ -108,6 +128,7 @@ jobs:
           const js = info('index.js');
           const pck = info('index.pck');
           const wasm = info('index.wasm');
+          const splash = info('index.png');
           const manifest = {
             protocolVersion: 1,
             buildId: `pocketpt-rdh-portal-${source.slice(0, 7)}`,
@@ -119,10 +140,14 @@ jobs:
             mainScene: 'res://Main.tscn',
             pckBytes: pck.bytes,
             pckSha256: pck.sha256,
+            producerHtmlSha256: '5774196e2e44b64025af3e1542d106ebc0212978cefe30092d09deaf3f7e6120',
+            htmlPresentationTransform: 'rdh-branding-v1',
             htmlBytes: html.bytes,
             htmlSha256: html.sha256,
             jsBytes: js.bytes,
             jsSha256: js.sha256,
+            splashBytes: splash.bytes,
+            splashSha256: splash.sha256,
             wasmBytes: wasm.bytes,
             wasmSha256: wasm.sha256,
             localRuntimeAcceptance: 'pending',
@@ -139,7 +164,7 @@ jobs:
               reconnectNoGhost: 'pending',
               threeDistinctMembersVisible: 'pending'
             },
-            note: 'Pinned RDH portal candidate staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending.'
+            note: 'Pinned RDH candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending.'
           };
           fs.writeFileSync('pocketpt-world-build.json', JSON.stringify(manifest, null, 2) + '\n');
           NODE
@@ -157,6 +182,7 @@ jobs:
             public/game/push-up-arena/index.js \
             public/game/push-up-arena/index.pck \
             public/game/push-up-arena/index.wasm \
+            public/game/push-up-arena/index.png \
             public/game/push-up-arena/pocketpt-world-build.json
           git diff --cached --check
           if git diff --cached --quiet; then

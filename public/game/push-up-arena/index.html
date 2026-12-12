@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>avlobytest</title>
+		<title>Milele Fit | Rugby Digital Headquarters</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -38,7 +38,7 @@ body {
 }
 
 #status {
-	background-color: #242424;
+	background-color: #050f0a;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
@@ -89,9 +89,13 @@ body {
 	text-align: center;
 	z-index: 1;
 }
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
-<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+		#status-progress { accent-color: #d9bd7b; height: 12px; width: min(72%, 420px); border: 0; border-radius: 8px; overflow: hidden; background: #123b2b; }
+#status-progress::-webkit-progress-bar { background: #123b2b; border-radius: 8px; }
+#status-progress::-webkit-progress-value { background: #d9bd7b; border-radius: 8px; }
+#status-progress::-moz-progress-bar { background: #d9bd7b; border-radius: 8px; }
+</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.png" />
+<link rel="apple-touch-icon" href="index.png"/>
 
 	</head>
 	<body>
@@ -111,7 +115,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":51428216,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":52454608,"index.wasm":38034280},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -194,7 +198,7 @@ const engine = new Engine(GODOT_CONFIG);
 			});
 		} else {
 			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			const missingMsg = 'Error\nYour browser is missing features required to enter this experience:\n';
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
 	} else {
