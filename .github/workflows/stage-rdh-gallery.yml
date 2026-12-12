@@ -3,7 +3,7 @@ name: Stage RDH Portal Candidate
 on:
   push:
     branches:
-      - feat/rdh-portal-clearance-stage
+      - feat/rdh-branded-loading-stage-ready
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 3df8f8994e1831841a251157d7a37718cda77237
-      GODOT_CANDIDATE_COMMIT: 85f249ae69c95eb39e51f0f104ebabbd883f9313
+      GODOT_SOURCE_COMMIT: 6485d33e2c154b22de37b2f276d9c25cc26d5b2f
+      GODOT_CANDIDATE_COMMIT: PENDING_VERIFIED_CANDIDATE
       GODOT_GENERATED_BRANCH: generated/web-candidate
-      WEB_BRANCH: feat/rdh-portal-clearance-stage
+      WEB_BRANCH: feat/rdh-branded-loading-stage
     steps:
       - name: Checkout web repository
         uses: actions/checkout@v4
         with:
-          ref: feat/rdh-portal-clearance-stage
+          ref: feat/rdh-branded-loading-stage
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -62,7 +62,7 @@ jobs:
           fi
           git -C /tmp/mufasagodot-candidate sparse-checkout set build/ci-web
           CANDIDATE=/tmp/mufasagodot-candidate/build/ci-web
-          for file in index.html index.js index.pck index.wasm BUILD_PROVENANCE.txt; do
+          for file in index.html index.js index.pck index.wasm index.png BUILD_PROVENANCE.txt; do
             test -s "$CANDIDATE/$file"
           done
           grep -Fx "godot_source_commit=${GODOT_SOURCE_COMMIT}" "$CANDIDATE/BUILD_PROVENANCE.txt"
@@ -73,7 +73,7 @@ jobs:
           set -euo pipefail
           CANDIDATE=/tmp/mufasagodot-candidate/build/ci-web
           PROVENANCE="$CANDIDATE/BUILD_PROVENANCE.txt"
-          for file in index.html index.js index.pck index.wasm; do
+          for file in index.html index.js index.pck index.wasm index.png; do
             EXPECTED="$(awk -v wanted="build/ci-web/${file}" '$2 == wanted {print $1}' "$PROVENANCE")"
             test -n "$EXPECTED"
             ACTUAL="$(sha256sum "$CANDIDATE/$file" | awk '{print $1}')"
@@ -87,6 +87,7 @@ jobs:
           cp "$CANDIDATE/index.js" public/game/push-up-arena/index.js
           cp "$CANDIDATE/index.pck" public/game/push-up-arena/index.pck
           cp "$CANDIDATE/index.wasm" public/game/push-up-arena/index.wasm
+          cp "$CANDIDATE/index.png" public/game/push-up-arena/index.png
           cp "$PROVENANCE" /tmp/MULTIPLAYER_BUILD_PROVENANCE.txt
 
       - name: Verify artifacts and write multiplayer provenance manifest
@@ -94,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           cd public/game/push-up-arena
-          sha256sum index.html index.js index.pck index.wasm
+          sha256sum index.html index.js index.pck index.wasm index.png
           node - <<'NODE'
           const fs = require('fs');
           const crypto = require('crypto');
@@ -108,6 +109,7 @@ jobs:
           const js = info('index.js');
           const pck = info('index.pck');
           const wasm = info('index.wasm');
+          const splash = info('index.png');
           const manifest = {
             protocolVersion: 1,
             buildId: `pocketpt-rdh-portal-${source.slice(0, 7)}`,
@@ -123,6 +125,8 @@ jobs:
             htmlSha256: html.sha256,
             jsBytes: js.bytes,
             jsSha256: js.sha256,
+            splashBytes: splash.bytes,
+            splashSha256: splash.sha256,
             wasmBytes: wasm.bytes,
             wasmSha256: wasm.sha256,
             localRuntimeAcceptance: 'pending',
@@ -157,6 +161,7 @@ jobs:
             public/game/push-up-arena/index.js \
             public/game/push-up-arena/index.pck \
             public/game/push-up-arena/index.wasm \
+            public/game/push-up-arena/index.png \
             public/game/push-up-arena/pocketpt-world-build.json
           git diff --cached --check
           if git diff --cached --quiet; then
