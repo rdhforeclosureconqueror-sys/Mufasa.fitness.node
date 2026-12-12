@@ -6,6 +6,7 @@ var live_control_enabled := false
 var live_controlled_player: RugbyPlayer
 var live_joystick: Control
 var live_pass_button: Button
+var live_pass_touch_index := -1
 var live_pass_receiver: RugbyPlayer
 var live_pass_origin := Vector3.ZERO
 var live_pass_velocity := Vector3.ZERO
@@ -3087,6 +3088,8 @@ func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) ->
 
 func _release_live_player(preserve_touch: bool = false) -> void:
 	if not preserve_touch:
+		live_pass_touch_index = -1
+	if not preserve_touch:
 		live_reload_targets.clear()
 	live_pass_receiver = null
 	live_pass_elapsed = 0.0
@@ -3192,6 +3195,23 @@ func _request_live_pass() -> void:
 	var receiver := _live_selected_receiver()
 	if not _begin_live_pass(receiver) and not is_instance_valid(live_pass_receiver):
 		status.text = "No legal support receiver"
+
+func _input(event: InputEvent) -> void:
+	if not live_control_enabled or not playing or guided_mode or not is_instance_valid(live_pass_button) or not live_pass_button.is_visible_in_tree():
+		return
+	if event is InputEventMouseButton and event.device == -1 and live_pass_button.get_global_rect().has_point(event.position):
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed and live_pass_button.get_global_rect().has_point(event.position):
+			if live_pass_touch_index == -1:
+				live_pass_touch_index = event.index
+			get_viewport().set_input_as_handled()
+		elif not event.pressed and event.index == live_pass_touch_index:
+			live_pass_touch_index = -1
+			if live_pass_button.get_global_rect().has_point(event.position):
+				_request_live_pass()
+			get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if live_control_enabled and playing and not guided_mode and event.is_action_pressed("pass_ball") and not event.is_echo():
