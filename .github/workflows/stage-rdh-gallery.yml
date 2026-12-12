@@ -3,7 +3,7 @@ name: Stage RDH Portal Candidate
 on:
   push:
     branches:
-      - feat/rdh-branded-loading-stage-ready
+      - feat/rdh-branded-loading-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 6485d33e2c154b22de37b2f276d9c25cc26d5b2f
-      GODOT_CANDIDATE_COMMIT: PENDING_VERIFIED_CANDIDATE
+      GODOT_SOURCE_COMMIT: 60981e76e5aecc6cfc1843aa09a90327096d7864
+      GODOT_CANDIDATE_COMMIT: 4691dd8951a94dbff79bb0fc7eebba9e4ad2ebda
       GODOT_GENERATED_BRANCH: generated/web-candidate
       WEB_BRANCH: feat/rdh-branded-loading-stage
     steps:
