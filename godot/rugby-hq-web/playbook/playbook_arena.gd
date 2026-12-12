@@ -2121,7 +2121,8 @@ func _capture_second_kick_eligibility(kicker: Node3D) -> void:
 
 func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	var flight := clampf((progress - second_release_at) / SECOND_KICK_FLIGHT, 0.0, 1.0)
-	var ground := Vector3(second_kick_landing.x, 0.03, second_kick_landing.z)
+	var rolling_target := _scripted_kick_roll(second_release_origin, second_kick_landing, progress - second_release_at - SECOND_KICK_FLIGHT)
+	var ground := Vector3(rolling_target.x, 0.03, rolling_target.z)
 	for identity in range(3):
 		var attacker := _possession_player(identity)
 		if identity in second_kick_eligible:
@@ -2137,7 +2138,7 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 	for defender in pair:
 		_reaction_move(defender, defender.position.move_toward(ground, 5.4 * step), step)
 	var previous_ball_position := reaction_ball.position
-	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0)
+	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0) if flight < 1.0 else rolling_target
 	_rotate_reaction_ball_travel(previous_ball_position)
 	if flight < 1.0:
 		return ""
@@ -2408,7 +2409,7 @@ func _update_reaction(delta: float) -> void:
 			var flight := clampf((time - release_time) / KICK_FLIGHT_TIME, 0.0, 1.0)
 			var landing := _kick_landing()
 			var previous_ball_position := reaction_ball.position
-			reaction_ball.position = reaction_release.lerp(landing, flight) + Vector3.UP * sin(PI * flight)
+			reaction_ball.position = reaction_release.lerp(landing, flight) + Vector3.UP * sin(PI * flight) if flight < 1.0 else _scripted_kick_roll(reaction_release, landing, time - release_time - KICK_FLIGHT_TIME)
 			_rotate_reaction_ball_travel(previous_ball_position)
 	else:
 		reaction_ball.position = _reaction_hands(carrier)
@@ -3274,6 +3275,16 @@ func _update_live_kick_chase(delta: float) -> void:
 	for opponent in _reaction_defenders():
 		var next := opponent.position.move_toward(Vector3(target.x, opponent.position.y, target.z), 3.6 * delta)
 		_reaction_move(opponent, next, delta)
+
+# Bounded post-landing roll preserves the authored tactical landing zone.
+func _scripted_kick_roll(origin: Vector3, landing: Vector3, elapsed: float) -> Vector3:
+	var direction := landing - origin
+	direction.y = 0.0
+	var t := clampf(elapsed, 0.0, 0.8)
+	var distance := 2.4 * t - 1.5 * t * t
+	var result := landing + direction.normalized() * distance
+	result.y = 0.22 + absf(sin(t * PI * 2.5)) * 0.12 * (1.0 - t / 0.8)
+	return result
 
 func _rotate_reaction_ball_travel(previous_position: Vector3) -> void:
 	var travel := reaction_ball.position - previous_position
