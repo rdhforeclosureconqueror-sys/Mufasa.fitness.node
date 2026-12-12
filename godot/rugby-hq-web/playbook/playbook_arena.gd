@@ -2451,12 +2451,13 @@ func _update_reaction(delta: float) -> void:
 		status.text += " | " + _defense_label(defense_look)
 		_show_reaction_feedback(outcome, carrier, pair)
 
-func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
-	var observed := _observe_defensive_carrier(runner if caught else carrier, pair)
-	caught = caught and observed == runner
+func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D, step: float, caught: bool, live: bool = false) -> void:
+	if not live:
+		var observed := _observe_defensive_carrier(runner if caught else carrier, pair)
+		caught = caught and observed == runner
 	var carrier_pos := carrier.position
 	if phase == TWO_V_ONE_PHASE:
-		_move_single_defender(pair[0], carrier, runner, step, caught)
+		_move_single_defender(pair[0], carrier, runner, step, caught, live)
 		return
 	var line_z := (pair[0].position.z + pair[1].position.z) * 0.5
 	if reaction_lead < 0 and carrier_pos.z - line_z <= 4.57:
@@ -2499,9 +2500,9 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 		if caught:
 			var offset := -signf(receiver_cut) * 1.4 if i == lead else 0.0
 			target = runner.position + Vector3(offset, 0, -0.75 if i != lead else 0.0)
-		elif not previewing_defense and reaction_finish == 2 and i == lead and progress >= RELEASE_TIME and progress < CATCH_TIME:
+		elif not live and not previewing_defense and reaction_finish == 2 and i == lead and progress >= RELEASE_TIME and progress < CATCH_TIME:
 			target.x = lerpf(target.x, runner.position.x, 0.45)
-		elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
+		elif not live and not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 			target = _kick_landing()
 			target.y = 0.03
 			speed = DEFENSE_PURSUIT_SPEED
@@ -2512,7 +2513,7 @@ func _move_reaction_defense(pair: Array[Node3D], carrier: Node3D, runner: Node3D
 	for i in range(2):
 		_bounded_defense_move(pair[i], targets[i], speeds[i], step)
 
-func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool) -> void:
+func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, step: float, caught: bool, live: bool = false) -> void:
 	var target := carrier.position
 	var speed := DEFENSE_PURSUIT_SPEED
 	if defense_look == DefenseLook.HOLD and not caught:
@@ -2523,7 +2524,7 @@ func _move_single_defender(opponent: Node3D, carrier: Node3D, runner: Node3D, st
 			target = carrier.position
 	if caught:
 		target = runner.position
-	elif not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
+	elif not live and not previewing_defense and reaction_finish == 3 and progress >= KICK_RELEASE_TIME:
 		target = _kick_landing()
 		target.y = 0.03
 		speed = DEFENSE_PURSUIT_SPEED
@@ -3177,7 +3178,7 @@ func _update_live_defense(delta: float) -> void:
 		if candidate != observed:
 			support = candidate
 			break
-	_move_reaction_defense(pair, observed, support, delta, false)
+	_move_reaction_defense(pair, observed, support, delta, false, true)
 
 # Translate existing tactical routes relative to the actual carrier, never move the carrier.
 func _update_live_support(delta: float) -> void:
