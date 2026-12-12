@@ -14,6 +14,7 @@ var live_pass_elapsed := 0.0
 var live_support_elapsed := 0.0
 var live_switch_stage := 0
 var live_reload_targets: Dictionary = {}
+var live_reload_pass_anchor := Vector3.ZERO
 var live_switch_cut_elapsed := 0.0
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
@@ -3134,6 +3135,9 @@ func _begin_live_pass(receiver: RugbyPlayer) -> bool:
 			live_reload_targets[original] = original.position + Vector3(side * 4.0, 0, 4.0)
 		elif live_switch_stage == 1 and live_controlled_player == first and receiver != original and receiver != first:
 			live_reload_targets[first] = first.position + Vector3(-side * 4.0, 0, 4.0)
+	if live_reload_targets.has(live_controlled_player):
+		live_reload_pass_anchor = live_controlled_player.position
+		live_controlled_player.set_physics_process(false)
 	return true
 
 func _update_live_pass(delta: float) -> void:
@@ -3210,6 +3214,9 @@ func _update_live_defense(delta: float) -> void:
 func _update_live_support(delta: float) -> void:
 	live_support_elapsed += delta
 	var carrier := live_controlled_player
+	var carrier_anchor := carrier.position
+	if is_instance_valid(live_pass_receiver) and live_reload_targets.has(carrier):
+		carrier_anchor = live_reload_pass_anchor
 	var original_carrier := attackers[REACTION_CARRIER] as RugbyPlayer
 	var selected := _selected_support()
 	var route_time := minf(live_support_elapsed, _pass_catch_time())
@@ -3240,7 +3247,7 @@ func _update_live_support(delta: float) -> void:
 				if defender.position.x * signf(reaction_lane) > threat.position.x * signf(reaction_lane):
 					threat = defender
 			var shoulder_x := threat.position.x + signf(reaction_lane) * 0.65
-			var shoulder_offset := Vector3(clampf(shoulder_x - carrier.position.x, -4.0, 4.0), 0, maxf(0.75, threat.position.z + 1.0 - carrier.position.z))
+			var shoulder_offset := Vector3(clampf(shoulder_x - carrier_anchor.x, -4.0, 4.0), 0, maxf(0.75, threat.position.z + 1.0 - carrier_anchor.z))
 			var cross_offset := _pass_lane_at(route_time, reaction_lane, true) - reference
 			var cross := smoothstep(0.25, 0.75, live_support_elapsed)
 			offset = shoulder_offset.lerp(cross_offset, cross)
@@ -3267,7 +3274,7 @@ func _update_live_support(delta: float) -> void:
 			offset = Vector3(side * 4.0, 0, 4.0 + float(slot) * 0.5)
 		slot += 1
 		offset.z = maxf(offset.z, 0.5)
-		var target := carrier.position + offset
+		var target := carrier_anchor + offset
 		target.y = teammate.position.y
 		var next := teammate.position.move_toward(target, teammate.movement_speed * delta)
 		# Support is moved directly, so publish its measured velocity for shared pass prediction.
