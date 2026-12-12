@@ -9,8 +9,10 @@
   "mainScene": "res://Main.tscn",
   "pckBytes": 52454608,
   "pckSha256": "b58837bd9f49f7cb33344fca4646c8cc929984a5f0b5bbd16474053770ca7721",
-  "htmlBytes": 5443,
-  "htmlSha256": "5774196e2e44b64025af3e1542d106ebc0212978cefe30092d09deaf3f7e6120",
+  "producerHtmlSha256": "5774196e2e44b64025af3e1542d106ebc0212978cefe30092d09deaf3f7e6120",
+  "htmlPresentationTransform": "rdh-branding-v1",
+  "htmlBytes": 5843,
+  "htmlSha256": "79d2dc06e601eed57a5bfa96758287a3549cf6e5c98ca4b02a6f50b960b33724",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "splashBytes": 1039604,
@@ -31,5 +33,5 @@
     "reconnectNoGhost": "pending",
     "threeDistinctMembersVisible": "pending"
   },
-  "note": "Pinned RDH portal candidate staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
+  "note": "Pinned RDH candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
 }
