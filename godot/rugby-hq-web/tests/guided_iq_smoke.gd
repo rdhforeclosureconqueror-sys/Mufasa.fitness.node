@@ -1569,6 +1569,39 @@ func check_canonical_preview_return() -> void:
 	live_arena._load_phase(5)
 	check(not carrier.is_physics_processing() and not carrier.control_enabled and carrier.touch_direction == Vector2.ZERO and not live_arena.live_joystick.visible, "reset releases existing controller and joystick")
 	live_arena.free()
+	# Isolate possession-gated tactical stages in both mirrored directions.
+	for lane in [-1.0, 1.0]:
+		var switch_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
+		root.add_child(switch_arena)
+		switch_arena.live_control_enabled = true
+		switch_arena._start_reaction()
+		switch_arena.support_line = 5
+		switch_arena.reaction_finish = 0
+		switch_arena.reaction_lane = lane
+		switch_arena.planned_second_action = 3
+		var initial: RugbyPlayer = switch_arena.live_controlled_player
+		var first: RugbyPlayer = switch_arena._selected_support()
+		var third: RugbyPlayer
+		for candidate in switch_arena._live_passing_options():
+			if candidate != first:
+				third = candidate
+		check(is_instance_valid(third), "double switch has third receiver")
+		if is_instance_valid(third):
+			check(switch_arena.live_switch_stage == 0, "double switch starts in preparation")
+			switch_arena._activate_live_player(first, true)
+			check(switch_arena.live_switch_stage == 1, "first catch activates underneath stage")
+			switch_arena._activate_live_player(third, true)
+			check(switch_arena.live_switch_stage == 2, "second catch activates width reload")
+			first.position = third.position + Vector3(0, 0, 2)
+			var before: Vector3 = first.position
+			switch_arena._update_live_support(0.1)
+			check((first.position.x - before.x) * -signf(lane) > 0.0, "first receiver reloads toward mirrored outside")
+			check(first.position.distance_to(before) <= first.movement_speed * 0.1 + 0.001, "width reload respects movement speed")
+			switch_arena._activate_live_player(first, true)
+			check(switch_arena.live_switch_stage == 3, "third catch completes tactical chain")
+			switch_arena._activate_live_player(initial)
+			check(switch_arena.live_switch_stage == 0, "new rep resets tactical chain")
+		switch_arena.free()
 	var fresh_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(fresh_arena)
 	check(fresh_arena.phase == 5, "fresh free play defaults to 3v2")
