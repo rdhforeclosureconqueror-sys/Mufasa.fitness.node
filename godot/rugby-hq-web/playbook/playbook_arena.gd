@@ -2136,7 +2136,9 @@ func _advance_second_kick(step: float, pair: Array[Node3D]) -> String:
 				second_kick_eligible.append(identity)
 	for defender in pair:
 		_reaction_move(defender, defender.position.move_toward(ground, 5.4 * step), step)
+	var previous_ball_position := reaction_ball.position
 	reaction_ball.position = second_release_origin.lerp(second_kick_landing, flight) + Vector3(0, sin(flight * PI) * 3.0, 0)
+	_rotate_reaction_ball_travel(previous_ball_position)
 	if flight < 1.0:
 		return ""
 	var best := 1.0
@@ -2405,7 +2407,9 @@ func _update_reaction(delta: float) -> void:
 		else:
 			var flight := clampf((time - release_time) / KICK_FLIGHT_TIME, 0.0, 1.0)
 			var landing := _kick_landing()
+			var previous_ball_position := reaction_ball.position
 			reaction_ball.position = reaction_release.lerp(landing, flight) + Vector3.UP * sin(PI * flight)
+			_rotate_reaction_ball_travel(previous_ball_position)
 	else:
 		reaction_ball.position = _reaction_hands(carrier)
 
@@ -3271,6 +3275,12 @@ func _update_live_kick_chase(delta: float) -> void:
 		var next := opponent.position.move_toward(Vector3(target.x, opponent.position.y, target.z), 3.6 * delta)
 		_reaction_move(opponent, next, delta)
 
+func _rotate_reaction_ball_travel(previous_position: Vector3) -> void:
+	var travel := reaction_ball.position - previous_position
+	travel.y = 0.0
+	if travel.length() > 0.001:
+		reaction_ball.rotate(Vector3.UP.cross(travel.normalized()), travel.length() / 0.22)
+
 func _update_live_kick(delta: float) -> void:
 	live_kick_elapsed += delta
 	live_kick_velocity.y -= float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * delta
@@ -3278,10 +3288,13 @@ func _update_live_kick(delta: float) -> void:
 	var planar := Vector3(live_kick_velocity.x, 0.0, live_kick_velocity.z)
 	if planar.length() > 0.01:
 		reaction_ball.rotate(Vector3.UP.cross(planar.normalized()), planar.length() * delta / 0.22)
-	if reaction_ball.position.y <= 0.15:
-		reaction_ball.position.y = 0.15
-		live_kick_velocity.y = 0.0
-		live_kick_velocity = live_kick_velocity.move_toward(Vector3.ZERO, 5.0 * delta)
+	if reaction_ball.position.y <= 0.22:
+		reaction_ball.position.y = 0.22
+		var impact := -live_kick_velocity.y
+		live_kick_velocity.y = impact * 0.38 if impact > 1.2 else 0.0
+		var ground_velocity := Vector3(live_kick_velocity.x, 0.0, live_kick_velocity.z).move_toward(Vector3.ZERO, 4.5 * delta)
+		live_kick_velocity.x = ground_velocity.x
+		live_kick_velocity.z = ground_velocity.z
 	if live_kick_elapsed > 0.25:
 		var closest: Node3D = null
 		var closest_distance := 0.95
