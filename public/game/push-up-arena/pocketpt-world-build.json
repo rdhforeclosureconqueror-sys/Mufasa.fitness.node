@@ -1,18 +1,18 @@
 {
   "protocolVersion": 1,
-  "buildId": "pocketpt-rdh-elevator-acb70ce",
+  "buildId": "pocketpt-vl01-lounge-100759c",
   "godotVersion": "4.5.1",
-  "godotSourceCommit": "acb70ce4ba1f5520f021c753c4fb0932e21e858d",
-  "reportedGodotSourceCommit": "acb70ce4ba1f5520f021c753c4fb0932e21e858d",
-  "godotCandidateCommit": "c4397878ff40b4b2523b684dfe6bb263dcbe3052",
+  "godotSourceCommit": "100759c5d562ed87b3fc638b8691e3c1c575142e",
+  "reportedGodotSourceCommit": "100759c5d562ed87b3fc638b8691e3c1c575142e",
+  "godotCandidateCommit": "cc4ea860caddab777d280e99a68a0db4b0c4febf",
   "producerHashVerification": "pass",
   "mainScene": "res://Main.tscn",
-  "pckBytes": 53170512,
-  "pckSha256": "82208ec9688fbf064bf550b0b5fc0307710652c498ed6de36fcaf5f32668abc9",
-  "producerHtmlSha256": "7292860b516edbcd3714e23639d35007df5e9201bd2a9129a792bb0583c15c1a",
+  "pckBytes": 55068796,
+  "pckSha256": "92ea7f5ce53cc0553b05fc8aa65267d04ce9af463e3f56d4b09f54f90027cc7b",
+  "producerHtmlSha256": "d109e37b98840b588a51015fd2ba44bd5b8f4f165bee99da3cdaed52bd8b0aa5",
   "htmlPresentationTransform": "rdh-branding-v1",
   "htmlBytes": 5843,
-  "htmlSha256": "da0a0b80dbbdbd6e44cf9f9cd355fb513b6710129309d0fb1af136de5166c8ed",
+  "htmlSha256": "25d8b76c1a2d58d0e6af8d2634066c7737aac52d5f21479b0b8a5d7009388d68",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "splashBytes": 1761902,
@@ -33,5 +33,5 @@
     "reconnectNoGhost": "pending",
     "threeDistinctMembersVisible": "pending"
   },
-  "note": "Pinned RDH candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending. Corrective elevator release; physical cabin access, card sizing and artwork acceptance pending."
+  "note": "Pinned VL-01 Community Lounge candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
 }
