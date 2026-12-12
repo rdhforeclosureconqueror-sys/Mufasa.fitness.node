@@ -3,7 +3,7 @@ name: Stage RDH Portal Candidate
 on:
   push:
     branches:
-      - feat/rdh-portal-stage
+      - feat/rdh-portal-clearance-stage
     paths:
       - .github/workflows/stage-rdh-gallery.yml
   workflow_dispatch:
@@ -21,15 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      GODOT_SOURCE_COMMIT: 82a9b4c7a9902fbbf937fa656e40a18adbaf855a
-      GODOT_CANDIDATE_COMMIT: 8cc2dc15e1f1fdcee1ff26833c02009220505caf
+      GODOT_SOURCE_COMMIT: 3df8f8994e1831841a251157d7a37718cda77237
+      GODOT_CANDIDATE_COMMIT: 85f249ae69c95eb39e51f0f104ebabbd883f9313
       GODOT_GENERATED_BRANCH: generated/web-candidate
-      WEB_BRANCH: feat/rdh-portal-stage
+      WEB_BRANCH: feat/rdh-portal-clearance-stage
     steps:
       - name: Checkout web repository
         uses: actions/checkout@v4
         with:
-          ref: feat/rdh-portal-stage
+          ref: feat/rdh-portal-clearance-stage
 
       - name: Setup Node
         uses: actions/setup-node@v4
