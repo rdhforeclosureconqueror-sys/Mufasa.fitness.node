@@ -32,3 +32,5 @@ jobs:
 # Validate relocated RDH portal on the final staged revision.
 
 # RDH branded splash: validate final staged runtime revision.
+
+# RDH elevator: validate final staged runtime revision.
