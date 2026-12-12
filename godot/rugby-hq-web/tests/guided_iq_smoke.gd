@@ -1725,8 +1725,9 @@ func check_canonical_preview_return() -> void:
 			if combined.live_controlled_player == receiver:
 				var third: RugbyPlayer
 				# Identify the assigned attacker independently of transient legal passing depth.
-				for candidate in combined.attackers:
-					if candidate is RugbyPlayer and candidate != sender and candidate != receiver:
+				for index in [combined.REACTION_SUPPORT, combined.EXTRA_SUPPORT]:
+					var candidate: RugbyPlayer = combined.attackers[index]
+					if candidate != receiver:
 						third = candidate
 						break
 				check(is_instance_valid(third), "combined rep third attacker assigned")
