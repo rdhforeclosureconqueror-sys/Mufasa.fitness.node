@@ -12,6 +12,7 @@ var live_pass_velocity := Vector3.ZERO
 var live_pass_duration := 0.0
 var live_pass_elapsed := 0.0
 var live_support_elapsed := 0.0
+var live_switch_stage := 0
 
 const MobileCardLayer = preload("res://scripts/ui/mobile_card_layer.gd")
 var _mobile_cards: MobileCardLayer
@@ -3058,6 +3059,17 @@ func _setup_training_joystick(hud: CanvasLayer) -> void:
 
 func _activate_live_player(player: RugbyPlayer, preserve_touch: bool = false) -> void:
 	live_support_elapsed = 0.0
+	if not preserve_touch:
+		live_switch_stage = 0
+	elif phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3:
+		var first := _selected_support()
+		var original := attackers[REACTION_CARRIER]
+		if live_switch_stage == 0 and live_controlled_player == original and player == first:
+			live_switch_stage = 1
+		elif live_switch_stage == 1 and live_controlled_player == first and player != original and player != first:
+			live_switch_stage = 2
+		else:
+			live_switch_stage = 3
 	_release_live_player(preserve_touch)
 	live_controlled_player = player
 	player.role = RugbyPlayer.Role.ATTACKER
@@ -3196,7 +3208,19 @@ func _update_live_support(delta: float) -> void:
 		if teammate == carrier:
 			continue
 		var offset: Vector3
-		if carrier == original_carrier:
+		var compact_switch := phase == THREE_V_TWO_PHASE and _switch_active() and planned_second_action == 3
+		var outside := -signf(reaction_lane)
+		if compact_switch and live_switch_stage == 0 and teammate != selected:
+			# Brief outward threat while the first scissors develops; stay connected.
+			offset = Vector3(outside * (3.0 + 0.8 * smoothstep(0.0, 0.35, live_support_elapsed)), 0, 2.5)
+		elif compact_switch and live_switch_stage == 1 and teammate != original_carrier:
+			# Cut underneath the actual first receiver, not a scripted carrier position.
+			var cut := smoothstep(0.0, 0.55, live_support_elapsed)
+			offset = Vector3(outside * lerpf(3.0, 0.7, cut), 0, lerpf(2.5, 1.0, cut))
+		elif compact_switch and live_switch_stage == 2 and teammate == selected:
+			# First receiver reloads wide for the optional third manual pass.
+			offset = Vector3(outside * 5.0, 0, 2.0)
+		elif carrier == original_carrier:
 			var receiving := teammate == selected
 			var lane := reaction_lane if receiving else -reaction_lane
 			offset = _pass_lane_at(route_time, lane, receiving) - reference
