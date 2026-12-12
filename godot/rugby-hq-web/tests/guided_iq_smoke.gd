@@ -1519,7 +1519,7 @@ func check_canonical_defensive_pictures() -> void:
 func check_canonical_preview_return() -> void:
 	var live_arena = preload("res://playbook/playbook_arena.tscn").instantiate()
 	root.add_child(live_arena)
-	live_arena.live_control_enabled = true
+	check(live_arena.live_control_enabled, "ordinary Free Play enables manual control by default")
 	live_arena._start_reaction()
 	var carrier: RugbyPlayer = live_arena.live_controlled_player
 	check(is_instance_valid(carrier) and carrier.control_enabled and carrier.is_physics_processing(), "live path activates existing player physics")
@@ -1557,6 +1557,15 @@ func check_canonical_preview_return() -> void:
 				break
 			live_arena._update_live_pass(0.016)
 		check(live_arena.live_controlled_player == second_receiver, "second catch transfers control to third attacker")
+		if live_arena.live_controlled_player == second_receiver:
+			check(second_receiver.control_enabled and second_receiver.is_physics_processing(), "receiving avatar accepts manual input")
+			check(not first_receiver.control_enabled and not carrier.control_enabled, "previous carriers relinquish manual input")
+			var received_origin: Vector3 = second_receiver.position
+			second_receiver.touch_direction = Vector2(1, 0)
+			for tick in range(30):
+				second_receiver._physics_process(0.016)
+			check(Vector2(second_receiver.position.x - received_origin.x, second_receiver.position.z - received_origin.z).length() > 0.1, "receiving avatar moves under manual input after catch")
+			second_receiver.touch_direction = Vector2.ZERO
 		# Independently verify the shared flight predicts a genuinely moving receiver.
 		var moving_origin := Vector3(0, 1, 0)
 		var moving_target := Vector3(4, 1, 3)
