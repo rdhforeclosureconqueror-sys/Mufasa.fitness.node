@@ -1,18 +1,18 @@
 {
   "protocolVersion": 1,
-  "buildId": "pocketpt-vl01-lounge-100759c",
+  "buildId": "pocketpt-ra01-rugby-5640dca",
   "godotVersion": "4.5.1",
-  "godotSourceCommit": "100759c5d562ed87b3fc638b8691e3c1c575142e",
-  "reportedGodotSourceCommit": "100759c5d562ed87b3fc638b8691e3c1c575142e",
-  "godotCandidateCommit": "cc4ea860caddab777d280e99a68a0db4b0c4febf",
+  "godotSourceCommit": "5640dcaf9d433afad58173d20574557fb61a7382",
+  "reportedGodotSourceCommit": "5640dcaf9d433afad58173d20574557fb61a7382",
+  "godotCandidateCommit": "d16142d99f886c4bf09a0032147ed4df821c63fe",
   "producerHashVerification": "pass",
   "mainScene": "res://Main.tscn",
-  "pckBytes": 55068796,
-  "pckSha256": "92ea7f5ce53cc0553b05fc8aa65267d04ce9af463e3f56d4b09f54f90027cc7b",
-  "producerHtmlSha256": "d109e37b98840b588a51015fd2ba44bd5b8f4f165bee99da3cdaed52bd8b0aa5",
+  "pckBytes": 55069116,
+  "pckSha256": "de5f8e90c33f11ff0ed985bc9762cea3f6a724d49ff14cd24d8f757d02dc8314",
+  "producerHtmlSha256": "2b0f70bc3b3debc5b53809b77b7c1d8f097b5e3165fb3956e561c4419ab52b98",
   "htmlPresentationTransform": "rdh-branding-v1",
   "htmlBytes": 5843,
-  "htmlSha256": "25d8b76c1a2d58d0e6af8d2634066c7737aac52d5f21479b0b8a5d7009388d68",
+  "htmlSha256": "ef0c3efdb68a6aee3ed0149f90c299aec15c17d8cb0c29630ae029d6bf9963ca",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "splashBytes": 1761902,
@@ -33,5 +33,5 @@
     "reconnectNoGhost": "pending",
     "threeDistinctMembersVisible": "pending"
   },
-  "note": "Pinned VL-01 Community Lounge candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
+  "note": "Pinned RA-01 Rugby Arena candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
 }
