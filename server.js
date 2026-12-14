@@ -2896,6 +2896,7 @@ function createApp(options = {}) {
   }));
   const pushupVideoLimit=createRateLimiter({name:"pushup-video-email",max:3,windowMs:60000});
   let pushupVideoInFlight=0;
+  const pushupPendingAttempts=new Set();
   app.post("/api/challenges/pushup/video-submissions",requireAuth,requireInternalPushupVideo,pushupVideoLimit,(req,res,next)=>{
     if(!req.is("application/json"))return next(new ApiError("VALIDATION_ERROR","JSON required",415));
     if(pushupVideoInFlight>=2)return next(new ApiError("BUSY","Try again later",503));
@@ -2906,14 +2907,17 @@ function createApp(options = {}) {
     if(consent!==true||typeof submissionId!=="string"||!/^[a-zA-Z0-9_-]{16,80}$/.test(submissionId)||!Number.isInteger(claimedCount)||claimedCount<0||claimedCount>10000)throw new ApiError("VALIDATION_ERROR","Invalid submission",400);
     const existing=pushupAttemptStore.find(req.auth.userId,submissionId);
     if(existing){if(existing.claimedCount!==claimedCount)throw new ApiError("ATTEMPT_CONFLICT","Submission count differs",409);return ok(res,req.requestId,{accepted:true,status:existing.status,attemptId:existing.id},202);}
+    const pendingKey=JSON.stringify([req.auth.userId,submissionId]);
+    if(pushupPendingAttempts.has(pendingKey))throw new ApiError("BUSY","Submission already processing; retry later",409);
+    pushupPendingAttempts.add(pendingKey);
     try{
       const result=await sendPushupCompetitionEmail({userId:req.auth.userId,submissionId,claimedCount,video:Buffer.from(videoBase64,"base64"),mime,consent,env});
       const attempt=pushupAttemptStore.recordAccepted({userId:req.auth.userId,submissionId,claimedCount,providerId:result.providerId});
       return ok(res,req.requestId,{accepted:result.accepted,status:attempt.status,attemptId:attempt.id},202);
     }catch(error){
       if(/^INVALID_/.test(error.message))throw new ApiError("VALIDATION_ERROR","Invalid submission",400);
-      throw new ApiError("EMAIL_UNAVAILABLE","Submission not accepted; retry later",503);
-    }
+      throw new ApiError("EMAIL_UNAVAILABLE","Submission not confirmed; retry later",503);
+    }finally{pushupPendingAttempts.delete(pendingKey);}
   }));
 
   app.post("/api/challenges/pushup/results", requireCriticalRouteAuth, challengeLimit, asyncHandler(async (req, res) => {
