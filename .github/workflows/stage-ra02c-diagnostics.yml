@@ -131,7 +131,7 @@ jobs:
           const splash = info('index.png');
           const manifest = {
             protocolVersion: 1,
-            buildId: `pocketpt-ra02b-isolation-${source.slice(0, 7)}`,
+            buildId: `pocketpt-ra02c-diagnostics-${source.slice(0, 7)}`,
             godotVersion: '4.5.1',
             godotSourceCommit: source,
             reportedGodotSourceCommit: source,
