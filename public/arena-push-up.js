@@ -256,6 +256,11 @@
     };
     game.onerror = () => { mark('IFRAME_LOAD', 'FAIL', 'NETWORK_ERROR'); view.setOpen(true); };
     game.src = communityLounge ? '/game/push-up-arena/index.html?room=community' : underwaterPreview ? previewGameEntryPath : '/game/push-up-arena/index.html';
+    if (!underwaterPreview && arenaSearchParams.get('perf') === '1') {
+      const diagnosticEntry = new URL(game.src, location.origin);
+      diagnosticEntry.searchParams.set('perf', '1');
+      game.src = diagnosticEntry.href;
+    }
   }
   start().catch(() => showError('ARENA_SHELL', 'PAGE_ERROR'));
 })();
