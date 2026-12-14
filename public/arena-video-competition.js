@@ -112,7 +112,7 @@
       const file=brandUpload.files?.[0], source=file||review.blob;
       if(!source)return;
       clearBrandDownload();
-      const job=new root.AbortController();brandJob=job;renderBrand();
+      const job=new root.AbortController();brandJob=job;render();
       brandStatus.textContent='Preparing branded video…';
       try{
         const result=await root.MileleChallengeExport.exportVideo(source,{signal:job.signal,start:file?Number(brandStart.value):0,onProgress:p=>{if(!job.signal.aborted)brandStatus.textContent='Creating branded video: '+Math.round(p*100)+'%';}});
@@ -121,7 +121,7 @@
         brandDownload.href=brandUrl;brandDownload.download='milelefit-push-up-challenge.'+(result.type.includes('mp4')?'mp4':'webm');brandDownload.hidden=false;
         brandStatus.textContent='Branded video ready to download.';
       }catch(error){brandStatus.textContent=job.signal.aborted?'Export cancelled. Original video unchanged.':error.message;}
-      finally{if(brandJob===job){brandJob=null;renderBrand();}}
+      finally{if(brandJob===job){brandJob=null;render();}}
     });
     function resetSubmission() {
       generation++; upload?.abort(); upload = null;
@@ -170,7 +170,7 @@
           const result = await response.json();
           if (current !== generation) return;
           if (!response.ok || (result.data || result).accepted !== true) throw Error('Submission not confirmed');
-          clearPlayback();
+          clearPlayback({preserveExport:true});
           render();
           status.textContent = 'Attempt submitted for administrator review. Your count is unverified.';
         } finally {root.clearTimeout(timeout);}
@@ -263,7 +263,7 @@
     }
 
     function render() {
-      button.hidden = !canStart() || recorder.state !== 'idle' || Boolean(review.blob);
+      button.hidden = !canStart() || recorder.state !== 'idle' || Boolean(review.blob) || Boolean(brandJob);
       retake.hidden = !review.blob || Boolean(validating);
       playback.hidden = retake.hidden;
       retake.disabled = sending || attempted;
@@ -274,9 +274,9 @@
       renderBrand();
     }
 
-    function clearPlayback() {
+    function clearPlayback({preserveExport=false}={}) {
+      if (!preserveExport) {brandJob?.abort(); clearBrandDownload();}
       if (!review.blob) return;
-      brandJob?.abort();
       validating?.abort();
       validating = null;
       playback.pause();
@@ -323,7 +323,7 @@
     count.addEventListener('input', render);
     consent.addEventListener('change', render);
     submit.addEventListener('click', sendAttempt);
-    button.addEventListener('click', () => recorder.start());
+    button.addEventListener('click', () => {if(!brandJob){clearBrandDownload(); recorder.start();}});
     retake.addEventListener('click', () => {
       clearPlayback();
       status.textContent = '';
