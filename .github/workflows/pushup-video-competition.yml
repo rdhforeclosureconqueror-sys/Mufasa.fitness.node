@@ -13,6 +13,7 @@ on:
       - 'test/arena-*.test.js'
       - 'test/world-bridge.test.js'
       - 'public/pushup-video-competition.js'
+      - 'public/challenge-video-*.js'
       - 'test/pushup-video*'
       - 'server.js'
       - 'src/services/pushupCompetitionEmailService.js'
@@ -32,7 +33,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: node --check server.js && node --check public/push-up-challenge-page.js && node --check public/arena-video-competition.js
+      - run: node --check server.js && node --check public/push-up-challenge-page.js && node --check public/arena-video-competition.js && node --check public/challenge-video-branding.js && node --check public/challenge-video-export.js
       - run: >-
           node --test test/pushup-video*.test.js test/push-up-challenge-mvp.test.js test/push-up-mastery.test.js
           test/arena-camera.test.js test/arena-phone-flow.test.js test/arena-phone-ui.test.js
@@ -46,5 +47,15 @@ jobs:
         if: github.head_ref == 'feat/pu08-admin-verification'
         run: |
           npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "server.js,src/services/pushupCompetitionAttemptStore.js,public/push-up-challenge-page.js,test/pushup-video-attempts.test.js,.github/workflows/pushup-video-competition.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "PU-08 targeted and legacy regression suites passed in this job. Human acceptance NOT PERFORMED; pending owner mobile acceptance. Mocked email transport only. Internal gate only. Rollback revert squash commit." --result PASS
+          npm run readiness:validate -- --base origin/main
+          git diff --full-index -- data/readiness/development-evidence.json data/readiness/development-cards.json
+      - name: Generate PU-10A readiness evidence
+        if: github.head_ref == 'feat/pu10a-branded-video'
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "public/challenge-video-branding.js,public/challenge-video-export.js,public/arena-video-competition.js,public/arena-push-up.html,test/pushup-video-branding.test.js,.github/workflows/pushup-video-competition.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "PU-10A targeted and legacy regression suites passed in this job. Browser encoding, mobile download, visual acceptance and original email delivery NOT PERFORMED; pending physical acceptance. Rollback revert squash commit." --result PASS
           npm run readiness:validate -- --base origin/main
           git diff --full-index -- data/readiness/development-evidence.json data/readiness/development-cards.json

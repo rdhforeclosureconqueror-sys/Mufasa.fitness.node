@@ -91,6 +91,38 @@
     const review = new api.CompetitionReview();
     const confirm = $('arenaConfirmVideo'), form = $('arenaSubmission'), count = $('arenaClaimedCount'), consent = $('arenaVideoConsent'), submit = $('arenaSubmitVideo');
     let confirmed = false, sending = false, attempted = false, submissionId = null, generation = 0, upload = null;
+    const brandUpload=$('arenaBrandUpload'), brandStart=$('arenaBrandStart'), brandExport=$('arenaBrandExport'), brandCancel=$('arenaBrandCancel'), brandDownload=$('arenaBrandDownload'), brandStatus=$('arenaBrandStatus');
+    let brandJob=null, brandUrl=null;
+    function clearBrandDownload(){
+      if(brandUrl) root.URL.revokeObjectURL(brandUrl);
+      brandUrl=null;brandDownload.hidden=true;brandDownload.removeAttribute?.('href');
+    }
+    function renderBrand(){
+      const busy=Boolean(brandJob);
+      brandExport.hidden=!(brandUpload.files?.[0]||review.blob)||Boolean(validating);
+      brandExport.disabled=busy||sending||recorder.state!=='idle';
+      brandCancel.hidden=!busy;
+      brandUpload.disabled=brandStart.disabled=busy||sending||recorder.state!=='idle';
+    }
+    brandUpload.addEventListener('change',()=>{clearBrandDownload();brandStart.value='0';brandStatus.textContent='';renderBrand();});
+    brandStart.addEventListener('input',clearBrandDownload);
+    brandCancel.addEventListener('click',()=>brandJob?.abort());
+    brandExport.addEventListener('click',async()=>{
+      if(brandJob||sending||validating||recorder.state!=='idle')return;
+      const file=brandUpload.files?.[0], source=file||review.blob;
+      if(!source)return;
+      clearBrandDownload();
+      const job=new root.AbortController();brandJob=job;render();
+      brandStatus.textContent='Preparing branded video…';
+      try{
+        const result=await root.MileleChallengeExport.exportVideo(source,{signal:job.signal,start:file?Number(brandStart.value):0,onProgress:p=>{if(!job.signal.aborted)brandStatus.textContent='Creating branded video: '+Math.round(p*100)+'%';}});
+        if(job.signal.aborted)return;
+        brandUrl=root.URL.createObjectURL(result);
+        brandDownload.href=brandUrl;brandDownload.download='milelefit-push-up-challenge.'+(result.type.includes('mp4')?'mp4':'webm');brandDownload.hidden=false;
+        brandStatus.textContent='Branded video ready to download.';
+      }catch(error){brandStatus.textContent=job.signal.aborted?'Export cancelled. Original video unchanged.':error.message;}
+      finally{if(brandJob===job){brandJob=null;render();}}
+    });
     function resetSubmission() {
       generation++; upload?.abort(); upload = null;
       confirmed = sending = attempted = false; submissionId = null;
@@ -138,7 +170,7 @@
           const result = await response.json();
           if (current !== generation) return;
           if (!response.ok || (result.data || result).accepted !== true) throw Error('Submission not confirmed');
-          clearPlayback();
+          clearPlayback({preserveExport:true});
           render();
           status.textContent = 'Attempt submitted for administrator review. Your count is unverified.';
         } finally {root.clearTimeout(timeout);}
@@ -231,7 +263,7 @@
     }
 
     function render() {
-      button.hidden = !canStart() || recorder.state !== 'idle' || Boolean(review.blob);
+      button.hidden = !canStart() || recorder.state !== 'idle' || Boolean(review.blob) || Boolean(brandJob);
       retake.hidden = !review.blob || Boolean(validating);
       playback.hidden = retake.hidden;
       retake.disabled = sending || attempted;
@@ -239,9 +271,11 @@
       form.hidden = !review.blob || Boolean(validating) || !confirmed;
       count.disabled = consent.disabled = sending || attempted;
       submit.disabled = sending || !consent.checked || !review.setCount(count.value);
+      renderBrand();
     }
 
-    function clearPlayback() {
+    function clearPlayback({preserveExport=false}={}) {
+      if (!preserveExport) {brandJob?.abort(); clearBrandDownload();}
       if (!review.blob) return;
       validating?.abort();
       validating = null;
@@ -289,7 +323,7 @@
     count.addEventListener('input', render);
     consent.addEventListener('change', render);
     submit.addEventListener('click', sendAttempt);
-    button.addEventListener('click', () => recorder.start());
+    button.addEventListener('click', () => {if(brandJob)return false; clearBrandDownload(); return recorder.start();});
     retake.addEventListener('click', () => {
       clearPlayback();
       status.textContent = '';
@@ -300,7 +334,7 @@
       render(active) {controls.hidden = !active; render();},
       observePose, clearPose,
       get busy() {return recorder.state !== 'idle' || sending;},
-      stop() {recorder.cancel(); clearPlayback(); clearPose(); status.textContent = ''; render();}
+      stop() {brandJob?.abort(); clearBrandDownload(); brandUpload.value=''; brandStatus.textContent=''; recorder.cancel(); clearPlayback(); clearPose(); status.textContent = ''; render();}
     };
   }
 
