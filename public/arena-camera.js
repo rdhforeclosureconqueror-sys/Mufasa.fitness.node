@@ -62,13 +62,13 @@
         detectorTask = null;
       }
     }
-    async function start(deviceId = '') {
+    async function start(deviceId = '', {independentTracking = false} = {}) {
       stop();
       if (root.isSecureContext === false || !root.navigator?.mediaDevices?.getUserMedia) {
         onStatus('CAMERA_PERMISSION', 'FAIL', 'CAMERA_UNAVAILABLE'); throw aborted();
       }
       const native = root.navigator.mediaDevices;
-      const op = {cancelled: false, cleanups: [], stream: null, capture: null, phase: 'CAMERA_PERMISSION'};
+      const op = {cancelled: false, cleanups: [], stream: null, capture: null, phase: 'CAMERA_PERMISSION', poseGeneration: 0};
       const cancelPromise = new Promise((_, reject) => {op.rejectCancel = reject;});
       const live = () => current === op && !op.cancelled;
       const check = () => {if (!live()) throw aborted();};
@@ -109,12 +109,37 @@
           const ended = () => {if (live()) {onStatus('CAMERA_STREAM', 'FAIL', 'CAMERA_ENDED'); stop(); onFailure();}};
           track.addEventListener?.('ended', ended); op.cleanups.push(() => track.removeEventListener?.('ended', ended));
         }
+        if (independentTracking) {
+          root.clearTimeout(op.timeout);
+          startTracking().catch(() => {
+            if (live()) onStatus('BODY_DETECTOR', 'FAIL', 'DETECTOR_START_FAILED');
+          });
+          return true;
+        }
+        return startTracking();
+      }
+      async function startTracking() {
         op.phase = 'BODY_DETECTOR'; onStatus('BODY_DETECTOR', 'RUNNING', 'DETECTOR_STARTING');
         if (!root.__ensurePoseRuntime) root.RuntimeState.initHeadRuntime();
-        await root.__loadExternalScript('/pose-runtime.js', {async: false, defer: false}); check();
-        await root.__loadExternalScript('/exercise-metadata.js', {async: false, defer: false}); check();
+        await root.__loadExternalScript(independentTracking ? '/pose-runtime.js?v=20261214-pu08f2' : '/pose-runtime.js', {async: false, defer: false}); check();
+        if (!independentTracking) {
+          await root.__loadExternalScript('/exercise-metadata.js', {async: false, defer: false}); check();
+        }
         await root.__ensurePoseRuntime(); check();
         const detector = await detectorForSession(); check();
+        if (independentTracking) {
+          op.capture = root.PoseRuntime.startPoseLoop({
+            detector, video, isRunning: live, visualOnly: true, frameGeneration: () => op.poseGeneration,
+            onPoseFrame: ({pose, sourceWidth, sourceHeight}) => {
+              if (!live()) return;
+              onPose(null, null, {keypoints: pose?.keypoints, video: {
+                width: sourceWidth || video.videoWidth, height: sourceHeight || video.videoHeight
+              }});
+            }
+          });
+          onStatus('BODY_DETECTOR', 'PASS', 'DETECTOR_READY');
+          return true;
+        }
         const profile = root.PushUpChallenge.getPushUpProfile();
         const scoringConfidence = Number(profile.poseAnalysis.rules[0].minimumLandmarkConfidence);
         const calibrationConfidence = Math.min(Number.isFinite(scoringConfidence) ? scoringConfidence : .75, CALIBRATION_CONFIDENCE_CAP);
@@ -152,7 +177,11 @@
         throw aborted();
       }
     }
-    function resetTracking() {current?.capture?.resetTracking(); onVisibility(false);}
+    function resetTracking() {
+      if (current) current.poseGeneration++;
+      current?.capture?.resetTracking?.();
+      onVisibility(false);
+    }
     function diagnostics(now = Date.now()) {return {latestPoseAgeMs:lastPoseAt == null ? null : Math.max(0, now-lastPoseAt), moveNetFrameCount, arenaPoseFrameCount, lastVisibilityEvidence};}
     return {start, stop, resetTracking, dispose: disposeSession, diagnostics};
   }

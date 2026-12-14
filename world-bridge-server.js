@@ -284,7 +284,7 @@ function createWorldBridgeApp(options = {}) {
   installPrivateClientGettingStarted(app, options);
   const gymMappingBridge = installGymMapping(app, options);
 
-  const bridge = createWorldBridge({ rootDir:options.rootDir||process.cwd(), now:options.worldBridgeNow, ttlMs:options.worldBridgeTtlMs, secureCookie:options.worldBridgeSecureCookie, backendPublicUrl:options.backendPublicUrl, avatarAssets:app.locals.pocketPTAvatarAssets, gymMappingBridge });
+  const bridge = createWorldBridge({ rootDir:options.rootDir||process.cwd(), now:options.worldBridgeNow, ttlMs:options.worldBridgeTtlMs, secureCookie:options.worldBridgeSecureCookie, backendPublicUrl:options.backendPublicUrl, avatarAssets:app.locals.pocketPTAvatarAssets, gymMappingBridge, canRecordPushupVideo:app.locals.canRecordPushupVideo });
   bridge.register(app);
   app.locals.pocketPTWorldBridge = bridge;
 

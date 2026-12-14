@@ -665,6 +665,8 @@
       isRunning = () => true,
       onPoseFrame,
       onError,
+      visualOnly = false,
+      frameGeneration,
       requestAnimationFrame = global.requestAnimationFrame?.bind(global),
       cancelAnimationFrame = global.cancelAnimationFrame?.bind(global),
       displayRequestAnimationFrame = global.requestAnimationFrame?.bind(global),
@@ -747,9 +749,19 @@
         const inferenceStartedAt = global.performance?.now?.() ?? Date.now();
         trace.estimatePosesEnteredCount = (trace.estimatePosesEnteredCount || 0) + 1;
         trace.backendActiveDuringInference = global.tf?.getBackend?.() || state.detectorBackend || 'unknown';
+        const sourceWidth = video.videoWidth, sourceHeight = video.videoHeight;
+        const generation = frameGeneration?.();
         let poses;
-        try { poses = await detector.estimatePoses(video, { flipHorizontal: true }); trace.estimatePosesResolvedCount = (trace.estimatePosesResolvedCount || 0) + 1; }
+        try { poses = await detector.estimatePoses(video, { flipHorizontal: !visualOnly }); trace.estimatePosesResolvedCount = (trace.estimatePosesResolvedCount || 0) + 1; }
         catch (error) { trace.estimatePosesRejectedCount = (trace.estimatePosesRejectedCount || 0) + 1; global.__recordPoseBootstrapFailure?.('ESTIMATE_POSES_REJECTED', error); throw error; }
+        if (visualOnly) {
+          if (stopped || !isRunning()) return;
+          if (generation === frameGeneration?.() && video.videoWidth === sourceWidth && video.videoHeight === sourceHeight) {
+            onPoseFrame?.({pose: poses?.[0], sourceWidth, sourceHeight});
+          }
+          frameId = requestAnimationFrame(frame);
+          return;
+        }
         const inferenceMs = (global.performance?.now?.() ?? Date.now()) - inferenceStartedAt;
         const inferenceCompletedAt = global.performance?.now?.() ?? Date.now();
         const pose = Array.isArray(poses) && poses.length ? poses[0] : null;
@@ -814,7 +826,7 @@
     }
 
     frameId = requestAnimationFrame(frame);
-    if (typeof displayRequestAnimationFrame === 'function') overlayFrameId = displayRequestAnimationFrame(overlayFrame);
+    if (!visualOnly && typeof displayRequestAnimationFrame === 'function') overlayFrameId = displayRequestAnimationFrame(overlayFrame);
     state.activeLoop = {
       stop() {
         stopped = true;

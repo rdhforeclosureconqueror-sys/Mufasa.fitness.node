@@ -2886,9 +2886,11 @@ function createApp(options = {}) {
 
   // ---- Public event challenge endpoints (Phase 26 push-up pilot) ----
   const pushupAttemptStore=createPushupCompetitionAttemptStore({filePath:path.join(DATA_DIR,"pushup-video-attempts.json")});
+  const isPushupVideoAdministrator = req => ["admin","super_admin"].includes(String(req.authz?.role||req.auth?.role||"").toLowerCase());
+  app.locals.canRecordPushupVideo = req => env.ENABLE_PUSHUP_VIDEO_EMAIL === "true" && isPushupVideoAdministrator(req);
   function requireInternalPushupVideo(req,res,next){
     if(env.ENABLE_PUSHUP_VIDEO_EMAIL!=="true")return next(new ApiError("NOT_FOUND","Unavailable",404));
-    if(!["admin","super_admin"].includes(String(req.authz?.role||req.auth?.role||"").toLowerCase()))return next(new ApiError("FORBIDDEN","Internal testing only",403));
+    if(!isPushupVideoAdministrator(req))return next(new ApiError("FORBIDDEN","Internal testing only",403));
     return next();
   }
   app.get("/api/challenges/pushup/video-attempts",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{

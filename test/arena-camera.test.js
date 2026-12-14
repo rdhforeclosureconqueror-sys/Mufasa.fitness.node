@@ -6,7 +6,7 @@ const {CameraController} = require('../public/push-up-challenge');
 const frame = () => ({side:'left', analysisUsable: true, trackingState: 'LOCKED', sequenceLandmarks: Object.fromEntries(['shoulder', 'elbow', 'wrist', 'hip', 'ankle'].map(name => [name, {x: .5, y: .5, confidence: .9}]))});
 const deferred = () => {let resolve, reject; const promise = new Promise((a, b) => {resolve = a; reject = b;}); return {promise, resolve, reject};};
 const flush = () => new Promise(resolve => setImmediate(resolve));
-function fixture(getUserMedia) {
+function fixture(getUserMedia, detectorOptions = {}) {
   let stopped = 0, starts = 0, captureStops = 0, id = 0, capture;
   const timers = new Map(), marks = [], visibility = [], poses = [], events = new Map();
   const track = {stop() {stopped++;}, getSettings: () => ({deviceId: 'private-camera-id', facingMode: 'user'}), addEventListener: (name, cb) => events.set(name, cb), removeEventListener: name => events.delete(name)};
@@ -17,7 +17,7 @@ function fixture(getUserMedia) {
     isSecureContext: true,
     setTimeout(fn, delay) {timers.set(++id, {fn, delay}); return id;}, clearTimeout: id => timers.delete(id),
     __loadExternalScript: async () => {}, __ensurePoseRuntime: async () => {},
-    PoseRuntime: {initMoveNetDetector: async () => ({})},
+    PoseRuntime: {initMoveNetDetector: async () => ({}), ...detectorOptions},
     PushUpChallenge: {CameraController, getPushUpProfile: () => ({poseAnalysis: {rules: [{minimumLandmarkConfidence: .75}]}}),
       PoseCaptureEngine: class {constructor(options) {capture = this; this.options = options;} async start() {starts++;} stop() {captureStops++;} resetTracking() {}}
     }
@@ -161,4 +161,32 @@ test('visibility treats ankle as supporting evidence while keeping the core side
   assert.deepEqual(evidence.supportMissing, ['ankle']);
   const coreMissing = frame(); coreMissing.sequenceLandmarks.hip = null;
   assert.equal(visibilityEvidence(coreMissing, .4).visible, false);
+});
+
+test('internal camera becomes ready before MoveNet and survives a detector failure', async () => {
+  const task = deferred();
+  const f = fixture(undefined, {initMoveNetDetector: () => task.promise});
+  assert.equal(await f.camera.start('', {independentTracking:true}), true);
+  assert.equal(f.video.srcObject, f.stream);
+  assert.equal(f.timers.size, 0);
+  task.reject(Error('Model unavailable'));
+  await flush();
+  assert.deepEqual(f.marks.at(-1), ['BODY_DETECTOR', 'FAIL', 'DETECTOR_START_FAILED']);
+  assert.equal(f.video.srcObject, f.stream);
+  assert.equal(f.stats().stopped, 0);
+  f.camera.dispose();
+  assert.equal(f.stats().stopped, 1);
+});
+
+test('leaving before background detector readiness discards its late result', async () => {
+  const task = deferred();
+  let disposed = 0;
+  const f = fixture(undefined, {initMoveNetDetector: () => task.promise, startPoseLoop() {assert.fail('late pose loop');}});
+  await f.camera.start('', {independentTracking:true});
+  await flush();
+  f.camera.dispose();
+  task.resolve({dispose() {disposed++;}});
+  await flush();
+  assert.equal(f.video.srcObject, null);
+  assert.equal(disposed, 1);
 });

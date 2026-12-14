@@ -8,6 +8,19 @@
     if (!panel || !root.PocketPTArenaPhoneFlow || !root.PocketPTArenaCamera || !root.PocketPTArenaPoseCalibration) return null;
     let scope = null, pointer = null, cameraOperation = 0, flow, previousState = null, liveMotion = null, challengeVoice = null;
     let challengeArmed = false, challengeEngine = null, challengeTimer = null, challengeCueTimers = [], latestPoseFrame = null, latestPoseConfidence = .4;
+    let competitionAuthorized = false, manualVideo = false, competition = null;
+    let manualTrack = null;
+    const liveVideoReady = () => manualTrack?.readyState === 'live' && !manualTrack.muted;
+    function renderVideoControls() {
+      competition?.render(manualVideo && flow.snapshot().state === 'VIDEO_READY');
+    }
+    function bindManualTrack(track) {
+      manualTrack?.removeEventListener?.('mute', renderVideoControls);
+      manualTrack?.removeEventListener?.('unmute', renderVideoControls);
+      manualTrack = track;
+      manualTrack?.addEventListener?.('mute', renderVideoControls);
+      manualTrack?.addEventListener?.('unmute', renderVideoControls);
+    }
     let arenaSpeechTail = Promise.resolve();
     let lastRecordedBackendPurpose = null;
     const trace = {lastReadyTranscript:null, readyCommandMatched:false, readyHandlerEntered:false, beginReadyCaptureResult:null};
@@ -86,8 +99,9 @@
       challengeArmed = progress.stage === 'CALIBRATED';
     }});
     const camera = root.PocketPTArenaCamera.create({root, video,
-      onVisibility: visible => flow?.visibility(visible), onStatus: mark,
+      onVisibility: visible => {if (!manualVideo) flow?.visibility(visible);}, onStatus: mark,
       onPose(frame, confidence, posePacket) {
+        if (manualVideo) {competition?.observePose(posePacket); return;}
         drawPose(posePacket, frame, confidence);
         if (frame) {
           latestPoseFrame = frame; latestPoseConfidence = Number.isFinite(confidence) ? confidence : .4;
@@ -207,7 +221,20 @@
       }
       updatePoseStatus(evaluation);
     }
-    function stopCamera() {cameraOperation++; root.__POCKETPT_ARENA_EXERCISE_VOICE__ = false; liveMotion?.release('CAMERA_STOPPED'); camera.stop(); calibration.reset(); $('arenaCameraChoice').hidden = true;}
+    function stopCamera() {
+      cameraOperation++;
+      root.__POCKETPT_ARENA_EXERCISE_VOICE__ = false;
+      if (manualVideo) {
+        bindManualTrack(null);
+        camera.dispose();
+        competition?.stop();
+      } else {
+        liveMotion?.release('CAMERA_STOPPED');
+        camera.stop();
+        calibration.reset();
+      }
+      $('arenaCameraChoice').hidden = true;
+    }
     function releasePointer() {
       const held = pointer; pointer = null;
       if (held?.element.hasPointerCapture?.(held.id)) held.element.releasePointerCapture(held.id);
@@ -245,8 +272,10 @@
       $('arenaReturnToGym').disabled = state.state === 'RETURNING';
       $('arenaRepeatBriefing').hidden = state.state !== 'INTRO';
       $('arenaCameraStage').hidden = !state.cameraView;
+      $('arenaBodyStatus').hidden = manualVideo;
+      competition?.render(manualVideo && state.state === 'VIDEO_READY');
       game.inert = !['CONNECTING', 'GYM', 'LEGACY', 'NEGOTIATING'].includes(state.state);
-      $('arenaCameraSelect').disabled = !['CAMERA_POSITIONING', 'BODY_VISIBLE', 'CALIBRATING_TOP', 'CALIBRATING_BOTTOM', 'CONFIRMING_TOP', 'CALIBRATED', 'CALIBRATION_RETRY'].includes(state.state);
+      $('arenaCameraSelect').disabled = !['VIDEO_READY', 'CAMERA_POSITIONING', 'BODY_VISIBLE', 'CALIBRATING_TOP', 'CALIBRATING_BOTTOM', 'CONFIRMING_TOP', 'CALIBRATED', 'CALIBRATION_RETRY'].includes(state.state);
       $('arenaWalkMode').disabled = !state.canMove;
       $('arenaRunMode').disabled = !state.canMove;
       $('arenaWalkMode').dataset.selected = String(state.movementMode === 'WALK');
@@ -318,6 +347,7 @@
       return true;
     }
     async function handleArenaVoiceCommand(command) {
+      if (manualVideo) return true;
       const words = String(command || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
       if (['reset','restart','start over','restart everything'].includes(words)) {
         calibration.recordEvent?.('RESET_RECEIVED');
@@ -405,6 +435,15 @@
       $('arenaReturnToGym').focus();
       const generation = ++cameraOperation;
       try {
+        if (manualVideo) {
+          await camera.start(deviceId, {independentTracking:true});
+          if (generation === cameraOperation) {
+            bindManualTrack(video.srcObject?.getVideoTracks()[0]);
+            flow.cameraActive(true);
+            $('arenaStartVideo').focus();
+          }
+          return;
+        }
         root.__POCKETPT_ARENA_EXERCISE_VOICE__ = true;
         await liveMotion?.activateVoice?.();
         // Arena commands must remain audible hands-free during floor setup.
@@ -431,7 +470,9 @@
     $('arenaGoToMat').addEventListener('click', () => {if (flow.approach()) $('arenaStopApproach').focus();});
     $('arenaStopApproach').addEventListener('click', () => {flow.cancelApproach(); $('arenaGoToMat').focus();});
     $('arenaSetupCamera').addEventListener('click', () => {
-      if (flow.setup()) $('arenaEnableCamera').focus();
+      const state = flow.snapshot();
+      if (state.canSetup) manualVideo = competitionAuthorized && state.state === 'INTRO';
+      if (flow.setup(manualVideo)) $('arenaEnableCamera').focus();
     });
     $('arenaEnableCamera').addEventListener('click', () => enableCamera());
     $('arenaRestartCalibration').addEventListener('click', () => {
@@ -465,8 +506,22 @@
     });
     joystick.addEventListener('keyup', event => {if (keyDirections[event.key]) {event.preventDefault(); flow.release();}});
     root.addEventListener('blur', releasePointer);
-    root.addEventListener('orientationchange', () => {releasePointer(); camera.resetTracking(); calibration.invalidate();});
+    function resetOrientation() {
+      if (manualVideo) competition?.clearPose();
+    }
+    video.addEventListener('resize', resetOrientation);
+    root.addEventListener('orientationchange', () => {
+      releasePointer();
+      camera.resetTracking();
+      if (manualVideo) resetOrientation();
+      else calibration.invalidate();
+    });
     return {
+      enableVideoCompetition() {
+        if (competitionAuthorized || !root.PushUpVideoCompetition || !root.PocketPTArenaVideoCompetition) return;
+        competition = root.PocketPTArenaVideoCompetition.mount({video, overlay, canStart:liveVideoReady});
+        competitionAuthorized = true;
+      },
       connect() {if (!scope) {scope = root.crypto.randomUUID(); flow.connect(scope);}},
       accept: data => flow.accept(data),
       // Test/diagnostic seam: invoke the exact local command handler used by

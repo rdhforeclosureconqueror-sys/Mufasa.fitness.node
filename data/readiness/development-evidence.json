@@ -13360,6 +13360,78 @@
       "prNumber": 1655,
       "commitSha": "0a3ea47b0233e88f6d09153c601bac89100fb8df",
       "timestamp": "2026-12-14T16:51:17.166Z"
+    },
+    {
+      "operationId": "9fc1550f-3b82-42cc-b575-245fad7cf9e0",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.2",
+      "files": [],
+      "automated": null,
+      "evidence": "Resume Lion’s Den internal camera and recording integration",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-14T18:08:57.284Z"
+    },
+    {
+      "operationId": "a901d73d-c113-4746-940b-a2528e18eee5",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.2",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-14T18:08:57.597Z"
+    },
+    {
+      "operationId": "d1b5bc24-8a16-4cf2-8c29-24bebee58fe8",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.2",
+      "files": [
+        ".github/workflows/pushup-video-competition.yml",
+        "public/arena-camera.js",
+        "public/arena-phone-flow.js",
+        "public/arena-phone-ui.js",
+        "public/arena-push-up.html",
+        "public/arena-push-up.js",
+        "public/pose-runtime.js",
+        "public/pushup-video-competition.js",
+        "server.js",
+        "src/world/worldBridge.js",
+        "test/arena-camera.test.js",
+        "test/arena-phone-ui.test.js",
+        "test/arena-pre-ready-trace.test.js",
+        "test/world-bridge.test.js",
+        "world-bridge-server.js",
+        "public/arena-video-competition.js",
+        "test/pushup-video-arena.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "PU-08F.2: 121 focused tests passed, including delayed and failed MoveNet, silent GO recording, interruption and short-video rejection, gated arena launch, retake, and legacy and Mastery regression paths. Independent Codex review and re-review completed. Production before merge: 7d730b61876085a141cfd43e11726e38b2f11049. iPhone acceptance pending. Revert corrective squash for rollback; no attempt data changes.",
+      "prNumber": 1656,
+      "commitSha": "cc9fdc896c2f98b42ef672abe997e8b8e72e9f0e",
+      "timestamp": "2026-12-14T18:18:41.412Z"
+    },
+    {
+      "operationId": "78db4e49-ad75-415f-9b85-60245d27511d",
+      "board": "avatar",
+      "cardId": "avatar-development-pose-observation-v2-foundation",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.2",
+      "files": [
+        "public/pose-runtime.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Optional visual-only arena MoveNet loop skips analysis and voice dispatch, rejects stale source frames, and leaves default inference behavior intact. 121 focused tests passed. Device and production acceptance pending.",
+      "prNumber": 1656,
+      "commitSha": "cc9fdc896c2f98b42ef672abe997e8b8e72e9f0e",
+      "timestamp": "2026-12-14T18:19:13.696Z"
     }
   ]
 }

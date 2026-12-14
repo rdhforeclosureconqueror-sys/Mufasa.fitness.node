@@ -78,3 +78,28 @@ test("protocol contract cannot be switched to a different challenge internally",
   assert.equal(bridge.constants.EXPERIENCE.challengeId, "push_up");
   assert.equal(Object.isFrozen(bridge.constants.EXPERIENCE), true);
 });
+
+test('push-up video capability is bound to an authorized Lion’s Den session', () => {
+  for (const [role, roomId, enabled, expected] of [
+    ['admin', 'lions_den', true, true],
+    ['super_admin', 'lions_den', true, true],
+    ['member', 'lions_den', true, undefined],
+    ['admin', 'community', true, undefined],
+    ['admin', 'lions_den', false, undefined]
+  ]) {
+    const routes = new Map();
+    const bridge = createWorldBridge({
+      secureCookie: false,
+      canRecordPushupVideo: req => enabled && ['admin', 'super_admin'].includes(req.authz?.role)
+    });
+    bridge.register({get() {}, delete() {}, post: (path, fn) => routes.set(path, fn)});
+    let session;
+    routes.get('/api/game/sessions')({
+      auth: {userId:'test-member'}, authz: {role}, body: {roomId, internalPushupVideo:true},
+      get: () => 'arena.example', protocol:'https'
+    }, {set() {}, status: () => ({json: result => {session = result.data;}})});
+    const ticket = new URLSearchParams(new URL(session.launchUrl).hash.slice(1)).get('ticket');
+    const exchanged = bridge.exchangeTicket(ticket);
+    assert.equal(bridge.bootstrap(exchanged.session).internalPushupVideo, expected);
+  }
+});
