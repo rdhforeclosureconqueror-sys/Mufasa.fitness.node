@@ -36,7 +36,7 @@ jobs:
       - run: >-
           node --test test/pushup-video*.test.js test/push-up-challenge-mvp.test.js test/push-up-mastery.test.js
           test/arena-camera.test.js test/arena-phone-flow.test.js test/arena-phone-ui.test.js
-          test/arena-handsfree-calibration.test.js test/arena-coach-runtime.test.js test/world-bridge.test.js
+          test/arena-handsfree-calibration.test.js test/arena-coach-runtime.test.js test/arena-pre-ready-trace.test.js test/world-bridge.test.js
       - run: npm run readiness:validate -- --base origin/main
       - name: Generate PU-08 readiness evidence
         env:
