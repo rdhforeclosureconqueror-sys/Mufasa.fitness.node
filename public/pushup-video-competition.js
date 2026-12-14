@@ -14,7 +14,7 @@ class VisualOnlyCompetitionMode{
 const MAX_BYTES=12*1024*1024;
 function chooseMime(Recorder){return ['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>Recorder.isTypeSupported?.(t))||'';}
 class CompetitionRecordingController{
- constructor({video,overlay,canStart=()=>false,onState=()=>{},onComplete=()=>{},onError=()=>{}}){Object.assign(this,{video,overlay,canStart,onState,onComplete,onError});this.state='idle';this.generation=0;}
+ constructor({video,overlay,drawPose,canStart=()=>false,onState=()=>{},onComplete=()=>{},onError=()=>{}}){Object.assign(this,{video,overlay,drawPose,canStart,onState,onComplete,onError});this.state='idle';this.generation=0;}
  start(){
   if(!isVisualOnlyEnabled()||this.state!=='idle'||!this.canStart()||!this.video.videoWidth)return false;
   const token=++this.generation;this.state='preparing';this.onState(this.state);this.timer=global.setTimeout(()=>{if(token===this.generation)this.begin(token);},3000);return true;
@@ -25,7 +25,7 @@ class CompetitionRecordingController{
    const R=global.MediaRecorder;if(!R)throw Error('Recording unsupported');
    const canvas=global.document.createElement('canvas');const scale=Math.min(1,1280/this.video.videoWidth,720/this.video.videoHeight);canvas.width=Math.max(2,Math.floor(this.video.videoWidth*scale/2)*2);canvas.height=Math.max(2,Math.floor(this.video.videoHeight*scale/2)*2);
    const ctx=canvas.getContext('2d');if(!ctx||!canvas.captureStream)throw Error('Canvas recording unsupported');
-   const draw=()=>{ctx.drawImage(this.video,0,0,canvas.width,canvas.height);if(this.overlay)ctx.drawImage(this.overlay,0,0,canvas.width,canvas.height);};draw();
+   const draw=()=>{ctx.drawImage(this.video,0,0,canvas.width,canvas.height);if(this.drawPose)this.drawPose(canvas,ctx);};draw();
    this.stream=canvas.captureStream(24);for(const t of this.stream.getAudioTracks()){this.stream.removeTrack(t);t.stop();}
    const mime=chooseMime(R);this.recorder=new R(this.stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:1200000});const rec=this.recorder;let chunks=[],bytes=0;
    rec.ondataavailable=e=>{if(token!==this.generation)return;bytes+=e.data.size;if(bytes>MAX_BYTES){chunks=[];this.fail(Error('Video exceeds 12 MiB'));return;}if(e.data.size)chunks.push(e.data);};
