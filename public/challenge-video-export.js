@@ -13,8 +13,18 @@ async function exportVideo(blob,{signal,onProgress=()=>{},start=0}={}){
  timeout=root.setTimeout(()=>done(Error('Video loading timed out')),15000);
  video.onloadeddata=()=>done();video.onerror=()=>done(Error('Cannot decode video'));video.src=url;
  });
+ if(!Number.isFinite(video.duration)){
+ await new Promise((resolve,reject)=>{
+ const done=e=>{root.clearTimeout(timeout);video.removeEventListener('durationchange',check);video.removeEventListener('seeked',check);signal?.removeEventListener('abort',abort);e?reject(e):resolve();};
+ const check=()=>{if(Number.isFinite(video.duration))done();};
+ abort=()=>done(Error('Export cancelled'));signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
+ timeout=root.setTimeout(()=>done(Error('Could not determine video duration')),10000);
+ video.addEventListener('durationchange',check);video.addEventListener('seeked',check);
+ try{video.currentTime=1e6;check();}catch(e){done(e);}
+ });
+ }
  if(!Number.isFinite(video.duration)||video.duration-start<59.5)throw Error('Select a full 60-second video interval.');
- if(start){await new Promise((resolve,reject)=>{const done=e=>{root.clearTimeout(timeout);video.onseeked=null;signal?.removeEventListener('abort',abort);e?reject(e):resolve();};abort=()=>done(Error('Export cancelled'));signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();timeout=root.setTimeout(()=>done(Error('Seek timed out')),10000);video.onseeked=()=>done();video.currentTime=start;});}
+ if(video.currentTime!==start||video.seeking){await new Promise((resolve,reject)=>{const done=e=>{root.clearTimeout(timeout);video.onseeked=null;signal?.removeEventListener('abort',abort);e?reject(e):resolve();};abort=()=>done(Error('Export cancelled'));signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();timeout=root.setTimeout(()=>done(Error('Seek timed out')),10000);video.onseeked=()=>done();video.currentTime=start;});}
  const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
  canvas.width=Math.max(2,Math.floor(video.videoWidth*scale/2)*2);canvas.height=Math.max(2,Math.floor(video.videoHeight*scale/2)*2);
  const ctx=canvas.getContext('2d');if(!ctx||!canvas.captureStream||!root.MediaRecorder||!root.MileleChallengeBranding)throw Error('Branded export is unavailable on this browser.');
