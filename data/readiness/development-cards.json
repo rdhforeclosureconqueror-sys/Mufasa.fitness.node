@@ -1920,6 +1920,20 @@
       "createdAt": "2026-12-08T23:16:00.000Z",
       "source": "readiness:update",
       "taskId": "RI-V2"
+    },
+    {
+      "id": "launch-development-pushup-video-competition",
+      "board": "launch",
+      "canonical": false,
+      "title": "Push-up video competition standards and consent preview",
+      "category": "Fitness",
+      "description": "Stage a read-only coming-soon preview for the 60-second push-up video competition, proposed movement standards and consent terms. Recording, entry, scoring, consent collection, outreach, merge and deployment remain excluded; owner phone, visual, UX, legal/consent and depth-standard acceptance remain pending.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-14T05:43:08.869Z",
+      "source": "readiness:update",
+      "taskId": "PU-02"
     }
   ]
 }
