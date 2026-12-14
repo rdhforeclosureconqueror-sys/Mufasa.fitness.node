@@ -89,6 +89,46 @@
     const controls = $('arenaVideoControls'), button = $('arenaStartVideo'), status = $('arenaVideoStatus');
     const playback = $('arenaVideoPlayback'), retake = $('arenaRetakeVideo');
     const review = new api.CompetitionReview();
+    const confirm = $('arenaConfirmVideo'), form = $('arenaSubmission'), count = $('arenaClaimedCount'), consent = $('arenaVideoConsent'), submit = $('arenaSubmitVideo');
+    let confirmed = false, sending = false, attempted = false, submissionId = null, generation = 0, upload = null;
+    function resetSubmission() {
+      generation++; upload?.abort(); upload = null;
+      confirmed = sending = attempted = false; submissionId = null;
+      count.value = ''; consent.checked = false;
+    }
+    async function sendAttempt() {
+      if (sending || !confirmed || !consent.checked || !review.setCount(count.value)) return;
+      const draft = review.draft(), token = root.APP_AUTH?.token;
+      if (!draft || !token) {status.textContent = 'Sign-in required. Your recording is still available.'; return;}
+      const current = generation;
+      sending = true; attempted = true; render();
+      status.textContent = 'Sending recording…';
+      try {
+        submissionId ||= root.crypto.randomUUID();
+        const origin = root.MaatApiClient?.origin?.() || root.RuntimeState?.getEndpoints?.()?.nodeBaseUrl || root.RuntimeState?.getBackendOrigin?.() || root.MAAT_BACKEND_ORIGIN || root.MAAT_NODE_BASE_URL || root.__MAAT_RUNTIME_CONFIG__?.backendOrigin || root.location.origin;
+        const encoded = await new Promise((resolve,reject) => {
+          const reader = new root.FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1]);
+          reader.onerror = () => reject(Error('Video could not be read'));
+          reader.readAsDataURL(draft.video);
+        });
+        if (current !== generation || token !== root.APP_AUTH?.token) throw Error('Session changed');
+        upload = new root.AbortController();
+        const response = await root.fetch(new URL('/api/challenges/pushup/video-submissions',origin).href,{
+          method:'POST', signal:upload.signal, headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+          body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})
+        });
+        const result = await response.json();
+        if (current !== generation) return;
+        if (!response.ok || (result.data || result).accepted !== true) throw Error('Submission not confirmed');
+        clearPlayback();
+        status.textContent = 'Attempt submitted for administrator review. Your count is unverified.';
+      } catch (_) {
+        if (current === generation) status.textContent = 'Submission not confirmed. Retry to send the same recording.';
+      } finally {
+        if (current === generation) {sending = false; upload = null; render();}
+      }
+    }
     const joints = new Map(links.flat().map(name => [name, {x:0, y:0, at:-Infinity}]));
     let sourceWidth = 0, sourceHeight = 0, expiry, validating = null;
 
@@ -175,6 +215,11 @@
       button.hidden = !canStart() || recorder.state !== 'idle' || Boolean(review.blob);
       retake.hidden = !review.blob || Boolean(validating);
       playback.hidden = retake.hidden;
+      retake.disabled = sending || attempted;
+      confirm.hidden = !review.blob || Boolean(validating) || confirmed;
+      form.hidden = !review.blob || Boolean(validating) || !confirmed;
+      count.disabled = consent.disabled = sending || attempted;
+      submit.disabled = sending || !consent.checked || !review.setCount(count.value);
     }
 
     function clearPlayback() {
@@ -185,6 +230,7 @@
       playback.removeAttribute('src');
       playback.load();
       review.clear();
+      resetSubmission();
     }
 
     const recorder = new api.CompetitionRecordingController({
@@ -207,9 +253,9 @@
           await validatePlayback(playback, url, validation.signal);
           if (validation.signal.aborted) return;
           validating = null;
-          status.textContent = 'Recording complete. Play your video or retake.';
+          status.textContent = 'Recording complete. Replay, retake or confirm your video.';
           render();
-          retake.focus();
+          confirm.focus();
         } catch (error) {
           if (validation.signal.aborted) return;
           clearPlayback();
@@ -220,6 +266,10 @@
       },
       onError(error) {status.textContent = error.message;}
     });
+    confirm.addEventListener('click', () => {confirmed = true; render(); count.focus();});
+    count.addEventListener('input', render);
+    consent.addEventListener('change', render);
+    submit.addEventListener('click', sendAttempt);
     button.addEventListener('click', () => recorder.start());
     retake.addEventListener('click', () => {
       clearPlayback();
@@ -230,7 +280,7 @@
     return {
       render(active) {controls.hidden = !active; render();},
       observePose, clearPose,
-      get busy() {return recorder.state !== 'idle';},
+      get busy() {return recorder.state !== 'idle' || sending;},
       stop() {recorder.cancel(); clearPlayback(); clearPose(); status.textContent = ''; render();}
     };
   }
