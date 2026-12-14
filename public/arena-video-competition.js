@@ -323,7 +323,7 @@
     count.addEventListener('input', render);
     consent.addEventListener('change', render);
     submit.addEventListener('click', sendAttempt);
-    button.addEventListener('click', () => {if(!brandJob){clearBrandDownload(); recorder.start();}});
+    button.addEventListener('click', () => {if(brandJob)return false; clearBrandDownload(); return recorder.start();});
     retake.addEventListener('click', () => {
       clearPlayback();
       status.textContent = '';
