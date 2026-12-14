@@ -44,3 +44,14 @@ test("old arena and fitness paths do not change to community-only routes",()=>{
  assert.match(read("public/push-up-release.js"),/ProfileWriteRuntime/);
  assert.match(read("public/community-avatar-diagnostics.js"),/communityAvatarFirstFailure/);
 });
+
+test("performance monitor is opt-in and preserves community room query",()=>{
+ const launcher=read("public/arena-push-up.js");
+ assert.match(launcher,/!underwaterPreview && arenaSearchParams\.get\('perf'\) === '1'/);
+ assert.match(launcher,/new URL\(game\.src, location\.origin\)/);
+ assert.match(launcher,/diagnosticEntry\.searchParams\.set\('perf', '1'\)/);
+ const url=new URL("/game/push-up-arena/index.html?room=community","https://example.test");
+ url.searchParams.set("perf","1");
+ assert.equal(url.searchParams.get("room"),"community");
+ assert.equal(url.searchParams.get("perf"),"1");
+});
