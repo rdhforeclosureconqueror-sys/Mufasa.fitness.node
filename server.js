@@ -2894,6 +2894,10 @@ function createApp(options = {}) {
   app.get("/api/challenges/pushup/video-attempts",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{
     res.set("Cache-Control","no-store");return ok(res,req.requestId,{attempts:pushupAttemptStore.listInternal({limit:req.query.limit})},200);
   }));
+  app.get("/api/challenges/pushup/video-test-access",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    return ok(res,req.requestId,{enabled:true,emailConfigured:Boolean(env.RESEND_API_KEY&&(env.PRIVATE_SESSION_EMAIL_FROM||env.EVENT_EMAIL_FROM))},200);
+  }));
   app.get("/api/challenges/pushup/video-review",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{
     res.set("Cache-Control","private, no-store");
     return ok(res,req.requestId,{attempts:pushupAttemptStore.listForReview({limit:req.query.limit})},200);
