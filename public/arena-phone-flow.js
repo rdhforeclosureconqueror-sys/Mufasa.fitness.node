@@ -18,6 +18,7 @@
     INTRO: ['Welcome to the Lion’s Den', 'The goal is clean push-ups in sixty seconds: top, bottom, then back to the top. Read the briefing, then set up your camera.'],
     CAMERA_SETUP: ['Set your phone down', 'Place it on a stable surface at your side. Keep your shoulders, elbows, wrists, hips and ankles in view. Enable your camera before stepping back.'],
     CAMERA_STARTING: ['Opening your camera', 'Allow camera access if prompted. You can cancel and return to the gym.'],
+    VIDEO_READY: ['60-second push-up challenge', 'Set up a clear side view, then tap Start 60-Second Challenge.'],
     CAMERA_POSITIONING: ['Get into push-up position', 'Turn sideways to the camera and hold the TOP of your push-up. Keep one shoulder, elbow, wrist, hip and ankle visible.'],
     BODY_VISIBLE: ['Side view found', 'I have the push-up chain I need. Get into your TOP position and say ready when you are ready.'],
     WAIT_TOP_READY: ['Ready when you are', 'Get into your TOP position. Say ready when you want me to capture it.'],
@@ -57,7 +58,7 @@
         canSetup: ['GYM', 'LEGACY', 'INTRO'].includes(state),
         canEnableCamera: ['CAMERA_SETUP', 'CAMERA_ERROR'].includes(state),
         canRestartCalibration: !previewOnly && TRACKING_STATES.includes(state),
-        cameraView: ['CAMERA_STARTING', 'CAMERA_ERROR', ...TRACKING_STATES].includes(state)};
+        cameraView: ['CAMERA_STARTING', 'CAMERA_ERROR', 'VIDEO_READY', ...TRACKING_STATES].includes(state)};
     }
     function transmit(event, payload = {}) {
       if (!connected || !requestId) return null;
@@ -164,9 +165,10 @@
       if (state !== 'APPROACHING') return;
       pending = null; cancel('command'); release(); mark('MAT_APPROACH', 'WAITING', 'MAT_CANCELLED'); change('GYM');
     }
-    function setup() {
+    function setup(videoCompetition = false) {
       if (!snapshot().canSetup) return false;
       previewOnly = state !== 'INTRO'; calibrationStage = 'IDLE'; bodyVisible = false; setContext('CAMERA_SETUP'); change('CAMERA_SETUP');
+      if (videoCompetition) return true;
       // LIVE_MOCAP, not an optional authored PUSH_UP_START clip, owns the
       // personalized body after calibration. Do not manufacture an animation
       // acknowledgement or make camera setup depend on that legacy command.
@@ -177,7 +179,7 @@
       return true;
     }
     function cameraStarting() {if (!snapshot().canEnableCamera) return false; bodyVisible = false; change('CAMERA_STARTING'); return true;}
-    function cameraActive() {if (state === 'CAMERA_STARTING') {mark('BODY_VISIBILITY', 'WAITING', 'BODY_NOT_VISIBLE'); change('CAMERA_POSITIONING');}}
+    function cameraActive(videoCompetition = false) {if (state === 'CAMERA_STARTING') {if (videoCompetition) {change('VIDEO_READY'); return;} mark('BODY_VISIBILITY', 'WAITING', 'BODY_NOT_VISIBLE'); change('CAMERA_POSITIONING');}}
     function visibility(visible) {
       if (!TRACKING_STATES.includes(state)) return;
       const next = calibrationStage === 'NEEDS_RETRY' ? 'CALIBRATION_RETRY' : (visible ? (previewOnly ? 'BODY_VISIBLE' : (CALIBRATION_STATES[calibrationStage] || 'BODY_VISIBLE')) : 'CAMERA_POSITIONING');

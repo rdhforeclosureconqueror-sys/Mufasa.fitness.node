@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - 'public/push-up-challenge*'
+      - 'public/arena-camera.js'
+      - 'public/arena-phone-*.js'
+      - 'public/arena-push-up.*'
+      - 'public/arena-video-competition.js'
+      - 'public/pose-runtime.js'
+      - 'src/world/worldBridge.js'
+      - 'world-bridge-server.js'
+      - 'test/arena-*.test.js'
+      - 'test/world-bridge.test.js'
       - 'public/pushup-video-competition.js'
       - 'test/pushup-video*'
       - 'server.js'
@@ -22,8 +31,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check server.js && node --check public/push-up-challenge-page.js
-      - run: node --test test/pushup-video-entry-preview.test.js test/push-up-challenge-mvp.test.js test/pushup-video-email.test.js test/pushup-video-attempts.test.js
+      - run: npm ci
+      - run: node --check server.js && node --check public/push-up-challenge-page.js && node --check public/arena-video-competition.js
+      - run: >-
+          node --test test/pushup-video*.test.js test/push-up-challenge-mvp.test.js test/push-up-mastery.test.js
+          test/arena-camera.test.js test/arena-phone-flow.test.js test/arena-phone-ui.test.js
+          test/arena-handsfree-calibration.test.js test/arena-coach-runtime.test.js test/world-bridge.test.js
       - run: npm run readiness:validate -- --base origin/main
       - name: Generate PU-08 readiness evidence
         env:

@@ -218,6 +218,9 @@
     mark('IDENTITY', 'PASS', 'MEMBER_VALID');
     if (checked.failure === 'CHALLENGE_CONTEXT') { showError('CHALLENGE_CONTEXT', 'INVALID_PAYLOAD'); return; }
     mark('CHALLENGE_CONTEXT', 'PASS', 'CONTEXT_VALID');
+    if (!communityLounge && !underwaterPreview && arenaSearchParams.get('entry') === 'release' && bootstrap.internalPushupVideo === true) {
+      phone?.enableVideoCompetition();
+    }
     if (checked.failure === 'SESSION_LIFETIME') { showError('SESSION_LIFETIME', checked.expired ? 'SESSION_EXPIRED' : 'INVALID_PAYLOAD'); return; }
     expiresAt = checked.expiresAt;
     mark('SESSION_LIFETIME', 'PASS', 'SESSION_CURRENT');

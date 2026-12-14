@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const Flow = require('../public/arena-phone-flow');
 const Calibration = require('../public/arena-pose-calibration');
 
-function fixture(t) {
+function fixture(t, {manualVideo = false} = {}) {
   const nodes = new Map(), events = new Map(), sent = [], marks = [], timers = new Map(); let starts = 0, stops = 0, cameraOptions, time = 0, timerId = 0;
   let restReady = false, exerciseCalibrated = false;
   function advance(ms) {time += ms; for (const [id, timer] of [...timers]) if (timer.at <= time) {timers.delete(id); timer.fn();}}
@@ -44,9 +44,28 @@ function fixture(t) {
     addEventListener: (name, fn) => events.set(name, fn),
     PocketPTArenaCamera: {create(options) {cameraOptions = options; return {async start() {starts++;}, stop() {stops++; options.onVisibility(false);}, resetTracking() {options.onVisibility(false);}};}}
   };
+  if (manualVideo) {
+    const video = nodes.get('arenaCameraVideo');
+    const camera = root.PocketPTArenaCamera.create;
+    root.PocketPTArenaCamera.create = options => {
+      const instance = camera(options);
+      return {...instance, async start(device, configuration) {
+        assert.equal(configuration.independentTracking, true);
+        video.srcObject = {getVideoTracks: () => [{readyState:'live'}]};
+        return instance.start();
+      }, dispose() {video.srcObject = null; instance.stop();}};
+    };
+    root.PushUpVideoCompetition = {};
+    root.PocketPTArenaVideoCompetition = {mount: ({canStart}) => ({
+      render(active) {nodes.get('arenaStartVideo').hidden = !(active && canStart());},
+      stop() {}, observePose() {}, clearPose() {}
+    })};
+    root.CoachRuntime = {startListening() {assert.fail('microphone requested');}, speak() {assert.fail('legacy calibration speech');}};
+  }
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/arena-phone-ui.js'), 'utf8'), {window: root});
   const ui = root.PocketPTArenaPhoneUI.mount({game: nodes.get('game'), mark: (...args) => marks.push(args), send: packet => sent.push(packet)});
   t.after(() => ui.close());
+  if (manualVideo) ui.enableVideoCompetition();
   ui.connect(); let sequence = 0;
   const packet = data => ({type: 'POCKETPT_GODOT_BRIDGE', protocolVersion: 1, flowVersion: 1, requestId: 'phone-scope', sequence: ++sequence, ...data});
   ui.accept(packet({event: 'ARENA_FLOW_CAPABILITIES', capabilities: {contextLock: true, touchNavigation: true, matApproach: true, pushUpTransition: true}}));
@@ -180,4 +199,18 @@ test('preview serves phone assets and an isolated camera double with explicit sy
   const game = await (await fetch(base + '/game/push-up-arena/index.html?case=phone-flow')).text();
   for (const [, script] of game.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(script);
   assert.match(game, /ARENA_FLOW_CAPABILITIES/);
+});
+test('authorized arena video starts from the mat without voice, calibration, or a pose', async t => {
+  const f = fixture(t, {manualVideo:true});
+  await startCalibration(f);
+  assert.equal(f.nodes.get('arenaStartVideo').hidden, false);
+  assert.equal(f.nodes.get('arenaRestartCalibration').hidden, true);
+  assert.equal(f.nodes.get('arenaBodyStatus').hidden, true);
+  assert.equal(await f.ui.voice('ready'), true);
+  f.pose('TOP', 2);
+  assert.equal(f.nodes.get('arenaStartVideo').hidden, false);
+  assert.equal(f.marks.some(([id]) => id === 'POSE_CYCLE_CALIBRATION'), false);
+  await f.nodes.get('arenaReturnToGym').fire('click');
+  assert.equal(f.nodes.get('arenaCameraVideo').srcObject, null);
+  assert.equal(f.nodes.get('arenaStartVideo').hidden, true);
 });

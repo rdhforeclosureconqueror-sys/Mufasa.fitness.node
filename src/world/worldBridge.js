@@ -64,7 +64,7 @@ function createWorldBridge(options = {}) {
     for (const [key, value] of arenaSessions) if (value.expiresAt <= timestamp) arenaSessions.delete(key);
   }
 
-  function createTicket(auth, roomId = "lions_den") {
+  function createTicket(auth, roomId = "lions_den", internalPushupVideo = false) {
     prune();
     const ticket = crypto.randomBytes(32).toString("base64url");
     const sessionId = crypto.randomUUID();
@@ -76,6 +76,7 @@ function createWorldBridge(options = {}) {
       sourceTokenId: auth.jti || null,
       experience: EXPERIENCE,
       roomId,
+      internalPushupVideo,
       expiresAt
     });
     return { ticket, sessionId, expiresAt };
@@ -128,6 +129,7 @@ function createWorldBridge(options = {}) {
       },
       ...avatarBridge.describe(session.userId),
       ...mapping,
+      ...(session.internalPushupVideo ? { internalPushupVideo: true } : {}),
       experience: { ...session.experience },
       api: { baseUrl: "/api/game" }
     };
@@ -147,7 +149,8 @@ function createWorldBridge(options = {}) {
       }
       const roomId = req.body?.roomId ?? "lions_den";
       if (!["lions_den", "community"].includes(roomId)) return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_ROOM", message: "Unsupported world room" } });
-      const created = createTicket(req.auth, roomId);
+      const mayRecord = roomId === "lions_den" && options.canRecordPushupVideo?.(req) === true;
+      const created = createTicket(req.auth, roomId, mayRecord);
       const launchBase = backendPublicUrl || `${req.protocol}://${req.get("host")}`;
       res.set("Cache-Control", "private, no-store");
       return res.status(201).json({
