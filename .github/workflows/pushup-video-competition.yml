@@ -5,6 +5,8 @@ on:
       - 'public/push-up-challenge*'
       - 'public/pushup-video-competition.js'
       - 'test/pushup-video*'
+      - 'server.js'
+      - 'src/services/pushupCompetitionEmailService.js'
       - '.github/workflows/pushup-video-competition.yml'
 permissions:
   contents: read
@@ -19,15 +21,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/pushup-video-entry-preview.test.js test/push-up-challenge-mvp.test.js
+      - run: node --test test/pushup-video-entry-preview.test.js test/push-up-challenge-mvp.test.js test/pushup-video-email.test.js
       - run: npm run readiness:validate -- --base origin/main
-      - name: Generate PU-05 readiness evidence
+      - name: Generate PU-06 readiness evidence
         env:
           READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        if: github.event.pull_request.number == 1652
+        if: github.event.pull_request.number == 1653
         run: |
-          npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "public/pushup-video-competition.js,public/push-up-challenge-page.js,test/pushup-video-entry-preview.test.js,.github/workflows/pushup-video-competition.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "PU-05 targeted and legacy regression suites passed in this job. Human acceptance NOT PERFORMED, deferred to PU-06. Internal gate only. Rollback revert squash commit." --result PASS
+          npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "server.js,src/services/pushupCompetitionEmailService.js,public/push-up-challenge-page.js,test/pushup-video-email.test.js,.github/workflows/pushup-video-competition.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "PU-06 targeted and legacy regression suites passed in this job. Human device and Gmail receipt acceptance NOT PERFORMED; mocked transport only. Internal gate only. Rollback revert squash commit." --result PASS
           npm run readiness:validate -- --base origin/main
           git diff --full-index -- data/readiness/development-evidence.json data/readiness/development-cards.json

@@ -17,13 +17,33 @@ onReady(function boot(){
  function recordingBusy(){return Boolean(competitionRecorder&&competitionRecorder.state!=='idle');}
  if(competitionMode?.enabled){
   const panel=global.document.createElement('section');panel.setAttribute('aria-label','Internal competition recording');
-  panel.innerHTML='<h2>60-second video challenge</h2><p>Position your full body sideways to the camera. Recording is silent.</p><button type="button" data-start>Start recording</button> <button type="button" data-cancel disabled>Cancel</button><p data-state role="status"></p><div data-review hidden><video controls playsinline muted style="width:100%;max-height:420px"></video><label>Claimed repetitions <input type="number" min="0" max="10000" step="1" inputmode="numeric"></label> <button type="button" data-retake>Discard and retake</button> <button type="button" data-confirm disabled>Confirm count</button><p data-result role="status"></p></div>';
+  panel.innerHTML='<h2>60-second video challenge</h2><p>Position your full body sideways to the camera. Recording is silent.</p><button type="button" data-start>Start recording</button> <button type="button" data-cancel disabled>Cancel</button><p data-state role="status"></p><div data-review hidden><video controls playsinline muted style="width:100%;max-height:420px"></video><label>Claimed repetitions <input type="number" min="0" max="10000" step="1" inputmode="numeric"></label> <button type="button" data-retake>Discard and retake</button> <button type="button" data-confirm disabled>Confirm count</button><p><label><input type="checkbox" data-consent> I consent to staff receiving and reviewing this video by email for internal testing. No public posting is authorized by this test.</label></p><button type="button" data-submit disabled>Submit for verification</button><p data-result role="status"></p></div>';
   stage.insertAdjacentElement('afterend',panel);
-  const q=s=>panel.querySelector(s), playback=q('video'),count=q('input'),review=q('[data-review]'),confirm=q('[data-confirm]'),result=q('[data-result]');
-  competitionReview=new global.PushUpVideoCompetition.CompetitionReview({onChange:model=>{playback.pause();if(model.objectUrl)playback.src=model.objectUrl;else{playback.removeAttribute('src');playback.load();}review.hidden=!model.blob;count.value='';confirm.disabled=true;result.textContent='';}});
+  const q=s=>panel.querySelector(s), playback=q('video'),count=q('input[type=number]'),review=q('[data-review]'),confirm=q('[data-confirm]'),result=q('[data-result]');
+  const consent=q('[data-consent]'),submit=q('[data-submit]'),retake=q('[data-retake]');let sending=false,submissionId=null,confirmed=false,accepted=false,attempted=false;
+  function submissionControls(){submit.disabled=sending||accepted||!confirmed||!consent.checked||!competitionReview?.draft();count.disabled=confirm.disabled=sending||attempted;retake.disabled=sending;consent.disabled=sending||attempted;}
+  competitionReview=new global.PushUpVideoCompetition.CompetitionReview({onChange:model=>{playback.pause();if(model.objectUrl)playback.src=model.objectUrl;else{playback.removeAttribute('src');playback.load();}review.hidden=!model.blob;count.value='';consent.checked=false;submissionId=null;confirmed=false;accepted=false;attempted=false;result.textContent='';submissionControls();confirm.disabled=true;}});
   reviewControls=()=>{q('[data-start]').disabled=recordingBusy()||!cameraActive||camera.loading||!sideConfirmed.checked||session.state==='active'||!!competitionReview.blob;q('[data-cancel]').disabled=!recordingBusy();};
-  count.oninput=()=>{confirm.disabled=!competitionReview.setCount(count.value);result.textContent='';};
-  confirm.onclick=()=>{if(competitionReview.draft())result.textContent='Count confirmed locally — unverified. Submission is not available yet.';};
+  count.oninput=()=>{confirmed=false;const valid=competitionReview.setCount(count.value);submissionControls();confirm.disabled=!valid;result.textContent='';};
+  confirm.onclick=()=>{if(competitionReview.draft()){confirmed=true;result.textContent='Count confirmed — unverified.';submissionControls();}};
+  consent.onchange=submissionControls;
+  submit.onclick=async()=>{
+   const draft=competitionReview.draft(),token=global.APP_AUTH?.token;
+   if(sending||accepted||!confirmed||!consent.checked||!draft)return;
+   if(!token){result.textContent='Sign in as an administrator before submitting.';return;}
+   sending=true;attempted=true;submissionControls();result.textContent='Sending video for review…';
+   try{
+    submissionId ||= global.crypto.randomUUID();
+    const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Video could not be read'));reader.readAsDataURL(draft.video);});
+    const backendOrigin=global.MaatApiClient?.origin?.()||global.RuntimeState?.getEndpoints?.()?.nodeBaseUrl||global.RuntimeState?.getBackendOrigin?.()||global.MAAT_BACKEND_ORIGIN||global.MAAT_NODE_BASE_URL||global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
+    if(!backendOrigin)throw Error('Backend unavailable');
+    const endpoint=new URL('/api/challenges/pushup/video-submissions',backendOrigin);
+    const response=await global.fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})});
+    const payload=await response.json();if(!response.ok||!(payload.data?.accepted===true||payload.accepted===true))throw Error('Submission not accepted');
+    competitionReview.clear();accepted=true;result.textContent='Email accepted for delivery. Your count is unverified.';q('[data-state]').textContent=result.textContent;
+   }catch(error){result.textContent='Submission not confirmed. Retry the same recording and count.';}
+   finally{sending=false;submissionControls();controls();}
+  };
   q('[data-retake]').onclick=()=>{competitionReview.clear();controls();};
   q('[data-start]').onclick=()=>competitionRecorder.start();
   q('[data-cancel]').onclick=()=>competitionRecorder.cancel();

@@ -1,5 +1,6 @@
 // server.js
 const express = require("express");
+const {sendPushupCompetitionEmail}=require("./src/services/pushupCompetitionEmailService");
 const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
@@ -417,7 +418,7 @@ function createApp(options = {}) {
     }
   });
   // File bodies are bounded separately, after authentication, entitlement and throttling.
-  app.use((req, res, next) => /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
+  app.use((req, res, next) => /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) || /^\/api\/challenges\/pushup\/video-submissions\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
   const speakLimit = createRateLimiter({ name: "tts", max: Number(process.env.TTS_RATE_LIMIT || 20), windowMs: 60_000 });
   const legacyLimit = createRateLimiter({ name: "legacy-command", max: 60, windowMs: 60_000 });
   const challengeLimit = createRateLimiter({ name: "pushup-results", max: 20, windowMs: 60_000 });
@@ -2883,6 +2884,26 @@ function createApp(options = {}) {
   }));
 
   // ---- Public event challenge endpoints (Phase 26 push-up pilot) ----
+  const pushupVideoLimit=createRateLimiter({name:"pushup-video-email",max:3,windowMs:60000});
+  let pushupVideoInFlight=0;
+  app.post("/api/challenges/pushup/video-submissions",requireAuth,pushupVideoLimit,(req,res,next)=>{
+    if(env.ENABLE_PUSHUP_VIDEO_EMAIL!=="true")return next(new ApiError("NOT_FOUND","Unavailable",404));
+    if(!["admin","super_admin"].includes(String(req.authz?.role||req.auth?.role||"").toLowerCase()))return next(new ApiError("FORBIDDEN","Internal testing only",403));
+    if(!req.is("application/json"))return next(new ApiError("VALIDATION_ERROR","JSON required",415));
+    if(pushupVideoInFlight>=2)return next(new ApiError("BUSY","Try again later",503));
+    pushupVideoInFlight++;let released=false;const release=()=>{if(!released){released=true;pushupVideoInFlight--;}};res.once("finish",release);res.once("close",release);next();
+  },express.json({limit:"17mb",inflate:false}),asyncHandler(async(req,res)=>{
+    const {submissionId,claimedCount,videoBase64,mime,consent}=req.body||{};
+    if(typeof videoBase64!=="string"||videoBase64.length>16777216||! /^[A-Za-z0-9+/]+={0,2}$/.test(videoBase64)||videoBase64.length%4!==0)throw new ApiError("VALIDATION_ERROR","Invalid video",400);
+    try{
+      const result=await sendPushupCompetitionEmail({userId:req.auth.userId,submissionId,claimedCount,video:Buffer.from(videoBase64,"base64"),mime,consent,env});
+      return ok(res,req.requestId,{accepted:result.accepted,status:result.status},202);
+    }catch(error){
+      if(/^INVALID_/.test(error.message))throw new ApiError("VALIDATION_ERROR","Invalid submission",400);
+      throw new ApiError("EMAIL_UNAVAILABLE","Submission not accepted; retry later",503);
+    }
+  }));
+
   app.post("/api/challenges/pushup/results", requireCriticalRouteAuth, challengeLimit, asyncHandler(async (req, res) => {
     if (!insecureTestCompatibility && (typeof req.body?.submissionId !== "string" || !/^[a-zA-Z0-9._:-]{8,128}$/.test(req.body.submissionId))) throw new ApiError("VALIDATION_ERROR","submissionId is required",400,{field:"submissionId"});
     const memberId=req.auth?.userId || "test-compatibility-user", firstVerifiedSession=challengeService.getMemberPushupSummary(memberId).completedSessions===0;
