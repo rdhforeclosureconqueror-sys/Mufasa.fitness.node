@@ -419,7 +419,7 @@ function createApp(options = {}) {
     }
   });
   // File bodies are bounded separately, after authentication, entitlement and throttling.
-  app.use((req, res, next) => /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) || /^\/api\/challenges\/pushup\/video-submissions\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
+  app.use((req, res, next) => /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) || /^\/api\/(?:challenges\/pushup\/video-submissions|game\/pushup-video-submissions)\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
   const speakLimit = createRateLimiter({ name: "tts", max: Number(process.env.TTS_RATE_LIMIT || 20), windowMs: 60_000 });
   const legacyLimit = createRateLimiter({ name: "legacy-command", max: 60, windowMs: 60_000 });
   const challengeLimit = createRateLimiter({ name: "pushup-results", max: 20, windowMs: 60_000 });
@@ -2921,7 +2921,21 @@ function createApp(options = {}) {
   const pushupVideoLimit=createRateLimiter({name:"pushup-video-email",max:3,windowMs:60000});
   let pushupVideoInFlight=0;
   const pushupPendingAttempts=new Set();
-  app.post("/api/challenges/pushup/video-submissions",requireAuth,requireInternalPushupVideo,pushupVideoLimit,(req,res,next)=>{
+  function authenticateArenaVideo(req, res, next) {
+    if (req.path !== "/api/game/pushup-video-submissions") return requireAuth(req, res, next);
+    const session = app.locals.pocketPTWorldBridge?.readSession(req)?.session;
+    if (!session?.internalPushupVideo || session.roomId !== "lions_den" ||
+        !session.sourceTokenId || tokenDenylist.isRevoked(session.sourceTokenId) ||
+        !session.sourceTokenExpiresAt || session.sourceTokenExpiresAt <= Date.now() ||
+        req.get("x-arena-session") !== session.sessionId ||
+        (req.auth?.userId && req.auth.userId !== session.userId)) {
+      return next(new ApiError("FORBIDDEN", "Arena session changed or expired", 403));
+    }
+    req.auth = session.authorizationIdentity || {userId: session.userId};
+    req.authz = authorizationResolver.resolveRole(req.auth);
+    next();
+  }
+  app.post(["/api/challenges/pushup/video-submissions", "/api/game/pushup-video-submissions"],authenticateArenaVideo,requireInternalPushupVideo,pushupVideoLimit,(req,res,next)=>{
     if(!req.is("application/json"))return next(new ApiError("VALIDATION_ERROR","JSON required",415));
     if(pushupVideoInFlight>=2)return next(new ApiError("BUSY","Try again later",503));
     pushupVideoInFlight++;let released=false;const release=()=>{if(!released){released=true;pushupVideoInFlight--;}};res.once("finish",release);res.once("close",release);next();

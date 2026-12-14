@@ -91,7 +91,9 @@
     #arenaBodyStatus[data-visible="true"],#arenaBodyStatus[data-form="pass"]{color:#4ee19a}
     #arenaBodyStatus[data-form="fail"]{color:#ff7588}
     #arenaBodyStatus[hidden],#arenaVideoControls[hidden],#arenaVideoPlayback[hidden]{display:none}
-    #arenaVideoControls{position:absolute;inset:auto 0 0;min-height:64px;padding:8px;background:#111e;text-align:center}
+    #arenaSubmission[hidden]{display:none}
+    #arenaSubmission{display:grid;gap:6px;text-align:left}
+    #arenaVideoControls{max-height:85%;overflow:auto;position:absolute;inset:auto 0 0;min-height:64px;padding:8px;background:#111e;text-align:center}
     #arenaVideoStatus{margin:0;font-weight:650;color:#ffdc72}
     #arenaVideoStatus:empty{display:none}
     #arenaVideoControls button{min-height:44px;padding:6px 12px;border:0;border-radius:8px;background:#ffcf55;color:#181002;font:inherit;font-weight:750}
@@ -153,11 +155,11 @@
   <script defer src="/motion/live-avatar-mirror.js?v=20260914-arena-mocap-v1"></script>
   <script defer src="/arena-live-motion-adapter.js?v=20260929-physical-calibration-v2"></script>
   <script defer src="/pushup-video-competition.js?v=20261214-pu08f2"></script>
-  <script defer src="/arena-video-competition.js?v=20261214-pu08f2"></script>
-  <script defer src="/arena-phone-ui.js?v=20261214-pu08f2"></script>
+  <script defer src="/arena-video-competition.js?v=20261214-pu08f4a"></script>
+  <script defer src="/arena-phone-ui.js?v=20261214-pu08f4a"></script>
   <script defer src="/arena-release-return.js?v=20260912-release-return-v1"></script>
   <script defer src="/arena-pre-ready-trace.js?v=20260914-pre-ready-v1"></script>
-  <script defer src="/arena-push-up.js?v=20261214-pu08f2"></script>
+  <script defer src="/arena-push-up.js?v=20261214-pu08f4a"></script>
 </head>
 <body>
   <header><h1>UNLEASH THE BEAST — PUSH-UP ARENA</h1><a id="exitArena" data-arena-exit class="exit" href="/push-up-challenge.html">Exit Arena</a></header>
@@ -172,6 +174,13 @@
         <p id="arenaVideoStatus" role="status" aria-live="polite"></p>
         <button id="arenaStartVideo" type="button" hidden>Start 60-Second Challenge</button>
         <button id="arenaRetakeVideo" type="button" hidden>Retake</button>
+        <button id="arenaConfirmVideo" type="button" hidden>Confirm Video</button>
+        <div id="arenaSubmission" hidden>
+          <label for="arenaClaimedCount">Completed push-ups</label>
+          <input id="arenaClaimedCount" type="number" min="0" max="10000" step="1" inputmode="numeric">
+          <label><input id="arenaVideoConsent" type="checkbox"> I consent to internal administrator video review.</label>
+          <button id="arenaSubmitVideo" type="button" disabled>Submit Attempt</button>
+        </div>
       </div>
       <div class="camera-guide" aria-hidden="true"></div>
       <p id="arenaBodyStatus" role="status">Waiting for a clear side-view push-up chain</p>
