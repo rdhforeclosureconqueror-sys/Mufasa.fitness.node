@@ -1,7 +1,22 @@
 (function installPushUpChallengePage(global){
 'use strict';
 function onReady(fn){if(global.document.readyState==='loading')global.document.addEventListener('DOMContentLoaded',fn,{once:true});else fn();}
-onReady(function boot(){
+onReady(async function boot(){
+ if(new URLSearchParams(global.location.search).get('internalVideoTest')==='1'){
+  try{
+   for(let i=0;i<40&&!global.APP_AUTH?.token;i++)await new Promise(resolve=>global.setTimeout(resolve,250));
+   const token=global.APP_AUTH?.token,origin=global.MaatApiClient?.origin?.()||global.RuntimeState?.getEndpoints?.()?.nodeBaseUrl||global.RuntimeState?.getBackendOrigin?.()||global.MAAT_BACKEND_ORIGIN||global.MAAT_NODE_BASE_URL||global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
+   if(!token||!origin)throw Error('Sign in as an administrator first.');
+   const response=await global.fetch(new URL('/api/challenges/pushup/video-test-access',origin),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+   const payload=await response.json(),access=payload.data??payload;
+   if(!response.ok||access.enabled!==true||token!==global.APP_AUTH?.token)throw Error('Internal testing is unavailable for this account.');
+   if(!access.emailConfigured)throw Error('Email delivery is not configured.');
+   global.__MUFASA_INTERNAL_FLAGS__={...global.__MUFASA_INTERNAL_FLAGS__,pushupCompetitionVisualOnly:true};
+  }catch(error){
+   const notice=global.document.createElement('p');notice.setAttribute('role','alert');notice.textContent='Video test unavailable: '+error.message;global.document.getElementById('videoStage')?.insertAdjacentElement('beforebegin',notice);
+  }
+ }
+
  const C=global.PushUpChallenge,$=id=>global.document.getElementById(id),profile=C.getPushUpProfile(),video=$('camera'),stage=$('videoStage');
  const storage=new C.PersonalBestStore(),previous=storage.best(),comparison=new C.ComparisonEngine(),recorder=new C.PerformanceRecorder({profile,userId:global.APP_AUTH?.getUser?.()?.id||'local-user'}),reps=new C.RepetitionEventEngine(),session=new C.ExerciseSessionEngine({profile,recorder,repetitions:reps}),definition=global.ExerciseChallenge.definitionFromDocument(global.document),challenge=new global.ExerciseChallenge.ChallengeController({definition,session,preview:global.__guidedSequencePlayer});
  const live=new C.GhostRenderer($('liveSkeleton')),ghost=new C.GhostRenderer($('ghostSkeleton')),camera=new C.CameraController({video});
