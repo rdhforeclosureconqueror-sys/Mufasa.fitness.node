@@ -44,7 +44,42 @@ onReady(function boot(){
    finally{if(generation===feedGeneration)refresh.disabled=false;}
   }
   refresh.onclick=refreshAttempts;
-  void refreshAttempts();
+  const admin=global.document.createElement('section');admin.setAttribute('aria-label','Administrator verification');admin.innerHTML='<h2>Administrator verification</h2><p>Review the matching Gmail attachment before confirming valid repetitions. Confirmation cannot be overwritten here.</p><button type="button" data-review-refresh>Refresh review queue</button><p role="status"></p><div data-queue></div>';feed.insertAdjacentElement('afterend',admin);
+  const queue=admin.querySelector('[data-queue]'),adminStatus=admin.querySelector('[role=status]'),queueRefresh=admin.querySelector('button');let queueGeneration=0,verifying=false;
+  async function refreshQueue(){
+   if(verifying)return;
+   const generation=++queueGeneration,token=global.APP_AUTH?.token;queue.replaceChildren();queueRefresh.disabled=true;adminStatus.textContent='Loading review queue…';
+   try{
+    if(!token)throw Error('Sign in required');
+    const response=await global.fetch(competitionEndpoint('video-review'),{headers:{Authorization:'Bearer '+token},cache:'no-store'});const payload=await response.json(),rows=payload.data?.attempts??payload.attempts;
+    if(!response.ok||!Array.isArray(rows))throw Error('Queue unavailable');
+    if(generation!==queueGeneration||token!==global.APP_AUTH?.token)return;
+    for(const row of rows){
+     const article=global.document.createElement('article'),heading=global.document.createElement('h3'),reference=global.document.createElement('p'),label=global.document.createElement('label'),input=global.document.createElement('input'),checkLabel=global.document.createElement('label'),check=global.document.createElement('input'),button=global.document.createElement('button'),message=global.document.createElement('p');
+     heading.textContent=row.displayName+' — '+row.claimedCount+' claimed reps';reference.textContent='Gmail attachment: pushup-'+row.submissionId+' (.mp4 or .webm)';
+     input.type='number';input.min='0';input.max='10000';input.step='1';input.inputMode='numeric';label.append('Official valid repetitions ',input);
+     check.type='checkbox';checkLabel.append(check,' I reviewed the matching video and confirm this count.');
+     button.type='button';button.textContent='Confirm official count';button.disabled=true;message.setAttribute('role','status');
+     const valid=()=>/^\d+$/.test(input.value)&&Number(input.value)<=10000&&check.checked;
+     const update=()=>{button.disabled=verifying||!valid();};input.oninput=check.onchange=update;
+     button.onclick=async()=>{
+      if(verifying||!valid()||token!==global.APP_AUTH?.token)return;
+      verifying=true;button.disabled=input.disabled=check.disabled=queueRefresh.disabled=true;message.textContent='Saving verification…';
+      try{
+       const res=await global.fetch(competitionEndpoint('video-attempts/'+encodeURIComponent(row.id)+'/verify'),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({officialCount:Number(input.value)})});
+       const body=await res.json();if(!res.ok||(body.data?.attempt??body.attempt)?.status!=='verified')throw Error('Verification not confirmed');
+       verifying=false;await Promise.all([refreshQueue(),refreshAttempts()]);
+      }catch(error){message.textContent='Verification not confirmed. Refresh the queue before retrying.';}
+      finally{verifying=false;input.disabled=check.disabled=queueRefresh.disabled=false;update();}
+     };
+     article.append(heading,reference,label,checkLabel,button,message);queue.append(article);
+    }
+    adminStatus.textContent=rows.length?'Review pending submissions.':'No submissions awaiting verification.';
+   }catch(error){if(generation===queueGeneration)adminStatus.textContent='Review queue unavailable. Sign in as an administrator and retry.';}
+   finally{if(generation===queueGeneration)queueRefresh.disabled=false;}
+  }
+  queueRefresh.onclick=refreshQueue;
+  void refreshQueue();void refreshAttempts();
   const q=s=>panel.querySelector(s), playback=q('video'),count=q('input[type=number]'),review=q('[data-review]'),confirm=q('[data-confirm]'),result=q('[data-result]');
   const consent=q('[data-consent]'),submit=q('[data-submit]'),retake=q('[data-retake]');let sending=false,submissionId=null,confirmed=false,accepted=false,attempted=false;
   function submissionControls(){submit.disabled=sending||accepted||!confirmed||!consent.checked||!competitionReview?.draft();count.disabled=confirm.disabled=sending||attempted;retake.disabled=sending;consent.disabled=sending||attempted;}
@@ -63,7 +98,7 @@ onReady(function boot(){
     const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Video could not be read'));reader.readAsDataURL(draft.video);});
     const response=await global.fetch(competitionEndpoint('video-submissions'),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})});
     const payload=await response.json();if(!response.ok||!(payload.data?.accepted===true||payload.accepted===true))throw Error('Submission not accepted');
-    competitionReview.clear();accepted=true;result.textContent='Email accepted for delivery. Your count is unverified.';q('[data-state]').textContent=result.textContent;void refreshAttempts();
+    competitionReview.clear();accepted=true;result.textContent='Email accepted for delivery. Your count is unverified.';q('[data-state]').textContent=result.textContent;void refreshAttempts();void refreshQueue();
    }catch(error){result.textContent='Submission not confirmed. Retry the same recording and count.';}
    finally{sending=false;submissionControls();controls();}
   };
