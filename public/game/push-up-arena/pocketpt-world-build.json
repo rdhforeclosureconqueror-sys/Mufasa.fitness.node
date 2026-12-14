@@ -1,18 +1,18 @@
 {
   "protocolVersion": 1,
-  "buildId": "pocketpt-ra02c-diagnostics-c475959",
+  "buildId": "pocketpt-ra03a-possession-cbc35a2",
   "godotVersion": "4.5.1",
-  "godotSourceCommit": "c475959f0da619d101ac539ca5871cc6e73d01fe",
-  "reportedGodotSourceCommit": "c475959f0da619d101ac539ca5871cc6e73d01fe",
-  "godotCandidateCommit": "dd4f522ca9d7bfe342325c85fafa3859aa1cb467",
+  "godotSourceCommit": "cbc35a2f61b0f0d843de97663b22e6a554f3ee6e",
+  "reportedGodotSourceCommit": "cbc35a2f61b0f0d843de97663b22e6a554f3ee6e",
+  "godotCandidateCommit": "dda6ce0946913917e208a3f079af12e53aa4c99e",
   "producerHashVerification": "pass",
   "mainScene": "res://Main.tscn",
-  "pckBytes": 55081284,
-  "pckSha256": "fe7eb588739704f6295aac561071de3712dda1e3e829c590babed8706916a503",
-  "producerHtmlSha256": "a33766a3a455ce4195585c45c6878be95fc9b51265f36e8ba480f75a7df25133",
+  "pckBytes": 55083508,
+  "pckSha256": "980ef963235a20aa6f459aa4afc4cfc9c9b7336199f1f118bad6574f0fd35cb7",
+  "producerHtmlSha256": "60822fa99538df5e99a643e983728c2db0f15b61fb7f442fdfcd996f3f54d279",
   "htmlPresentationTransform": "rdh-branding-v1",
   "htmlBytes": 5843,
-  "htmlSha256": "d894592dd58102db45681aa628a04b20353b6366935e6df694ff755836dd6dd7",
+  "htmlSha256": "da01b6694852adf15f8e7d2fce8f96049e6e3ccf0c5f1eb476a5931c47c5bb43",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "splashBytes": 1761902,
@@ -33,5 +33,5 @@
     "reconnectNoGhost": "pending",
     "threeDistinctMembersVisible": "pending"
   },
-  "note": "Pinned RA-02C Performance Diagnostics candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
+  "note": "Pinned RA-03A Ball Possession candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
 }
