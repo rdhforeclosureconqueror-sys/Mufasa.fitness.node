@@ -9,7 +9,7 @@ test("provider acceptance and stable retry key",async()=>{
  await sendPushupCompetitionEmail({...base,fetchImpl});
  assert.equal(result.accepted,true);assert.equal(result.status,"unverified");
  assert.equal(calls[0].options.headers["Idempotency-Key"],calls[1].options.headers["Idempotency-Key"]);
- const body=JSON.parse(calls[0].options.body);assert.deepEqual(body.to,["rdhforeclosureconqueror@gmail.com"]);assert.equal(body.attachments[0].content,video.toString("base64"));assert.match(body.text,/42/);
+ const body=JSON.parse(calls[0].options.body);assert.deepEqual(body.to,["rdhforeclosureconqueror@gmail.com"]);assert.equal(body.attachments[0].content,video.toString("base64"));assert.match(body.text,/42/);assert.match(body.text,/public media permission: NOT GRANTED/);
 });
 test("invalid inputs never contact provider",async()=>{
  for(const patch of [{consent:false},{claimedCount:-1},{claimedCount:1.5},{claimedCount:10001},{userId:""},{submissionId:"bad"},{video:Buffer.alloc(MAX_BYTES+1)},{video:Buffer.from("bad")},{mime:"text/plain"},{env:{}}]){
