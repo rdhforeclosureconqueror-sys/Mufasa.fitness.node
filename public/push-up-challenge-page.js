@@ -35,7 +35,7 @@ onReady(function boot(){
    try{
     submissionId ||= global.crypto.randomUUID();
     const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Video could not be read'));reader.readAsDataURL(draft.video);});
-    const backendOrigin=global.MaatApiClient?.origin?.()||global.RuntimeState?.getBackendOrigin?.()||global.MAAT_BACKEND_ORIGIN||global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
+    const backendOrigin=global.MaatApiClient?.origin?.()||global.RuntimeState?.getEndpoints?.()?.nodeBaseUrl||global.RuntimeState?.getBackendOrigin?.()||global.MAAT_BACKEND_ORIGIN||global.MAAT_NODE_BASE_URL||global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
     if(!backendOrigin)throw Error('Backend unavailable');
     const endpoint=new URL('/api/challenges/pushup/video-submissions',backendOrigin);
     const response=await global.fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})});
