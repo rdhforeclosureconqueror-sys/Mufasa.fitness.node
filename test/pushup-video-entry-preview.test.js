@@ -35,7 +35,7 @@ test("visual-only competition overlay is internal-gated and scoring-independent"
   assert.equal(mode.observePose({ landmarks: [{ x: 0.5, y: 0.5 }] }), true);
   assert.equal(draws.length, 1);
   assert.equal(canvas.hidden, false);
-  assert.doesNotMatch(competitionSource, /RepetitionEventEngine|alignmentDeviation|challenge\.observe|MediaRecorder|email/i);
+  assert.doesNotMatch(competitionSource, /RepetitionEventEngine|alignmentDeviation|challenge\.observe|email/i);
 });
 test("competition overlay ships hidden with no public competition control", () => {
   assert.match(html, /id="competitionPoseOverlay"[^>]*aria-hidden="true"[^>]*hidden/);
@@ -44,4 +44,29 @@ test("competition overlay ships hidden with no public competition control", () =
   assert.ok(section);
   assert.match(section[1], /internal feature gate/);
   assert.doesNotMatch(section[1], /<(?:button|input|form)\b/i);
+});
+
+test("recording MIME preference, size bound and default denial",()=>{
+ const window={};vm.runInNewContext(competitionSource,{window});const C=window.PushUpVideoCompetition;
+ assert.equal(C.chooseMime({isTypeSupported:t=>t==="video/mp4"}),"video/mp4");
+ assert.equal(C.chooseMime({isTypeSupported:t=>t==="video/webm"}),"video/webm");
+ assert.equal(C.MAX_BYTES,12*1024*1024);
+ const controller=new C.CompetitionRecordingController({video:{videoWidth:1280},canStart:()=>true});assert.equal(controller.start(),false);
+});
+
+test("silent recording runs preparation and capture then releases tracks",()=>{
+ const timers=new Map();let id=0,now=0,stopped=0,completed=null;
+ const stream={getAudioTracks:()=>[],getTracks:()=>[{stop(){stopped++;}}]};
+ class Recorder{static isTypeSupported(t){return t==="video/mp4";}constructor(s,o){this.mimeType=o.mimeType;this.state="inactive";}start(){this.state="recording";}stop(){this.state="inactive";this.ondataavailable({data:new Blob(["video"])});this.onstop();}}
+ const window={__MUFASA_INTERNAL_FLAGS__:{pushupCompetitionVisualOnly:true},MediaRecorder:Recorder,Blob,performance:{now:()=>now},setTimeout(fn,ms){timers.set(++id,{fn,ms});return id;},clearTimeout(i){timers.delete(i);},requestAnimationFrame(){return 999;},cancelAnimationFrame(){},document:{createElement:()=>({getContext:()=>({drawImage(){}}),captureStream:()=>stream})}};
+ vm.runInNewContext(competitionSource,{window});const C=window.PushUpVideoCompetition;const c=new C.CompetitionRecordingController({video:{videoWidth:1280,videoHeight:720},canStart:()=>true,onComplete:b=>completed=b});
+ assert.equal(c.start(),true);assert.equal(c.state,"preparing");assert.equal(c.start(),false);
+ let entry=[...timers.values()].find(t=>t.ms===3000);assert.ok(entry);now=3000;entry.fn();assert.equal(c.state,"recording");
+ entry=[...timers.values()].find(t=>t.ms===60000);assert.ok(entry);now=63000;entry.fn();assert.equal(c.state,"idle");assert.equal(completed.size,5);assert.equal(stopped,1);
+ assert.equal(c.start(),true);c.cancel();assert.equal(c.state,"idle");
+});
+test("legacy finish remains disabled outside legacy active session",()=>{
+ const page=fs.readFileSync(path.join(__dirname,"../public/push-up-challenge-page.js"),"utf8");
+ assert.match(page,/finishBtn.disabled=session.state!==['"]active['"]/);
+ assert.match(page,/isMirrored:false,devicePixelRatio:1/);
 });
