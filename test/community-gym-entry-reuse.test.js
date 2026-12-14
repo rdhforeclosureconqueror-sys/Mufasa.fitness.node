@@ -54,4 +54,5 @@ test("performance monitor is opt-in and preserves community room query",()=>{
  url.searchParams.set("perf","1");
  assert.equal(url.searchParams.get("room"),"community");
  assert.equal(url.searchParams.get("perf"),"1");
+ assert.equal(url.pathname,"/game/push-up-arena/index.html");
 });
