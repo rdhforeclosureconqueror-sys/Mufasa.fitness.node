@@ -13223,6 +13223,50 @@
       "prNumber": 1649,
       "commitSha": "051cf26bd975cab442ecd45bb5a9ac2ecc268d38",
       "timestamp": "2026-12-14T05:43:10.741Z"
+    },
+    {
+      "operationId": "6eb5cba3-8dd9-4072-8e61-b1de9b44c77e",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-03",
+      "files": [],
+      "automated": null,
+      "evidence": "Started bounded PU-03 visual-only MoveNet competition mode. Public competition activation, recording, email, rep counting and form scoring are excluded; physical, visual and UX acceptance are NOT PERFORMED and deferred to PU-06.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-14T06:01:21.012Z"
+    },
+    {
+      "operationId": "54919301-5a0e-46d9-b702-037517145e81",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-03",
+      "files": [],
+      "automated": null,
+      "evidence": "Selected PU-03 as CURRENT in this checkout. This local selection does not establish production OPS state. Owner physical, visual and UX acceptance is NOT PERFORMED, never PASS, and deferred to PU-06.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-14T06:01:21.778Z"
+    },
+    {
+      "operationId": "b3867710-e6a4-4c4a-a397-e4d5aa88cfe5",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation_review",
+      "taskId": "PU-03",
+      "files": [
+        "public/pushup-video-competition.js",
+        "public/push-up-challenge-page.js",
+        "public/push-up-challenge.html",
+        "test/pushup-video-entry-preview.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "AI-assisted technical review inspected the PU-03 diff. Visual-only MoveNet-derived pose frames render through an isolated internal-gated overlay; the module has no rep-counting, form-scoring, recording or email path, and existing Practice/Challenge scoring remains unchanged. Targeted tests passed 28/28; syntax and diff checks passed. Browser, physical-device, visual and UX acceptance were NOT PERFORMED, never PASS, and are explicitly deferred by the owner until consolidated PU-06 acceptance. Public competition activation remains unavailable. Rollback: revert the PU-03 commits on a rollback branch; no migration or stored-data impact.",
+      "prNumber": null,
+      "commitSha": "b09c49c7350717c64e3b7647a1c608e127ad4185",
+      "timestamp": "2026-12-14T06:03:33.570Z"
     }
   ]
 }
