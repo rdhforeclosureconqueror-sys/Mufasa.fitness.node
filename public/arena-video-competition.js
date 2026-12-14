@@ -95,7 +95,7 @@
     let brandJob=null, brandUrl=null;
     function clearBrandDownload(){
       if(brandUrl) root.URL.revokeObjectURL(brandUrl);
-      brandUrl=null;brandDownload.hidden=true;brandDownload.removeAttribute('href');
+      brandUrl=null;brandDownload.hidden=true;brandDownload.removeAttribute?.('href');
     }
     function renderBrand(){
       const busy=Boolean(brandJob);
