@@ -19,6 +19,32 @@ onReady(function boot(){
   const panel=global.document.createElement('section');panel.setAttribute('aria-label','Internal competition recording');
   panel.innerHTML='<h2>60-second video challenge</h2><p>Position your full body sideways to the camera. Recording is silent.</p><button type="button" data-start>Start recording</button> <button type="button" data-cancel disabled>Cancel</button><p data-state role="status"></p><div data-review hidden><video controls playsinline muted style="width:100%;max-height:420px"></video><label>Claimed repetitions <input type="number" min="0" max="10000" step="1" inputmode="numeric"></label> <button type="button" data-retake>Discard and retake</button> <button type="button" data-confirm disabled>Confirm count</button><p><label><input type="checkbox" data-consent> I consent to staff receiving and reviewing this video by email for internal testing. No public posting is authorized by this test.</label></p><button type="button" data-submit disabled>Submit for verification</button><p data-result role="status"></p></div>';
   stage.insertAdjacentElement('afterend',panel);
+  const feed=global.document.createElement('section');feed.setAttribute('aria-label','Internal competition attempts');feed.innerHTML='<h2>Recent video attempts</h2><p>Internal testing only. Counts are not official until verified.</p><button type="button" data-refresh>Refresh attempts</button><p data-feed-status role="status"></p><div data-attempts></div>';panel.insertAdjacentElement('afterend',feed);
+  const refresh=feed.querySelector('[data-refresh]'),feedStatus=feed.querySelector('[data-feed-status]'),attempts=feed.querySelector('[data-attempts]');
+  function competitionEndpoint(route){const origin=global.MaatApiClient?.origin?.()||global.RuntimeState?.getEndpoints?.()?.nodeBaseUrl||global.RuntimeState?.getBackendOrigin?.()||global.MAAT_BACKEND_ORIGIN||global.MAAT_NODE_BASE_URL||global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;if(!origin)throw Error('Backend unavailable');return new URL('/api/challenges/pushup/'+route,origin).href;}
+  let feedGeneration=0;
+  async function refreshAttempts(){
+   const generation=++feedGeneration,token=global.APP_AUTH?.token;attempts.replaceChildren();refresh.disabled=true;feedStatus.textContent='Loading attempts…';
+   try{
+    if(!token)throw Error('Sign in required');
+    const response=await global.fetch(competitionEndpoint('video-attempts'),{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    const payload=await response.json();const rows=payload.data?.attempts??payload.attempts;
+    if(!response.ok||!Array.isArray(rows))throw Error('Feed unavailable');
+    if(generation!==feedGeneration||token!==global.APP_AUTH?.token)return;
+    for(const row of rows){
+     const item=global.document.createElement('article'),heading=global.document.createElement('h3'),detail=global.document.createElement('p'),date=global.document.createElement('p');
+     heading.textContent=String(row.displayName||'Internal participant');
+     const verified=row.status==='verified'&&Number.isInteger(row.officialCount);
+     detail.textContent=verified?row.officialCount+' reps — Verified (claimed '+row.claimedCount+')':row.claimedCount+' reps — Unverified';
+     const time=new Date(row.submittedAt);date.textContent=Number.isNaN(time.getTime())?'':time.toLocaleString();
+     item.append(heading,detail,date);attempts.append(item);
+    }
+    feedStatus.textContent=rows.length?'Showing recent attempts.':'No attempts submitted yet.';
+   }catch(error){if(generation===feedGeneration)feedStatus.textContent='Attempts unavailable. Sign in as an administrator and retry.';}
+   finally{if(generation===feedGeneration)refresh.disabled=false;}
+  }
+  refresh.onclick=refreshAttempts;
+  void refreshAttempts();
   const q=s=>panel.querySelector(s), playback=q('video'),count=q('input[type=number]'),review=q('[data-review]'),confirm=q('[data-confirm]'),result=q('[data-result]');
   const consent=q('[data-consent]'),submit=q('[data-submit]'),retake=q('[data-retake]');let sending=false,submissionId=null,confirmed=false,accepted=false,attempted=false;
   function submissionControls(){submit.disabled=sending||accepted||!confirmed||!consent.checked||!competitionReview?.draft();count.disabled=confirm.disabled=sending||attempted;retake.disabled=sending;consent.disabled=sending||attempted;}
@@ -35,12 +61,9 @@ onReady(function boot(){
    try{
     submissionId ||= global.crypto.randomUUID();
     const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Video could not be read'));reader.readAsDataURL(draft.video);});
-    const backendOrigin=global.MaatApiClient?.origin?.()||global.RuntimeState?.getEndpoints?.()?.nodeBaseUrl||global.RuntimeState?.getBackendOrigin?.()||global.MAAT_BACKEND_ORIGIN||global.MAAT_NODE_BASE_URL||global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
-    if(!backendOrigin)throw Error('Backend unavailable');
-    const endpoint=new URL('/api/challenges/pushup/video-submissions',backendOrigin);
-    const response=await global.fetch(endpoint.href,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})});
+    const response=await global.fetch(competitionEndpoint('video-submissions'),{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})});
     const payload=await response.json();if(!response.ok||!(payload.data?.accepted===true||payload.accepted===true))throw Error('Submission not accepted');
-    competitionReview.clear();accepted=true;result.textContent='Email accepted for delivery. Your count is unverified.';q('[data-state]').textContent=result.textContent;
+    competitionReview.clear();accepted=true;result.textContent='Email accepted for delivery. Your count is unverified.';q('[data-state]').textContent=result.textContent;void refreshAttempts();
    }catch(error){result.textContent='Submission not confirmed. Retry the same recording and count.';}
    finally{sending=false;submissionControls();controls();}
   };
