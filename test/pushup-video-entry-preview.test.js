@@ -35,7 +35,7 @@ test("visual-only competition overlay is internal-gated and scoring-independent"
   assert.equal(mode.observePose({ landmarks: [{ x: 0.5, y: 0.5 }] }), true);
   assert.equal(draws.length, 1);
   assert.equal(canvas.hidden, false);
-  assert.doesNotMatch(competitionSource, /RepetitionEventEngine|alignmentDeviation|challenge\.observe|MediaRecorder|email/i);
+  assert.doesNotMatch(competitionSource, /RepetitionEventEngine|alignmentDeviation|challenge\.observe|email/i);
 });
 test("competition overlay ships hidden with no public competition control", () => {
   assert.match(html, /id="competitionPoseOverlay"[^>]*aria-hidden="true"[^>]*hidden/);
@@ -44,4 +44,12 @@ test("competition overlay ships hidden with no public competition control", () =
   assert.ok(section);
   assert.match(section[1], /internal feature gate/);
   assert.doesNotMatch(section[1], /<(?:button|input|form)\b/i);
+});
+
+test("recording MIME preference, size bound and default denial",()=>{
+ const window={};vm.runInNewContext(competitionSource,{window});const C=window.PushUpVideoCompetition;
+ assert.equal(C.chooseMime({isTypeSupported:t=>t==="video/mp4"}),"video/mp4");
+ assert.equal(C.chooseMime({isTypeSupported:t=>t==="video/webm"}),"video/webm");
+ assert.equal(C.MAX_BYTES,12*1024*1024);
+ const controller=new C.CompetitionRecordingController({video:{videoWidth:1280},canStart:()=>true});assert.equal(controller.start(),false);
 });
