@@ -70,3 +70,17 @@ test("legacy finish remains disabled outside legacy active session",()=>{
  assert.match(page,/finishBtn.disabled=session.state!==['"]active['"]/);
  assert.match(page,/isMirrored:false,devicePixelRatio:1/);
 });
+
+test("review keeps claimed counts unverified and releases playback URLs",()=>{
+ const window={};vm.runInNewContext(competitionSource,{window});const C=window.PushUpVideoCompetition;
+ const revoked=[];let serial=0;const review=new C.CompetitionReview({url:{createObjectURL:()=>String(++serial),revokeObjectURL:u=>revoked.push(u)}});
+ const video=new Blob(["clip"],{type:"video/mp4"});
+ assert.equal(review.draft(),null);assert.equal(review.setCount("12"),false);
+ assert.equal(review.load(video),"1");
+ for(const invalid of ["","-1","1.5","1e2","10001","NaN"]){assert.equal(review.setCount(invalid),false);assert.equal(review.draft(),null);}
+ assert.equal(review.setCount("0"),true);assert.equal(review.draft().claimedCount,0);
+ assert.equal(review.setCount("42"),true);assert.equal(review.draft().claimedCount,42);assert.equal(review.draft().status,"unverified");assert.equal(review.draft().video,video);
+ review.load(video);assert.deepEqual(revoked,["1"]);assert.equal(review.draft(),null);
+ review.clear();assert.deepEqual(revoked,["1","2"]);assert.equal(review.blob,null);assert.equal(review.draft(),null);
+ assert.throws(()=>review.load(new Blob(["x"],{type:"text/plain"})),/Invalid recording/);
+});
