@@ -24,6 +24,18 @@ function createPushupCompetitionAttemptStore({filePath}){
   rows.push(row);write(rows);return safe(row);
  }
  function listInternal({limit=50}={}){return read().slice().reverse().slice(0,Math.max(1,Math.min(100,Math.floor(Number(limit)||50)))).map(safe);}
- return {find,recordAccepted,listInternal};
+ function listForReview({limit=50}={}){
+  return read().filter(a=>a.status==="unverified").slice().reverse().slice(0,Math.max(1,Math.min(100,Math.floor(Number(limit)||50)))).map(a=>({...safe(a),submissionId:a.submissionId}));
+ }
+ function verify({id,officialCount,administratorId}){
+  if(typeof id!=="string"||!id||typeof administratorId!=="string"||!administratorId||!Number.isInteger(officialCount)||officialCount<0||officialCount>10000)throw Error("INVALID_VERIFICATION");
+  const rows=read(),row=rows.find(a=>a.id===id);
+  if(!row)throw Error("ATTEMPT_NOT_FOUND");
+  if(row.status==="verified"){if(row.officialCount!==officialCount)throw Error("ALREADY_VERIFIED");return safe(row);}
+  if(row.status!=="unverified")throw Error("INVALID_STATUS");
+  row.officialCount=officialCount;row.status="verified";row.verifiedAt=new Date().toISOString();row.verifiedBy=administratorId;
+  write(rows);return safe(row);
+ }
+ return {find,recordAccepted,listInternal,listForReview,verify};
 }
 module.exports={createPushupCompetitionAttemptStore};
