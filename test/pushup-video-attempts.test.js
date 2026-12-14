@@ -25,3 +25,19 @@ test("invalid attempts and corrupt storage fail closed",t=>{
  const {store,filePath}=setup(t);for(const patch of [{claimedCount:-1},{claimedCount:1.5},{claimedCount:10001},{providerId:""},{submissionId:"bad"}])assert.throws(()=>store.recordAccepted({...base,...patch}),/INVALID_ATTEMPT/);
  fs.writeFileSync(filePath,"invalid");assert.throws(()=>store.recordAccepted(base));assert.equal(fs.readFileSync(filePath,"utf8"),"invalid");
 });
+
+test("manual verification persists audit, preserves claim and updates feed",t=>{
+ const {store,filePath}=setup(t);const row=store.recordAccepted(base);
+ assert.equal(store.listForReview()[0].submissionId,base.submissionId);
+ const verified=store.verify({id:row.id,officialCount:39,administratorId:"admin-1"});
+ assert.equal(verified.status,"verified");assert.equal(verified.claimedCount,42);assert.equal(verified.displayedCount,39);
+ const reopened=createPushupCompetitionAttemptStore({filePath});assert.deepEqual(reopened.listInternal(),[verified]);assert.deepEqual(reopened.listForReview(),[]);
+ const audit=reopened.find(base.userId,base.submissionId);assert.equal(audit.verifiedBy,"admin-1");assert.ok(Date.parse(audit.verifiedAt));assert.equal(Object.hasOwn(verified,"verifiedBy"),false);
+ assert.deepEqual(reopened.verify({id:row.id,officialCount:39,administratorId:"admin-2"}),verified);assert.equal(reopened.find(base.userId,base.submissionId).verifiedBy,"admin-1");
+ assert.throws(()=>reopened.verify({id:row.id,officialCount:40,administratorId:"admin-2"}),/ALREADY_VERIFIED/);
+});
+test("invalid verification fails closed and zero is a valid official count",t=>{
+ const {store}=setup(t);const row=store.recordAccepted(base);const args={id:row.id,officialCount:0,administratorId:"admin"};
+ for(const patch of [{officialCount:-1},{officialCount:1.5},{officialCount:10001},{officialCount:"1"},{administratorId:""}])assert.throws(()=>store.verify({...args,...patch}),/INVALID_VERIFICATION/);
+ assert.throws(()=>store.verify({...args,id:"missing"}),/ATTEMPT_NOT_FOUND/);assert.equal(store.listInternal()[0].status,"unverified");assert.equal(store.verify(args).displayedCount,0);
+});

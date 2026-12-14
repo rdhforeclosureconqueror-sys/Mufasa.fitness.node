@@ -2894,6 +2894,28 @@ function createApp(options = {}) {
   app.get("/api/challenges/pushup/video-attempts",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{
     res.set("Cache-Control","no-store");return ok(res,req.requestId,{attempts:pushupAttemptStore.listInternal({limit:req.query.limit})},200);
   }));
+  app.get("/api/challenges/pushup/video-test-access",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    return ok(res,req.requestId,{enabled:true,emailConfigured:Boolean(env.RESEND_API_KEY&&(env.PRIVATE_SESSION_EMAIL_FROM||env.EVENT_EMAIL_FROM))},200);
+  }));
+  app.get("/api/challenges/pushup/video-review",requireAuth,requireInternalPushupVideo,leaderboardLimit,asyncHandler(async(req,res)=>{
+    res.set("Cache-Control","private, no-store");
+    return ok(res,req.requestId,{attempts:pushupAttemptStore.listForReview({limit:req.query.limit})},200);
+  }));
+  const pushupVerifyLimit=createRateLimiter({name:"pushup-video-verification",max:30,windowMs:60000});
+  app.post("/api/challenges/pushup/video-attempts/:id/verify",requireAuth,requireInternalPushupVideo,pushupVerifyLimit,asyncHandler(async(req,res)=>{
+    if(!req.is("application/json"))throw new ApiError("VALIDATION_ERROR","JSON required",415);
+    try{
+      const attempt=pushupAttemptStore.verify({id:req.params.id,officialCount:req.body?.officialCount,administratorId:req.auth.userId});
+      res.set("Cache-Control","private, no-store");
+      return ok(res,req.requestId,{attempt},200);
+    }catch(error){
+      if(error.message==="ATTEMPT_NOT_FOUND")throw new ApiError("NOT_FOUND","Attempt not found",404);
+      if(error.message==="ALREADY_VERIFIED")throw new ApiError("CONFLICT","Attempt already verified with a different count",409);
+      if(/^INVALID_/.test(error.message))throw new ApiError("VALIDATION_ERROR","Invalid verification",400);
+      throw error;
+    }
+  }));
   const pushupVideoLimit=createRateLimiter({name:"pushup-video-email",max:3,windowMs:60000});
   let pushupVideoInFlight=0;
   const pushupPendingAttempts=new Set();
