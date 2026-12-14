@@ -1,0 +1,22 @@
+name: Push-up video competition checks
+on:
+  pull_request:
+    paths:
+      - 'public/push-up-challenge*'
+      - 'test/pushup-video*'
+      - '.github/workflows/pushup-video-competition.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/pushup-video-entry-preview.test.js
+      - run: npm run readiness:validate -- --base origin/main
