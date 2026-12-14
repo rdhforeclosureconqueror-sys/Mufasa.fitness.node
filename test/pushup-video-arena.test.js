@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const scripts = ['pushup-video-competition.js', 'arena-video-competition.js'].map(name =>
   fs.readFileSync(require.resolve('../public/' + name), 'utf8'));
 
-function fixture({speech = true, brokenOverlay = false, duration = 60} = {}) {
+function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl, readFails = false} = {}) {
   let now = 0, serial = 0, live = true, frames = 0, audioStopped = 0, videoStopped = 0;
   const recorders = [], words = [], revoked = [], visibleLinks = [];
   const tasks = new Map(), nodes = new Map();
@@ -68,6 +68,14 @@ function fixture({speech = true, brokenOverlay = false, duration = 60} = {}) {
   const video = {videoWidth:640, videoHeight:480, readyState:2, get currentTime() {return now / 1000;},
     style:{transform:'scaleX(-1)'}};
   const window = {
+    crypto:{randomUUID: () => 'submission-test-00001'},
+    fetch:fetchImpl,
+    FileReader:class {
+      readAsDataURL() {
+        if (readFails) this.onerror();
+        else {this.result = 'data:video/mp4;base64,Y2xpcA=='; this.onload();}
+      }
+    },
     Blob, AbortController, MediaRecorder, performance:{now: () => now}, devicePixelRatio:1,
     URL:{createObjectURL: () => 'blob:attempt', revokeObjectURL: value => revoked.push(value)},
     document:{getElementById:get, createElement: () => ({getContext: () => ctx, captureStream: () => stream})},
@@ -79,7 +87,7 @@ function fixture({speech = true, brokenOverlay = false, duration = 60} = {}) {
   }
   for (const script of scripts) vm.runInNewContext(script, {window});
   const module = window.PocketPTArenaVideoCompetition.mount({
-    video, overlay:{clientWidth:320, clientHeight:240, getContext: () => ctx}, canStart: () => live
+    video, overlay:{clientWidth:320, clientHeight:240, getContext: () => ctx}, canStart: () => live, sessionId:'arena-session-test'
   });
   module.render(true);
   return {module, advance, flush, words, get, recorders, visibleLinks, revoked, video, tasks, now: () => now,
@@ -198,4 +206,55 @@ test('a short encoder output cannot pass after the 60-second wall-clock timer', 
   assert.equal(f.get('arenaStartVideo').hidden, false);
   assert.match(f.get('arenaVideoStatus').textContent, /did not contain a full 60-second attempt/);
   assert.deepEqual(f.revoked, ['blob:attempt']);
+});
+
+async function prepareSubmission(f) {
+  f.get('arenaStartVideo').click();
+  await f.advance(68000);
+  f.get('arenaConfirmVideo').click();
+  f.get('arenaClaimedCount').value = '0';
+  f.get('arenaVideoConsent').checked = true;
+}
+
+test('accepted zero-count submission restores recording controls', async () => {
+  const calls = [];
+  const f = fixture({speech:false, fetchImpl:async (url, options) => {
+    calls.push({url,options});
+    return {ok:true,json:async()=>({ok:true,data:{accepted:true}})};
+  }});
+  await prepareSubmission(f);
+  await f.get('arenaSubmitVideo').click();
+  assert.equal(calls[0].url, '/api/game/pushup-video-submissions');
+  assert.equal(calls[0].options.headers['x-arena-session'], 'arena-session-test');
+  assert.equal(JSON.parse(calls[0].options.body).claimedCount, 0);
+  assert.equal(f.get('arenaStartVideo').hidden, false);
+  assert.equal(f.get('arenaVideoPlayback').hidden, true);
+  assert.equal(f.get('arenaSubmission').hidden, true);
+  assert.match(f.get('arenaVideoStatus').textContent, /administrator review/);
+  assert.equal(f.get('arenaStartVideo').click(), true);
+  f.module.stop();
+});
+
+test('uncertain upload retains video and retries identical submission', async () => {
+  const bodies = [];
+  const f = fixture({speech:false, fetchImpl:async (_, options) => {
+    bodies.push(options.body); throw Error('network');
+  }});
+  await prepareSubmission(f);
+  await f.get('arenaSubmitVideo').click();
+  await f.get('arenaSubmitVideo').click();
+  assert.equal(bodies[0], bodies[1]);
+  assert.equal(f.get('arenaVideoPlayback').hidden, false);
+  assert.equal(f.get('arenaRetakeVideo').disabled, true);
+  f.module.stop();
+});
+
+test('local preparation failure allows retaking the recording', async () => {
+  const f = fixture({speech:false, readFails:true});
+  await prepareSubmission(f);
+  await f.get('arenaSubmitVideo').click();
+  assert.equal(f.get('arenaRetakeVideo').disabled, false);
+  assert.equal(f.get('arenaClaimedCount').disabled, false);
+  f.get('arenaRetakeVideo').click();
+  assert.equal(f.get('arenaStartVideo').hidden, false);
 });

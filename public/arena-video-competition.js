@@ -83,7 +83,7 @@
     });
   }
 
-  function mount({video, overlay, canStart}) {
+  function mount({video, overlay, canStart, sessionId}) {
     const api = root.PushUpVideoCompetition;
     const $ = id => root.document.getElementById(id);
     const controls = $('arenaVideoControls'), button = $('arenaStartVideo'), status = $('arenaVideoStatus');
@@ -98,33 +98,52 @@
     }
     async function sendAttempt() {
       if (sending || !confirmed || !consent.checked || !review.setCount(count.value)) return;
-      const draft = review.draft(), token = root.APP_AUTH?.token;
-      if (!draft || !token) {status.textContent = 'Sign-in required. Your recording is still available.'; return;}
+      const draft = review.draft();
+      if (!draft || !sessionId) {status.textContent = 'Sign-in required. Your recording is still available.'; return;}
       const current = generation;
-      sending = true; attempted = true; render();
+      sending = true; render();
       status.textContent = 'Sending recording…';
       try {
         submissionId ||= root.crypto.randomUUID();
-        const origin = root.MaatApiClient?.origin?.() || root.RuntimeState?.getEndpoints?.()?.nodeBaseUrl || root.RuntimeState?.getBackendOrigin?.() || root.MAAT_BACKEND_ORIGIN || root.MAAT_NODE_BASE_URL || root.__MAAT_RUNTIME_CONFIG__?.backendOrigin || root.location.origin;
-        const encoded = await new Promise((resolve,reject) => {
-          const reader = new root.FileReader();
-          reader.onload = () => resolve(String(reader.result).split(',')[1]);
-          reader.onerror = () => reject(Error('Video could not be read'));
-          reader.readAsDataURL(draft.video);
-        });
-        if (current !== generation || token !== root.APP_AUTH?.token) throw Error('Session changed');
         upload = new root.AbortController();
-        const response = await root.fetch(new URL('/api/challenges/pushup/video-submissions',origin).href,{
-          method:'POST', signal:upload.signal, headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-          body:JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true})
+        const signal = upload.signal;
+        const encoded = await new Promise((resolve, reject) => {
+          const reader = new root.FileReader();
+          const finish = (error) => {
+            root.clearTimeout(timer);
+            signal.removeEventListener('abort', cancel);
+            reader.onload = reader.onerror = null;
+            if (error) reject(error);
+            else resolve(String(reader.result).split(',')[1]);
+          };
+          const cancel = () => {finish(Error('Video preparation cancelled')); reader.abort?.();};
+          const timer = root.setTimeout(cancel, 10000);
+          signal.addEventListener('abort', cancel, {once:true});
+          reader.onload = () => finish();
+          reader.onerror = () => finish(Error('Video could not be read'));
+          try {reader.readAsDataURL(draft.video);} catch (error) {finish(error);}
         });
-        const result = await response.json();
         if (current !== generation) return;
-        if (!response.ok || (result.data || result).accepted !== true) throw Error('Submission not confirmed');
-        clearPlayback();
-        status.textContent = 'Attempt submitted for administrator review. Your count is unverified.';
+        const requestBody = JSON.stringify({submissionId,claimedCount:draft.claimedCount,videoBase64:encoded,mime:draft.video.type.split(';')[0],consent:true});
+        attempted = true;
+        render();
+        const timeout = root.setTimeout(() => upload?.abort(), 45000);
+        let response;
+        try {
+          response = await root.fetch('/api/game/pushup-video-submissions',{
+            method:'POST', credentials:'same-origin', signal:upload.signal,
+            headers:{'Content-Type':'application/json','x-arena-session':sessionId},
+            body:requestBody
+          });
+          const result = await response.json();
+          if (current !== generation) return;
+          if (!response.ok || (result.data || result).accepted !== true) throw Error('Submission not confirmed');
+          clearPlayback();
+          render();
+          status.textContent = 'Attempt submitted for administrator review. Your count is unverified.';
+        } finally {root.clearTimeout(timeout);}
       } catch (_) {
-        if (current === generation) status.textContent = 'Submission not confirmed. Retry to send the same recording.';
+        if (current === generation) status.textContent = attempted ? 'Submission not confirmed. Retry to send the same recording.' : 'Video could not be prepared. Retry or retake your recording.';
       } finally {
         if (current === generation) {sending = false; upload = null; render();}
       }

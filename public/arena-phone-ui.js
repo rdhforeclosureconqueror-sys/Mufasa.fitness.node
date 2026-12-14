@@ -517,9 +517,9 @@
       else calibration.invalidate();
     });
     return {
-      enableVideoCompetition() {
+      enableVideoCompetition(sessionId) {
         if (competitionAuthorized || !root.PushUpVideoCompetition || !root.PocketPTArenaVideoCompetition) return;
-        competition = root.PocketPTArenaVideoCompetition.mount({video, overlay, canStart:liveVideoReady});
+        competition = root.PocketPTArenaVideoCompetition.mount({video, overlay, canStart:liveVideoReady, sessionId});
         competitionAuthorized = true;
       },
       connect() {if (!scope) {scope = root.crypto.randomUUID(); flow.connect(scope);}},

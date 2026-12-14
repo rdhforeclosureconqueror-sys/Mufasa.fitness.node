@@ -72,8 +72,10 @@ function createWorldBridge(options = {}) {
     launchTickets.set(ticket, {
       sessionId,
       userId: auth.userId,
+      authorizationIdentity: {userId:auth.userId, provider:auth.provider, providerSubject:auth.providerSubject, email:auth.email},
       displayName: safeDisplayName(auth),
       sourceTokenId: auth.jti || null,
+      sourceTokenExpiresAt: auth.expiresAt || null,
       experience: EXPERIENCE,
       roomId,
       internalPushupVideo,

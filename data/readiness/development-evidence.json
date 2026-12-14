@@ -13432,6 +13432,54 @@
       "prNumber": 1656,
       "commitSha": "cc9fdc896c2f98b42ef672abe997e8b8e72e9f0e",
       "timestamp": "2026-12-14T18:19:13.696Z"
+    },
+    {
+      "operationId": "ff50fd49-49ff-401b-9aef-be5fd69f4bc7",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.4A",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-14T19:22:21.979Z"
+    },
+    {
+      "operationId": "974f32f8-7e43-4257-9524-0a9adf06a601",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.4A",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-14T19:22:22.245Z"
+    },
+    {
+      "operationId": "139061ec-d074-40be-a2e3-5b80b23c9326",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "PU-08F.4A",
+      "files": [
+        "public/arena-video-competition.js",
+        "public/arena-push-up.html",
+        "public/arena-phone-ui.js",
+        "public/arena-push-up.js",
+        "server.js",
+        "src/world/worldBridge.js",
+        "test/pushup-video-arena.test.js",
+        "test/pushup-video-session.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "125 targeted tests pass. Fixed accepted submission rendering, arena session authorization with current role recheck, immutable retry payload, 45s upload timeout and bounded cancellable local preparation. Device acceptance and actual email delivery pending. Rollback revert corrective squash; preserve metadata.",
+      "prNumber": 1657,
+      "commitSha": null,
+      "timestamp": "2026-12-14T19:24:31.079Z"
     }
   ]
 }
