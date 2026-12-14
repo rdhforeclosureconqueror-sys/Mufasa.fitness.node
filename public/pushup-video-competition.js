@@ -41,5 +41,12 @@ class CompetitionRecordingController{
  cancel(){++this.generation;try{if(this.recorder&&this.recorder.state!=='inactive')this.recorder.stop();}finally{this.cleanup();}}
  fail(e){this.cancel();this.onError(e);}
 }
-global.PushUpVideoCompetition=Object.freeze({INTERNAL_FLAG,isVisualOnlyEnabled,VisualOnlyCompetitionMode,CompetitionRecordingController,chooseMime,MAX_BYTES});
+class CompetitionReview {
+ constructor({url=global.URL,onChange=()=>{}}={}){this.url=url;this.onChange=onChange;this.blob=null;this.objectUrl=null;this.count=null;}
+ load(blob){if(!blob||!blob.size||blob.size>MAX_BYTES||!/^video\//.test(blob.type))throw Error('Invalid recording');const next=this.url.createObjectURL(blob);this.clear();this.blob=blob;this.objectUrl=next;this.onChange(this);return next;}
+ setCount(value){if(!this.blob||!/^\d+$/.test(String(value))||!Number.isSafeInteger(Number(value))||Number(value)>10000){this.count=null;return false;}this.count=Number(value);return true;}
+ draft(){return this.blob&&this.count!==null?{video:this.blob,claimedCount:this.count,status:'unverified'}:null;}
+ clear(){if(this.objectUrl)this.url.revokeObjectURL(this.objectUrl);this.blob=null;this.objectUrl=null;this.count=null;this.onChange(this);}
+}
+global.PushUpVideoCompetition=Object.freeze({CompetitionReview,INTERNAL_FLAG,isVisualOnlyEnabled,VisualOnlyCompetitionMode,CompetitionRecordingController,chooseMime,MAX_BYTES});
 })(window);
