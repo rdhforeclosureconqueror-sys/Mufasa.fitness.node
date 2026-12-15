@@ -1,5 +1,29 @@
 (function(root){
 'use strict';
+async function validateExport(blob,{signal}={}){
+ if(!blob?.size||!/^video\//.test(blob.type))throw Error('Encoded video is empty or has an invalid format.');
+ const probe=root.document.createElement('video'),url=root.URL.createObjectURL(blob);
+ let timer,abort;
+ try{
+ probe.muted=true;probe.playsInline=true;probe.preload='auto';
+ await new Promise((resolve,reject)=>{
+ let settled=false;
+ const done=e=>{if(settled)return;settled=true;root.clearTimeout(timer);probe.onloadeddata=probe.onerror=probe.ondurationchange=probe.onseeked=null;signal?.removeEventListener('abort',abort);e?reject(e):resolve();};
+ const check=()=>{
+ if(!probe.videoWidth||!probe.videoHeight||probe.readyState<2)return;
+ if(!Number.isFinite(probe.duration)){if(!probe.seeking){try{probe.currentTime=1e6;}catch(e){done(e);}}return;}
+ if(probe.duration<59||probe.duration>62)return done(Error('Branded video duration is invalid: '+probe.duration.toFixed(1)+' seconds.'));
+ done();
+ };
+ abort=()=>done(Error('Export cancelled'));signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
+ timer=root.setTimeout(()=>done(Error('Branded video could not be validated. Original video unchanged.')),15000);
+ probe.onloadeddata=probe.ondurationchange=probe.onseeked=check;
+ probe.onerror=()=>done(Error('Branded video cannot be decoded. Original video unchanged.'));
+ probe.src=url;
+ });
+ return blob;
+ }finally{root.clearTimeout(timer);signal?.removeEventListener('abort',abort);probe.pause();probe.removeAttribute('src');probe.load();root.URL.revokeObjectURL(url);}
+}
 async function exportVideo(blob,{signal,onProgress=()=>{},start=0}={}){
  if(!blob||!/^video\//.test(blob.type)||!Number.isFinite(start)||start<0)throw Error('Select a valid video.');
  const video=root.document.createElement('video'),canvas=root.document.createElement('canvas');
@@ -32,7 +56,7 @@ async function exportVideo(blob,{signal,onProgress=()=>{},start=0}={}){
  draw();stream=canvas.captureStream(24);
  const mime=['video/mp4','video/webm;codecs=vp8','video/webm'].find(t=>root.MediaRecorder.isTypeSupported?.(t));
  recorder=new root.MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:2000000});
- return await new Promise((resolve,reject)=>{
+ const encoded=await new Promise((resolve,reject)=>{
  let chunks=[],finished=false,stopping=false;
  const fail=e=>{if(finished)return;finished=true;reject(e);};
  abort=()=>fail(Error('Export cancelled'));signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();
@@ -43,7 +67,10 @@ async function exportVideo(blob,{signal,onProgress=()=>{},start=0}={}){
  timeout=root.setTimeout(()=>fail(Error('Export timed out')),90000);
  try{recorder.start(1000);Promise.resolve(video.play()).then(tick,fail);}catch(e){fail(e);}
  });
+ stream?.getTracks().forEach(t=>t.stop());
+ root.clearTimeout(timeout);signal?.removeEventListener('abort',abort);
+ return await validateExport(encoded,{signal});
  }finally{root.clearTimeout(timeout);root.cancelAnimationFrame(raf);signal?.removeEventListener('abort',abort);video.pause();if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch(_){}}stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();root.URL.revokeObjectURL(url);}
 }
-root.MileleChallengeExport=Object.freeze({exportVideo});
+root.MileleChallengeExport=Object.freeze({exportVideo,validateExport});
 })(window);
