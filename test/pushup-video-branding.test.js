@@ -22,3 +22,17 @@ test('submission still reads original draft and export is separate',()=>{
  assert.match(source,/MileleChallengeExport.exportVideo\(source/);
  assert.doesNotMatch(read('public/challenge-video-export.js'),/\bfetch\s*\(/);
 });
+
+test('processing locks guard both UI and direct submission/export handlers',()=>{
+ const source=read('public/arena-video-competition.js');
+ assert.match(source,/if \(sending \|\| brandJob \|\| validating \|\| !confirmed/);
+ assert.match(source,/if\(brandJob\|\|sending\|\|validating\|\|recorder.state!=='idle'\)return/);
+ assert.match(source,/submit.disabled = sending \|\| Boolean\(brandJob\)/);
+ assert.match(source,/if \(brandJob \|\| sending \|\| attempted\) return/);
+});
+test('accepted original remains available to branding after review cleanup',()=>{
+ const source=read('public/arena-video-competition.js');
+ assert.match(source,/submittedOriginal = draft.video;\s*clearPlayback\(\{preserveExport:true\}\)/);
+ assert.match(source,/source=file\|\|review.blob\|\|submittedOriginal/);
+ assert.match(source,/stop\(\) \{submittedOriginal=null/);
+});
