@@ -45,12 +45,13 @@
     let previewOnly = true, connected = false, context = 'LOCKED', calibrationStage = 'IDLE', bodyVisible = false;
     let movementMode = 'WALK';
     let movementVector = null;
+    let challengeIsolation = false;
     const timers = new Map();
     function cancel(name) { clearTimer(timers.get(name)); timers.delete(name); }
     function schedule(name, delay, fn) { cancel(name); timers.set(name, setTimer(() => {timers.delete(name); fn();}, delay)); }
     function change(next) { state = next; onChange(snapshot()); }
     function snapshot() {
-      return {state, context, previewOnly, movementMode, title: COPY[state][0], description: COPY[state][1],
+      return {state, context, previewOnly, movementMode, challengeIsolation, title: COPY[state][0], description: COPY[state][1],
         canMove: state === 'GYM' && capabilities?.touchNavigation === true,
         // Walking to the mat and entering the push-up pose are independently
         // negotiated capabilities. GO_TO_MAT must not wait for the latter.
@@ -78,6 +79,11 @@
     function release() {
       clearRepeater(repeater); repeater = null; clearTimer(nudgeTimer); nudgeTimer = null; held = null; movementVector = null;
       control('STOP');
+    }
+    function setChallengeIsolation(active) {
+      if (active === challengeIsolation) return;
+      challengeIsolation = active;
+      if (capabilities?.challengeResourceIsolation === true) control('SET_CHALLENGE_SUSPENDED', {suspended: active});
     }
     function setContext(next) { release(); context = next; control('SET_CONTEXT'); }
     function setLocomotionMode(mode) {
@@ -125,14 +131,16 @@
           !['touchNavigation', 'matApproach', 'pushUpTransition'].every(key => typeof data.capabilities[key] === 'boolean')) return false;
         incoming = data.sequence; cancel('capabilities');
         capabilities = Object.fromEntries(['contextLock', 'touchNavigation', 'matApproach', 'pushUpTransition'].map(key => [key, data.capabilities[key]]));
+        capabilities.challengeResourceIsolation = data.capabilities.challengeResourceIsolation === true;
         mark('CONTROL_CHANNEL', 'PASS', 'TOUCH_CONNECTED');
         if (['NEGOTIATING', 'LEGACY'].includes(state)) {
           setContext('GYM_NAVIGATION');
           change('GYM');
           control('SET_LOCOMOTION_MODE', {mode: movementMode});
-        } else setContext('LOCKED');
+        } else {setContext(challengeIsolation ? 'CAMERA_SETUP' : 'LOCKED'); if (challengeIsolation && capabilities.challengeResourceIsolation) control('SET_CHALLENGE_SUSPENDED', {suspended:true});}
         return true;
       }
+      if (data.event === 'ARENA_RESOURCE_STATE' && capabilities?.challengeResourceIsolation && typeof data.suspended === 'boolean') {incoming = data.sequence; return true;}
       if (data.event !== 'ARENA_FLOW_EVENT' || !pending || data.replyTo !== pending.sequence) return false;
       const expected = {GO_TO_MAT: ['AT_MAT', 'APPROACHING']}[pending.action];
       if (!expected || data.result !== expected[0] || (expected[1] && state !== expected[1])) return false;
@@ -167,7 +175,7 @@
     }
     function setup(videoCompetition = false) {
       if (!snapshot().canSetup) return false;
-      previewOnly = state !== 'INTRO'; calibrationStage = 'IDLE'; bodyVisible = false; setContext('CAMERA_SETUP'); change('CAMERA_SETUP');
+      previewOnly = state !== 'INTRO'; calibrationStage = 'IDLE'; bodyVisible = false; setContext('CAMERA_SETUP'); setChallengeIsolation(videoCompetition && !previewOnly); change('CAMERA_SETUP');
       if (videoCompetition) return true;
       // LIVE_MOCAP, not an optional authored PUSH_UP_START clip, owns the
       // personalized body after calibration. Do not manufacture an animation
@@ -232,6 +240,7 @@
       stopCamera(); cancel('command'); pending = null;
       mark('CAMERA_PERMISSION', 'WAITING', 'CAMERA_OFF');
       mark('CAMERA_STREAM', 'WAITING', 'CAMERA_OFF');
+      setChallengeIsolation(false);
       setContext(capabilities ? 'GYM_NAVIGATION' : 'LOCKED');
       change(capabilities ? 'GYM' : 'LEGACY');
       if (capabilities) control('SET_LOCOMOTION_MODE', {mode: movementMode});
@@ -244,7 +253,7 @@
       mark('CAMERA_STREAM', 'WAITING', 'CAMERA_OFF'); change('SUSPENDED');
     }
     function reset() {
-      setContext('LOCKED'); stopCamera(); for (const name of timers.keys()) cancel(name);
+      setChallengeIsolation(false); setContext('LOCKED'); stopCamera(); for (const name of timers.keys()) cancel(name);
       requestId = null; connected = false; capabilities = null; pending = null;
       previewOnly = true; calibrationStage = 'IDLE'; bodyVisible = false; context = 'LOCKED'; movementMode = 'WALK'; change('CONNECTING');
     }
