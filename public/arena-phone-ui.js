@@ -274,6 +274,7 @@
       $('arenaCameraStage').hidden = !state.cameraView;
       $('arenaBodyStatus').hidden = manualVideo;
       competition?.render(manualVideo && state.state === 'VIDEO_READY');
+      if (game.style) game.style.visibility = state.challengeIsolation ? 'hidden' : '';
       game.inert = !['CONNECTING', 'GYM', 'LEGACY', 'NEGOTIATING'].includes(state.state);
       $('arenaCameraSelect').disabled = !['VIDEO_READY', 'CAMERA_POSITIONING', 'BODY_VISIBLE', 'CALIBRATING_TOP', 'CALIBRATING_BOTTOM', 'CONFIRMING_TOP', 'CALIBRATED', 'CALIBRATION_RETRY'].includes(state.state);
       $('arenaWalkMode').disabled = !state.canMove;
