@@ -36,3 +36,42 @@ test('accepted original remains available to branding after review cleanup',()=>
  assert.match(source,/source=file\|\|review.blob\|\|submittedOriginal/);
  assert.match(source,/stop\(\) \{submittedOriginal=null/);
 });
+
+function validationFixture({duration=60,decode=true,width=720}={}){
+ const revoked=[];
+ const probe={duration,videoWidth:width,videoHeight:1280,readyState:2,pause(){},load(){},removeAttribute(){}};
+ Object.defineProperty(probe,'src',{set(){queueMicrotask(()=>decode?probe.onloadeddata?.():probe.onerror?.());}});
+ const window={document:{createElement:()=>probe},URL:{createObjectURL:()=> 'blob:probe',revokeObjectURL:u=>revoked.push(u)},setTimeout,clearTimeout};
+ vm.runInNewContext(read('public/challenge-video-export.js'),{window});
+ return {validate:window.MileleChallengeExport.validateExport,revoked};
+}
+test('validated export returns the original encoded blob and releases probe URL',async()=>{
+ const {validate,revoked}=validationFixture();
+ const blob={size:1024,type:'video/mp4'};
+ assert.equal(await validate(blob),blob);
+ assert.deepEqual(revoked,['blob:probe']);
+});
+test('nonempty but undecodable export is rejected',async()=>{
+ const {validate,revoked}=validationFixture({decode:false});
+ await assert.rejects(validate({size:1024,type:'video/mp4'}),/cannot be decoded/);
+ assert.deepEqual(revoked,['blob:probe']);
+});
+test('short and oversized duration exports are rejected',async()=>{
+ for(const duration of [12,63]){
+ const {validate}=validationFixture({duration});
+ await assert.rejects(validate({size:1024,type:'video/webm'}),/duration is invalid/);
+ }
+});
+test('cancelled validation releases its temporary URL',async()=>{
+ const {validate,revoked}=validationFixture();
+ const controller=new AbortController();controller.abort();
+ await assert.rejects(validate({size:1024,type:'video/mp4'},{signal:controller.signal}),/cancelled/);
+ assert.deepEqual(revoked,['blob:probe']);
+});
+test('export success is gated by validation and preview is separate from original',()=>{
+ const exporter=read('public/challenge-video-export.js'),source=read('public/arena-video-competition.js');
+ assert.match(exporter,/return await validateExport\(encoded,\{signal\}\)/);
+ assert.match(source,/brandPreview.src=brandUrl;brandPreview.hidden=false/);
+ assert.match(source,/brandPreview.removeAttribute\('src'\)/);
+ assert.match(read('public/arena-push-up.html'),/id="arenaBrandPreview" controls playsinline/);
+});

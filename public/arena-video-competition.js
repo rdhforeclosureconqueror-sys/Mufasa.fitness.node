@@ -92,8 +92,10 @@
     const confirm = $('arenaConfirmVideo'), form = $('arenaSubmission'), count = $('arenaClaimedCount'), consent = $('arenaVideoConsent'), submit = $('arenaSubmitVideo');
     let confirmed = false, sending = false, attempted = false, submissionId = null, generation = 0, upload = null;
     const brandUpload=$('arenaBrandUpload'), brandStart=$('arenaBrandStart'), brandExport=$('arenaBrandExport'), brandCancel=$('arenaBrandCancel'), brandDownload=$('arenaBrandDownload'), brandStatus=$('arenaBrandStatus');
+    const brandPreview=$('arenaBrandPreview');
     let brandJob=null, brandUrl=null, submittedOriginal=null;
     function clearBrandDownload(){
+      if(brandPreview){brandPreview.pause();brandPreview.removeAttribute('src');brandPreview.load();brandPreview.hidden=true;}
       if(brandUrl) root.URL.revokeObjectURL(brandUrl);
       brandUrl=null;brandDownload.hidden=true;brandDownload.removeAttribute?.('href');
     }
@@ -119,7 +121,8 @@
         if(job.signal.aborted)return;
         brandUrl=root.URL.createObjectURL(result);
         brandDownload.href=brandUrl;brandDownload.download='milelefit-push-up-challenge.'+(result.type.includes('mp4')?'mp4':'webm');brandDownload.hidden=false;
-        brandStatus.textContent='Branded video ready to download.';
+        if(brandPreview){brandPreview.src=brandUrl;brandPreview.hidden=false;}
+        brandStatus.textContent='Branded video validated. Preview it before downloading.';
       }catch(error){brandStatus.textContent=job.signal.aborted?'Export cancelled. Original video unchanged.':error.message;}
       finally{if(brandJob===job){brandJob=null;render();}}
     });
