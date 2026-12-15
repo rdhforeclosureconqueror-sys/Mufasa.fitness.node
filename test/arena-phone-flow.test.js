@@ -173,3 +173,21 @@ test('in-world mat taps use the same command path and are rejected during camera
   assert.equal(f.sent.at(-1).action, 'GO_TO_MAT'); f.reply('AT_MAT'); f.flow.setup();
   assert.equal(f.flow.accept(f.packet({event: 'ARENA_MAT_SELECTED'})), false);
 });
+
+ test('manual challenge isolates resources and restores them before gym navigation', () => {
+  const f = fixture(); f.capabilities({challengeResourceIsolation:true}); f.flow.approach(); f.reply('AT_MAT'); f.flow.setup(true);
+  assert.equal(f.flow.snapshot().challengeIsolation,true);
+  assert.equal(f.sent.at(-1).action,'SET_CHALLENGE_SUSPENDED');
+  assert.equal(f.sent.at(-1).suspended,true);
+  assert.equal(f.flow.accept(f.packet({event:'ARENA_RESOURCE_STATE',suspended:true})),true);
+  f.flow.cameraStarting(); f.flow.cameraActive(true); f.flow.returnToGym();
+  assert.equal(f.flow.snapshot().challengeIsolation,false);
+  assert.equal(f.sent.filter(x=>x.action==='SET_CHALLENGE_SUSPENDED').at(-1).suspended,false);
+  assert.equal(f.flow.snapshot().canMove,true);
+});
+test('legacy camera and old Godot do not receive unsupported isolation commands', () => {
+  for (const supported of [true,false]) {
+    const f = fixture(); f.capabilities({challengeResourceIsolation:supported}); f.flow.approach(); f.reply('AT_MAT'); f.flow.setup(!supported);
+    assert.equal(f.sent.some(x=>x.action==='SET_CHALLENGE_SUSPENDED'),false);
+  }
+});

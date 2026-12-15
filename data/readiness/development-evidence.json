@@ -13500,6 +13500,25 @@
       "prNumber": 1658,
       "commitSha": "471e06eac0b8ef1a785f69c6f4afbb0ed30a77f2",
       "timestamp": "2026-12-14T21:39:07.594Z"
+    },
+    {
+      "operationId": "aa7315e5-7f0d-40e1-8161-f5ac59fe9e5c",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/arena-phone-flow.js",
+        "public/arena-phone-ui.js",
+        "test/arena-phone-flow.test.js",
+        "public/game/push-up-arena/pocketpt-world-build.json",
+        ".github/workflows/stage-pu10a1-isolation.yml"
+      ],
+      "automated": "PASS",
+      "evidence": "PU-10A.1C targeted and legacy regression suites passed in this job. Godot PR 46 source regression and staging run 49440626453 passed. Browser isolation, multiplayer continuity, CPU/GPU measurements and physical acceptance NOT PERFORMED. Camera lifecycle and encoding/submission separation remain pending. Rollback revert squash commit.",
+      "prNumber": 1659,
+      "commitSha": "d247d62054464245fcd29da9c7c2ff82fbb9436d",
+      "timestamp": "2026-12-15T01:48:58.791Z"
     }
   ]
 }

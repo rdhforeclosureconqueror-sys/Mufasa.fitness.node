@@ -59,3 +59,14 @@ jobs:
           npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "public/challenge-video-branding.js,public/challenge-video-export.js,public/arena-video-competition.js,public/arena-push-up.html,test/pushup-video-branding.test.js,.github/workflows/pushup-video-competition.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "PU-10A targeted and legacy regression suites passed in this job. Browser encoding, mobile download, visual acceptance and original email delivery NOT PERFORMED; pending physical acceptance. Rollback revert squash commit." --result PASS
           npm run readiness:validate -- --base origin/main
           git diff --full-index -- data/readiness/development-evidence.json data/readiness/development-cards.json
+
+      - name: Generate PU-10A.1C readiness evidence
+        if: github.head_ref == 'feat/pu10a1-web-isolation'
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "public/arena-phone-flow.js,public/arena-phone-ui.js,test/arena-phone-flow.test.js,public/game/push-up-arena/pocketpt-world-build.json,.github/workflows/stage-pu10a1-isolation.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "PU-10A.1C targeted and legacy regression suites passed in this job. Godot PR 46 source regression and staging run 49440626453 passed. Browser isolation, multiplayer continuity, CPU/GPU measurements and physical acceptance NOT PERFORMED. Camera lifecycle and encoding/submission separation remain pending. Rollback revert squash commit." --result PASS
+          npm run readiness:validate -- --base origin/main
+          git diff --full-index -- data/readiness/development-evidence.json data/readiness/development-cards.json
