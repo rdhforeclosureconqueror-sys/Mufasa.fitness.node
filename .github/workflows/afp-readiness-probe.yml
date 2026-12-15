@@ -1,0 +1,25 @@
+name: AFP readiness execution probe
+on:
+  push:
+    branches: [chore/afp-readiness-execution-probe]
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate merged AFP-01 documentation
+        run: npm run readiness:validate -- --base 06891ef437e747a4f47b265632df9c1264210f39^ 
+      - name: Rehearse canonical card creation in disposable checkout
+        run: |
+          npm run readiness:update -- --board launch --action create --card launch-development-affiliate-foundation --title 'AFP-02 Affiliate technical foundation' --category Development --description 'Disabled-by-default affiliate policy and data contracts' --priority HIGH --started true
+          npm run readiness:validate -- --base HEAD
+          git diff --check
