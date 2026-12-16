@@ -130,3 +130,9 @@ Owner completed eight questionnaire sections. [AFP-01 requirements baseline](../
 ## Rugby HQ club coaching access
 
 Rashad approved a shared Quinns staff account with club-scoped Rugby authority, access to Fitness and Nutrition, and player accounts using a coach-managed team code. The [club coaching release and phone checks](../rugby/RUGBY_CLUB_COACHING_ACCESS.md) track this increment under `launch-development-rugby-club-coaching`. The boundary check requires an isolated second club, direct denial of platform-admin tools, and proof that rotating a code invalidates player sessions. Manual playbook curation continues while coach playbook authoring is deferred.
+
+## December 16 — Push-Up participant access and competition contract
+
+Rashad confirmed the administrator phone journey on #1663, including original evidence receipt, branded sharing and completed-attempt preservation on return. FM-01F [#1664](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1664) at 2074508a separated participant capture and arena submission from administrator review. The 169 local regressions and 16 CI workflows passed. Simulated delivery and account fixtures do not establish physical participation.
+
+Launch card `launch-development-pushup-video-competition` tracks the [FM-02 competition contract](REUSABLE_COMPETITION_CONTRACT_V1.md). Rashad owns the remaining ordinary-member production phone check in #1664, including submission and separate administrator receipt. Public release readiness remains open. Keep the shuttle as a protocol example and rankings deferred. Resume the existing #1579 visual coverage queue after the participation check.
