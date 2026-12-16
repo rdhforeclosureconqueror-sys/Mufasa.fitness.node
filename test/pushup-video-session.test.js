@@ -49,7 +49,11 @@ for (const tier of ['member','trial','non-member']) test('registered ' + tier + 
     t.after(() => {if (previous === undefined) delete process.env[key]; else process.env[key] = previous;});
     env[key] = process.env[key] = value;
   }
-  const app = require('../world-bridge-server').createWorldBridgeApp({dataDir:dir, env, worldBridgeSecureCookie:false});
+  const checkout=[];
+  const stripeClient={createCustomer:async()=>({id:'cus_fixture'}),createCheckoutSession:async input=>{
+    checkout.push(input); return {client_secret:'checkout_test'};
+  }};
+  const app = require('../world-bridge-server').createWorldBridgeApp({dataDir:dir, env, stripeClient, worldBridgeSecureCookie:false});
   const server = app.listen(0,'127.0.0.1');
   await new Promise(resolve => server.once('listening',resolve));
   t.after(() => {server.closeAllConnections(); server.close(); fs.rmSync(dir,{recursive:true,force:true});});
@@ -135,6 +139,14 @@ for (const tier of ['member','trial','non-member']) test('registered ' + tier + 
   assert.equal(result.rewardConsideration,false);
   if(tier==='trial') {
     assert.equal(result.eligibility,'conditional');
+    env.STRIPE_PRICE_ID='price_fixture';
+    const tierRoute='billing/tier-checkout-session';
+    assert.equal((await call(tierRoute,auth,{planId:'performance'})).status,409);
+    const optIn=await call(tierRoute,auth,{planId:'performance',activateNow:true});
+    assert.equal(optIn.status,201,JSON.stringify((await optIn.json()).error));
+    assert.equal(checkout.length,1);
+    assert.equal(checkout[0].trialPeriodDays,0);
+    assert.equal((await call(board,auth)).status,403);
     const paidAt=Math.ceil(Date.now()/1000);
     const account={status:'active',stripeCustomerId:'cus_fixture',stripeSubscriptionId:'sub_fixture'};
     const users=require('../src/repositories/userStore').createUserStore({userDir:path.join(dir,'users')});

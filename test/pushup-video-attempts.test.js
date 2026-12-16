@@ -29,6 +29,7 @@ test("invalid attempts and corrupt storage fail closed",t=>{
 test("manual verification persists audit, preserves claim and updates feed",t=>{
  const {store,filePath}=setup(t);const row=store.recordAccepted(base);
  assert.equal(store.listForReview()[0].submissionId,base.submissionId);
+ assert.throws(()=>store.verify({id:row.id,officialCount:50,administratorId:base.userId}),/SELF_REVIEW/);
  const verified=store.verify({id:row.id,officialCount:39,administratorId:"admin-1"});
  assert.equal(verified.status,"verified");assert.equal(verified.claimedCount,42);assert.equal(verified.displayedCount,39);
  const reopened=createPushupCompetitionAttemptStore({filePath});assert.deepEqual(reopened.listInternal(),[verified]);assert.deepEqual(reopened.listForReview(),[]);

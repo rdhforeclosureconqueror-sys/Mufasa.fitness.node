@@ -91,3 +91,11 @@ test('tier checkout requires deliberate opt-in during a no-card trial and preser
   assert.equal(calls[0].idempotencyKey,calls[1].idempotencyKey);
   assert.equal(bridge.membershipService.getMembership('a').status,'trialing');
 });
+test('a delayed payment cannot restore a deleted subscription',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'deleted-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const ledger=createPaymentLedger(path.join(dir,'proof.json'),env);
+  ledger.revoke('a',{id:'sub_a',customer:'cus_a'});
+  ledger.record('a',invoice(deadline),member);
+  assert.equal(eligibility(trial,member,ledger.read(),now).paid,false);
+});

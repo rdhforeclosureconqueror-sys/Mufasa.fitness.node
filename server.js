@@ -2881,6 +2881,9 @@ function createApp(options = {}) {
       webhookSecret: webhookConfig.webhookSecret
     });
     const result = membershipService.handleStripeEvent(event);
+    if (event.type === 'customer.subscription.deleted' && result.userId) {
+      competitionPayments.revoke(result.userId,event.data.object);
+    }
     if (event.type === 'invoice.paid' && result.userId) {
       competitionPayments.record(result.userId,event.data.object,result.membership);
     }
@@ -2895,7 +2898,10 @@ function createApp(options = {}) {
   const competitionPayments = createPaymentLedger(path.join(DATA_DIR,'pushup-payment-proof.json'),env);
   function competitionAccounts() {
     const identities = new Set(authCredentialStore.listIdentities().map(a => a.id));
-    const ledger = competitionPayments.read(), cache = new Map(), now = Date.now();
+    let ledger;
+    try { ledger = competitionPayments.read(); }
+    catch { ledger = []; }
+    const cache = new Map(), now = Date.now();
     return id => {
       if (!identities.has(id)) return null;
       if (!cache.has(id)) {
@@ -2911,8 +2917,9 @@ function createApp(options = {}) {
     const member = membershipService.getMembership(uid);
     const sub = member.stripeSubscriptionId;
     if (member.status !== 'active' || !member.stripeCustomerId || !/^sub_[a-zA-Z0-9]+$/.test(sub) ||
-        !env.STRIPE_SECRET_KEY || competitionAccounts()(uid)?.paid || env.NODE_ENV === 'test') return;
+        !env.STRIPE_SECRET_KEY || env.NODE_ENV === 'test') return;
     try {
+      if (competitionAccounts()(uid)?.paid) return;
       const response = await fetch('https://api.stripe.com/v1/subscriptions/'+sub+'?expand[]=latest_invoice',{
         headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(3000),redirect:'error'
       });
@@ -2986,6 +2993,7 @@ function createApp(options = {}) {
       res.set("Cache-Control","private, no-store");
       return ok(res,req.requestId,{attempt},200);
     }catch(error){
+      if(error.message==="SELF_REVIEW")throw new ApiError("FORBIDDEN","A different administrator must verify this result",403);
       if(error.message==="ATTEMPT_NOT_FOUND")throw new ApiError("NOT_FOUND","Attempt not found",404);
       if(error.message==="ALREADY_VERIFIED")throw new ApiError("CONFLICT","Attempt already verified with a different count",409);
       if(/^INVALID_/.test(error.message))throw new ApiError("VALIDATION_ERROR","Invalid verification",400);
@@ -3028,7 +3036,12 @@ function createApp(options = {}) {
       const submitted = Date.now(), uid = req.auth.userId;
       const userAtSubmission = userStore.loadUser(uid), membershipAtSubmission = membershipService.getMembership(uid);
       await reconcileCompetitionPayment(uid);
-      const snapshot=eligibility(userAtSubmission,membershipAtSubmission,competitionPayments.read(),submitted).snapshot;
+      let snapshot;
+      try {
+        snapshot=eligibility(userAtSubmission,membershipAtSubmission,competitionPayments.read(),submitted).snapshot;
+      } catch {
+        console.warn('Competition proof unavailable. Saving private evidence without ranking eligibility.');
+      }
       const result=await sendPushupCompetitionEmail({userId:req.auth.userId,submissionId,claimedCount,video:Buffer.from(videoBase64,"base64"),mime,consent,env});
       const attempt=pushupAttemptStore.recordAccepted({userId:req.auth.userId,submissionId,claimedCount,providerId:result.providerId,eligibility:snapshot});
       return ok(res,req.requestId,{accepted:result.accepted,status:attempt.status,attemptId:attempt.id},202);

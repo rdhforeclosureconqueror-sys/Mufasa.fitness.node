@@ -32,6 +32,7 @@ function createPushupCompetitionAttemptStore({filePath}){
   if(typeof id!=="string"||!id||typeof administratorId!=="string"||!administratorId||!Number.isInteger(officialCount)||officialCount<0||officialCount>10000)throw Error("INVALID_VERIFICATION");
   const rows=read(),row=rows.find(a=>a.id===id);
   if(!row)throw Error("ATTEMPT_NOT_FOUND");
+  if(row.userId===administratorId)throw Error("SELF_REVIEW");
   if(row.status==="verified"){if(row.officialCount!==officialCount)throw Error("ALREADY_VERIFIED");return safe(row);}
   if(row.status!=="unverified")throw Error("INVALID_STATUS");
   row.officialCount=officialCount;row.status="verified";row.verifiedAt=new Date().toISOString();row.verifiedBy=administratorId;

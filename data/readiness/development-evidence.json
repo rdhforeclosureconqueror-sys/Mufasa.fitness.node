@@ -13750,6 +13750,45 @@
       "prNumber": null,
       "commitSha": "18f8394bc598ca2c866abe2c45771d0cb28097f7",
       "timestamp": "2026-12-16T23:08:49.827Z"
+    },
+    {
+      "operationId": "981702b9-84f8-4f3b-ad5b-a70cd7861b51",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03",
+      "files": [
+        "config/route-authorization-contract.js",
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/project-management/FM03_PUSHUP_RELEASE.md",
+        "public/arena-push-up.html",
+        "public/arena-release-return.js",
+        "public/arena-video-competition.js",
+        "public/membership.html",
+        "public/membership.js",
+        "public/push-up-challenge-page.js",
+        "public/push-up-challenge.html",
+        "public/push-up-championship.css",
+        "public/push-up-championship.js",
+        "public/push-up-release.html",
+        "scripts/build-frontend.js",
+        "server.js",
+        "src/billing/membershipTierBridge.js",
+        "src/services/membershipService.js",
+        "src/services/pushupCompetitionAttemptStore.js",
+        "src/services/pushupCompetitionEligibility.js",
+        "src/services/pushupCompetitionStandings.js",
+        "test/push-up-challenge-mvp.test.js",
+        "test/pushup-video-attempts.test.js",
+        "test/pushup-video-championship.test.js",
+        "test/pushup-video-entry-preview.test.js",
+        "test/pushup-video-session.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "FM-03 PR 1666. AI technical diff review found self-review and delayed paid invoice after subscription deletion. Guarded both. 213/213 targeted Node tests PASS incl signed duplicate webhook, opt-in tier checkout, login persistence and media. Chromium fixture 375px and frontend fixture build PASS. Route audit FAIL unchanged baseline 47 missing/5 stale. Pending final CI, Stripe sandbox and owner policy on checkout, cutoff, reinstatement. Production unchanged 18f8394b. Physical A-G NOT VERIFIED. Rollback reviewed revert retaining both stores.",
+      "prNumber": 1666,
+      "commitSha": "7630e6cf58f50da2ad539bd53a4d27819fe2b233",
+      "timestamp": "2026-12-16T23:11:07.853Z"
     }
   ]
 }

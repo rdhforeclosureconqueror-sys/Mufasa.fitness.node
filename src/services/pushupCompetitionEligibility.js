@@ -35,21 +35,34 @@ function createPaymentLedger(file, env) {
   function record(userId, invoice, membership) {
     const proof = payment(invoice, membership, env, Date.now());
     if (!userId || !proof) return;
+    append({...proof, userId}, p => p.invoice === proof.invoice);
+  }
+  // A delayed invoice must never reopen a permanently deleted subscription.
+  function revoke(userId, subscription) {
+    if (!userId || !subscription?.id || !subscription.customer) return;
+    append({userId,subscription:subscription.id,revoked:true},
+      p => p.revoked && p.userId === userId && p.subscription === subscription.id);
+  }
+  function append(entry, duplicate) {
     const entries = read();
-    if (entries.some(p => p.invoice === proof.invoice)) return;
-    entries.push({...proof, userId});
+    if (entries.some(duplicate)) return;
+    entries.push(entry);
     const tmp = file + '.' + randomUUID();
     try {
       fs.writeFileSync(tmp, JSON.stringify(entries), {flag:'wx', mode:0o600});
       fs.renameSync(tmp,file);
     } finally { fs.rmSync(tmp,{force:true}); }
   }
-  return {read,record};
+  return {read,record,revoke};
 }
 
 function eligibility(user, membership, ledger, now = Date.now()) {
-  const payments = ledger.filter(p => p.userId === user.userId).sort((a,b) => a.paidAt-b.paidAt);
-  const current = membership.status === 'active' && membership.plan !== 'courtesy_trial' &&
+  const records = ledger.filter(p => p.userId === user.userId);
+  const revoked = records.some(p => p.revoked && p.subscription === membership.stripeSubscriptionId);
+  const payments = records.filter(p => !p.revoked && p.invoice && p.subscription && p.customer &&
+    p.price && Number.isSafeInteger(p.paidAt) && p.paidAt > 0 && p.paidAt <= now &&
+    Number.isSafeInteger(p.start) && Number.isSafeInteger(p.end) && p.start < p.end).sort((a,b) => a.paidAt-b.paidAt);
+  const current = !revoked && membership.status === 'active' && membership.plan !== 'courtesy_trial' &&
     (!membership.currentPeriodEnd || membership.currentPeriodEnd > now) &&
     payments.find(p => p.customer === membership.stripeCustomerId && p.subscription === membership.stripeSubscriptionId &&
       p.paidAt <= now && p.start <= now && now < p.end);
@@ -73,7 +86,8 @@ function eligibility(user, membership, ledger, now = Date.now()) {
     if (s.classification === 'paid') {
       proof = payments.find(p => p.invoice === s.invoice && p.paidAt === s.paidAt &&
         p.paidAt <= at && p.start <= at && at < p.end);
-    } else if (s.classification === 'trial' && s.trialId && s.start <= at && at < s.deadline) {
+    } else if (s.classification === 'trial' && Number.isSafeInteger(s.start) &&
+        Number.isSafeInteger(s.deadline) && s.start > 0 && s.trialId && s.start <= at && at < s.deadline) {
       proof = payments.find(p => p.paidAt >= s.start && p.paidAt <= s.deadline);
       if (!proof) return now <= s.deadline ? 'conditional' : 'expired';
     } else return s.classification === 'free' ? 'free' : 'unconfirmed';
