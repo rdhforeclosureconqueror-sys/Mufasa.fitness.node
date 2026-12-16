@@ -248,7 +248,7 @@
     }
     function suspend() {
       if (!connected || state === 'CLOSED') return;
-      stopCamera(); cancel('command'); pending = null; setContext('LOCKED');
+      stopCamera({temporary:true}); cancel('command'); pending = null; setContext('LOCKED');
       mark('CAMERA_PERMISSION', 'WAITING', 'CAMERA_OFF');
       mark('CAMERA_STREAM', 'WAITING', 'CAMERA_OFF'); change('SUSPENDED');
     }
