@@ -7,7 +7,7 @@ const path = require('node:path');
 const {createApp} = require('../server');
 const {createWorldBridge} = require('../src/world/worldBridge');
 
-test('arena upload requires its bound internal session and current administrator role', async t => {
+test('arena upload requires a live, bound Lion’s Den recording session', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arena-submit-'));
   const env = {NODE_ENV:'test',AUTH_TOKEN_SECRET:'arena-upload-test-secret-32-characters',
     ENABLE_PUSHUP_VIDEO_EMAIL:'true',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'owner'};
@@ -30,11 +30,92 @@ test('arena upload requires its bound internal session and current administrator
       'x-arena-session':wrongId?'other':exchanged.session.sessionId,
       ...(cookie?{Cookie:bridge.constants.ARENA_COOKIE+'='+exchanged.credential}:{})},body:'{}'});
   }
-  for (const args of [{expired:true},{cookie:false},{wrongId:true},{internal:false},{room:'community'},{userId:'member'}]) {
+  for (const args of [{expired:true},{cookie:false},{wrongId:true},{internal:false},{room:'community'}]) {
     assert.equal((await request(args)).status,403);
   }
   assert.equal((await request({userId:'email-owner',email:'owner@example.test'})).status,400);
   const authorized = await request();
   assert.equal(authorized.status,400);
   assert.equal((await authorized.json()).error.code,'VALIDATION_ERROR');
+});
+
+for (const tier of ['member','trial','non-member']) test('registered ' + tier + ' submits only own evidence through the arena', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'competition-access-'));
+  const env = {...process.env, NODE_ENV:'test', ENABLE_PUSHUP_VIDEO_EMAIL:'true',
+    RESEND_API_KEY:'fixture', EVENT_EMAIL_FROM:'fixture@example.test'};
+  const settings = {LOGIN_SEED_EMAIL:'reviewer@example.test',PILOT_LOGIN_PASSWORD:'fixture-only-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin'};
+  for (const [key,value] of Object.entries(settings)) {
+    const previous = process.env[key];
+    t.after(() => {if (previous === undefined) delete process.env[key]; else process.env[key] = previous;});
+    env[key] = process.env[key] = value;
+  }
+  const app = require('../world-bridge-server').createWorldBridgeApp({dataDir:dir, env, worldBridgeSecureCookie:false});
+  const server = app.listen(0,'127.0.0.1');
+  await new Promise(resolve => server.once('listening',resolve));
+  t.after(() => {server.closeAllConnections(); server.close(); fs.rmSync(dir,{recursive:true,force:true});});
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const http = global.fetch, deliveries = [];
+  t.mock.method(global,'fetch',async (url,options) => {
+    assert.equal(url,'https://api.resend.com/emails');
+    deliveries.push(JSON.parse(options.body));
+    return {ok:true,json:async()=>({id:'private-receipt'})};
+  });
+  const call = (route,headers={},body,method=body?'POST':'GET') => http(base+'/api/'+route,{
+    method,headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body)
+  });
+  const register = async name => (await call('auth/register',{},{
+    name,email:name+'@example.test',password:'valid-password-123',entryContext:'push_up_challenge'
+  })).json();
+  const {token,user} = await register('Amani');
+  assert.ok(token);
+  const auth = {authorization:'Bearer '+token};
+  if (tier === 'member') {
+    const users = require('../src/repositories/userStore').createUserStore({userDir:path.join(dir,'users')});
+    users.updateUser(user.id, row => ({...row,membership:{status:'active',plan:'member'}}));
+    assert.equal(require('../src/services/membershipService').createMembershipService({userStore:users}).getMembership(user.id).hasAccess,true);
+  }
+  if (tier === 'trial') assert.equal((await call('me/trial-access/accept',auth,{accepted:true})).status,200);
+  assert.equal((await call('me/challenge-participants/push_up',auth,{fitnessLevel:'beginner'},'PUT')).status,200);
+  assert.equal((await call('game/sessions',{},{})).status,401);
+  const launch = async () => {
+    const {data} = await (await call('game/sessions',auth,{roomId:'lions_den'})).json();
+    const ticket = new URLSearchParams(new URL(data.launchUrl).hash.slice(1)).get('ticket');
+    const exchange = await call('game/session-exchange',{},{ticket});
+    const headers = {cookie:exchange.headers.get('set-cookie').split(';')[0],'x-arena-session':data.session.id};
+    const bootstrap = await (await call('game/bootstrap',headers)).json();
+    return {headers,enabled:bootstrap.data.internalPushupVideo};
+  };
+  const {headers,enabled} = await launch();
+  assert.equal(enabled,true);
+  const route = 'game/pushup-video-submissions';
+  const body = {submissionId:'submission-fixture-01',claimedCount:22,consent:true,mime:'video/webm',videoBase64:'GkXfow=='};
+  assert.equal((await call(route,{},body)).status,403);
+  const other = await register('Other');
+  assert.ok(other.token);
+  assert.equal((await call(route,{...headers,authorization:'Bearer '+other.token},body)).status,403);
+  const internal = 'challenges/pushup/video-';
+  for (const suffix of ['attempts','review','test-access']) assert.equal((await call(internal+suffix,auth)).status,403);
+  assert.equal((await call(internal+'submissions',auth,body)).status,403);
+  assert.equal((await call(route,headers,{...body,userId:other.user.id})).status,403);
+  assert.equal((await call(route,headers,{...body,consent:false})).status,400);
+  const response = await call(route,headers,body);
+  assert.equal(response.status,202);
+  const {data} = await response.json();
+  assert.equal(data.status,'unverified');
+  assert.ok(data.attemptId);
+  assert.equal(deliveries.length,1);
+  assert.ok(deliveries[0].text.includes('Member ID: '+user.id));
+  assert.equal((await call(internal+'attempts/'+data.attemptId+'/verify',auth,{officialCount:22})).status,403);
+  const reviewer = await (await call('auth/login',{},{email:settings.LOGIN_SEED_EMAIL,password:settings.PILOT_LOGIN_PASSWORD})).json();
+  assert.ok(reviewer.token,JSON.stringify(reviewer.error));
+  const admin = {authorization:'Bearer '+reviewer.token};
+  const verify = count => call(internal+'attempts/'+data.attemptId+'/verify',admin,{officialCount:count});
+  assert.equal((await verify(20)).status,200);
+  assert.equal((await verify(21)).status,409);
+  assert.equal((await call(route,headers,body)).status,429);
+  await call('auth/logout',auth,{});
+  assert.equal((await call(route,headers,body)).status,403);
+  env.ENABLE_PUSHUP_VIDEO_EMAIL='false';
+  assert.equal((await call(route,headers,body)).status,404);
+  assert.equal(app.locals.canRecordPushupVideo({auth:{userId:user.id,providerVerified:true,jti:'live',expiresAt:Date.now()+60000}}),false);
 });

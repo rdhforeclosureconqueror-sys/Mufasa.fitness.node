@@ -42,7 +42,7 @@ test('release return has a trusted referrer fallback before backend-relative leg
 
 test('legacy arena return authority remains unchanged', () => {
   const source = read('public/arena-push-up.js');
-  assert.match(source, /let returnTo = '\/push-up-challenge\.html'/);
+  assert.match(source, /let returnTo = communityLounge \? '\/community-entrance\.html' : '\/push-up-challenge\.html'/);
   assert.match(source, /target\.pathname !== '\/push-up-challenge\.html'/);
   assert.match(source, /location\.assign\(destination \|\| returnTo\)/);
 });

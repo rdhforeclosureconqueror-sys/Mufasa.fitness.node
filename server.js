@@ -2887,7 +2887,8 @@ function createApp(options = {}) {
   // ---- Public event challenge endpoints (Phase 26 push-up pilot) ----
   const pushupAttemptStore=createPushupCompetitionAttemptStore({filePath:path.join(DATA_DIR,"pushup-video-attempts.json")});
   const isPushupVideoAdministrator = req => ["admin","super_admin"].includes(String(req.authz?.role||req.auth?.role||"").toLowerCase());
-  app.locals.canRecordPushupVideo = req => env.ENABLE_PUSHUP_VIDEO_EMAIL === "true" && isPushupVideoAdministrator(req);
+  app.locals.canRecordPushupVideo = req => env.ENABLE_PUSHUP_VIDEO_EMAIL === "true" &&
+    Boolean(req.auth?.userId && req.auth.providerVerified && req.auth.jti && req.auth.expiresAt > Date.now());
   function requireInternalPushupVideo(req,res,next){
     if(env.ENABLE_PUSHUP_VIDEO_EMAIL!=="true")return next(new ApiError("NOT_FOUND","Unavailable",404));
     if(!isPushupVideoAdministrator(req))return next(new ApiError("FORBIDDEN","Internal testing only",403));
@@ -2922,7 +2923,8 @@ function createApp(options = {}) {
   let pushupVideoInFlight=0;
   const pushupPendingAttempts=new Set();
   function authenticateArenaVideo(req, res, next) {
-    if (req.path !== "/api/game/pushup-video-submissions") return requireAuth(req, res, next);
+    if (req.path !== "/api/game/pushup-video-submissions") return requireAuth(req, res, () => requireInternalPushupVideo(req, res, next));
+    if (env.ENABLE_PUSHUP_VIDEO_EMAIL !== "true") return next(new ApiError("NOT_FOUND", "Unavailable", 404));
     const session = app.locals.pocketPTWorldBridge?.readSession(req)?.session;
     if (!session?.internalPushupVideo || session.roomId !== "lions_den" ||
         !session.sourceTokenId || tokenDenylist.isRevoked(session.sourceTokenId) ||
@@ -2935,11 +2937,12 @@ function createApp(options = {}) {
     req.authz = authorizationResolver.resolveRole(req.auth);
     next();
   }
-  app.post(["/api/challenges/pushup/video-submissions", "/api/game/pushup-video-submissions"],authenticateArenaVideo,requireInternalPushupVideo,pushupVideoLimit,(req,res,next)=>{
+  app.post(["/api/challenges/pushup/video-submissions", "/api/game/pushup-video-submissions"],authenticateArenaVideo,pushupVideoLimit,(req,res,next)=>{
     if(!req.is("application/json"))return next(new ApiError("VALIDATION_ERROR","JSON required",415));
     if(pushupVideoInFlight>=2)return next(new ApiError("BUSY","Try again later",503));
     pushupVideoInFlight++;let released=false;const release=()=>{if(!released){released=true;pushupVideoInFlight--;}};res.once("finish",release);res.once("close",release);next();
   },express.json({limit:"17mb",inflate:false}),asyncHandler(async(req,res)=>{
+    ensureUserScopedAccess(req, req.body?.userId);
     const {submissionId,claimedCount,videoBase64,mime,consent}=req.body||{};
     if(typeof videoBase64!=="string"||videoBase64.length>16777216||! /^[A-Za-z0-9+/]+={0,2}$/.test(videoBase64)||videoBase64.length%4!==0)throw new ApiError("VALIDATION_ERROR","Invalid video",400);
     if(consent!==true||typeof submissionId!=="string"||!/^[a-zA-Z0-9_-]{16,80}$/.test(submissionId)||!Number.isInteger(claimedCount)||claimedCount<0||claimedCount>10000)throw new ApiError("VALIDATION_ERROR","Invalid submission",400);
