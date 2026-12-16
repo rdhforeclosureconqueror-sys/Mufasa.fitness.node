@@ -93,14 +93,35 @@
     let confirmed = false, sending = false, attempted = false, submissionId = null, generation = 0, upload = null;
     const brandUpload=$('arenaBrandUpload'), brandStart=$('arenaBrandStart'), brandExport=$('arenaBrandExport'), brandCancel=$('arenaBrandCancel'), brandDownload=$('arenaBrandDownload'), brandStatus=$('arenaBrandStatus');
     const brandPreview=$('arenaBrandPreview');
-    let brandJob=null, brandUrl=null, submittedOriginal=null;
+    const share=$('arenaShareVideo');
+    let brandJob=null, brandUrl=null, submittedOriginal=null, brandedBlob=null, sharing=false;
+    function shareSource(){return brandedBlob||(!validating&&(review.blob||submittedOriginal));}
+    share?.addEventListener('click',async()=>{
+      const blob=shareSource();
+      if(!blob||sharing||brandJob||sending||recorder.state!=='idle')return;
+      const branded=blob===brandedBlob;
+      try{
+        const mime=blob.type.split(';')[0];
+        const file=new root.File([blob], 'milelefit-push-up-'+(branded?'branded':'attempt')+'.'+(mime==='video/mp4'?'mp4':'webm'),{type:mime});
+        const data={files:[file]};
+        if(!root.navigator?.share||!root.navigator?.canShare?.(data)){
+          brandStatus.textContent='File sharing is unavailable. Download the video and upload it in your social app.';
+          if(!branded){const url=root.URL.createObjectURL(blob);const link=root.document.createElement('a');link.href=url;link.download=file.name;link.click();root.setTimeout(()=>root.URL.revokeObjectURL(url),60000);}
+          return;
+        }
+        sharing=true;renderBrand();
+        await root.navigator.share(data);
+      }catch(error){if(error.name!=='AbortError')brandStatus.textContent='Sharing could not open. Download the video and upload it manually.';}
+      finally{sharing=false;renderBrand();}
+    });
     function clearBrandDownload(){
       if(brandPreview){brandPreview.pause();brandPreview.removeAttribute('src');brandPreview.load();brandPreview.hidden=true;}
       if(brandUrl) root.URL.revokeObjectURL(brandUrl);
-      brandUrl=null;brandDownload.hidden=true;brandDownload.removeAttribute?.('href');
+      brandUrl=null;brandedBlob=null;brandDownload.hidden=true;brandDownload.removeAttribute?.('href');
     }
     function renderBrand(){
       const busy=Boolean(brandJob);
+      if(share){share.hidden=!shareSource();share.disabled=busy||sending||sharing||recorder.state!=='idle';share.textContent=brandedBlob?'Share branded video':'Share original video';}
       brandExport.hidden=!(brandUpload.files?.[0]||review.blob||submittedOriginal)||Boolean(validating);
       brandExport.disabled=busy||sending||recorder.state!=='idle';
       brandCancel.hidden=!busy;
@@ -119,7 +140,7 @@
       try{
         const result=await root.MileleChallengeExport.exportVideo(source,{signal:job.signal,start:file?Number(brandStart.value):0,onProgress:p=>{if(!job.signal.aborted)brandStatus.textContent='Creating branded video: '+Math.round(p*100)+'%';}});
         if(job.signal.aborted)return;
-        brandUrl=root.URL.createObjectURL(result);
+        brandUrl=root.URL.createObjectURL(result);brandedBlob=result;
         brandDownload.href=brandUrl;brandDownload.download='milelefit-push-up-challenge.'+(result.type.includes('mp4')?'mp4':'webm');brandDownload.hidden=false;
         if(brandPreview){brandPreview.src=brandUrl;brandPreview.hidden=false;}
         brandStatus.textContent='Branded video validated. Preview it before downloading.';
