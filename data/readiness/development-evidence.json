@@ -13600,6 +13600,50 @@
       "prNumber": 1663,
       "commitSha": "4e57efead774164d053f4f153a65c0c69f15a0d1",
       "timestamp": "2026-12-16T18:32:15.153Z"
+    },
+    {
+      "operationId": "7cee1759-786b-4ffc-8ec0-5e2f7afefb9a",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-01F",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-16T21:29:25.424Z"
+    },
+    {
+      "operationId": "0b80dccc-c5c7-4242-be6a-d855c7010a40",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-01F",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-16T21:29:25.843Z"
+    },
+    {
+      "operationId": "c0381a6e-a7bd-40bd-b72c-e513a4763435",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-01F",
+      "files": [
+        "server.js",
+        "test/pushup-video-session.test.js",
+        "test/push-up-light-signup.test.js",
+        "test/push-up-release-round-trip.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "FM-01F from #1663 baseline 44bf31a2. Separate arena recording and upload from internal administration. 169 local tests passed including canonical login, three participant tiers, mocked provider, ownership, revocation, limits and admin verification. Rashad confirmed previous admin share/return and email. Ordinary phone, live email and deployment pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-16T21:31:36.561Z"
     }
   ]
 }

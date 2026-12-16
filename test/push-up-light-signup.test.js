@@ -77,7 +77,7 @@ test("Push-Up release uses four-field signup, canonical auth adoption, fixed ret
   for (const forbidden of ["height", "weight", "medical history", "assessment"]) assert.doesNotMatch(html, new RegExp(`name=["']${forbidden}`, "i"));
   assert.match(source, /entryContext:\s*'push_up_challenge'/);
   assert.match(source, /persistCanonicalAuthState/);
-  assert.match(source, /returnTo = '\/push-up\.html'/);
+  assert.match(source, /returnTo = .*get\('avatarSetup'\) === 'community'\s*\? '\/push-up-release\.html\?avatarSetup=community' : '\/push-up\.html'/);
   assert.match(source, /status === 409[\s\S]*ACCOUNT_EXISTS[\s\S]*\/api\/auth\/login/);
   assert.doesNotMatch(source, /client-intake|retention\/intake|push-up-21/);
   for (const stage of ["SIGNUP_FORM", "ACCOUNT_REGISTER", "CANONICAL_AUTH", "PARTICIPANT_METADATA", "RELEASE_REFRESH", "AVATAR_GATE"]) assert.match(source, new RegExp(stage));
