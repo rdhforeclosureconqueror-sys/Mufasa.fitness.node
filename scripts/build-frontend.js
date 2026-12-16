@@ -25,6 +25,12 @@ function injectRuntimeConfig(html,cacheToken){
 if(!browserKey)throw new Error("VITE_GOOGLE_MAPS_BROWSER_API_KEY is required for the frontend production build");
 fs.rmSync(output,{recursive:true,force:true});
 fs.cpSync(source,output,{recursive:true});
+// Embed only the browser key in the existing membership shell.
+const publishable=String(process.env.VITE_STRIPE_PUBLISHABLE_KEY||"").trim();
+if(/^pk_(test|live)_[A-Za-z0-9]+$/.test(publishable)){
+ const shell=path.join(output,"membership.html");
+ fs.writeFileSync(shell,fs.readFileSync(shell,"utf8").replace("</head>",`<script>window.STRIPE_PUBLISHABLE_KEY=${JSON.stringify(publishable)}</script>\n</head>`));
+}
 require('./build-gif-review').build(output);
 // The static host can retain deleted asset URLs. Overwrite the retired module
 // with inert bytes so old tabs and CDN paths cannot recover its former UI.

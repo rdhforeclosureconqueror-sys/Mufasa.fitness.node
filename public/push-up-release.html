@@ -32,6 +32,8 @@
   <script defer src="/push-up-avatar-validation.js?v=20260912-avatar-validation-v1"></script>
   <script defer src="/community-avatar-setup-mode.js"></script>
   <script defer src="/global-nav.js?v=20260912-milelefit-brand-v1"></script>
+  <link rel="stylesheet" href="/push-up-championship.css?v=fm03">
+  <script defer src="/push-up-championship.js?v=fm03"></script>
 </head>
 <body>
   <div class="shell">
@@ -41,7 +43,7 @@
         <div>
           <div class="kicker"><span class="ember"></span> Push-Up Arena · Release Challenge</div>
           <h1>60 seconds.<br><span class="accent">Unleash Da Beast.</span></h1>
-          <p>Bring your personalized MileleFit avatar into the arena, give us sixty seconds, and put your score on the board. One challenge. One clock. Your form, your reps, your result.</p>
+          <p>Bring your personalized MileleFit avatar into the arena, give us sixty seconds, and receive a private, administrator-verified result. One challenge. One clock. Your form, your reps, your result.</p>
           <div class="actions"><a class="btn primary" href="#yourAvatar">Prepare My Avatar</a><a class="btn secondary" href="#howItWorks">How It Works</a></div>
         </div>
         <div class="hero-card" aria-label="Push-Up Challenge preview">
@@ -50,6 +52,16 @@
           <div class="scoreline"><div class="metric"><strong>00</strong><span>Your reps</span></div><div class="metric"><strong>60s</strong><span>Challenge</span></div><div class="metric"><strong>LIVE</strong><span>Arena</span></div></div>
         </div>
       </section>
+      <section id="competitionPanel" hidden aria-label="Push-up championship">
+        <nav aria-label="Competition">
+          <a href="#results">My Competition Results</a>
+          <a href="#standings">Official Member Leaderboard</a>
+          <a href="#yourAvatar">Enter Competition</a>
+          <a href="/rugby.html">Return to Rugby HQ</a>
+        </nav>
+        <div id="competitionContent"></div>
+      </section>
+
 
       <section id="howItWorks" class="section panel">
         <h2>One straight path into the arena.</h2><p class="muted">No need to tour the rest of the system first. This release page gets you ready and sends you directly into the challenge.</p>

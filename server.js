@@ -2881,12 +2881,85 @@ function createApp(options = {}) {
       webhookSecret: webhookConfig.webhookSecret
     });
     const result = membershipService.handleStripeEvent(event);
+    if (event.type === 'invoice.paid' && result.userId) {
+      competitionPayments.record(result.userId,event.data.object,result.membership);
+    }
     return ok(res, req.requestId, { received: true, ...result });
   }));
 
   // ---- Public event challenge endpoints (Phase 26 push-up pilot) ----
   const pushupAttemptStore=createPushupCompetitionAttemptStore({filePath:path.join(DATA_DIR,"pushup-video-attempts.json")});
   const isPushupVideoAdministrator = req => ["admin","super_admin"].includes(String(req.authz?.role||req.auth?.role||"").toLowerCase());
+  const {createPaymentLedger, eligibility} = require('./src/services/pushupCompetitionEligibility');
+  const {rank, standings, personal} = require('./src/services/pushupCompetitionStandings');
+  const competitionPayments = createPaymentLedger(path.join(DATA_DIR,'pushup-payment-proof.json'),env);
+  function competitionAccounts() {
+    const identities = new Set(authCredentialStore.listIdentities().map(a => a.id));
+    const ledger = competitionPayments.read(), cache = new Map(), now = Date.now();
+    return id => {
+      if (!identities.has(id)) return null;
+      if (!cache.has(id)) {
+        const user = userStore.loadUser(id);
+        cache.set(id,eligibility(user,membershipService.getMembership(id),ledger,now));
+      }
+      return cache.get(id);
+    };
+  }
+  // Existing subscribers may predate the proof ledger. Check only their own
+  // canonical subscription. Never infer a payment from an active entitlement.
+  async function reconcileCompetitionPayment(uid) {
+    const member = membershipService.getMembership(uid);
+    const sub = member.stripeSubscriptionId;
+    if (member.status !== 'active' || !member.stripeCustomerId || !/^sub_[a-zA-Z0-9]+$/.test(sub) ||
+        !env.STRIPE_SECRET_KEY || competitionAccounts()(uid)?.paid || env.NODE_ENV === 'test') return;
+    try {
+      const response = await fetch('https://api.stripe.com/v1/subscriptions/'+sub+'?expand[]=latest_invoice',{
+        headers:{Authorization:'Bearer '+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(3000),redirect:'error'
+      });
+      if (!response.ok) return;
+      const subscription = await response.json();
+      if (subscription.id === sub && subscription.customer === member.stripeCustomerId &&
+          subscription.status === 'active' && subscription.livemode === true)
+        competitionPayments.record(uid,subscription.latest_invoice,member);
+    } catch {
+      console.warn('Unable to confirm competition payment. Results remain private.');
+    }
+  }
+  function privateCompetition(req,res,next) {
+    res.set('Cache-Control','private, no-store');
+    if (env.ENABLE_PUSHUP_VIDEO_EMAIL !== 'true') return next(new ApiError('NOT_FOUND','Unavailable',404));
+    return next();
+  }
+  const consentLimit = createRateLimiter({name:'pushup-publication',max:20,windowMs:60000});
+  app.get('/api/challenges/pushup/video-leaderboard',privateCompetition,requireAuth,leaderboardLimit,asyncHandler(async(req,res)=>{
+    await reconcileCompetitionPayment(req.auth.userId);
+    const account = competitionAccounts();
+    if (!account(req.auth.userId)?.paid && !isPushupVideoAdministrator(req))
+      throw new ApiError('FORBIDDEN','Paid community membership required',403);
+    const offset = Number(req.query.offset ?? 0), limit = Number(req.query.limit ?? 25);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw new ApiError('VALIDATION_ERROR','Invalid page',400);
+    const ranked = rank(pushupAttemptStore.read(),account);
+    return ok(res,req.requestId,{standings:standings(ranked,offset,limit)},200);
+  }));
+  app.get('/api/me/challenges/pushup/video-attempts',privateCompetition,requireAuth,leaderboardLimit,asyncHandler(async(req,res)=>{
+    await reconcileCompetitionPayment(req.auth.userId);
+    const account = competitionAccounts(), member = account(req.auth.userId), rows = pushupAttemptStore.read();
+    const ranked = member?.paid ? rank(rows,account) : [];
+    const attempts = rows.filter(row => row.userId === req.auth.userId).reverse().map(row => personal(row,member,ranked));
+    return ok(res,req.requestId,{attempts,paid:Boolean(member?.paid),administrator:isPushupVideoAdministrator(req)},200);
+  }));
+  app.put('/api/me/challenges/pushup/video-attempts/:id/public-consent',privateCompetition,requireAuth,consentLimit,asyncHandler(async(req,res)=>{
+    if (!req.is('application/json') || typeof req.body?.grant !== 'boolean' || Object.keys(req.body).length !== 1)
+      throw new ApiError('VALIDATION_ERROR','Explicit grant required',400);
+    const uid = req.auth.userId;
+    const row = pushupAttemptStore.read().find(a => a.id === req.params.id && a.userId === uid);
+    if (!row) throw new ApiError('NOT_FOUND','Attempt not found',404);
+    if (req.body.grant && !personal(row,competitionAccounts()(uid),[]).canPublish)
+      throw new ApiError('FORBIDDEN','Verified eligible attempt required',403);
+    pushupAttemptStore.consent(uid,row.id,req.body.grant);
+    return ok(res,req.requestId,{granted:req.body.grant},200);
+  }));
   app.locals.canRecordPushupVideo = req => env.ENABLE_PUSHUP_VIDEO_EMAIL === "true" &&
     Boolean(req.auth?.userId && req.auth.providerVerified && req.auth.jti && req.auth.expiresAt > Date.now());
   function requireInternalPushupVideo(req,res,next){
@@ -2952,8 +3025,12 @@ function createApp(options = {}) {
     if(pushupPendingAttempts.has(pendingKey))throw new ApiError("BUSY","Submission already processing; retry later",409);
     pushupPendingAttempts.add(pendingKey);
     try{
+      const submitted = Date.now(), uid = req.auth.userId;
+      const userAtSubmission = userStore.loadUser(uid), membershipAtSubmission = membershipService.getMembership(uid);
+      await reconcileCompetitionPayment(uid);
+      const snapshot=eligibility(userAtSubmission,membershipAtSubmission,competitionPayments.read(),submitted).snapshot;
       const result=await sendPushupCompetitionEmail({userId:req.auth.userId,submissionId,claimedCount,video:Buffer.from(videoBase64,"base64"),mime,consent,env});
-      const attempt=pushupAttemptStore.recordAccepted({userId:req.auth.userId,submissionId,claimedCount,providerId:result.providerId});
+      const attempt=pushupAttemptStore.recordAccepted({userId:req.auth.userId,submissionId,claimedCount,providerId:result.providerId,eligibility:snapshot});
       return ok(res,req.requestId,{accepted:result.accepted,status:attempt.status,attemptId:attempt.id},202);
     }catch(error){
       if(/^INVALID_/.test(error.message))throw new ApiError("VALIDATION_ERROR","Invalid submission",400);

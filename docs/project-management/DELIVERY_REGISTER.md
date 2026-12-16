@@ -2,6 +2,18 @@
 
 Planning snapshot: December 1, 2026; fitness reconciliation against main `729b5dc1700cf25cb9557782ca9ce68effc1cfcf`. Revalidate against current code, PRs and operational evidence before implementation. This register organizes work; it does not replace the readiness board or record authenticated human acceptance. Maintainer of this register: the contributor working the active increment. Product scope and owner testing: Rashad.
 
+## Grounding and Activation · December 16–23, 2026
+
+Rashad Harbor owns scope and physical acceptance. Track FM-03 on launch card `launch-development-pushup-video-competition`. December 23 is a review date. Release depends on evidence.
+
+| Milestone | Evidence and next gate |
+| --- | --- |
+| FM-01 | Owner reports [administrator media flow and return](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1663#issuecomment-7786111326) and [new trial account, original email, recorded and uploaded branding](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1664#issuecomment-7787649802). These cover the earlier participation flow only. |
+| FM-02 | [Competition contract](REUSABLE_COMPETITION_CONTRACT_V1.md) merged in #1665. Preserve progression and video competition ownership. |
+| FM-03 | Active. [Championship controls and acceptance](FM03_PUSHUP_RELEASE.md). Resolve billing policy, check CI, deploy and verify before device testing. |
+| FM-04 | Resume #1579 after championship closure. Verify active workout and combine visuals on phones. |
+| FM-05 | Rugby IQ, Nutrition, Fitness and critical navigation defects only. |
+
 ## Outcome and scope
 
 Deliver one member fitness home connecting existing workout capabilities, with mindfulness separate. Preserve the Rugby path from entry and baseline through authorized assessment review, working priorities and later explicitly authorized training/retest. Reuse the workout ledger, journal, exercise library, anatomy and existing program/progress services.

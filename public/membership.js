@@ -165,13 +165,13 @@
   function formatDateTime(value) {
     const numeric = Number(value);
     if (!Number.isFinite(numeric) || numeric <= 0) return "the displayed trial-end date and time";
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZoneName: "short" }).format(new Date(numeric));
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(numeric));
   }
 
   function trialDisclosure(trialEnd) {
     const plan = planById(state.selectedPlanId);
     const price = plan?.priceLabel || "the selected monthly price";
-    return `7-day free trial. Payment method required. Cancel before ${formatDateTime(trialEnd)} to avoid the first monthly charge. After the trial, ${plan?.name || "your membership"} renews monthly at ${price} until canceled.`;
+    return `Starting with your first payment today, ${plan?.name || "your membership"} renews monthly at ${price} until canceled.`;
   }
 
   function renderTrialDates(trialEnd) {
@@ -250,6 +250,10 @@
     show("checkoutShell", false);
   }
 
+  function noCard(m) {
+    return m?.plan === "courtesy_trial" && m.status === "trialing" && !m.stripeSubscriptionId;
+  }
+
   function renderSelectedPlan() {
     const plan = planById(state.selectedPlanId);
     if (!plan) return;
@@ -260,11 +264,11 @@
 
     const start = $("startCheckoutBtn");
     if (start) {
-      const blockedByMembership = Boolean(state.membership?.hasAccess || state.membership?.entitlement?.duplicateProtected);
+      const blockedByMembership = Boolean(!noCard(state.membership) && (state.membership?.hasAccess || state.membership?.entitlement?.duplicateProtected));
       start.disabled = !plan.checkoutConfigured || blockedByMembership;
       start.textContent = !plan.checkoutConfigured
         ? (state.catalogSource === "local-fallback" ? "Verifying checkout availability" : "Checkout setup pending")
-        : (blockedByMembership ? "Manage current membership" : "Start 7-day free trial");
+        : (blockedByMembership ? "Manage current membership" : "Review paid membership");
     }
   }
 
@@ -284,7 +288,7 @@
     renderSelectedPlan();
     if (state.catalogSource === "local-fallback") setStatus("Pricing is visible, but PocketPT could not verify live checkout availability. Refresh after the backend finishes deploying.", "warn");
     else if (!plan.checkoutConfigured) setStatus(`${plan.name} is defined, but its Stripe checkout price has not been configured yet.`, "warn");
-    else if (!state.membership?.hasAccess && !state.membership?.entitlement?.duplicateProtected) setStatus(`${plan.name} selected. Start your free trial when you're ready.`);
+    else if (!state.membership?.hasAccess && !state.membership?.entitlement?.duplicateProtected) setStatus(`${plan.name} selected. Review monthly pricing before you subscribe.`);
     return true;
   }
 
@@ -353,7 +357,10 @@
       show("currentMembership", false);
     }
 
-    if (membership.hasAccess) {
+    if (noCard(membership)) {
+      setStatus("Your trial stays free unless you choose to subscribe now.");
+      show("alreadySubscribed",false);
+    } else if (membership.hasAccess) {
       const label = membership.status === "trialing"
         ? `${currentPlan?.name || "Membership"} trialing until ${formatDateTime(membership.trialEnd)}. No charge today; first billing is scheduled when the trial ends.`
         : `${currentPlan?.name || "Membership"} active. Manage billing or continue to the dashboard.`;
@@ -382,7 +389,7 @@
       setStatus(`${plan.name} checkout is not configured yet.`, "warn");
       return;
     }
-    if (state.membership?.hasAccess || state.membership?.entitlement?.duplicateProtected) {
+    if (!noCard(state.membership) && (state.membership?.hasAccess || state.membership?.entitlement?.duplicateProtected)) {
       renderMembership(state.membership, state.membershipTier);
       return;
     }
@@ -392,6 +399,7 @@
     }
     if (state.mounted) await destroyCheckout();
 
+    if (!global.confirm(`Start paid membership now? Stripe will charge ${plan.priceLabel} when you subscribe, then monthly until canceled. Cancel this prompt to keep your current access.`)) return;
     const key = publishableKey();
     if (!key) {
       setStatus("Stripe publishable key is not configured for this frontend build.", "error");
@@ -406,7 +414,7 @@
 
     const session = await requestJSON("/api/billing/tier-checkout-session", {
       method: "POST",
-      body: { planId: plan.id }
+      body: { planId: plan.id, activateNow: true }
     });
 
     if (session?.duplicateProtected) {
@@ -427,7 +435,7 @@
     state.mounted = true;
     state.activeCheckoutPlanId = plan.id;
     show("checkoutShell", true);
-    setStatus(`${plan.name} secure checkout is ready. No charge today; your 7-day trial begins through Stripe.`);
+    setStatus(`${plan.name} secure checkout is ready. Your first monthly payment is due when you subscribe.`);
     renderSelectedPlan();
   }
 
@@ -476,7 +484,7 @@
       if (!state.membership?.hasAccess && !state.membership?.entitlement?.duplicateProtected) {
         const selected = planById(state.selectedPlanId);
         setStatus(selected?.checkoutConfigured
-          ? `${selected.name} selected. Start your 7-day free trial when you're ready.`
+          ? `${selected.name} selected. Review monthly pricing before you subscribe.`
           : `${selected?.name || "Selected membership"} is defined, but Stripe checkout setup is still pending.`,
         selected?.checkoutConfigured ? null : "warn");
       }

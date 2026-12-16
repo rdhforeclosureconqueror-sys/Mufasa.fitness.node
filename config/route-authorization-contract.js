@@ -2,6 +2,14 @@
 
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
+  ...[["GET","/api/challenges/pushup/video-leaderboard"],["GET","/api/me/challenges/pushup/video-attempts"],
+    ["PUT","/api/me/challenges/pushup/video-attempts/:id/public-consent"]].map(([method,path])=>({
+      method,path,authentication:"required",allowedRoles:[],requiredPermissions:[],
+      membership:path.endsWith("leaderboard")?"required":"not-required",
+      ownership:path.endsWith("leaderboard")?"not-applicable":"authenticated-user-self",
+      featureFlag:"ENABLE_PUSHUP_VIDEO_EMAIL",publicOutput:path.endsWith("leaderboard")?"paid-only-or-administrator":"private",
+      rateLimit:method==="PUT"?"pushup-publication":"leaderboard",compatibility:null,publicWrite:null
+    })),
   ...[["GET", "/api/me/push-up-mastery/recorded"], ["POST", "/api/me/push-up-mastery/recorded"], ["DELETE", "/api/me/push-up-mastery/recorded/:attemptId"],
     ["GET", "/api/push-up-mastery/community-review"], ["POST", "/api/push-up-mastery/community-review/:attemptId"],
     ["GET", "/api/admin/push-up-mastery/recorded"], ["POST", "/api/admin/push-up-mastery/recorded/:attemptId"]].map(([method, path]) => {
