@@ -95,23 +95,22 @@
     const brandPreview=$('arenaBrandPreview');
     const share=$('arenaShareVideo');
     let brandJob=null, brandUrl=null, submittedOriginal=null, brandedBlob=null, sharing=false;
-    function shareSource(){return brandedBlob||(!validating&&(review.blob||submittedOriginal));}
+    function shareSource(){return brandedBlob;}
     share?.addEventListener('click',async()=>{
       const blob=shareSource();
-      if(!blob||sharing||brandJob||sending||recorder.state!=='idle')return;
-      const branded=blob===brandedBlob;
+      if(sharing||brandJob||sending||validating||recorder.state!=='idle')return;
+      if(!blob){brandStatus.textContent='Create or retry the branded video before sharing.';return;}
       try{
         const mime=blob.type.split(';')[0];
-        const file=new root.File([blob], 'milelefit-push-up-'+(branded?'branded':'attempt')+'.'+(mime==='video/mp4'?'mp4':'webm'),{type:mime});
+        const file=new root.File([blob], 'milelefit-push-up-branded.'+(mime==='video/mp4'?'mp4':'webm'),{type:mime});
         const data={files:[file]};
         if(!root.navigator?.share||!root.navigator?.canShare?.(data)){
-          brandStatus.textContent='File sharing is unavailable. Download the video and upload it in your social app.';
-          if(!branded){const url=root.URL.createObjectURL(blob);const link=root.document.createElement('a');link.href=url;link.download=file.name;link.click();root.setTimeout(()=>root.URL.revokeObjectURL(url),60000);}
+          brandStatus.textContent='File sharing is unavailable. Download the branded video and upload it in your social app.';
           return;
         }
         sharing=true;renderBrand();
         await root.navigator.share(data);
-      }catch(error){if(error.name!=='AbortError')brandStatus.textContent='Sharing could not open. Download the video and upload it manually.';}
+      }catch(error){if(error.name!=='AbortError')brandStatus.textContent='Sharing could not open. Download the branded video and upload it manually.';}
       finally{sharing=false;renderBrand();}
     });
     function clearBrandDownload(){
@@ -121,15 +120,16 @@
     }
     function renderBrand(){
       const busy=Boolean(brandJob);
-      if(share){share.hidden=!shareSource();share.disabled=busy||sending||sharing||recorder.state!=='idle';share.textContent=brandedBlob?'Share branded video':'Share original video';}
+      if(share){share.hidden=!shareSource();share.disabled=busy||sending||validating||sharing||recorder.state!=='idle';share.textContent='Share branded video';}
       brandExport.hidden=!(brandUpload.files?.[0]||review.blob||submittedOriginal)||Boolean(validating);
       brandExport.disabled=busy||sending||recorder.state!=='idle';
       brandCancel.hidden=!busy;
       brandUpload.disabled=brandStart.disabled=busy||sending||recorder.state!=='idle';
     }
-    brandUpload.addEventListener('change',()=>{clearBrandDownload();brandStart.value='0';brandStatus.textContent='';renderBrand();});
-    brandStart.addEventListener('input',clearBrandDownload);
-    brandCancel.addEventListener('click',()=>brandJob?.abort());
+    function invalidateExport(){brandJob?.abort();clearBrandDownload();renderBrand();}
+    brandUpload.addEventListener('change',()=>{invalidateExport();brandStart.value='0';brandStatus.textContent='';renderBrand();});
+    brandStart.addEventListener('input',invalidateExport);
+    brandCancel.addEventListener('click',()=>{brandJob?.abort();clearBrandDownload();brandStatus.textContent='Export cancelled. Create or retry the branded video before sharing.';renderBrand();});
     brandExport.addEventListener('click',async()=>{
       if(brandJob||sending||validating||recorder.state!=='idle')return;
       const file=brandUpload.files?.[0], source=file||review.blob||submittedOriginal;
@@ -144,7 +144,7 @@
         brandDownload.href=brandUrl;brandDownload.download='milelefit-push-up-challenge.'+(result.type.includes('mp4')?'mp4':'webm');brandDownload.hidden=false;
         if(brandPreview){brandPreview.src=brandUrl;brandPreview.hidden=false;}
         brandStatus.textContent='Branded video validated. Preview it before downloading.';
-      }catch(error){brandStatus.textContent=job.signal.aborted?'Export cancelled. Original video unchanged.':error.message;}
+      }catch(error){brandStatus.textContent=job.signal.aborted?'Export cancelled. Create or retry the branded video before sharing.':error.message+' Create or retry the branded video before sharing.';}
       finally{if(brandJob===job){brandJob=null;render();}}
     });
     function resetSubmission() {
@@ -359,8 +359,11 @@
     return {
       render(active) {controls.hidden = !active; render();},
       observePose, clearPose,
+      // Backgrounding releases live resources without discarding a completed attempt.
+      suspend() {recorder.cancel(); clearPose(); playback.pause(); brandPreview?.pause(); render();},
+      get hasAttempt() {return Boolean(review.blob || submittedOriginal || brandedBlob || brandJob);},
       get busy() {return recorder.state !== 'idle' || sending || Boolean(brandJob);},
-      stop() {submittedOriginal=null; brandJob?.abort(); clearBrandDownload(); brandUpload.value=''; brandStatus.textContent=''; recorder.cancel(); clearPlayback(); clearPose(); status.textContent = ''; render();}
+      stop() {submittedOriginal=null; brandJob?.abort(); clearBrandDownload(); brandUpload.value=''; brandStatus.textContent=''; recorder.cancel(); clearPlayback(); resetSubmission(); clearPose(); status.textContent = ''; render();}
     };
   }
 

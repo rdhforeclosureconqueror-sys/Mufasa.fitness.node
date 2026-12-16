@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const scripts = ['pushup-video-competition.js', 'arena-video-competition.js'].map(name =>
   fs.readFileSync(require.resolve('../public/' + name), 'utf8'));
 
-function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl, readFails = false} = {}) {
+function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl, readFails = false, exportImpl = async () => new Blob(['branded'], {type:'video/mp4'}), nativeShare, canShare = true} = {}) {
   let now = 0, serial = 0, live = true, frames = 0, audioStopped = 0, videoStopped = 0;
   const recorders = [], words = [], revoked = [], visibleLinks = [];
   const tasks = new Map(), nodes = new Map();
@@ -34,6 +34,7 @@ function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl
       nodes.set(id, {id, hidden:true, textContent:'', duration, addEventListener: (name, fn) => {events[name] = fn;},
         removeEventListener(name) {delete events[name];},
         click: () => events.click(), focus() {}, pause() {}, load() {if (this.src) timer(() => events.loadedmetadata?.(), 0);},
+        fire: (name) => events[name]?.(),
         removeAttribute(name) {delete this[name];}});
 
     }
@@ -76,6 +77,9 @@ function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl
         else {this.result = 'data:video/mp4;base64,Y2xpcA=='; this.onload();}
       }
     },
+    MileleChallengeExport:{exportVideo:exportImpl},
+    File:class extends Blob {constructor(parts,name,options){super(parts,options);this.name=name;}},
+    navigator:{share:nativeShare,canShare:()=>canShare},
     Blob, AbortController, MediaRecorder, performance:{now: () => now}, devicePixelRatio:1,
     URL:{createObjectURL: () => 'blob:attempt', revokeObjectURL: value => revoked.push(value)},
     document:{getElementById:get, createElement: () => ({getContext: () => ctx, captureStream: () => stream})},
@@ -257,4 +261,110 @@ test('local preparation failure allows retaking the recording', async () => {
   assert.equal(f.get('arenaClaimedCount').disabled, false);
   f.get('arenaRetakeVideo').click();
   assert.equal(f.get('arenaStartVideo').hidden, false);
+});
+
+
+test('original review and submitted evidence never enable participant distribution', async () => {
+  const calls=[];
+  const f=fixture({speech:false, nativeShare: data=>calls.push(data), fetchImpl:async()=>({ok:true,json:async()=>({accepted:true})})});
+  await prepareSubmission(f);
+  assert.equal(f.get('arenaShareVideo').hidden,true);
+  await f.get('arenaShareVideo').click();
+  assert.match(f.get('arenaBrandStatus').textContent,/Create or retry/);
+  await f.get('arenaSubmitVideo').click();
+  assert.equal(f.get('arenaShareVideo').hidden,true);
+  await f.get('arenaShareVideo').click();
+  assert.equal(calls.length,0);
+  assert.equal(f.get('arenaBrandDownload').hidden,true);
+});
+
+test('validated branded file alone is shared; completion and native cancellation preserve review and fields', async () => {
+  for(const cancel of [false,true]) {
+    let payload;
+    const branded=new Blob(['validated-brand'],{type:'video/mp4'});
+    const f=fixture({speech:false,exportImpl:async()=>branded,nativeShare:async data=>{
+      payload=data;
+      // Promise may settle before the browser delivers visibilitychange.
+      if(cancel)throw Object.assign(Error('cancelled'),{name:'AbortError'});
+    }});
+    await prepareSubmission(f);
+    await f.get('arenaBrandExport').click();
+    assert.equal(f.get('arenaShareVideo').hidden,false);
+    await f.get('arenaShareVideo').click();
+    f.loseCamera();f.module.suspend();f.module.render(true);
+    assert.equal(await payload.files[0].text(),'validated-brand');
+    assert.equal(payload.files[0].name,'milelefit-push-up-branded.mp4');
+    assert.equal(f.get('arenaVideoPlayback').hidden,false);
+    assert.equal(f.get('arenaSubmission').hidden,false);
+    assert.equal(f.get('arenaClaimedCount').value,'0');
+    assert.equal(f.get('arenaVideoConsent').checked,true);
+    assert.equal(f.get('arenaBrandPreview').hidden,false);
+    assert.equal(f.get('arenaBrandDownload').hidden,false);
+    assert.equal(f.get('arenaShareVideo').hidden,false);
+    f.module.stop();
+    assert.equal(f.get('arenaShareVideo').hidden,true);
+    assert.equal(f.get('arenaBrandDownload').href,undefined);
+    assert.equal(f.get('arenaBrandPreview').src,undefined);
+    assert.equal(f.get('arenaClaimedCount').value,'');
+  }
+});
+
+test('unsupported native file sharing points only to existing branded download', async () => {
+  const f=fixture({speech:false,canShare:false,nativeShare:()=>assert.fail('native share unsupported')});
+  await prepareSubmission(f);await f.get('arenaBrandExport').click();
+  await f.get('arenaShareVideo').click();
+  assert.match(f.get('arenaBrandStatus').textContent,/Download the branded video/);
+  assert.equal(f.get('arenaBrandDownload').hidden,false);
+  assert.equal(f.get('arenaBrandDownload').download,'milelefit-push-up-challenge.mp4');
+});
+
+test('export failure, cancellation and input changes invalidate artifacts, including late resolutions after reset', async () => {
+  for(const action of ['fail','cancel','input','upload','reset']) {
+    let complete,fail;
+    let pending=false;
+    const f=fixture({speech:false,exportImpl:()=> pending ? new Promise((resolve,reject)=>{complete=resolve;fail=reject;}) : Promise.resolve(new Blob(['branded'],{type:'video/mp4'}))});
+    await prepareSubmission(f);await f.get('arenaBrandExport').click();
+    if(action==='input'||action==='upload') {
+      f.get(action==='input'?'arenaBrandStart':'arenaBrandUpload').fire(action==='input'?'input':'change');
+    } else {
+      pending=true;const job=f.get('arenaBrandExport').click();
+      assert.equal(f.get('arenaShareVideo').hidden,true);
+      if(action==='fail')fail(Error('bad encoding'));
+      else {
+        if(action==='cancel')f.get('arenaBrandCancel').click();
+        else f.module.stop();
+        complete(new Blob(['stale'],{type:'video/mp4'}));
+      }
+      await job;
+    }
+    assert.equal(f.get('arenaShareVideo').hidden,true,action);
+    assert.equal(f.get('arenaBrandDownload').hidden,true,action);
+    await f.get('arenaShareVideo').click();
+    assert.match(f.get('arenaBrandStatus').textContent,/Create or retry/,action);
+  }
+});
+
+test('suspension retains uncertain submission identity and retry payload', async () => {
+  const bodies=[];
+  const f=fixture({speech:false,fetchImpl:async(_,o)=>{bodies.push(o.body);throw Error('offline');}});
+  await prepareSubmission(f);await f.get('arenaSubmitVideo').click();
+  f.loseCamera();f.module.suspend();f.module.render(true);
+  await f.get('arenaSubmitVideo').click();
+  assert.equal(bodies.length,2);assert.equal(bodies[0],bodies[1]);
+  assert.equal(f.get('arenaVideoPlayback').hidden,false);
+});
+
+
+test('backgrounding before native sharing resolves preserves branded output and repeat sharing', async () => {
+  let settle,shares=0;
+  const f=fixture({speech:false,nativeShare:()=>{shares++;return new Promise(resolve=>{settle=resolve;});}});
+  await prepareSubmission(f);await f.get('arenaBrandExport').click();
+  const pending=f.get('arenaShareVideo').click();
+  f.loseCamera();f.module.suspend();f.module.render(true);
+  assert.equal(f.get('arenaShareVideo').disabled,true);
+  assert.equal(f.get('arenaVideoPlayback').hidden,false);
+  settle();await pending;
+  assert.equal(f.get('arenaShareVideo').disabled,false);
+  const again=f.get('arenaShareVideo').click();settle();await again;
+  assert.equal(shares,2);
 });
