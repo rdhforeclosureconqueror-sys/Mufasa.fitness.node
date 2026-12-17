@@ -75,3 +75,38 @@ test('export success is gated by validation and preview is separate from origina
  assert.match(source,/brandPreview.removeAttribute\('src'\)/);
  assert.match(read('public/arena-push-up.html'),/id="arenaBrandPreview" controls playsinline/);
 });
+
+test('capture starts after playback and excludes explicit buffering gaps',async()=>{
+ const events=[], revoked=[];
+ let tick, releasePlay, recorder;
+ const source={duration:60,currentTime:0,videoWidth:720,videoHeight:1280,readyState:2,pause(){},load(){},removeAttribute(){},play(){return new Promise(resolve=>{releasePlay=resolve;});}};
+ const probe={...source};
+ for(const v of [source,probe]) Object.defineProperty(v,'src',{set(){queueMicrotask(()=>v.onloadeddata?.());}});
+ const stream={getTracks:()=>[{stop(){}}]};
+ const canvas={getContext:()=>({drawImage(){}}),captureStream:()=>stream};
+ class Recorder {
+  constructor(){recorder=this;this.state='inactive';this.mimeType='video/mp4';}
+  start(){events.push('start');this.state='recording';}
+  pause(){events.push('pause');this.state='paused';}
+  resume(){events.push('resume');this.state='recording';}
+  stop(){events.push('stop');this.state='inactive';this.ondataavailable?.({data:new Blob(['video'])});this.onstop?.();}
+ }
+ let videos=0;
+ const window={document:{createElement:t=>t==='canvas'?canvas:(videos++===0?source:probe)},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL:u=>revoked.push(u)},MediaRecorder:Recorder,Blob,MileleChallengeBranding:{draw(){}},setTimeout,clearTimeout,requestAnimationFrame:f=>{tick=f;return 1;},cancelAnimationFrame(){}};
+ vm.runInNewContext(read('public/challenge-video-export.js'),{window});
+ const result=window.MileleChallengeExport.exportVideo(new Blob(['original'],{type:'video/mp4'}));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(recorder.state,'inactive');
+ releasePlay();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(events,['start']);
+ source.onwaiting();source.onstalled();
+ assert.equal(recorder.state,'paused');
+ source.onplaying();
+ source.currentTime=60;tick();
+ assert.ok((await result).size);
+ assert.deepEqual(events,['start','pause','resume','stop']);
+ assert.equal(source.onwaiting,null);
+ assert.equal(source.onplaying,null);
+ assert.equal(revoked.length,2);
+});
