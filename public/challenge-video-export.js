@@ -68,14 +68,14 @@ async function exportVideo(blob,{signal,onProgress=()=>{},start=0}={}){
  // Do not record playback startup or explicit buffering gaps.
  const pauseCapture=()=>{if(!finished&&!stopping&&recorder.state==='recording'){try{recorder.pause();}catch(e){fail(e);}}};
  const resumeCapture=()=>{if(!finished&&!stopping&&recorder.state==='paused'){try{recorder.resume();}catch(e){fail(e);}}};
- video.onwaiting=video.onstalled=pauseCapture;
+ video.onwaiting=pauseCapture;
  video.onplaying=resumeCapture;
  try{Promise.resolve(video.play()).then(()=>{if(finished)return;draw();recorder.start(1000);tick();},fail).catch(fail);}catch(e){fail(e);}
  });
  stream?.getTracks().forEach(t=>t.stop());
  root.clearTimeout(timeout);signal?.removeEventListener('abort',abort);
  return await validateExport(encoded,{signal});
- }finally{root.clearTimeout(timeout);root.cancelAnimationFrame(raf);signal?.removeEventListener('abort',abort);video.onwaiting=video.onstalled=video.onplaying=null;video.pause();if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch(_){}}stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();root.URL.revokeObjectURL(url);}
+ }finally{root.clearTimeout(timeout);root.cancelAnimationFrame(raf);signal?.removeEventListener('abort',abort);video.onwaiting=video.onplaying=null;video.pause();if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch(_){}}stream?.getTracks().forEach(t=>t.stop());video.removeAttribute('src');video.load();root.URL.revokeObjectURL(url);}
 }
 root.MileleChallengeExport=Object.freeze({exportVideo,validateExport});
 })(window);
