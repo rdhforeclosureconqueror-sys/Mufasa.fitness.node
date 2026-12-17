@@ -63,3 +63,19 @@ test('long timestamp gap splits sequence evidence',()=>{
   assert.equal(result.segmentCount,2);
   assert.equal(result.status,'insufficient_sequence_evidence');
 });
+
+test('overlapping elbow and wrist are not usable',()=>{
+ const r=recording();for(const f of r.frames) f.joints.left_elbow={...f.joints.left_wrist};
+ assert.equal(analyzeRecording(r).usableFrameCount,0);
+});
+test('aspect correction preserves synthetic phase evidence across coordinate scales',()=>{
+ const r=recording();for(const f of r.frames) for(const p of Object.values(f.joints)) p.x/=2;
+ const result=analyzeRecording(r,{imageAspectRatio:2});
+ assert.equal(result.status,'sequence_matched');
+ assert.equal(result.geometry.aspectCorrection,'caller_supplied');
+ assert.equal(result.geometry.animationEligible,false);
+});
+test('unknown aspect is explicitly unverified and invalid aspect rejected',()=>{
+ assert.equal(analyzeRecording(recording()).geometry.aspectCorrection,'unknown_unverified');
+ assert.throws(()=>analyzeRecording(recording(),{imageAspectRatio:0}),/invalid_aspect_ratio/);
+});
