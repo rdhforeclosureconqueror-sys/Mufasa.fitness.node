@@ -36,5 +36,5 @@ test("lounge shows full-height world with an overlay joystick and hidden exercis
 test("community exit is preserved after arena configuration",()=>{
  const runtime=read("public/arena-push-up.js");
  assert.ok(runtime.includes("communityLounge ? '/community-entrance.html' : '/push-up-challenge.html'"));
- assert.ok(runtime.includes("if (!communityLounge) returnTo = target.href"));
+ assert.ok(runtime.includes("if (!communityLounge && !rugbyDen) returnTo = target.href"));
 });
