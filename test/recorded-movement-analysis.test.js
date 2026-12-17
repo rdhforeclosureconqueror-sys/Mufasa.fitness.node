@@ -79,3 +79,17 @@ test('unknown aspect is explicitly unverified and invalid aspect rejected',()=>{
  assert.equal(analyzeRecording(recording()).geometry.aspectCorrection,'unknown_unverified');
  assert.throws(()=>analyzeRecording(recording(),{imageAspectRatio:0}),/invalid_aspect_ratio/);
 });
+
+test('recorded dimensions supply aspect automatically',()=>{
+ const r=recording();for(const f of r.frames){f.imageGeometry={width:1600,height:800,coordinateSpace:'mirrored-image-normalized'};for(const p of Object.values(f.joints))p.x/=2;}
+ const result=analyzeRecording(r);assert.equal(result.status,'sequence_matched');assert.equal(result.geometry.aspectCorrection,'recorded_dimensions');
+ assert.throws(()=>analyzeRecording(r,{imageAspectRatio:1}),/conflicting_aspect_ratio/);
+ r.frames[1].imageGeometry.width=800;assert.throws(()=>analyzeRecording(r),/inconsistent_image_geometry/);
+});
+test('recorder retains original dimensions without changing joint coordinates',()=>{
+ const {compactFrame}=require('../public/motion/movement-recorder');
+ const f=compactFrame({videoWidth:1920,videoHeight:1080,joints:{left_wrist:{x:.25,y:.5,confidence:.99}}},0);
+ assert.deepEqual(f.imageGeometry,{width:1920,height:1080,coordinateSpace:'mirrored-image-normalized'});
+ assert.equal(f.joints.left_wrist.x,.25);assert.equal(f.joints.left_wrist.y,.5);
+ assert.equal(compactFrame({},0).imageGeometry,null);
+});
