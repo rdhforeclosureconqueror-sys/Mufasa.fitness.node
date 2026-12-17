@@ -20,7 +20,23 @@ const path=require("node:path");
   await new Promise(resolve=>setTimeout(resolve,60500));
   recorder.stop();await stopped;clearInterval(timer);stream.getTracks().forEach(t=>t.stop());
   const original=new Blob(chunks,{type:recorder.mimeType});
-  const output=await window.MileleChallengeExport.exportVideo(original);
+  const nativePlay=HTMLMediaElement.prototype.play;
+  let interrupted=false;
+  HTMLMediaElement.prototype.play=async function(){
+   await new Promise(resolve=>setTimeout(resolve,2500));
+   const result=await nativePlay.call(this);
+   const video=this;
+   setTimeout(()=>{
+    if(video.paused||video.ended)return;
+    video.pause();video.dispatchEvent(new Event("waiting"));interrupted=true;
+    setTimeout(()=>{nativePlay.call(video).catch(()=>{});},3000);
+   },10000);
+   return result;
+  };
+  let output;
+  try{output=await window.MileleChallengeExport.exportVideo(original);}
+  finally{HTMLMediaElement.prototype.play=nativePlay;}
+  if(!interrupted)throw Error("Controlled interruption did not execute");
   const probe=document.createElement("video"),url=URL.createObjectURL(output);
   try{
    const duration=await new Promise((resolve,reject)=>{
@@ -29,7 +45,7 @@ const path=require("node:path");
     probe.onloadeddata=probe.ondurationchange=probe.onseeked=check;
     probe.onerror=()=>{clearTimeout(timeout);reject(Error("Decode failure"));};probe.src=url;
    });
-   return {duration,bytes:output.size,type:output.type};
+   return {duration,bytes:output.size,type:output.type,interrupted};
   }finally{probe.removeAttribute("src");probe.load();URL.revokeObjectURL(url);}
  });
  assert.ok(results.duration>=59&&results.duration<=62,JSON.stringify(results));
