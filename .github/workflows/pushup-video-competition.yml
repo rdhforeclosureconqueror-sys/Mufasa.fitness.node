@@ -95,14 +95,13 @@ jobs:
       - name: Install Chromium for FM-03H2E
         if: github.head_ref == 'feat/fm03h2e-brand-timing'
         run: |
-          npm audit --omit=dev --json > "$RUNNER_TEMP/fm03h2e-production-audit.json" || true
-          cat "$RUNNER_TEMP/fm03h2e-production-audit.json"
-          npm install --no-save --package-lock=false playwright@1.55.0
-          npx playwright install --with-deps chromium
+          npm audit --omit=dev --audit-level=low
+          npm install --prefix "$RUNNER_TEMP/fm03h2e-browser" --no-audit --no-fund playwright@1.55.1
+          "$RUNNER_TEMP/fm03h2e-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real branded video encoding acceptance
         if: github.head_ref == 'feat/fm03h2e-brand-timing'
         timeout-minutes: 6
-        run: node scripts/acceptance-branded-video-timing.js
+        run: NODE_PATH="$RUNNER_TEMP/fm03h2e-browser/node_modules" node scripts/acceptance-branded-video-timing.js
 
       - name: Generate FM-03H2E readiness evidence
         if: github.head_ref == 'feat/fm03h2e-brand-timing'
