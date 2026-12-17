@@ -7,7 +7,7 @@ const { createAvatarBridge, AVATAR_ASSET_PATH } = require("./avatarBridge");
 
 const PROTOCOL_VERSION = 1;
 const EXPERIENCE = Object.freeze({ type: "PUSH_UP_ARENA", challengeId: "push_up" });
-const WORLD_ROOMS = Object.freeze(["lions_den", "community", "rugby_den"]);
+const { ROOMS, getRoom, canEnterRoom } = require("./roomRegistry");
 const ARENA_COOKIE = "PocketPTArenaSession";
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 
@@ -66,7 +66,7 @@ function createWorldBridge(options = {}) {
   }
 
   function createTicket(auth, roomId = "lions_den", internalPushupVideo = false) {
-    if (!WORLD_ROOMS.includes(roomId)) throw new Error("Unsupported world room");
+    if (!canEnterRoom(getRoom(roomId), auth)) throw new Error("Unsupported world room");
     prune();
     const ticket = crypto.randomBytes(32).toString("base64url");
     const sessionId = crypto.randomUUID();
@@ -153,7 +153,8 @@ function createWorldBridge(options = {}) {
         return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_EXPERIENCE", message: "Unsupported world experience" } });
       }
       const roomId = req.body?.roomId ?? "lions_den";
-      if (!WORLD_ROOMS.includes(roomId)) return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_ROOM", message: "Unsupported world room" } });
+      if (!getRoom(roomId)) return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_ROOM", message: "Unsupported world room" } });
+      if (!canEnterRoom(getRoom(roomId), req.auth)) return res.status(403).json({ ok: false, error: { code: "WORLD_ROOM_FORBIDDEN", message: "Room access denied" } });
       const mayRecord = roomId === "lions_den" && options.canRecordPushupVideo?.(req) === true;
       const created = createTicket(req.auth, roomId, mayRecord);
       const launchBase = backendPublicUrl || `${req.protocol}://${req.get("host")}`;
@@ -167,6 +168,13 @@ function createWorldBridge(options = {}) {
           launchUrl: `${launchBase}/arena/push-up${roomId === "community" ? "?mode=community" : roomId === "rugby_den" ? "?mode=rugby_den" : ""}#ticket=${created.ticket}`
         }
       });
+    });
+
+    app.get("/api/game/destinations", (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      const resolved = readSession(req);
+      if (!resolved) return res.status(401).json({ ok: false, error: { code: "ARENA_SESSION_INVALID", message: "Arena session is invalid or expired" } });
+      return res.status(200).json({ ok: true, data: { currentRoom: resolved.session.roomId, destinations: ROOMS.map(room => ({ id: room.id, name: room.name, category: room.category, allowed: canEnterRoom(room, resolved.session.authorizationIdentity) })) } });
     });
 
     app.get("/api/game/config", (_req, res) => {
