@@ -78,6 +78,7 @@
     return Object.freeze({
       t: Math.max(0, Math.round(number(relativeMs))),
       sourceTimestamp: number(frame?.timestamp),
+      imageGeometry: Number.isInteger(frame?.videoWidth) && frame.videoWidth > 0 && Number.isInteger(frame?.videoHeight) && frame.videoHeight > 0 ? Object.freeze({ width:frame.videoWidth, height:frame.videoHeight, coordinateSpace:'mirrored-image-normalized' }) : null,
       quality: Object.freeze({
         bodyDetected,
         overallConfidence,
