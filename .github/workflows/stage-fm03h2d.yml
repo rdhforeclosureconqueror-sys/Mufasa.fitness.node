@@ -1,0 +1,35 @@
+name: Stage pinned FM-03H2D Web package
+on:
+  push:
+    branches: [feat/fm03h2d-universal-elevator]
+    paths: [.github/workflows/stage-fm03h2d.yml]
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable source and producer hashes before copying the package
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse --branch generated/web-candidate https://github.com/rdhforeclosureconqueror-sys/mufasagodot.git "$RUNNER_TEMP/export"
+          (
+            cd "$RUNNER_TEMP/export"
+            test "$(git rev-parse HEAD)" = 697347afdb5c482a18c8fe0129914a54cd46df12
+            git sparse-checkout set build/ci-web
+            file=build/ci-web/BUILD_PROVENANCE.txt
+            grep -Fx 'godot_source_commit=3db49d7fcc22d652c7457ae9a13db54844bf2088' "$file"
+            grep -Fx 'godot_version=4.5.1' "$file"
+            grep -E '^[0-9a-f]{64}  build/ci-web/index\.(html|js|pck|wasm|png)$' "$file" > hashes
+            test "$(wc -l < hashes)" = 5
+            sha256sum -c hashes
+          )
+          target=public/game/push-up-arena/index.pck
+          cp "$RUNNER_TEMP/export/build/ci-web/index.pck" "$target"
+          test "$(git hash-object "$target")" = b7bce645581a71237e3d7874b740a56770cb2ec4
+          git add "$target"
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Stage verified Godot Web package 697347a for FM-03H2D'
+          git push origin HEAD:feat/fm03h2d-universal-elevator
