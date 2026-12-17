@@ -1,0 +1,34 @@
+name: Dependency remediation candidate
+on:
+  push:
+    branches: [fix/fm-security-dependencies]
+    paths: ['.github/workflows/dependency-remediation-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start readiness card and resolve compatible fixes
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/security-readiness-ops.json"
+          npm run readiness:update -- --board launch --action create --card launch-development-dependency-security-dec17 --title "Production dependency security remediation" --description "Resolve production dependency audit findings without major version changes; verify security, payments, multiplayer and push-up regressions." --started true --current true --humanRequired true
+          npm audit fix --package-lock-only --ignore-scripts --no-fund || true
+          node -e 'for(const p of ["package.json","package-lock.json"]) console.log("CANDIDATE "+p+" "+JSON.stringify(require("./"+p)))'
+          npm audit --omit=dev --json
+      - name: Preserve generated candidate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-remediation-candidate
+          path: |
+            package.json
+            package-lock.json
+            data/readiness/development-cards.json
+            data/readiness/development-evidence.json
