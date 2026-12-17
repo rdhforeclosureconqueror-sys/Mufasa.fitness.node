@@ -101,3 +101,21 @@ jobs:
         if: github.head_ref == 'feat/fm03h2e-brand-timing'
         timeout-minutes: 6
         run: node scripts/acceptance-branded-video-timing.js
+
+      - name: Generate FM-03H2E readiness evidence
+        if: github.head_ref == 'feat/fm03h2e-brand-timing'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/readiness-ops.json"
+          npm run readiness:update -- --board launch --card launch-development-pushup-video-competition --action evidence --files "public/challenge-video-export.js,public/arena-push-up.html,test/pushup-video-branding.test.js,scripts/acceptance-branded-video-timing.js,.github/workflows/pushup-video-competition.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --note "FM-03H2E regression and real Chromium controlled startup and interruption duration checks passed in this job. Native iPhone, frame continuity and physical acceptance NOT VERIFIED. Rollback reviewed revert of squash commit." --result PASS
+          npm run readiness:validate -- --base origin/main
+          git diff --full-index -- data/readiness/development-evidence.json data/readiness/development-cards.json
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'feat/fm03h2e-brand-timing'
+        with:
+          name: fm03h2e-readiness-evidence
+          path: |
+            data/readiness/development-evidence.json
+            data/readiness/development-cards.json
