@@ -42,7 +42,7 @@ test('reference loader labels phase-first lunge v3 after wiring', () => {
 test('runtime compiler remains final playability authority for generated IK', () => {
   const compiler = fs.readFileSync(path.join(ROOT, 'public/motion/motion-spec-clip.js'), 'utf8');
   const adapter = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-intelligence-adapter.js'), 'utf8');
-  assert.match(compiler, /if \(constrained\.status !== "ready"\)/);
+  assert.match(compiler, /if\s*\(\s*constrained\.status\s*!==\s*"ready"\s*\)\s*\{\s*restoreRestPose\(\);\s*return\s+Object\.freeze\(\{\s*status\s*:\s*"failed"\s*,\s*code\s*:\s*constrained\.code\s*\|\|\s*"motion_kinematic_validation_failed"/);
   assert.match(adapter, /motion_generated_chain_ik_failed/);
   assert.match(adapter, /solveTwoBoneChain/);
 });
