@@ -36,7 +36,18 @@ test('Motion Lab Play remains gated on a successfully loaded runtime motion', ()
 
 test('reference loader labels phase-first lunge v3 after wiring', () => {
   const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+  const button = {dataset:{},disabled:true,addEventListener(){}};
+  const window = {PocketPTLungeMotionSpec:Lunge};
+  const document = {getElementById:id=>id==='loadSynthesizedLunge'?button:null,createElement:()=>({}),head:{appendChild(){}}};
+  require('node:vm').runInNewContext(preview,{window,document});
+  window.PocketPTMotionLabLungePreview.wire();
+  assert.equal(button.textContent, 'Load Stationary Lunge Left v'+Lunge.spec.version+' (Coach Avatar)');
+  assert.equal(button.disabled,false);
+  const retargeted=window.PocketPTMotionLabLungePreview.buildCoachSpec(Lunge);
+  assert.equal(retargeted.status,'ready');
+  assert.equal(retargeted.spec.motionId,Lunge.spec.motionId);
+  assert.equal(retargeted.spec.version,Lunge.spec.version);
+  assert.equal(retargeted.spec.coachRetarget.targetAvatarProfileId,'avaturn-personalized-candidate');
 });
 
 test('runtime compiler remains final playability authority for generated IK', () => {
