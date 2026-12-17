@@ -2,7 +2,7 @@ name: Movement Intelligence contact verification
 on:
   push:
     branches: [feat/mi-02a-recorded-analysis]
-    paths: ['.github/workflows/mi-contact-verification.yml', 'test/motion-lab-intelligence-adapter-phase2.test.js']
+    paths: ['.github/workflows/mi-contact-verification.yml', 'test/motion-lab-intelligence-adapter-phase2.test.js', 'test/motion-lab-lunge-playability-regression.test.js']
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,5 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: timeout 180s node --test --test-timeout=30000 test/motion-lab-intelligence-adapter-phase2.test.js test/motion-lab-generated-ik-phase4.test.js
+      - name: Verify compiler contract independently
+        run: timeout 180s node --test --test-timeout=30000 --test-name-pattern='runtime compiler remains final playability authority' test/motion-lab-lunge-playability-regression.test.js
