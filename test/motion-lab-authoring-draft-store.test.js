@@ -54,7 +54,18 @@ test('canonical lunge v3 authoring identity matches phase-first split calibratio
   assert.equal(pitch('split_plant', 'mixamorig:LeftLeg'), -84);
   assert.equal(pitch('split_plant', 'mixamorig:RightUpLeg'), -49);
   assert.equal(pitch('split_plant', 'mixamorig:RightLeg'), -14);
-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+  const button = {dataset:{},disabled:true,addEventListener(){}};
+  const window = {PocketPTLungeMotionSpec:Lunge};
+  const document = {getElementById:id=>id==='loadSynthesizedLunge'?button:null,createElement:()=>({}),head:{appendChild(){}}};
+  require('node:vm').runInNewContext(preview,{window,document});
+  window.PocketPTMotionLabLungePreview.wire();
+  assert.equal(button.textContent, 'Load Stationary Lunge Left v'+Lunge.spec.version+' (Coach Avatar)');
+  assert.equal(button.disabled,false);
+  const retargeted=window.PocketPTMotionLabLungePreview.buildCoachSpec(Lunge);
+  assert.equal(retargeted.status,'ready');
+  assert.equal(retargeted.spec.motionId,Lunge.spec.motionId);
+  assert.equal(retargeted.spec.version,Lunge.spec.version);
+  assert.equal(retargeted.spec.coachRetarget.targetAvatarProfileId,'avaturn-personalized-candidate');
 });
 
 test('owner split bundle provenance is explicit', () => {
