@@ -100,7 +100,9 @@ test('capture starts after playback and excludes explicit buffering gaps',async(
  releasePlay();
  await new Promise(resolve=>setImmediate(resolve));
  assert.deepEqual(events,['start']);
- source.onwaiting();source.onstalled();
+ source.onstalled?.();
+ assert.equal(recorder.state,'recording');
+ source.onwaiting();source.onwaiting();
  assert.equal(recorder.state,'paused');
  source.onplaying();
  source.currentTime=60;tick();
