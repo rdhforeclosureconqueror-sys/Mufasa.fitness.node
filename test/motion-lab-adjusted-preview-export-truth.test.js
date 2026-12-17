@@ -8,10 +8,11 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../public/motion/motion-lab-adjusted-preview-persistence.js'), 'utf8');
 
-function loadModule() {
+function loadModule(phaseOwned = false) {
   const window = {
     PocketPTMotionLabPoseEditor: Object.freeze({
-      VERSION: 'test-editor',
+      VERSION: phaseOwned ? 'test-phase-key' : 'test-editor',
+      ...(phaseOwned ? { buildAdjustedPreview() {} } : {}),
       exportAdjustment() {
         return Object.freeze({
           schemaVersion: 1,
@@ -54,9 +55,26 @@ test('exported adjustment explicitly describes all-sample preview propagation', 
   assert.equal(payload.previewPersistence.canonicalMotionSpecUnchanged, true);
 });
 
-test('persistence snapshot names the same propagation contract used by export', () => {
-  const window = loadModule();
-  const snapshot = window.PocketPTMotionLabAdjustedPreviewPersistence.snapshot();
-  assert.equal(snapshot.propagationScope, 'all_track_samples');
-  assert.equal(snapshot.propagationStrategy, 'constant_local_delta_from_edited_phase');
-});
+for (const phaseOwned of [false, true]) {
+  test('preview and export agree for ' + (phaseOwned ? 'phase keys' : 'legacy propagation'), () => {
+    const window = loadModule(phaseOwned);
+    const api = window.PocketPTMotionLabAdjustedPreviewPersistence;
+    const track = values => ({name:'root.position', times:[0,.5,1], values:new Float32Array(values)});
+    const canonical = {name:'canonical',tracks:[track([0,0,0,1,0,0,2,0,0])]};
+    const preview = {name:'test [POSE EDIT PREVIEW]',tracks:[track([0,0,0,1,.25,0,2,0,0])]};
+    const session = {sessionClip:canonical,mixer:{clipAction(clip){return clip;}},loadMotionSpec(){return {status:'ready'};}};
+    const wrapped = api.install({createMotionSession(){return session;}});
+    const active = wrapped.createMotionSession();
+    active.loadMotionSpec();
+    assert.equal(active.mixer.clipAction(preview),preview);
+    const payload = window.PocketPTMotionLabPoseEditor.exportAdjustment().previewPersistence;
+    const snapshot = api.snapshot();
+    assert.equal(snapshot.propagationScope, phaseOwned ? 'authored_phase_keys' : 'all_track_samples');
+    assert.equal(snapshot.propagationStrategy, phaseOwned ? 'pose_editor_key_authority' : 'constant_local_delta_from_edited_phase');
+    assert.equal(snapshot.propagationScope,payload.scope);
+    assert.equal(snapshot.propagationStrategy,payload.strategy);
+    assert.equal(snapshot.lastWriter,phaseOwned ? 'pose_editor_phase_keys' : 'legacy_adjusted_preview_persistence');
+    assert.deepEqual(Array.from(preview.tracks[0].values),phaseOwned ? [0,0,0,1,.25,0,2,0,0] : [0,.25,0,1,.25,0,2,.25,0]);
+    assert.deepEqual(Array.from(canonical.tracks[0].values),[0,0,0,1,0,0,2,0,0]);
+  });
+}
