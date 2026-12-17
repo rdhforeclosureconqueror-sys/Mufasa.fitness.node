@@ -123,6 +123,7 @@ function createWorldBridge(options = {}) {
       : { gymMappingProfile: null, gymMappingState: { status: "UNAVAILABLE", schemaVersion: 1, profileId: null, savedAt: null } };
     return {
       protocolVersion: PROTOCOL_VERSION,
+      roomId: session.roomId,
       session: {
         id: session.sessionId,
         expiresAt: new Date(session.expiresAt).toISOString()
@@ -152,7 +153,7 @@ function createWorldBridge(options = {}) {
         return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_EXPERIENCE", message: "Unsupported world experience" } });
       }
       const roomId = req.body?.roomId ?? "lions_den";
-      if (!["lions_den", "community"].includes(roomId)) return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_ROOM", message: "Unsupported world room" } });
+      if (!WORLD_ROOMS.includes(roomId)) return res.status(422).json({ ok: false, error: { code: "UNSUPPORTED_WORLD_ROOM", message: "Unsupported world room" } });
       const mayRecord = roomId === "lions_den" && options.canRecordPushupVideo?.(req) === true;
       const created = createTicket(req.auth, roomId, mayRecord);
       const launchBase = backendPublicUrl || `${req.protocol}://${req.get("host")}`;
@@ -163,7 +164,7 @@ function createWorldBridge(options = {}) {
           protocolVersion: PROTOCOL_VERSION,
           session: { id: created.sessionId, expiresAt: new Date(created.expiresAt).toISOString() },
           experience: { ...EXPERIENCE },
-          launchUrl: `${launchBase}/arena/push-up${roomId === "community" ? "?mode=community" : ""}#ticket=${created.ticket}`
+          launchUrl: `${launchBase}/arena/push-up${roomId === "community" ? "?mode=community" : roomId === "rugby_den" ? "?mode=rugby_den" : ""}#ticket=${created.ticket}`
         }
       });
     });
@@ -254,7 +255,7 @@ function createWorldBridge(options = {}) {
       // Presentation-only choice: canonical session exchange, cookies, bootstrap,
       // and Godot build remain unchanged. Keep workouts on the original shell.
       const shell = req.query.mode === "community"
-        ? "arena-community.html" : "arena-push-up.html";
+        ? "arena-community.html" : req.query.mode === "rugby_den" ? "arena-rugby-den.html" : "arena-push-up.html";
       return res.sendFile(path.join(rootDir, "public", shell));
     });
   }
