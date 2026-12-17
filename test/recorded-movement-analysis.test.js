@@ -50,3 +50,16 @@ test('incomplete descent cannot complete a sequence',()=>{
   const r=recording();r.frames=r.frames.slice(0,10);
   assert.equal(analyzeRecording(r).diagnostics.completedSequenceRepetitions,0);
 });
+
+test('tracking loss splits sequence evidence',()=>{
+  const r=recording();r.frames[8].quality.usable=false;
+  const result=analyzeRecording(r);
+  assert.equal(result.segmentCount,2);
+  assert.equal(result.status,'insufficient_sequence_evidence');
+});
+test('long timestamp gap splits sequence evidence',()=>{
+  const r=recording();for(const f of r.frames.slice(8)) f.t+=1000;
+  const result=analyzeRecording(r);
+  assert.equal(result.segmentCount,2);
+  assert.equal(result.status,'insufficient_sequence_evidence');
+});
