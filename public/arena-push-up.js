@@ -19,7 +19,9 @@
   view = diagnostics.mount({model, board: document.getElementById('bridgeDebugBoard'),
     toggle: document.getElementById('bridgeDebugToggle'), document, navigator, reload: () => location.reload()});
   const communityLounge = new URLSearchParams(location.search).get('mode') === 'community';
-  let returnTo = communityLounge ? '/community-entrance.html' : '/push-up-challenge.html';
+  const rugbyDen = arenaSearchParams.get('mode') === 'rugby_den';
+  const expectedRoom = communityLounge ? 'community' : rugbyDen ? 'rugby_den' : 'lions_den';
+  let returnTo = rugbyDen ? '/rugby.html' : communityLounge ? '/community-entrance.html' : '/push-up-challenge.html';
   let leaving = false;
   let disposed = false;
   let frameStarted = false;
@@ -178,7 +180,7 @@
       if (config.returnUrl) {
         const target = new URL(config.returnUrl, location.origin);
         if (!['https:', 'http:'].includes(target.protocol) || target.username || target.password || target.pathname !== '/push-up-challenge.html') throw {safeCode: 'INVALID_PAYLOAD'};
-        if (!communityLounge) returnTo = target.href;
+        if (!communityLounge && !rugbyDen) returnTo = target.href;
         exitArena.href = returnTo;
       }
       mark('CONFIG', 'PASS', 'CONFIG_VALID');
@@ -191,7 +193,7 @@
       try {
         const exchange = await jsonFetch('/api/game/session-exchange', {method: 'POST', body: JSON.stringify({ticket})});
         if (disposed || leaving) return;
-        if (exchange.ready !== true || (communityLounge && exchange.roomId !== 'community')) throw {safeCode: 'INVALID_PAYLOAD'};
+        if (exchange.ready !== true || exchange.roomId !== expectedRoom) throw {safeCode: 'INVALID_PAYLOAD'};
         mark('SESSION_EXCHANGE', 'PASS', 'EXCHANGE_OK');
       } catch (error) { showError('SESSION_EXCHANGE', errorCode(error)); return; }
       finally {
@@ -211,6 +213,7 @@
       bootstrap = await jsonFetch('/api/game/bootstrap');
       if (disposed || leaving) return;
     } catch (error) { showError('BOOTSTRAP', errorCode(error)); return; }
+    if (bootstrap.roomId !== expectedRoom) { showError('BOOTSTRAP', 'INVALID_PAYLOAD'); return; }
     const checked = diagnostics.inspectBootstrap(bootstrap);
     if (checked.failure === 'BOOTSTRAP') { showError('BOOTSTRAP', 'INVALID_PAYLOAD'); return; }
     mark('BOOTSTRAP', 'PASS', 'BOOTSTRAP_VALID');
@@ -218,7 +221,7 @@
     mark('IDENTITY', 'PASS', 'MEMBER_VALID');
     if (checked.failure === 'CHALLENGE_CONTEXT') { showError('CHALLENGE_CONTEXT', 'INVALID_PAYLOAD'); return; }
     mark('CHALLENGE_CONTEXT', 'PASS', 'CONTEXT_VALID');
-    if (!communityLounge && !underwaterPreview && arenaSearchParams.get('entry') === 'release' && bootstrap.internalPushupVideo === true) {
+    if (!communityLounge && !rugbyDen && !underwaterPreview && arenaSearchParams.get('entry') === 'release' && bootstrap.internalPushupVideo === true) {
       phone?.enableVideoCompetition(bootstrap.session.id);
     }
     if (checked.failure === 'SESSION_LIFETIME') { showError('SESSION_LIFETIME', checked.expired ? 'SESSION_EXPIRED' : 'INVALID_PAYLOAD'); return; }
@@ -258,7 +261,7 @@
       else requestDiagnostics();
     };
     game.onerror = () => { mark('IFRAME_LOAD', 'FAIL', 'NETWORK_ERROR'); view.setOpen(true); };
-    game.src = communityLounge ? '/game/push-up-arena/index.html?room=community' : underwaterPreview ? previewGameEntryPath : '/game/push-up-arena/index.html';
+    game.src = communityLounge ? '/game/push-up-arena/index.html?room=community' : rugbyDen ? '/game/push-up-arena/index.html?room=rugby_den' : underwaterPreview ? previewGameEntryPath : '/game/push-up-arena/index.html';
     if (!underwaterPreview && arenaSearchParams.get('perf') === '1') {
       const diagnosticEntry = new URL(game.src, location.origin);
       diagnosticEntry.searchParams.set('perf', '1');

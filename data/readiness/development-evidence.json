@@ -14036,6 +14036,52 @@
       "prNumber": 1668,
       "commitSha": "7e5c169f1b1d3a7c60025e2c8f5db1b3d1ba7464",
       "timestamp": "2026-12-17T06:03:42.430Z"
+    },
+    {
+      "operationId": "a4e65a99-334f-455a-8250-cee63603e844",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T13:51:18.001Z"
+    },
+    {
+      "operationId": "0c522b88-4778-4caa-bfbe-b43ec050b18f",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T13:51:18.108Z"
+    },
+    {
+      "operationId": "ea5a9643-e85d-4e23-a69b-ebc01ca2569b",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "src/world/worldBridge.js",
+        "public/arena-push-up.js",
+        "public/arena-rugby-den.html",
+        "public/rugby-den-entry.html",
+        "public/rugby-den-entry.js",
+        "public/rugby.html"
+      ],
+      "automated": "PASS",
+      "evidence": "Six PR workflows passed on corrected candidate; physical authenticated acceptance and community competition portal remain pending.",
+      "prNumber": 1669,
+      "commitSha": "742f89c4000ddf31920be7e2a9bcbf6e684353ea",
+      "timestamp": "2026-12-17T13:51:20.338Z"
     }
   ]
 }

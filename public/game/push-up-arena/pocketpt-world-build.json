@@ -1,18 +1,18 @@
 {
   "protocolVersion": 1,
-  "buildId": "pocketpt-pu10a1-isolation-9b5a8b8",
+  "buildId": "pocketpt-fm03h2c-rugby-den-6d39771",
   "godotVersion": "4.5.1",
-  "godotSourceCommit": "9b5a8b87903f78dce805c32093ee9d1aa6232bc3",
-  "reportedGodotSourceCommit": "9b5a8b87903f78dce805c32093ee9d1aa6232bc3",
-  "godotCandidateCommit": "a391a7f44fa65cf5e82528092960b6c2671baf25",
+  "godotSourceCommit": "6d39771d3a3217a88d47d75683253446c5ba6289",
+  "reportedGodotSourceCommit": "6d39771d3a3217a88d47d75683253446c5ba6289",
+  "godotCandidateCommit": "cc56f2b40c334aa336c28b36709751971a679308",
   "producerHashVerification": "pass",
   "mainScene": "res://Main.tscn",
-  "pckBytes": 55084820,
-  "pckSha256": "952db7e67f59d374762504439d9683fb9da166605aafd30f66defb869ed6ae45",
-  "producerHtmlSha256": "d7fa07a9b31cbdad0c52ffe3aa75adc93f2660850a3792f211d8e9f4c28c3426",
+  "pckBytes": 55085316,
+  "pckSha256": "a095acabfa0fdf53ab1972d67f65f7c39456f0c7fb63f4ef4a46cd22db067e5a",
+  "producerHtmlSha256": "89529f7ee4eceb501cfb8bf1e479bf992de382f80172f1945119ffed36008949",
   "htmlPresentationTransform": "rdh-branding-v1",
   "htmlBytes": 5843,
-  "htmlSha256": "c78de3b20d921a38166b44356b9acf267e1376cad3e3d436edbc6d599900eef9",
+  "htmlSha256": "0010918872010458a007243a6c96121b0678315c3ae68a99bd607bd5d9615985",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "splashBytes": 1761902,
@@ -33,5 +33,5 @@
     "reconnectNoGhost": "pending",
     "threeDistinctMembersVisible": "pending"
   },
-  "note": "Pinned PU-10A.1 Challenge Isolation candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
+  "note": "Pinned FM-03H2C Rugby Den candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
 }
