@@ -32,3 +32,6 @@ jobs:
 
       - name: Verify canonical lunge identity and authoring
         run: timeout 180s node --test --test-timeout=30000 test/motion-lab-authoring-draft-store.test.js test/motion-lab-lunge-playability-regression.test.js
+
+      - name: Verify launcher and diagnostic version contracts
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-desktop-launch-origin.test.js test/motion-lab-pose-editor.test.js
