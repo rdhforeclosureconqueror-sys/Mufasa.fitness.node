@@ -14082,6 +14082,66 @@
       "prNumber": 1669,
       "commitSha": "742f89c4000ddf31920be7e2a9bcbf6e684353ea",
       "timestamp": "2026-12-17T13:51:20.338Z"
+    },
+    {
+      "operationId": "d2ac6487-9ae2-4a42-b066-8f7423dee85b",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": "FM-03H2D",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T18:44:57.862Z"
+    },
+    {
+      "operationId": "db0a6bb9-e63a-4d29-857b-7f5e6990a63c",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": "FM-03H2D",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T18:44:58.183Z"
+    },
+    {
+      "operationId": "51722524-fff3-42c6-b87b-f519014d6b98",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": "FM-03H2D",
+      "files": [
+        "public/arena-community.html",
+        "public/arena-lounge-phone-ui.js",
+        "public/arena-phone-ui.js",
+        "public/arena-push-up.html",
+        "public/arena-push-up.js",
+        "public/arena-rugby-den.html",
+        "public/game/push-up-arena/index.html",
+        "public/game/push-up-arena/index.pck",
+        "public/game/push-up-arena/pocketpt-world-build.json",
+        "server.js",
+        "src/world/lobbyBridge.js",
+        "src/world/roomRegistry.js",
+        "src/world/worldBridge.js",
+        "test/arena-diagnostics.test.js",
+        "test/community-lounge-lean-bootstrap.test.js",
+        "test/push-up-release-round-trip.test.js",
+        "test/world-avatar-bridge.test.js",
+        "test/world-elevator.test.js",
+        "test/world-lobby-bridge.test.js",
+        "world-bridge-server.js"
+      ],
+      "automated": "PASS",
+      "evidence": "FM-03H2D #1673 and Godot #48 (3db49d7), producer 50130577336 and staging 50131430223 verified. Registry, source-bound transfers and elevator. 266 targeted checks passed. Packaged Chromium fixture from both rooms to Lion's Den, one arrival at y=0.75. Existing unrelated calibration assertion reproduced on 62b00ce. Production, authenticated visual/physical two-device tests, competition email and sharing pending owner. Rollback by reviewed revert of website and runtime together.",
+      "prNumber": 1673,
+      "commitSha": "493f6935c3a5d2fbaf74f93fcf381f048b04ac1f",
+      "timestamp": "2026-12-17T18:58:40.303Z"
     }
   ]
 }

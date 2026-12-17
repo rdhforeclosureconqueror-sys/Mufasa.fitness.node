@@ -28,7 +28,7 @@ async function fixture(t) {
   const avatarUploadDir = path.join(root, "persistent", "avatars");
   fs.mkdirSync(path.join(rootDir, "public", "exercise-db"), { recursive: true });
   fs.writeFileSync(path.join(rootDir, "public", "exercise-db", "index.json"), "[]");
-  let clock = 1_800_000_000_000;
+  let clock = Date.now(); // Match the authentication clock before simulating arena expiry.
   const app = createWorldBridgeApp({
     rootDir, dataDir, avatarUploadDir,
     worldBridgeSecureCookie: false, worldBridgeNow: () => clock, worldBridgeTtlMs: 60_000,
@@ -280,4 +280,31 @@ test("an unavailable or disabled canonical avatar capability cannot expose an as
   const bridge = createAvatarBridge({ assets: { isEnabled: () => false, getMemberAvatar: () => assert.fail("must not read a disabled avatar") } });
   assert.equal(bridge.describe("member").avatarState.reason, "AVATAR_FEATURE_DISABLED");
   assert.throws(() => bridge.read("member", "a".repeat(32)), { code: "ARENA_AVATAR_UNAVAILABLE" });
+});
+
+test("website transfer rotates the cookie and serves identical owner GLB bytes on return", async t => {
+  const f = await fixture(t);
+  const token = await f.login("world_avatar_transfer");
+  const asset = await f.upload(token, "transfer");
+  let cookie = await f.launch(token);
+  const initial = await f.bootstrap(cookie);
+  for (const roomId of ["community", "rugby_den", "lions_den"]) {
+    const current = await f.bootstrap(cookie);
+    const post = ticket => f.request("/api/game/transfer", {
+      method: "POST", headers: { cookie, "content-type":"application/json", "x-arena-session":current.session.id },
+      body: JSON.stringify({ roomId, ticket })
+    });
+    const issued = await post();
+    assert.equal(issued.status, 201);
+    const response = await post((await issued.json()).data.ticket);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("set-cookie"), /HttpOnly/);
+    cookie = response.headers.get("set-cookie").split(";")[0];
+    const next = await f.bootstrap(cookie);
+    assert.equal(next.roomId, roomId);
+    assert.deepEqual(next.member, initial.member);
+    assert.deepEqual(next.avatar, initial.avatar);
+    const data = await f.request(next.avatar.assetUrl, { headers:{cookie} });
+    assert.deepEqual(Buffer.from(await data.arrayBuffer()), asset.bytes);
+  }
 });
