@@ -30,6 +30,9 @@ jobs:
             npm run readiness:update -- --board launch --card "$CARD" --action start
             npm run readiness:update -- --board launch --card "$CARD" --action select
           fi
+          node --test test/community-gym-entry-reuse.test.js test/community-lounge-compact-hud.test.js test/push-up-release-round-trip.test.js test/push-up-release-avatar-flow.test.js
+          node -e 'const s=require("fs").readFileSync("public/community-hub.html","utf8"); if (!s.includes("href=\\"/push-up.html\\"")) process.exit(1)'
+          npm run readiness:update -- --board launch --card "$CARD" --action evidence --files public/community-hub.html,.github/workflows/community-readiness-init.yml --pr 1667 --commit "$GITHUB_SHA" --result PASS --note 'Focused navigation and avatar regression tests passed; owner browser and production acceptance pending'
           npm run readiness:validate
           git diff --stat
       - name: Persist CLI-generated readiness records
