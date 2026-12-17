@@ -26,3 +26,6 @@ jobs:
 
       - name: Verify protected avatar route contract
         run: timeout 180s node --test --test-timeout=30000 test/motion-lab-avatar-profile-route.test.js
+
+      - name: Verify runtime assignment safety
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-gym-compatibility-integration-v2.test.js
