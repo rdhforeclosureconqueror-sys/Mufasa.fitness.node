@@ -1,0 +1,37 @@
+name: Movement Intelligence bounded regression
+on:
+  push:
+    branches: [feat/mi-02a-recorded-analysis]
+    paths: ['.github/workflows/mi-bounded-regression.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ['62b00cebece81e245fa6202cc237c813868bd336', '1f7f423c47b68bf4f04de11c677ed65065f7e5ab']
+        group: [motion, sequence]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run bounded group
+        shell: bash
+        run: |
+          shopt -s nullglob
+          if [[ "${{ matrix.group }}" == motion ]]; then
+            files=(test/motion-lab*.test.js)
+          else
+            files=(test/*sequence*.test.js)
+          fi
+          printf '%s\n' "${files[@]}"
+          (( ${#files[@]} > 0 ))
+          timeout 300s node --test --test-timeout=30000 "${files[@]}"
