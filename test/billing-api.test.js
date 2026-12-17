@@ -689,3 +689,42 @@ test("webhook rejects stale and tampered signatures without changing membership"
     assert.equal(after.json?.data?.status, "inactive");
   });
 });
+
+test("membership checkout requests automatic tax, address collection and current Stripe embedded UI", async () => {
+  const {createFetchStripeClient}=require('../src/services/membershipService');
+  const calls=[];
+  const stripe=createFetchStripeClient({fetchImpl:async (url,options)=>{
+    assert.equal(url,'https://api.stripe.com/v1/checkout/sessions');
+    calls.push(options.body);
+    return new Response(JSON.stringify({client_secret:'fixture'}));
+  }});
+  for(const customerId of ['cus_test',undefined]){
+    await stripe.createCheckoutSession({priceId:'price_plan',customerId,userId:'fixture',returnUrl:'https://example.test'});
+    const body=calls.at(-1);
+    assert.equal(body.get('mode'),'subscription');
+    assert.equal(body.get('ui_mode'),'embedded_page');
+    assert.equal(body.get('automatic_tax[enabled]'),'true');
+    assert.equal(body.get('billing_address_collection'),'required');
+    assert.equal(body.get('customer_update[address]'),customerId?'auto':null);
+    assert.equal(body.get('line_items[0][price]'),'price_plan');
+  }
+});
+
+test("only an explicit unsupported UI mode can retry checkout and tax stays enabled",async()=>{
+  const {createFetchStripeClient}=require('../src/services/membershipService');
+  for(const [status,param,retry] of [[400,'ui_mode',true],[400,'automatic_tax',false],[500,'ui_mode',false]]){
+    const calls=[];
+    const stripe=createFetchStripeClient({fetchImpl:async(url,options)=>{
+      calls.push(options);
+      if(calls.length===1)return new Response(JSON.stringify({error:{param,message:'Unsupported embedded_page'}}),{status});
+      return new Response(JSON.stringify({client_secret:'fixture'}));
+    }});
+    const request=stripe.createCheckoutSession({customerId:'cus_test',userId:'fixture',idempotencyKey:'fixed'});
+    if (!retry) { await assert.rejects(request); assert.equal(calls.length,1); continue; }
+    await request;
+    assert.equal(calls.length,2);
+    assert.equal(calls[1].body.get('ui_mode'),'embedded');
+    assert.equal(calls[1].body.get('automatic_tax[enabled]'),'true');
+    assert.equal(calls[1].headers['idempotency-key'],'fixed-legacy');
+  }
+});

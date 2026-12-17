@@ -6,10 +6,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 const html = fs.readFileSync(path.join(__dirname, "../public/push-up-challenge.html"), "utf8");
 const competitionSource = fs.readFileSync(path.join(__dirname, "../public/pushup-video-competition.js"), "utf8");
-test("video competition preview is explicitly unavailable", () => {
+test("practice page links to the official arena without accepting evidence", () => {
   const section = html.match(/<section class="card" aria-labelledby="videoCompetitionTitle">([\s\S]*?)<\/section>/);
   assert.ok(section);
-  assert.match(section[1], /not yet open/);
+  assert.match(section[1], /href="\/push-up\.html"/);
   assert.match(section[1], /no audio/);
   assert.match(section[1], /unverified until staff review/);
   assert.doesNotMatch(section[1], /<(?:button|input|form)\b/i);

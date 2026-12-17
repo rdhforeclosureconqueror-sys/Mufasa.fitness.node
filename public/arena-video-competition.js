@@ -197,7 +197,7 @@
           submittedOriginal = draft.video;
           clearPlayback({preserveExport:true});
           render();
-          status.textContent = 'Attempt submitted for administrator review. Your count is unverified.';
+          status.textContent = 'Your attempt has been saved! '+draft.claimedCount+' submitted repetitions. Awaiting administrator review. Official repetitions pending. Create branded video below.';
         } finally {root.clearTimeout(timeout);}
       } catch (_) {
         if (current === generation) status.textContent = attempted ? 'Submission not confirmed. Retry to send the same recording.' : 'Video could not be prepared. Retry or retake your recording.';
@@ -288,6 +288,8 @@
     }
 
     function render() {
+      const saved = $('arenaSavedLinks');
+      if (saved) saved.hidden = !submittedOriginal;
       button.hidden = !canStart() || recorder.state !== 'idle' || Boolean(review.blob) || Boolean(brandJob);
       retake.hidden = !review.blob || Boolean(validating);
       playback.hidden = retake.hidden;
