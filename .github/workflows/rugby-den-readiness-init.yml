@@ -23,6 +23,7 @@ jobs:
           npm run readiness:update -- --board launch --card "$CARD" --action select
           npm ci
           node --test test/world-bridge.test.js test/world-lobby-bridge.test.js test/pushup-video-session.test.js
+          npm run readiness:update -- --board launch --card "$CARD" --action evidence --files src/world/worldBridge.js,test/world-bridge.test.js,test/world-lobby-bridge.test.js --pr 1668 --commit "$GITHUB_SHA" --result PASS --note "Internal Rugby Den room foundation: 24 focused tests; public launch disabled; visual integration and human acceptance pending"
           npm run readiness:validate
           test "$GITHUB_REF" = refs/heads/feat/fm03h2a-rugby-den
           git config user.name 'github-actions[bot]'
