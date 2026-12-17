@@ -414,7 +414,7 @@
 
     const session = await requestJSON("/api/billing/tier-checkout-session", {
       method: "POST",
-      body: { planId: plan.id, activateNow: true }
+      body: { planId: plan.id, activateNow: true, recurringAuthorization: "monthly_until_canceled" }
     });
 
     if (session?.duplicateProtected) {

@@ -26,13 +26,12 @@
     content.replaceChildren();
   }
   const messages = {
-    conditional:'Become a paid member by the deadline to keep this run eligible. Rankings and rewards require paid membership.',
+    conditional:'Complete payment before the cutoff to keep this run eligible. Rankings and rewards require paid membership.',
     expired:'The trial conversion deadline passed without confirmed timely payment. A late upgrade requires a new paid run.',
     free:'This run stays private. Join the paid community and complete a new run to compete.',
     inactive:'Paid membership is inactive. Your result stays private.',
     unconfirmed:'We could not confirm paid eligibility for this run. It stays private.',
-    historical:'This saved result has no eligibility record and stays private.',
-    review:'Membership continuity requires review. This result stays private.'
+    historical:'This saved result has no eligibility record and stays private.'
   };
   function result(a) {
     const card = add(content,'article','');
@@ -40,7 +39,9 @@
     add(card,'p',new Date(a.submittedAt).toLocaleString()+' · '+a.claimedCount+' submitted repetitions');
     if (a.officialCount === null) add(card,'p','Your attempt was received. Your official count will appear after review.');
     if (messages[a.eligibility]) add(card,'p',messages[a.eligibility]);
-    if (a.eligibility === 'conditional') add(card,'p','Conversion deadline · '+new Date(a.deadline).toISOString());
+    if (a.eligibility === 'conditional') add(card,'p','Pay before midnight at the end of '+new Date(a.deadline-1).toLocaleDateString('en-US',{
+      timeZone:'America/Chicago',year:'numeric',month:'long',day:'numeric'
+    })+' (Dallas time).');
     if (a.rank) add(card,'strong','Official rank #'+a.rank+' · Rewards require administrator confirmation.');
     if (a.published || a.canPublish) {
       add(card,'p','Publication shares your alias, verified repetitions, date and rank with paid members. Only your best qualifying run appears.');

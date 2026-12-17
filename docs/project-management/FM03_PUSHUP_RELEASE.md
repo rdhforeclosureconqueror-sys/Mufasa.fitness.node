@@ -12,9 +12,13 @@ A rank allows **consideration** only. Immediately before any award the administr
 
 ## Billing evidence and limits
 
-The earlier service treats trialing as access and records invoice status without successful payment time. The no-card trial and the main community trial also use different fields. Existing checkout refused payment during a trial while embedded Stripe sessions actually requested zero additional trial days. The candidate offers explicit immediate payment in existing checkout, preserves the no-card trial if checkout is abandoned and uses the existing frontend publishable-key setting. Confirm owner agreement and test in approved Stripe test mode before release.
+Rashad approved voluntary early payment, the Dallas calendar cutoff and restoration on paid reactivation. Checkout requires explicit monthly authorization. Cancellation, failure and abandonment leave the original no-card trial available through its existing expiration. A successful checkout screen alone does not qualify a performance.
 
-Use server trial start and expiration instants. The candidate compares invoice paid time through the exact expiration instant, inclusive. Confirm whether a later payment on that local calendar day is allowed. Keep holds on uncertain reinstatements until the owner resolves lapsed membership. Never infer eligibility from current membership for historical attempts.
+Policy `push_up/60s/v2` snapshots server trial start, exclusive trial access end and the first midnight after the final day with trial access in America/Chicago. Only attempts submitted during trial access can convert. For a trial ending at 2 pm Dallas time December 9, a successful payment at 11:59:59 pm December 9 qualifies. Midnight December 10 is late. A later webhook can establish an earlier payment using the provider timestamp. Expired trial runs and free runs remain private even after reactivation.
+
+On a lapse, hide eligible performances and suspend reward consideration. On resumption under the same account, restore previously qualifying performances even with a different subscription ID. Recheck current payment, verification and per-attempt consent. Never infer past eligibility from present membership. Preserve withdrawn consent.
+
+Before merge verify the controlled Stripe flow with an authorized sandbox. Local signed fixtures and mobile checkout mocks do not establish provider acceptance.
 
 Private `pushup-payment-proof.json` in the persistent data directory stores qualifying signed invoice evidence by invoice ID. An authenticated server lookup of the current subscription can recover its latest invoice for preexisting subscribers. Arrival time never replaces paid time. Evaluate immutable trial windows against that ledger on each read. Missing proof stays private. The implementation inherits single-writer file storage. Do not enable concurrent writers without coordinated persistence.
 
@@ -32,8 +36,9 @@ Each item in every row is **NOT VERIFIED** for FM-03. Only the authorized owner 
 | --- | --- |
 | Paid | Sign in, arena, 60 seconds, review, submit, pending result, sign out and back, persistent pending count, administrator count, private by default, opt in, check name/count/date/rank, withdraw, check removal, restore, share branded video. |
 | Trial | Sign in, record and submit, recover verified result, check deadline, deny standings/rank/rewards, brand and share, return with recording intact. |
-| Timely | Start authorized trial, submit, verify, pay by cutoff, opt in, check the same performance enters standings. |
-| Late | Submit and verify on trial, expire, pay late, check original remains private, record again, verify and consent, check new run qualifies. |
+| Timely | Start authorized trial, submit, verify, pay before Dallas midnight, opt in, check the same performance enters standings. |
+| Late | Submit and verify on trial, pass Dallas midnight, pay late, check original remains private, record again, verify and consent, check new run qualifies. |
 | Free | Enter, record, submit, receive verified result, deny standings/rank/rewards, distribute branded copy. |
 | Administrator | Receive email, match identifiers, review evidence, verify count, check result and standings, retry identical count, reject conflict, exclude unpaid users. |
+| Rejoin | Lapse, confirm removal, resume payment, check eligible runs return while expired trial and withdrawn results stay private. |
 | Navigation | RDH round trip, arena round trip, submission to results, standings and back, locked view to membership or challenge, branded share and return, participant verification denial. |

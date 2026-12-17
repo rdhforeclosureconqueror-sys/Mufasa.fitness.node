@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const {createPaymentLedger,eligibility,payment} = require('../src/services/pushupCompetitionEligibility');
+const {createPaymentLedger,eligibility,payment,conversionCutoff} = require('../src/services/pushupCompetitionEligibility');
 const {rank,standings,personal} = require('../src/services/pushupCompetitionStandings');
 const env = {STRIPE_PRICE_ID:'price_one', NODE_ENV:'test'};
 const member = {status:'active',stripeCustomerId:'cus_a',stripeSubscriptionId:'sub_a'};
@@ -19,8 +19,24 @@ function attempt(user,membership,ledger,when) {
   return {eligibility:snapshot,submittedAt:snapshot.submittedAt};
 }
 const run = attempt(trial,{},[],start+day);
+const midnight = Date.UTC(2026,0,8,6);
+test('Dallas cutoff honors the final access day, local DST and exact midnight expiration',()=>{
+  assert.equal(run.eligibility.trialEnd,deadline);
+  assert.equal(run.eligibility.deadline,midnight);
+  for(const [expiration,cutoff] of [
+    ['2026-12-09T20:00:00Z','2026-12-10T06:00:00Z'],
+    ['2026-12-10T06:00:00Z','2026-12-10T06:00:00Z'],
+    ['2026-03-08T06:15:00Z','2026-03-09T05:00:00Z'],
+    ['2026-11-01T05:15:00Z','2026-11-02T06:00:00Z'],
+    ['2026-07-10T04:59:59Z','2026-07-10T05:00:00Z']
+  ]) assert.equal(conversionCutoff(Date.parse(expiration)),Date.parse(cutoff));
+  assert.equal(attempt(trial,{},[],deadline).eligibility.classification,'free');
+  assert.equal(eligibility(trial,{},[],midnight-1).assess(run),'conditional');
+  assert.equal(eligibility(trial,{},[],midnight).assess(run),'expired');
+});
 for (const [name,at,outcome] of [['early',start+2*day,'qualified'],['final day',deadline-1000,'qualified'],
-  ['inclusive',deadline,'qualified'],['late',deadline+1000,'expired']]) {
+  ['at trial end',deadline,'qualified'],['after access ends',deadline+1000,'qualified'],
+  ['last second',midnight-1000,'qualified'],['midnight',midnight,'expired'],['late',midnight+1000,'expired']]) {
   test(name+' conversion survives duplicate notification and restart',t=>{
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'payments-'));
     t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -98,4 +114,22 @@ test('a delayed payment cannot restore a deleted subscription',t=>{
   ledger.revoke('a',{id:'sub_a',customer:'cus_a'});
   ledger.record('a',invoice(deadline),member);
   assert.equal(eligibility(trial,member,ledger.read(),now).paid,false);
+});
+test('a new subscription restores paid and timely trial runs but never free or expired trial runs',()=>{
+  const first={...payment(invoice(deadline),member,env,now),userId:'a'};
+  const paidRun=attempt(free,member,[first],now);
+  const later=now+90*day;
+  const rejoined={...member,stripeCustomerId:'cus_new',stripeSubscriptionId:'sub_new'};
+  const next={...first,invoice:'in_new',customer:'cus_new',subscription:'sub_new',paidAt:later,start:later,end:later+day};
+  const revoked={userId:'a',subscription:'sub_a',revoked:true};
+  const before=eligibility(free,member,[first,revoked],later);
+  const after=eligibility(free,rejoined,[first,revoked,next],later);
+  for(const row of [run,paidRun]){
+    assert.equal(before.assess(row),'inactive');
+    assert.equal(after.assess(row),'qualified');
+  }
+  assert.equal(after.assess(attempt(free,{},[],now)),'free');
+  const expired=eligibility(free,rejoined,[{...first,paidAt:midnight},revoked,next],later);
+  assert.equal(expired.assess(run),'expired');
+  assert.equal(eligibility(free,rejoined,[next],later).assess(paidRun),'unconfirmed');
 });

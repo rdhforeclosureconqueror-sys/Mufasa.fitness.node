@@ -3,7 +3,24 @@ const fs = require('node:fs');
 const {randomUUID} = require('node:crypto');
 const {resolvePlanIdFromStripePrice} = require('../billing/membershipPlans');
 
-const policy = 'push_up/60s/v1';
+const policy = 'push_up/60s/v2';
+const dallas = new Intl.DateTimeFormat('en-US', {
+  timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit'
+});
+
+// Access is [start,end). Find the first instant after the last Dallas date
+// with trial access. This also handles 23 and 25 hour days and midnight expiry.
+function conversionCutoff(end) {
+  if (!Number.isSafeInteger(end) || end <= 0 || end > 8640000000000000 - 26*3600000) return null;
+  let last = end - 1, next = last + 26 * 3600000;
+  const date = dallas.format(last);
+  while (next - last > 1) {
+    const middle = last + Math.floor((next-last)/2);
+    if (dallas.format(middle) === date) last = middle;
+    else next = middle;
+  }
+  return next;
+}
 const id = value => typeof value === 'string' ? value : value?.id;
 const seconds = value => Number.isSafeInteger(value) && value > 0 ? value * 1000 : null;
 
@@ -76,7 +93,7 @@ function eligibility(user, membership, ledger, now = Date.now()) {
   const snapshot = {policy, submittedAt:new Date(now).toISOString(), classification:'free', outcome:'private'};
   if (current) Object.assign(snapshot,{classification:'paid',outcome:'qualified',invoice:current.invoice,paidAt:current.paidAt});
   else if (trial) Object.assign(snapshot,{classification:'trial',outcome:'conditional',
-    trialId:trial[0]+'-'+trial[1],start:trial[1],deadline:trial[2]});
+    trialId:trial[0]+'-'+trial[1],start:trial[1],trialEnd:trial[2],deadline:conversionCutoff(trial[2])});
   else if (membership.status === 'active') snapshot.classification = 'unconfirmed';
 
   function assess(row) {
@@ -87,21 +104,16 @@ function eligibility(user, membership, ledger, now = Date.now()) {
       proof = payments.find(p => p.invoice === s.invoice && p.paidAt === s.paidAt &&
         p.paidAt <= at && p.start <= at && at < p.end);
     } else if (s.classification === 'trial' && Number.isSafeInteger(s.start) &&
-        Number.isSafeInteger(s.deadline) && s.start > 0 && s.trialId && s.start <= at && at < s.deadline) {
-      proof = payments.find(p => p.paidAt >= s.start && p.paidAt <= s.deadline);
-      if (!proof) return now <= s.deadline ? 'conditional' : 'expired';
+        Number.isSafeInteger(s.trialEnd) && s.start > 0 && s.trialId && s.start <= at && at < s.trialEnd &&
+        Number.isSafeInteger(s.deadline) && s.deadline === conversionCutoff(s.trialEnd)) {
+      proof = payments.find(p => p.paidAt >= s.start && p.paidAt < s.deadline);
+      if (!proof) return now < s.deadline ? 'conditional' : 'expired';
     } else return s.classification === 'free' ? 'free' : 'unconfirmed';
     if (!proof) return 'unconfirmed';
-    if (!current) return 'inactive';
-    // Only uninterrupted coverage is established. Hold reinstatements for policy review.
-    let through = proof.end;
-    for (const p of payments.filter(p => p.subscription === proof.subscription && p.customer === proof.customer)
-      .sort((a,b) => a.start-b.start)) {
-      if (p.start <= through && p.paidAt <= through) through = Math.max(through,p.end);
-    }
-    return current.subscription === proof.subscription && current.customer === proof.customer && through > now ?
-      'qualified' : 'review';
+    // Proof belongs to this account. New subscriptions restore qualifying
+    // attempts without changing the historical trial window or consent.
+    return current ? 'qualified' : 'inactive';
   }
   return {snapshot, paid:Boolean(current), assess};
 }
-module.exports = {createPaymentLedger, eligibility, payment};
+module.exports = {createPaymentLedger, eligibility, payment, conversionCutoff};

@@ -13789,6 +13789,57 @@
       "prNumber": 1666,
       "commitSha": "7630e6cf58f50da2ad539bd53a4d27819fe2b233",
       "timestamp": "2026-12-16T23:11:07.853Z"
+    },
+    {
+      "operationId": "d5b9c620-2f16-4162-8554-2c94c23e4753",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03G4",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T03:00:43.139Z"
+    },
+    {
+      "operationId": "b3c0a45f-2fb3-400f-aa33-9c27f315048d",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03G4",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T03:00:43.318Z"
+    },
+    {
+      "operationId": "128b2cc3-a354-407d-ac84-40dfc3b9295b",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03G4",
+      "files": [
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/project-management/FM03_PUSHUP_RELEASE.md",
+        "public/membership.html",
+        "public/membership.js",
+        "public/push-up-championship.js",
+        "public/push-up-release.html",
+        "server.js",
+        "src/billing/membershipTierBridge.js",
+        "src/services/pushupCompetitionEligibility.js",
+        "test/pushup-video-championship.test.js",
+        "test/pushup-video-session.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "FM-03G4 corrections to 106a49b4. Owner approved recurring opt-in, Dallas cutoff, restoration. 218/218 Node tests passed incl signed failure, recovery, retry, late exclusion, DST and renewed consent checks. Chromium 375px Tokyo zone Dallas date, locked state and mock checkout cancel/authorize passed. Fixture build passed. Global route audit fails identically on main. Stripe sandbox pending, no live billing. CI, deployment and owner acceptance pending. Baseline 18f8394b, rollback by reviewed squash revert preserving stores.",
+      "prNumber": 1666,
+      "commitSha": "106a49b4e83b33dc5f37b6c908e31d7b341226e1",
+      "timestamp": "2026-12-17T03:02:35.247Z"
     }
   ]
 }

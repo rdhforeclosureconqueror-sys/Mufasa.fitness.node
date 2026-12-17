@@ -43,7 +43,7 @@ for (const tier of ['member','trial','non-member']) test('registered ' + tier + 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'competition-access-'));
   const env = {...process.env, NODE_ENV:'test', ENABLE_PUSHUP_VIDEO_EMAIL:'true',
     RESEND_API_KEY:'fixture', EVENT_EMAIL_FROM:'fixture@example.test'};
-  const settings = {STRIPE_SECRET_KEY:'sk_test_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture',LOGIN_SEED_EMAIL:'reviewer@example.test',PILOT_LOGIN_PASSWORD:'fixture-only-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin'};
+  const settings = {MEMBERSHIP_GATE_TEST_ENFORCED:'true',STRIPE_SECRET_KEY:'sk_test_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture',LOGIN_SEED_EMAIL:'reviewer@example.test',PILOT_LOGIN_PASSWORD:'fixture-only-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin'};
   for (const [key,value] of Object.entries(settings)) {
     const previous = process.env[key];
     t.after(() => {if (previous === undefined) delete process.env[key]; else process.env[key] = previous;});
@@ -142,28 +142,40 @@ for (const tier of ['member','trial','non-member']) test('registered ' + tier + 
     env.STRIPE_PRICE_ID='price_fixture';
     const tierRoute='billing/tier-checkout-session';
     assert.equal((await call(tierRoute,auth,{planId:'performance'})).status,409);
-    const optIn=await call(tierRoute,auth,{planId:'performance',activateNow:true});
+    for (const recurringAuthorization of [undefined,false,true,'once']) {
+      assert.equal((await call(tierRoute,auth,{planId:'performance',activateNow:true,recurringAuthorization})).status,422);
+    }
+    assert.equal(checkout.length,0);
+    const optIn=await call(tierRoute,auth,{planId:'performance',activateNow:true,recurringAuthorization:'monthly_until_canceled'});
     assert.equal(optIn.status,201,JSON.stringify((await optIn.json()).error));
     assert.equal(checkout.length,1);
     assert.equal(checkout[0].trialPeriodDays,0);
     assert.equal((await call(board,auth)).status,403);
-    const paidAt=Math.ceil(Date.now()/1000);
-    const account={status:'active',stripeCustomerId:'cus_fixture',stripeSubscriptionId:'sub_fixture'};
     const users=require('../src/repositories/userStore').createUserStore({userDir:path.join(dir,'users')});
-    users.updateUser(user.id,row=>({...row,membership:account}));
-    env.STRIPE_PRICE_ID='price_fixture';
-
+    const initialTrial=users.loadUser(user.id).trialAccess;
+    const account={status:'active',stripeCustomerId:'cus_fixture',stripeSubscriptionId:'sub_fixture'};
+    const deliver=async event=>{
+      const ts=Math.floor(Date.now()/1000);
+      const signature=require('node:crypto').createHmac('sha256',settings.STRIPE_WEBHOOK_SECRET)
+        .update(ts+'.'+JSON.stringify(event)).digest('hex');
+      const response=await call('billing/webhook',{'stripe-signature':'t='+ts+',v1='+signature},event);
+      assert.equal(response.status,200);
+    };
+    await deliver({id:'evt_failed',type:'invoice.payment_failed',data:{object:{
+      customer:'cus_fixture',subscription:'sub_fixture',id:'in_failed',status:'open'}}});
+    assert.equal(users.loadUser(user.id).membership.status,'past_due');
+    assert.deepEqual(users.loadUser(user.id).trialAccess,initialTrial);
+    assert.equal((await call('yoga/history',auth)).status,200);
+    assert.equal((await call(board,auth)).status,403);
+    assert.equal((await results(auth))[0].eligibility,'conditional');
+    const paidAt=Math.ceil(Date.now()/1000);
     await new Promise(resolve=>setTimeout(resolve,Math.max(0,paidAt*1000-Date.now()+1)));
     const invoice={id:'in_paid',customer:'cus_fixture',subscription:'sub_fixture',
       collection_method:'charge_automatically',status:'paid',amount_paid:999,status_transitions:{paid_at:paidAt},
       lines:{data:[{price:{id:'price_fixture'},amount:999,period:{start:paidAt,end:paidAt+3000}}]}};
     const event={id:'evt_fixture',type:'invoice.paid',data:{object:invoice}};
-    const signature=require('node:crypto').createHmac('sha256',settings.STRIPE_WEBHOOK_SECRET)
-      .update(paidAt+'.'+JSON.stringify(event)).digest('hex');
-    for (let i=0;i<2;i++) {
-      const response=await call('billing/webhook',{'stripe-signature':'t='+paidAt+',v1='+signature},event);
-      assert.equal(response.status,200);
-    }
+    await deliver(event);
+    await deliver(event);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'pushup-payment-proof.json'))).length,1);
     const leaders=async()=> (await (await call(board,auth)).json()).data.standings;
     assert.deepEqual(await leaders(),[]);
@@ -177,7 +189,12 @@ for (const tier of ['member','trial','non-member']) test('registered ' + tier + 
     users.updateUser(user.id,row=>({...row,membership:{...account,status:'past_due'}}));
     assert.equal((await call(board,auth)).status,403);
     assert.equal((await results(auth))[0].rank,undefined);
+    await deliver({id:'evt_rejoin',type:'invoice.paid',data:{object:{
+      ...invoice,id:'in_rejoin',subscription:'sub_returning'}}});
+    assert.equal((await leaders())[0].officialCount,20);
+    assert.equal((await results(auth))[0].rewardConsideration,true);
     assert.equal((await call(consent,auth,{grant:false},'PUT')).status,200);
+    assert.deepEqual(await leaders(),[]);
   }
   assert.equal((await verify(21)).status,409);
   assert.equal((await call(route,headers,body)).status,429);

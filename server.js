@@ -645,7 +645,16 @@ function createApp(options = {}) {
     }
     // Community trials are explicitly accepted without a payment method and stored
     // separately from Stripe subscriptions. Never restart an expired trial here.
-    const trial = userStore.loadUser(req.auth.userId).trialAccess;
+    const trialUser = userStore.loadUser(req.auth.userId);
+    const courtesy = trialUser.courtesyTrial;
+    // Failed early payment can set past_due during a valid no-card trial.
+    if (courtesy?.source === "pocketpt_no_card_trial_v1" && Number.isSafeInteger(courtesy.acceptedAt) &&
+        courtesy.acceptedAt > 0 && courtesy.acceptedAt <= Date.now() &&
+        Number.isSafeInteger(courtesy.endsAt) && Date.now() < courtesy.endsAt) {
+      req.membershipEntitlement = {hasAccess:true,bypass:false,reason:"courtesy_trial",expiresAt:courtesy.endsAt};
+      return next();
+    }
+    const trial = trialUser.trialAccess;
     const trialExpiry = Date.parse(trial?.expiresAt || "");
     if (trial?.acceptedAt && Number.isFinite(trialExpiry) && trialExpiry > Date.now()) {
       req.membershipEntitlement = { hasAccess: true, bypass: false, reason: "accepted_community_trial", expiresAt: trial.expiresAt };
