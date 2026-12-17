@@ -1,0 +1,30 @@
+name: Rugby Den readiness initialization
+on:
+  push:
+    branches: [feat/fm03h2a-rugby-den]
+    paths: ['.github/workflows/rugby-den-readiness-init.yml']
+permissions:
+  contents: write
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Initialize readiness
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
+        run: |
+          set -euo pipefail
+          CARD=launch-development-community-push-up-access
+          npm run readiness:update -- --board launch --card "$CARD" --action start
+          npm run readiness:update -- --board launch --card "$CARD" --action select
+          npm run readiness:validate
+          test "$GITHUB_REF" = refs/heads/feat/fm03h2a-rugby-den
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/readiness/development-cards.json data/readiness/development-evidence.json
+          git diff --cached --quiet || git commit -m 'Persist Rugby Den sprint readiness selection'
+          git push origin HEAD:refs/heads/feat/fm03h2a-rugby-den
