@@ -7,6 +7,7 @@ const { createAvatarBridge, AVATAR_ASSET_PATH } = require("./avatarBridge");
 
 const PROTOCOL_VERSION = 1;
 const EXPERIENCE = Object.freeze({ type: "PUSH_UP_ARENA", challengeId: "push_up" });
+const WORLD_ROOMS = Object.freeze(["lions_den", "community", "rugby_den"]);
 const ARENA_COOKIE = "PocketPTArenaSession";
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 
@@ -65,6 +66,7 @@ function createWorldBridge(options = {}) {
   }
 
   function createTicket(auth, roomId = "lions_den", internalPushupVideo = false) {
+    if (!WORLD_ROOMS.includes(roomId)) throw new Error("Unsupported world room");
     prune();
     const ticket = crypto.randomBytes(32).toString("base64url");
     const sessionId = crypto.randomUUID();
@@ -78,7 +80,7 @@ function createWorldBridge(options = {}) {
       sourceTokenExpiresAt: auth.expiresAt || null,
       experience: EXPERIENCE,
       roomId,
-      internalPushupVideo,
+      internalPushupVideo: roomId === "lions_den" && internalPushupVideo === true,
       expiresAt
     });
     return { ticket, sessionId, expiresAt };
