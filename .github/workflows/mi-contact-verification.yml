@@ -29,3 +29,6 @@ jobs:
 
       - name: Verify runtime assignment safety
         run: timeout 180s node --test --test-timeout=30000 test/motion-lab-gym-compatibility-integration-v2.test.js
+
+      - name: Verify canonical lunge identity and authoring
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-authoring-draft-store.test.js test/motion-lab-lunge-playability-regression.test.js
