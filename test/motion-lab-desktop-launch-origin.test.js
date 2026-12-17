@@ -25,5 +25,9 @@ test('Motion Lab launcher locks onto the validated opener origin for authenticat
 test('old iOS-only launcher build marker is removed', () => {
   assert.doesNotMatch(launchJs, /2026-08-20-ios-trace-v2/);
   assert.doesNotMatch(launchHtml, /2026-08-20-ios-trace-v2/);
-  assert.match(launchHtml, /2026-09-08-desktop-origin-v3/);
+  const build = launchJs.match(/const BUILD = "([^"]+)"/)?.[1];
+  assert.ok(build);
+  assert.match(build, /^\d{4}-\d{2}-\d{2}-/);
+  assert.ok(launchHtml.includes('<strong>'+build+'</strong>'));
+  assert.match(launchHtml, /\/dev\/motion-lab-launch\.js/);
 });
