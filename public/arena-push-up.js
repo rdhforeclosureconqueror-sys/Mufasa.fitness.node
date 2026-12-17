@@ -228,7 +228,13 @@
       readyReceived = true;
       cancelTimer('ready');
       mark('GODOT_HANDSHAKE', 'PASS', 'HANDSHAKE_READY');
-      if (firstReady) {requestDiagnostics(); phone?.connect();}
+      if (firstReady) {
+        // Godot captures the canvas at startup. A captured pointer delivers
+        // zero coordinates to the parent joystick on touch-capable browsers.
+        if (!underwaterPreview && game.contentDocument?.pointerLockElement) game.contentDocument.exitPointerLock();
+        requestDiagnostics();
+        phone?.connect();
+      }
     } else if (data.event === 'ERROR') {
       phone?.close();
       const sessionError = data.code === 'ARENA_SESSION_INVALID';

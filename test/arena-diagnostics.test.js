@@ -602,3 +602,13 @@ test('failed destination shell keeps controls available and issues no transfer t
   assert.equal(app.location.replaced,undefined);
   assert.ok(!app.calls.some(call=>call.url === '/api/game/transfer'));
 });
+
+test('READY frees the captured canvas so the browser joystick receives real coordinates', async () => {
+  const app = await launch();
+  let released = 0;
+  app.game.contentDocument = {pointerLockElement:{}, exitPointerLock(){released++;}};
+  app.message(ready,{});
+  assert.equal(released,0);
+  app.message(ready);
+  assert.equal(released,1);
+});

@@ -27,7 +27,7 @@
     #bridgeDebugToggle{position:fixed;z-index:99998;top:56px;right:10px;background:#14261e;color:#e7cb88;border:1px solid #ad9156;border-radius:12px;padding:8px;font-size:12px}
     #bridgeDebugBoard{position:fixed;z-index:99999;right:8px;bottom:12px;max-height:70dvh;overflow:auto;width:min(500px,calc(100vw - 16px));background:#081015fa;color:#f6f8fb;border:1px solid #465773;padding:14px;border-radius:14px;font:13px/1.4 system-ui}
     #bridgeDebugBoard button{cursor:pointer}
-    button,a,[tabindex]{touch-action:manipulation}
+    button,a,[tabindex]:not(.joystick){touch-action:manipulation}
     :focus-visible{outline:3px solid #e7cb88;outline-offset:3px}
     @media(orientation:landscape) and (max-height:450px){header{min-height:38px;padding-top:4px;padding-bottom:4px}#bridgeDebugToggle{top:44px}.joystick{width:95px;height:95px}}
     @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -37,7 +37,7 @@
   <script defer src="/arena-phone-flow.js?v=20260921-ready-gated-v1"></script>
   <script defer src="/arena-lounge-phone-ui.js?v=20261217-elevator-v1"></script>
   <script defer src="/arena-pre-ready-trace.js?v=20260914-pre-ready-v1"></script>
-  <script defer src="/arena-push-up.js?v=20261217-elevator-v1"></script>
+  <script defer src="/arena-push-up.js?v=20261217-elevator-v2"></script>
 </head>
 <body>
   <header><h1>Milele Fit · Community Lounge</h1><a id="exitArena" data-arena-exit class="exit" href="/community-entrance.html">Leave Lounge</a></header>
