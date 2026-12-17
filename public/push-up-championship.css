@@ -1,0 +1,10 @@
+#competitionPanel{background:#071b16;border:1px solid #285044;color:#edf9f5;padding:clamp(12px,3vw,28px);border-radius:18px;margin:20px 0;scroll-margin-top:80px;min-width:0;overflow-wrap:anywhere}
+#competitionPanel nav{display:flex;gap:8px;flex-wrap:wrap}
+#competitionPanel :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:9px 12px;margin:3px;border-radius:10px;border:1px solid #63877c;color:#ffe298;background:#102d24;font:inherit;font-weight:650;cursor:pointer}
+#competitionPanel :is(a,button):focus-visible{outline:3px solid white}
+#competitionPanel h2,#competitionPanel strong{color:#ffe298}
+#competitionPanel article{padding:12px 0;border-top:1px solid #346553}
+#competitionPanel table{width:100%;border-collapse:collapse;font-size:clamp(.82rem,2vw,1rem);table-layout:fixed}
+#competitionPanel :is(th,td){padding:12px 3px;text-align:left;border-bottom:1px solid #346553}
+#competitionPanel th:first-child{width:15%}
+#competitionPanel th:nth-child(3){width:32%}

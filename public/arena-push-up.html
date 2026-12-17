@@ -95,6 +95,7 @@
     #arenaSubmission{display:grid;gap:6px;text-align:left}
     #arenaVideoControls{max-height:85%;overflow:auto;position:absolute;inset:auto 0 0;min-height:64px;padding:8px;background:#111e;text-align:center}
     #arenaVideoStatus{margin:0;font-weight:650;color:#ffdc72}
+    #arenaSavedLinks:not([hidden]){display:flex;flex-wrap:wrap;gap:10px}
     #arenaVideoStatus:empty{display:none}
     #arenaVideoControls button{min-height:44px;padding:6px 12px;border:0;border-radius:8px;background:#ffcf55;color:#181002;font:inherit;font-weight:750}
     #arenaVideoPlayback{z-index:1}
@@ -147,7 +148,7 @@
   <script defer src="/arena-coach-runtime.js?v=20260930-bottom-reset-v1"></script>
   <script defer src="/push-up-challenge.js?v=20260930-bottom-reset-v1"></script>
   <script defer src="/arena-diagnostics.js?v=20260930-bottom-reset-v1"></script>
-  <script defer src="/arena-phone-flow.js?v=20261214-pu08f2"></script>
+  <script defer src="/arena-phone-flow.js?v=20261216-fm01b"></script>
   <script defer src="/arena-pose-calibration.js?v=20260930-bottom-reset-v1"></script>
   <script defer src="/arena-camera.js?v=20261214-pu08f2"></script>
   <script defer src="/motion/normalized-pose.js?v=20260914-arena-mocap-v1"></script>
@@ -157,9 +158,9 @@
   <script defer src="/pushup-video-competition.js?v=20261214-pu08f2"></script>
   <script defer src="/challenge-video-branding.js?v=pu10a"></script>
   <script defer src="/challenge-video-export.js?v=pu10a1e"></script>
-  <script defer src="/arena-video-competition.js?v=pu10a1e"></script>
-  <script defer src="/arena-phone-ui.js?v=20261214-pu08f4a"></script>
-  <script defer src="/arena-release-return.js?v=20260912-release-return-v1"></script>
+  <script defer src="/arena-video-competition.js?v=fm03"></script>
+  <script defer src="/arena-phone-ui.js?v=20261216-fm01b"></script>
+  <script defer src="/arena-release-return.js?v=fm03"></script>
   <script defer src="/arena-pre-ready-trace.js?v=20260914-pre-ready-v1"></script>
   <script defer src="/arena-push-up.js?v=20261214-pu08f4a"></script>
 </head>
@@ -171,12 +172,13 @@
     <section id="arenaCameraStage" class="camera-stage" hidden aria-label="Camera framing preview">
       <video id="arenaCameraVideo" muted playsinline aria-label="Your live camera preview"></video>
       <canvas id="arenaPoseOverlay" aria-hidden="true"></canvas>
-      <video id="arenaVideoPlayback" playsinline controls preload="metadata" hidden aria-label="Recorded push-up challenge"></video>
+      <video id="arenaVideoPlayback" playsinline controls controlslist="nodownload" preload="metadata" hidden aria-label="Recorded push-up challenge"></video>
       <div id="arenaVideoControls" hidden>
+        <div id="arenaSavedLinks" hidden><a id="arenaResultsLink" class="exit" target="_blank" rel="noopener" href="https://milelefit.com/push-up.html#results">View My Competition Results</a> <a class="exit" data-arena-exit data-rdh href="https://milelefit.com/rugby.html">Return to RDH</a></div>
         <p id="arenaVideoStatus" role="status" aria-live="polite"></p>
         <button id="arenaStartVideo" type="button" hidden>Start 60-Second Challenge</button>
         <button id="arenaRetakeVideo" type="button" hidden>Retake</button>
-        <div id="arenaBrandControls"><label>Upload video for branded export <input id="arenaBrandUpload" type="file" accept="video/*"></label><label>Start time (seconds) <input id="arenaBrandStart" type="number" min="0" step="0.1" value="0"></label><button id="arenaBrandExport" type="button" hidden>Create branded video</button><button id="arenaBrandCancel" type="button" hidden>Cancel export</button><video id="arenaBrandPreview" controls playsinline preload="metadata" hidden style="position:static;width:100%;height:auto;max-height:240px"></video><a id="arenaBrandDownload" hidden>Download branded video</a><p id="arenaBrandStatus" role="status"></p></div>
+        <div id="arenaBrandControls"><label>Upload video for branded export <input id="arenaBrandUpload" type="file" accept="video/*"></label><label>Start time (seconds) <input id="arenaBrandStart" type="number" min="0" step="0.1" value="0"></label><button id="arenaBrandExport" type="button" hidden>Create branded video</button><button id="arenaBrandCancel" type="button" hidden>Cancel export</button><video id="arenaBrandPreview" controls playsinline preload="metadata" hidden style="position:static;width:100%;height:auto;max-height:240px"></video><a id="arenaBrandDownload" hidden>Download branded video</a><button id="arenaShareVideo" type="button" hidden>Share video</button><p id="arenaBrandStatus" role="status"></p></div>
         <button id="arenaConfirmVideo" type="button" hidden>Confirm Video</button>
         <div id="arenaSubmission" hidden>
           <label for="arenaClaimedCount">Completed push-ups</label>

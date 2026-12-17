@@ -39,6 +39,8 @@
         releaseReturnUrl = new URL('/push-up.html', trusted.origin).href;
         const exit = global.document.getElementById('exitArena');
         if (exit) exit.href = releaseReturnUrl;
+        const results = global.document.getElementById('arenaResultsLink');
+        if (results) results.href = releaseReturnUrl + '#results';
         return releaseReturnUrl;
       } catch (error) {
         global.console?.warn?.('[RELEASE_ARENA_RETURN] unable to resolve release return URL', error?.message || error);
@@ -79,7 +81,7 @@
 
     const destination = releaseReturnUrl || await resolveReturnUrl() || releaseReferrerUrl() || link.href;
     await revokeSessionBounded();
-    global.location.assign(destination);
+    global.location.assign(link.hasAttribute?.('data-rdh') ? new URL('/rugby.html', destination).href : destination);
   }
 
   // Capture release exits immediately so an early tap waits for the same in-flight

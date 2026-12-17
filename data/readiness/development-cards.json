@@ -1934,6 +1934,20 @@
       "createdAt": "2026-12-14T05:43:08.869Z",
       "source": "readiness:update",
       "taskId": "PU-02"
+    },
+    {
+      "id": "launch-development-community-push-up-access",
+      "board": "launch",
+      "canonical": false,
+      "title": "Community Push-Up Challenge access",
+      "category": "COMMUNITY",
+      "description": "Reuse existing competition from Community Hub and lounge",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-17T05:11:40.385Z",
+      "source": "readiness:update",
+      "taskId": null
     }
   ]
 }

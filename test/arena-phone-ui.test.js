@@ -10,6 +10,7 @@ const Calibration = require('../public/arena-pose-calibration');
 function fixture(t, {manualVideo = false} = {}) {
   const nodes = new Map(), events = new Map(), sent = [], marks = [], timers = new Map(); let starts = 0, stops = 0, cameraOptions, time = 0, timerId = 0;
   let restReady = false, exerciseCalibrated = false;
+  const competitionCalls=[];
   function advance(ms) {time += ms; for (const [id, timer] of [...timers]) if (timer.at <= time) {timers.delete(id); timer.fn();}}
   const doc = {activeElement: null, createElement: () => node('option'), getElementById: id => nodes.get(id)};
   function node(id) {
@@ -58,7 +59,7 @@ function fixture(t, {manualVideo = false} = {}) {
     root.PushUpVideoCompetition = {};
     root.PocketPTArenaVideoCompetition = {mount: ({canStart}) => ({
       render(active) {nodes.get('arenaStartVideo').hidden = !(active && canStart());},
-      stop() {}, observePose() {}, clearPose() {}
+      stop() {competitionCalls.push('stop');}, suspend() {competitionCalls.push('suspend');}, hasAttempt:true, observePose() {}, clearPose() {}
     })};
     root.CoachRuntime = {startListening() {assert.fail('microphone requested');}, speak() {assert.fail('legacy calibration speech');}};
   }
@@ -75,7 +76,7 @@ function fixture(t, {manualVideo = false} = {}) {
     for (let i=0;i<count;i++) {advance(33); cameraOptions.onVisibility(true); cameraOptions.onPose({timestamp:time,sourceWidth:640,sourceHeight:480,side:'left',analysisUsable:true,trackingState:'LOCKED',sequenceLandmarks:Object.fromEntries(Object.entries(points).map(([name,[x,y]])=>[name,{x,y,confidence:.95}]))},.75);}
   }
   function hold(kind) {pose(kind, 105);}
-  return {ui, nodes, doc, events, sent, packet, marks, timers, advance, hold, pose, cameraOptions: () => cameraOptions, stats: () => ({starts, stops})};
+  return {ui, nodes, doc, events, sent, packet, marks, timers, advance, hold, pose, competitionCalls, cameraOptions: () => cameraOptions, stats: () => ({starts, stops})};
 }
 
 async function startCalibration(f) {
@@ -213,4 +214,18 @@ test('authorized arena video starts from the mat without voice, calibration, or 
   await f.nodes.get('arenaReturnToGym').fire('click');
   assert.equal(f.nodes.get('arenaCameraVideo').srcObject, null);
   assert.equal(f.nodes.get('arenaStartVideo').hidden, true);
+});
+
+
+test('completed manual attempt remains visible during suspension while camera is disposed; reset is destructive', async t => {
+  const f=fixture(t,{manualVideo:true});await startCalibration(f);
+  const before=f.stats().stops;
+  f.competitionCalls.length=0;
+  f.ui.suspend();
+  assert.ok(f.stats().stops>before);
+  assert.deepEqual(f.competitionCalls,['suspend']);
+  assert.equal(f.nodes.get('arenaCameraVideo').srcObject,null);
+  assert.equal(f.nodes.get('arenaCameraStage').hidden,false);
+  f.ui.reset();
+  assert.equal(f.competitionCalls.at(-1),'stop');
 });

@@ -12,7 +12,7 @@
     let manualTrack = null;
     const liveVideoReady = () => manualTrack?.readyState === 'live' && !manualTrack.muted;
     function renderVideoControls() {
-      competition?.render(manualVideo && flow.snapshot().state === 'VIDEO_READY');
+      competition?.render(manualVideo && (flow.snapshot().state === 'VIDEO_READY' || (flow.snapshot().state === 'SUSPENDED' && competition?.hasAttempt)));
     }
     function bindManualTrack(track) {
       manualTrack?.removeEventListener?.('mute', renderVideoControls);
@@ -221,13 +221,14 @@
       }
       updatePoseStatus(evaluation);
     }
-    function stopCamera() {
+    function stopCamera({temporary=false}={}) {
       cameraOperation++;
       root.__POCKETPT_ARENA_EXERCISE_VOICE__ = false;
       if (manualVideo) {
         bindManualTrack(null);
         camera.dispose();
-        competition?.stop();
+        if (temporary) competition?.suspend();
+        else competition?.stop();
       } else {
         liveMotion?.release('CAMERA_STOPPED');
         camera.stop();
@@ -271,9 +272,10 @@
       $('arenaReturnToGym').hidden = ['CONNECTING', 'CLOSED', 'GYM', 'LEGACY', 'NEGOTIATING', 'APPROACHING'].includes(state.state);
       $('arenaReturnToGym').disabled = state.state === 'RETURNING';
       $('arenaRepeatBriefing').hidden = state.state !== 'INTRO';
-      $('arenaCameraStage').hidden = !state.cameraView;
+      const preservedAttempt = manualVideo && state.state === 'SUSPENDED' && competition?.hasAttempt;
+      $('arenaCameraStage').hidden = !(state.cameraView || preservedAttempt);
       $('arenaBodyStatus').hidden = manualVideo;
-      competition?.render(manualVideo && state.state === 'VIDEO_READY');
+      competition?.render(manualVideo && (state.state === 'VIDEO_READY' || preservedAttempt));
       if (game.style) game.style.visibility = state.challengeIsolation ? 'hidden' : '';
       game.inert = !['CONNECTING', 'GYM', 'LEGACY', 'NEGOTIATING'].includes(state.state);
       $('arenaCameraSelect').disabled = !['VIDEO_READY', 'CAMERA_POSITIONING', 'BODY_VISIBLE', 'CALIBRATING_TOP', 'CALIBRATING_BOTTOM', 'CONFIRMING_TOP', 'CALIBRATED', 'CALIBRATION_RETRY'].includes(state.state);

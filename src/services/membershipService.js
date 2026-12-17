@@ -143,6 +143,7 @@ function createFetchStripeClient({ fetchImpl = global.fetch } = {}) {
     if (!response.ok) {
       throw new ApiError("STRIPE_REQUEST_FAILED", data?.error?.message || "Stripe request failed", 502, {
         stripeStatus: response.status,
+        stripeParam: data?.error?.param || null,
         stripeCode: data?.error?.code || null
       });
     }
@@ -158,9 +159,12 @@ function createFetchStripeClient({ fetchImpl = global.fetch } = {}) {
   }
 
   async function createCheckoutSession({ secretKey, priceId, userId, email, customerId, returnUrl, idempotencyKey }) {
-    return stripeRequest(secretKey, "/checkout/sessions", {
+    const session = {
       mode: "subscription",
-      ui_mode: "embedded",
+      ui_mode: "embedded_page",
+      automatic_tax: { enabled: true },
+      billing_address_collection: "required",
+      customer_update: customerId ? { address: "auto" } : undefined,
       return_url: returnUrl,
       customer: customerId || undefined,
       customer_email: customerId ? undefined : email || undefined,
@@ -171,7 +175,17 @@ function createFetchStripeClient({ fetchImpl = global.fetch } = {}) {
       subscription_data: {
         metadata: { userId, authenticatedEmail: email || undefined, stripePriceId: priceId }
       }
-    }, { idempotencyKey });
+    };
+    try {
+      return await stripeRequest(secretKey, "/checkout/sessions", session, { idempotencyKey });
+    } catch (error) {
+      // Older account versions only accept the previous embedded UI name.
+      // Never retry ambiguous failures, or turn off tax to bypass an error.
+      if (error.details?.stripeStatus !== 400 || error.details.stripeParam !== "ui_mode" ||
+          !/embedded_page/.test(error.message)) throw error;
+      return stripeRequest(secretKey, "/checkout/sessions", { ...session, ui_mode: "embedded" },
+        { idempotencyKey: idempotencyKey ? idempotencyKey + "-legacy" : undefined });
+    }
   }
 
   async function createPortalSession({ secretKey, customerId, returnUrl, idempotencyKey }) {
@@ -264,7 +278,7 @@ function subscriptionMembershipPatch(subscription) {
 function extractUserIdFromInvoice(invoice, findUserIdByStripeIds) {
   return invoice?.metadata?.userId || invoice?.subscription_details?.metadata?.userId || findUserIdByStripeIds({
     customerId: typeof invoice?.customer === "string" ? invoice.customer : invoice?.customer?.id || null,
-    subscriptionId: typeof invoice?.subscription === "string" ? invoice.subscription : invoice?.subscription?.id || null
+    subscriptionId: typeof invoice?.subscription === "string" ? invoice.subscription : invoice?.subscription?.id || invoice?.parent?.subscription_details?.subscription || null
   });
 }
 
@@ -344,24 +358,33 @@ function createMembershipService({ userStore, stripeClient = createFetchStripeCl
     if (!customerId) throw new ApiError("STRIPE_CUSTOMER_CREATE_FAILED", "Stripe customer creation did not return a customer id", 502);
     const updated = updateMembership(userId, {
       stripeCustomerId: customerId,
-      plan: BILLING_PLAN,
+      plan: membership.plan === "courtesy_trial" ? membership.plan : BILLING_PLAN,
       status: membership.status || "inactive"
     });
     return { customerId, membership: updated };
   }
 
-  async function createCheckoutSession({ userId, email = null, secretKey, priceId, returnUrl }) {
-    const courtesyTrial = userStore.loadUser(userId)?.courtesyTrial;
+  async function createCheckoutSession({ userId, email = null, secretKey, priceId, returnUrl, activateNow = false }) {
+    const user = userStore.loadUser(userId);
+    const access = user.trialAccess;
+    const courtesyTrial = user.courtesyTrial || (activateNow && access?.acceptedAt && {
+      acceptedAt: Date.parse(access.acceptedAt), endsAt: Date.parse(access.expiresAt)
+    });
     const endsAt = Number(courtesyTrial?.endsAt);
     if (!courtesyTrial?.acceptedAt || !Number.isFinite(endsAt) || endsAt <= 0) {
       throw new ApiError("TRIAL_NOT_STARTED", "Start the seven-day no-card trial before paid checkout.", 409);
     }
-    if (Date.now() < endsAt) {
+    if (Date.now() < endsAt && !activateNow) {
       throw new ApiError("TRIAL_STILL_ACTIVE", "Paid checkout is available after your seven-day trial expires.", 409);
     }
     let membership = getMembership(userId);
     if (membership.plan === "courtesy_trial" && membership.status === "trialing") {
-      membership = updateMembership(userId, { status: "inactive", plan: "free", trialEnd: endsAt });
+      // Preparing checkout must not cancel remaining no-card access.
+      if (activateNow && Date.now() < endsAt && !membership.stripeSubscriptionId) {
+        membership = {...membership, status:"inactive"};
+      } else if (Date.now() >= endsAt) {
+        membership = updateMembership(userId, { status: "inactive", plan: "free", trialEnd: endsAt });
+      }
     }
     if (isDuplicateProtectedStatus(membership.status)) {
       return {
@@ -381,7 +404,7 @@ function createMembershipService({ userStore, stripeClient = createFetchStripeCl
       returnUrl,
       trialPeriodDays: 0,
       paymentMethodCollection: "always",
-      idempotencyKey: `pocket-pt-embedded-checkout-${userId}-${priceId}`
+      idempotencyKey: `pocket-pt-embedded-checkout-tax-v1-${userId}-${priceId}`
     });
 
     const trialEnd = normalizeTimestamp(session?.subscription?.trial_end);
@@ -428,7 +451,7 @@ function createMembershipService({ userStore, stripeClient = createFetchStripeCl
         status: verifiedActive ? "active" : "incomplete",
         plan: BILLING_PLAN,
         stripeCustomerId: typeof object.customer === "string" ? object.customer : object.customer?.id || null,
-        stripeSubscriptionId: typeof object.subscription === "string" ? object.subscription : object.subscription?.id || null,
+        stripeSubscriptionId: typeof object.subscription === "string" ? object.subscription : object.subscription?.id || object.parent?.subscription_details?.subscription || null,
         stripePriceId: object?.metadata?.stripePriceId || null,
         lastInvoiceStatus: paymentStatus || null,
         trialStart: normalizeTimestamp(object?.subscription?.trial_start),
@@ -481,7 +504,7 @@ function createMembershipService({ userStore, stripeClient = createFetchStripeCl
       const membership = updateMembership(userId, {
         lastInvoiceStatus: String(object?.status || "created").toLowerCase(),
         stripeCustomerId: typeof object.customer === "string" ? object.customer : object.customer?.id || null,
-        stripeSubscriptionId: typeof object.subscription === "string" ? object.subscription : object.subscription?.id || null
+        stripeSubscriptionId: typeof object.subscription === "string" ? object.subscription : object.subscription?.id || object.parent?.subscription_details?.subscription || null
       });
       return { handled: true, duplicate: false, userId, membership };
     }
@@ -496,7 +519,7 @@ function createMembershipService({ userStore, stripeClient = createFetchStripeCl
         plan: BILLING_PLAN,
         lastInvoiceStatus: eventType === "invoice.paid" ? "paid" : "payment_failed",
         stripeCustomerId: typeof object.customer === "string" ? object.customer : object.customer?.id || null,
-        stripeSubscriptionId: typeof object.subscription === "string" ? object.subscription : object.subscription?.id || null,
+        stripeSubscriptionId: typeof object.subscription === "string" ? object.subscription : object.subscription?.id || object.parent?.subscription_details?.subscription || null,
         ...(invoicePriceId ? { stripePriceId: invoicePriceId } : {})
       };
       if (eventType === "invoice.paid") patch.status = "active";

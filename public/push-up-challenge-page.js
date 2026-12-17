@@ -71,7 +71,7 @@ onReady(async function boot(){
     if(generation!==queueGeneration||token!==global.APP_AUTH?.token)return;
     for(const row of rows){
      const article=global.document.createElement('article'),heading=global.document.createElement('h3'),reference=global.document.createElement('p'),label=global.document.createElement('label'),input=global.document.createElement('input'),checkLabel=global.document.createElement('label'),check=global.document.createElement('input'),button=global.document.createElement('button'),message=global.document.createElement('p');
-     heading.textContent=row.displayName+' — '+row.claimedCount+' claimed reps';reference.textContent='Gmail attachment: pushup-'+row.submissionId+' (.mp4 or .webm)';
+     heading.textContent=row.displayName+' — '+row.claimedCount+' claimed reps';reference.textContent='Member ID: '+row.memberId+' · Gmail attachment: pushup-'+row.submissionId+' (.mp4 or .webm)';
      input.type='number';input.min='0';input.max='10000';input.step='1';input.inputMode='numeric';label.append('Official valid repetitions ',input);
      check.type='checkbox';checkLabel.append(check,' I reviewed the matching video and confirm this count.');
      button.type='button';button.textContent='Confirm official count';button.disabled=true;message.setAttribute('role','status');

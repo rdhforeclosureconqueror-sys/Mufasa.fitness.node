@@ -400,7 +400,7 @@ test("expired arena sessions are removed before they can keep broadcasting lobby
   }
 });
 
-test("community and gym isolate snapshots, joins, movement and departures", async () => {
+test("community, Rugby Den and gym isolate snapshots, joins, movement and departures", async () => {
   const fixture = await startFixture();
   const clients = [];
   try {
@@ -411,6 +411,9 @@ test("community and gym isolate snapshots, joins, movement and departures", asyn
       return [client, await client.next("ROOM_SNAPSHOT")];
     }
     const [gym, gs] = await join("gym", "lions_den");
+    const [rugby, rs] = await join("rugby", "rugby_den");
+    assert.equal(rs.roomId, "rugby_den");
+    assert.equal(rs.players.length, 1);
     const [a, as] = await join("community_a", "community");
     assert.equal(gs.roomId, "lions_den");
     assert.equal(as.roomId, "community");
@@ -423,6 +426,6 @@ test("community and gym isolate snapshots, joins, movement and departures", asyn
     a.ws.close();
     assert.equal((await b.next("PLAYER_LEFT")).roomId, "community");
     await Promise.all(["PLAYER_JOINED","PLAYER_STATE","PLAYER_LEFT"].map(type =>
-      assert.rejects(gym.next(type, 250), /Timed out/)));
+      Promise.all([gym, rugby].map(client => assert.rejects(client.next(type, 250), /Timed out/)))));
   } finally { await stopFixture(fixture, clients); }
 });
