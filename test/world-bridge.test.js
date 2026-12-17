@@ -113,14 +113,19 @@ test("Rugby Den internal tickets preserve room identity without recording capabi
   assert.throws(() => bridge.createTicket({userId:"member"}, "unknown"), /Unsupported world room/);
 });
 
-test("Rugby Den public launch stays disabled until its presentation is ready", () => {
+test("Rugby Den public launch binds the authenticated room and excludes recording", () => {
   const routes = new Map();
   const bridge = createWorldBridge({secureCookie:false});
   bridge.register({get(){}, delete(){}, post:(path,fn)=>routes.set(path,fn)});
   let status, payload;
-  routes.get("/api/game/sessions")({auth:{userId:"member"},body:{roomId:"rugby_den"}},{
+  routes.get("/api/game/sessions")({auth:{userId:"member"},body:{roomId:"rugby_den"},protocol:"https",get:()=>"arena.example"},{
+    set(){},
     status(code){status=code;return this;},json(value){payload=value;}
   });
-  assert.equal(status,422);
-  assert.equal(payload.error.code,"UNSUPPORTED_WORLD_ROOM");
+  assert.equal(status,201);
+  const url = new URL(payload.data.launchUrl);
+  assert.equal(url.searchParams.get("mode"),"rugby_den");
+  const session = bridge.exchangeTicket(new URLSearchParams(url.hash.slice(1)).get("ticket")).session;
+  assert.equal(bridge.bootstrap(session).roomId,"rugby_den");
+  assert.equal(bridge.bootstrap(session).internalPushupVideo,undefined);
 });
