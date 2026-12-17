@@ -1,0 +1,41 @@
+name: Community readiness initialization
+on:
+  push:
+    branches:
+      - chore/fm03h0-remote-readiness
+    paths:
+      - '.github/workflows/community-readiness-init.yml'
+permissions:
+  contents: read
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Initialize community challenge readiness
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
+        run: |
+          set -euo pipefail
+          CARD=launch-development-community-push-up-access
+          if ! jq -e --arg id "$CARD" '.cards[] | select(.id == $id)' data/readiness/development-cards.json >/dev/null; then
+            npm run readiness:update -- --board launch --card "$CARD" --action create --title 'Community Push-Up Challenge access' --category 'COMMUNITY' --description 'Reuse existing competition from Community Hub and lounge' --started true --current true --humanRequired true
+          else
+            npm run readiness:update -- --board launch --card "$CARD" --action start
+            npm run readiness:update -- --board launch --card "$CARD" --action select
+          fi
+          npm run readiness:validate
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: community-readiness-initialization
+          path: |
+            data/readiness/development-cards.json
+            data/readiness/development-evidence.json
+          if-no-files-found: error
