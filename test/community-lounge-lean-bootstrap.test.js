@@ -9,7 +9,7 @@ const read=p=>fs.readFileSync(path.join(__dirname,"..",p),"utf8");
 test("social mode selects lean shell; workouts keep original route and session",()=>{
  const source=read("src/world/worldBridge.js");
  assert.match(source,/req\.query\.mode === "community"/);
- assert.match(source,/\? "arena-community\.html" : "arena-push-up\.html"/);
+ assert.match(source,/\? "arena-community\.html" : req\.query\.mode === "rugby_den" \? "arena-rugby-den\.html" : "arena-push-up\.html"/);
  assert.match(source,/\/api\/game\/session-exchange/);
  assert.match(source,/\/api\/game\/bootstrap/);
 });
