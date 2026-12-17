@@ -42,7 +42,9 @@ test("squat dependency uses the protected Motion Lab graph before runtime", () =
   const bootstrap = read("motion-lab/motion-lab-bootstrap.js");
   const position = bootstrap.indexOf("/dev/motion-lab-assets/squat-motion-spec.js");
   assert.ok(position >= 0 && position < bootstrap.indexOf("/dev/motion-lab-runtime.js"));
-  assert.match(read("motion-lab/index.html"), /Load Synthesized Squat v2 \(Reference Only\)/);
+  assert.match(read("motion-lab/index.html"), /id="loadSynthesizedSquat"[^>]*>Load Synthesized Squat \(Reference Only\)/);
+  const {env,buttons}=labHarness();
+  assert.equal(buttons.get("loadSynthesizedSquat").textContent,"Load Synthesized Squat v"+env.PocketPTSquatMotionSpec.spec.version+" (Reference Only)");
   assert.doesNotMatch(bootstrap, /PocketPTPushUpMotionSpec\s*=/);
 });
 
@@ -53,11 +55,12 @@ test("squat selects its own contract without autoplay or changing push-up identi
   await lab.loadAvatar(env.PocketPTAvatarProfiles.profiles.reference);
   assert.equal(buttons.get("loadSynthesizedSquat").disabled, false);
   assert.equal((await buttons.get("loadSynthesizedSquat").onclick()).status, "ready");
-  assert.equal(lab.snapshot().motion.motionId, "squat/synthesized_engineering_v2_grounded");
+  assert.equal(env.PocketPTSquatMotionSpec.spec.motionId, "squat/synthesized_engineering_v5_back_squat_reference");
+  assert.equal(lab.snapshot().motion.motionId, env.PocketPTSquatMotionSpec.spec.motionId);
   assert.equal(lab.snapshot().playback, "ready");
   assert.equal(env.PocketPTPushUpMotionSpec, pushUp);
   await lab.loadPushUp();
-  assert.deepEqual(sessions[0].calls, ["squat/synthesized_engineering_v2_grounded","push_up_engineering_reference_v1"]);
+  assert.deepEqual(sessions[0].calls, [env.PocketPTSquatMotionSpec.spec.motionId,"push_up_engineering_reference_v1"]);
 });
 
 test("squat restores the compatible reference avatar and failed loads cannot enable playback", async () => {
@@ -76,9 +79,16 @@ test("squat restores the compatible reference avatar and failed loads cannot ena
   assert.equal(buttons.get("playAnimation").disabled, true);
   lab.stop();
   assert.equal(buttons.get("loadSynthesizedSquat").disabled, true);
-  buttons.get("playAnimation").onclick();
-  assert.equal(lab.snapshot().motion, null);
-  assert.equal(lab.snapshot().playback, "stopped");
+  for(const id of ["playAnimation","pauseAnimation","resumeAnimation","stopAnimation","restartAnimation"]){
+    assert.equal(buttons.get(id).disabled,true);
+    assert.equal(buttons.get(id).onclick().code,"animation_required");
+    assert.equal(lab.snapshot().motion,null);
+    assert.equal(lab.snapshot().playback,"stopped");
+  }
+  await lab.start();
+  assert.equal((await lab.loadSynthesizedSquat()).status,"ready");
+  assert.equal(buttons.get("playAnimation").onclick().status,"playing");
+  assert.equal(lab.snapshot().playback,"playing");
 });
 
 test("an avatar request finishing after Stop cannot revive the old selection", async () => {
