@@ -8,8 +8,6 @@ permissions:
 jobs:
   evidence:
     runs-on: ubuntu-latest
-    env:
-      READINESS_OPS_FILE: ${{ runner.temp }}/readiness-ops.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,6 +16,7 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: |
           set -euo pipefail
+          export READINESS_OPS_FILE="$RUNNER_TEMP/readiness-ops.json"
           CARD=launch-development-community-push-up-access
           npm run readiness:update -- --board launch --card "$CARD" --action start
           npm run readiness:update -- --board launch --card "$CARD" --action select
