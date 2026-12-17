@@ -58,6 +58,7 @@
     return {
       connect(){if(!scope){scope=root.crypto.randomUUID();flow.connect(scope);}},
       accept:data=>flow.accept(data),
+      stopMovement: release,
       suspend(){release();flow.suspend();},
       reset(){release();scope=null;flow.reset();},
       close(){release();scope=null;flow.close();}

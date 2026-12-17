@@ -38,3 +38,11 @@ test("community exit is preserved after arena configuration",()=>{
  assert.ok(runtime.includes("communityLounge ? '/community-entrance.html' : '/push-up-challenge.html'"));
  assert.ok(runtime.includes("if (!communityLounge && !rugbyDen) returnTo = target.href"));
 });
+
+test("lean room shells keep touch gestures on the joystick",()=>{
+  for(const shell of ["community","rugby-den"]){
+    const html=read("public/arena-"+shell+".html");
+    assert.match(html,/\.joystick\{[^}]*touch-action:none/);
+    assert.match(html,/\[tabindex\]:not\(\.joystick\)\{touch-action:manipulation/);
+  }
+});

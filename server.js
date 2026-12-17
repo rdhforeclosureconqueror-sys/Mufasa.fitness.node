@@ -2976,6 +2976,7 @@ function createApp(options = {}) {
     pushupAttemptStore.consent(uid,row.id,req.body.grant);
     return ok(res,req.requestId,{granted:req.body.grant},200);
   }));
+  app.locals.isArenaTokenRevoked = jti => tokenDenylist.isRevoked(jti);
   app.locals.canRecordPushupVideo = req => env.ENABLE_PUSHUP_VIDEO_EMAIL === "true" &&
     Boolean(req.auth?.userId && req.auth.providerVerified && req.auth.jti && req.auth.expiresAt > Date.now());
   function requireInternalPushupVideo(req,res,next){
