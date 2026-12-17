@@ -1,0 +1,31 @@
+name: Security rendering review
+on:
+  pull_request:
+    paths:
+      - 'public/admin-controlled-live.*'
+      - 'test/admin-controlled-live-safe-rendering.test.js'
+      - '.github/workflows/security-rendering-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test/admin-controlled-live-safe-rendering.test.js
+      - name: Enumerate outstanding HTML inventory gaps
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const sinks=require('./config/intentional-html-sinks');
+          const pattern=/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(/;
+          const missing=fs.readdirSync('public').filter(f=>/\.(js|html)$/.test(f)&&pattern.test(fs.readFileSync('public/'+f,'utf8'))&&!sinks['public/'+f]);
+          console.log(JSON.stringify({unreviewedFiles:missing,count:missing.length},null,2));
+          NODE
+      - name: Existing route inventory diagnostic
+        run: node scripts/validate-route-authorization.js

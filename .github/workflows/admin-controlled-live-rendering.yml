@@ -1,0 +1,21 @@
+name: Controlled-live rendering safety
+on:
+  pull_request:
+    paths:
+      - 'public/admin-controlled-live.js'
+      - 'test/admin-controlled-live-rendering.test.js'
+      - '.github/workflows/admin-controlled-live-rendering.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public/admin-controlled-live.js
+      - run: node --test test/admin-controlled-live-rendering.test.js
