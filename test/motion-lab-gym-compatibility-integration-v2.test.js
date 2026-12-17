@@ -7,3 +7,38 @@ test('installs retarget safety around the canonical disposable runtime before th
 test('waits for canonical runtime, remains retriable, and verifies rendered panel',()=>{assert.match(integration,/RUNTIME_READY/);assert.match(integration,/PocketPTMotionLabBootstrapDiagnostics/);assert.match(integration,/GYM_COMPATIBILITY_PANEL_RENDER/);assert.match(integration,/gymCompatibilityPanel/);assert.match(integration,/attempts%120===0/);assert.doesNotMatch(integration,/attempts>=120[^}]*clearInterval/);});
 test('entry is idempotent and feature-local',()=>{assert.match(entry,/__POCKETPT_GYM_COMPATIBILITY_ENTRY__/);assert.match(entry,/motion-lab-gym-compatibility-integration\.js/);});
 test('does not own Godot navigation or body tracking',()=>{assert.doesNotMatch(integration+entry,/GO_TO_MAT|MoveNet|TensorFlow|playAnimation|MotionViewerBoundary\.create/);});
+
+const vm=require('node:vm');
+function bootGuard(policy,initial){
+  const button={disabled:false},scripts=[];
+  const window={PocketPTRetargetMotionCompatibility:policy,PocketPTDisposableMotionSession:initial};
+  const document={getElementById(){return button;},createElement(){return {dataset:{}};},head:{appendChild(n){scripts.push(n);}}};
+  vm.runInNewContext(entry,{window,document});
+  scripts[0].onload();
+  return {window,button,scripts};
+}
+const rawRuntime={createMotionSession(){}};
+const protect=value=>({...value,__thrillerRetargetCompatibilityInstalled:true});
+test('assignment guard rejects null, unmarked and throwing policy results',()=>{
+  for(const installRuntime of [()=>null,v=>v,()=>{throw Error('rejected');}]){
+    const {window,button}=bootGuard({installRuntime});
+    window.PocketPTDisposableMotionSession=rawRuntime;
+    assert.equal(window.PocketPTDisposableMotionSession,undefined);
+    assert.equal(button.disabled,true);
+    assert.equal(window.PocketPTMotionLabGymCompatibilityEntryFailure.firstFailure,'RETARGET_COMPATIBILITY_ASSIGNMENT_GUARD');
+  }
+});
+test('assignment guard uses current policy and preserves subsequent wrapper markers',()=>{
+  const {window}=bootGuard({installRuntime:protect});
+  window.PocketPTDisposableMotionSession=rawRuntime;
+  assert.equal(window.PocketPTDisposableMotionSession.__thrillerRetargetCompatibilityInstalled,true);
+  window.PocketPTRetargetMotionCompatibility={installRuntime:v=>({...protect(v),__thrillerOfflineTargetNativeRuntimeInstalled:true})};
+  window.PocketPTDisposableMotionSession=window.PocketPTDisposableMotionSession;
+  assert.equal(window.PocketPTDisposableMotionSession.__thrillerOfflineTargetNativeRuntimeInstalled,true);
+});
+test('initial unprotected runtime blocks initialization and integration loading',()=>{
+  const {window,button,scripts}=bootGuard({installRuntime:()=>null},rawRuntime);
+  assert.equal(window.PocketPTDisposableMotionSession,undefined);
+  assert.equal(button.disabled,true);
+  assert.equal(scripts.length,1);
+});
