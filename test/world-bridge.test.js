@@ -103,3 +103,24 @@ test('push-up video capability is bound to an authorized Lion’s Den session', 
     assert.equal(bridge.bootstrap(exchanged.session).internalPushupVideo, expected);
   }
 });
+
+
+test("Rugby Den internal tickets preserve room identity without recording capability", () => {
+  const bridge = createWorldBridge({ secureCookie: false });
+  const session = bridge.exchangeTicket(bridge.createTicket({userId:"rugby-member"}, "rugby_den", true).ticket).session;
+  assert.equal(session.roomId, "rugby_den");
+  assert.equal(bridge.bootstrap(session).internalPushupVideo, undefined);
+  assert.throws(() => bridge.createTicket({userId:"member"}, "unknown"), /Unsupported world room/);
+});
+
+test("Rugby Den public launch stays disabled until its presentation is ready", () => {
+  const routes = new Map();
+  const bridge = createWorldBridge({secureCookie:false});
+  bridge.register({get(){}, delete(){}, post:(path,fn)=>routes.set(path,fn)});
+  let status, payload;
+  routes.get("/api/game/sessions")({auth:{userId:"member"},body:{roomId:"rugby_den"}},{
+    status(code){status=code;return this;},json(value){payload=value;}
+  });
+  assert.equal(status,422);
+  assert.equal(payload.error.code,"UNSUPPORTED_WORLD_ROOM");
+});
