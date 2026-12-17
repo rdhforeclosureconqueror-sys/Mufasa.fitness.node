@@ -13886,6 +13886,61 @@
       "prNumber": 1666,
       "commitSha": "9a6e92201ffd4095393d8249b66f558206334984",
       "timestamp": "2026-12-17T03:24:47.975Z"
+    },
+    {
+      "operationId": "55e12138-2399-4eba-9a04-9d0aff98be4b",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "card_creation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "Reuse existing competition from Community Hub and lounge",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T05:11:40.385Z"
+    },
+    {
+      "operationId": "420fd5fb-371f-4ea7-b524-33add27e68f2",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T05:13:10.498Z"
+    },
+    {
+      "operationId": "2d7f1cdd-3934-4422-bbb5-f8c7fa47eb33",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T05:13:10.668Z"
+    },
+    {
+      "operationId": "ebd0725b-e3a7-4d77-a199-2274687afa13",
+      "board": "launch",
+      "cardId": "launch-development-community-push-up-access",
+      "sourceType": "implementation",
+      "taskId": null,
+      "files": [
+        "public/community-hub.html",
+        ".github/workflows/community-readiness-init.yml"
+      ],
+      "automated": "PASS",
+      "evidence": "Focused navigation and avatar regression tests passed; owner browser and production acceptance pending",
+      "prNumber": 1667,
+      "commitSha": "b9e1fcec040d6db674f23a1e5f14105ae45f832c",
+      "timestamp": "2026-12-17T05:13:11.027Z"
     }
   ]
 }
