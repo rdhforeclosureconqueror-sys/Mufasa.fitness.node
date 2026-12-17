@@ -1,0 +1,35 @@
+name: Movement Intelligence world regression
+on:
+  push:
+    branches: [feat/mi-02a-recorded-analysis]
+    paths: ['.github/workflows/mi-world-regression.yml']
+permissions:
+  contents: read
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ['dc80fd499165f999a6cb282b8fd75cf2e56d9f5a', '11e1a20f0c92180f2492037e8322f0a78f29d9be']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify incoming world and arena regression contracts
+        run: |
+          timeout 300s node --test --test-timeout=30000 \
+            test/arena-diagnostics.test.js \
+            test/community-lounge-compact-hud.test.js \
+            test/community-lounge-lean-bootstrap.test.js \
+            test/push-up-release-round-trip.test.js \
+            test/world-avatar-bridge.test.js \
+            test/world-elevator.test.js \
+            test/world-lobby-bridge.test.js \
+            test/arena-phone-ui.test.js
