@@ -61,5 +61,6 @@ test('Pose Editor state is included in the canonical copied diagnostic', () => {
   assert.match(diagnostics, /MOTION LAB — POSE EDITOR DIAGNOSTICS/);
   assert.match(diagnostics, /Pending edits:/);
   assert.match(diagnostics, /Adjusted preview clip:/);
-  assert.match(diagnostics, /canonical-diagnostic-v2-pose-editor/);
+  assert.match(diagnostics, /const BUILD = '[^']*canonical-diagnostic-v[3-9][^']*'/);
+  assert.match(diagnostics, /Diagnostic UI build: \$\{BUILD\}/);
 });
