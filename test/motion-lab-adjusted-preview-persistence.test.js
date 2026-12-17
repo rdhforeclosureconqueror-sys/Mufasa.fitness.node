@@ -61,7 +61,7 @@ test('position correction is converted from one edited keyframe into a persisten
     1, 0.25, 0,
     2, 0.25, 0
   ]);
-  assert.equal(persistence.snapshot().lastWriter, 'adjusted_preview_persistence');
+  assert.equal(persistence.snapshot().lastWriter, 'legacy_adjusted_preview_persistence');
 });
 
 test('quaternion correction is composed onto every animation sample instead of only the nearest keyframe', () => {
