@@ -1,0 +1,27 @@
+name: Movement Intelligence targeted verification
+on:
+  push:
+    branches:
+      - feat/mi-02a-recorded-analysis
+      - fix/mi-11d-sequence-condition-integrity
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run targeted movement tests
+        run: |
+          if [ -f test/recorded-movement-analysis.test.js ]; then
+            node --test test/recorded-movement-analysis.test.js
+          elif [ -f test/sequence-condition-integrity.test.js ]; then
+            node --test test/sequence-condition-integrity.test.js
+          else
+            exit 1
+          fi
