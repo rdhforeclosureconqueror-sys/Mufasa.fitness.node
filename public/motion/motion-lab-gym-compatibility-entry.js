@@ -11,9 +11,18 @@ function installRuntimeAssignmentGuard(){
   if(!policy?.installRuntime)return false;
   var descriptor=Object.getOwnPropertyDescriptor(window,"PocketPTDisposableMotionSession");
   if(descriptor&&!descriptor.configurable)return false;
-  var current=window.PocketPTDisposableMotionSession;
-  Object.defineProperty(window,"PocketPTDisposableMotionSession",{configurable:true,enumerable:true,get:function(){return current;},set:function(value){current=value?.createMotionSession?(policy.installRuntime(value)||value):value;}});
-  if(current?.createMotionSession)window.PocketPTDisposableMotionSession=current;
+  var initial=window.PocketPTDisposableMotionSession,current;
+  function rejectRuntime(detail){current=undefined;if(initializeButton)initializeButton.disabled=true;failure("RETARGET_COMPATIBILITY_ASSIGNMENT_GUARD",safety.src,detail);}
+  Object.defineProperty(window,"PocketPTDisposableMotionSession",{configurable:true,enumerable:true,get:function(){return current;},set:function(value){
+    current=undefined;
+    if(value==null){current=value;return;}
+    try{
+      var protectedRuntime=window.PocketPTRetargetMotionCompatibility.installRuntime(value);
+      if(typeof protectedRuntime?.createMotionSession!=="function"||protectedRuntime.__thrillerRetargetCompatibilityInstalled!==true){rejectRuntime("runtime protection was not established");return;}
+      current=protectedRuntime;
+    }catch(error){rejectRuntime(String(error?.message||error));}
+  }});
+  if(initial!=null){window.PocketPTDisposableMotionSession=initial;if(!current)return false;}
   window.__POCKETPT_RETARGET_RUNTIME_ASSIGNMENT_GUARD__=true;
   return true;
 }
