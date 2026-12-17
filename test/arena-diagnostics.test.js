@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const diagnostics = require('../public/arena-diagnostics');
 
-const bootstrap = () => ({protocolVersion: 1, session: {id: 'private-session', expiresAt: '2030-01-01T00:10:00Z'},
+const bootstrap = () => ({protocolVersion: 1, roomId: 'lions_den', session: {id: 'private-session', expiresAt: '2030-01-01T00:10:00Z'},
   member: {id: 'private-member', displayName: 'Private Name'}, experience: {type: 'PUSH_UP_ARENA', challengeId: 'push_up'},
   avatar: {avatarId: 'a'.repeat(32), profileVersion: 'b'.repeat(32), format: 'glb', assetUrl: `/api/game/avatar/asset?version=${'b'.repeat(32)}`},
   avatarState: {status: 'AVAILABLE', fallback: 'DEFAULT_AVATAR'}});
@@ -344,7 +344,7 @@ async function launch(options = {}) {
       if (options.hangUrl === url) return new Promise((resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('request_aborted'))));
       let data;
       if (url === '/api/game/config') data = {protocolVersion: 1, returnUrl: 'https://pocket.example/push-up-challenge.html'};
-      if (url === '/api/game/session-exchange') data = {ready: true};
+      if (url === '/api/game/session-exchange') data = {ready: true, roomId: 'lions_den'};
       if (url === '/api/game/bootstrap') data = options.bootstrap || bootstrap();
       if (url === '/api/game/build') data = {protocolVersion: 1, available: true, entryPath: '/game/push-up-arena/index.html'};
       if (url === '/api/game/session') data = {ended: true};
@@ -352,6 +352,28 @@ async function launch(options = {}) {
       return {ok: status === 200, status, json: async () => options.invalidUrl === url ? {ok: true} : {ok: status === 200, data, error: {message: 'Bearer do-not-copy private.person@example.com'}}};
     }
   };
+  if (options.elevator) {
+    const element = () => ({
+      style:{}, children:[], append(...items){this.children.push(...items);},
+      showModal(){}, close(){}, remove(){}, setAttribute(){}
+    });
+    context.document.createElement = element;
+    context.document.body = {append(panel){options.elevator.panel = panel;}};
+    context.AbortSignal = AbortSignal;
+    context.location.replace = path => {location.replaced = path;};
+    const original = context.fetch;
+    context.fetch = async (url, init) => {
+      const response = await original(url, init);
+      const path = '/arena/push-up?mode=community';
+      const data = url === '/api/game/destinations' ? {currentRoom:'lions_den',destinations:[
+        {id:'lions_den',name:'Gym'}, {id:'community',name:'Lounge',allowed:true,path},
+        {id:'private',name:'Private',allowed:false,lockedReason:'Invitation required'}
+      ]} : url === '/api/game/transfer' ? {path,ticket:'server-ticket',roomId:'community'} : null;
+      if (data) response.json = async () => ({ok:true,data});
+      if (url === path) response.text = async () => '/arena-push-up.js?v=1';
+      return response;
+    };
+  }
   let uuid = 0;
   context.window = {crypto: {randomUUID: () => `launch-${++uuid}`}, addEventListener: (name, cb) => events.set(name, cb),
     PocketPTArenaPhoneUI: options.phone ? {mount: () => options.phone} : undefined,
@@ -541,4 +563,52 @@ test('frame replacement and exit close or reset the phone coordinator', async ()
   app.game.contentDocument = {}; app.game.onload();
   assert.equal(calls.filter(x => x === 'reset').length, before + 1);
   await app.exit(); assert.equal(calls.at(-1), 'close');
+});
+
+test('elevator requires the trusted game, shows locks, and sends one bound transfer pair', async () => {
+  const elevator = {};
+  const app = await launch({elevator});
+  app.message(ready);
+  const open = {...ready,event:'ELEVATOR_OPEN'};
+  app.message(open,{});
+  app.message(open,app.game.contentWindow,'https://other.example');
+  app.message({...open,roomId:'community'});
+  assert.equal(elevator.panel,undefined);
+  app.message(open);
+  app.message(open);
+  await new Promise(resolve=>setImmediate(resolve));
+  const [,feedback,list] = elevator.panel.children;
+  assert.match(feedback.textContent,/Gym/);
+  const [travel,locked] = list.children;
+  assert.equal(locked.disabled,true);
+  assert.match(locked.textContent,/Invitation required/);
+  await Promise.all([travel.onclick(),travel.onclick()]);
+  const transfers = app.calls.filter(call=>call.url === '/api/game/transfer');
+  assert.deepEqual(transfers.map(call=>JSON.parse(call.init.body)),[{roomId:'community'},{roomId:'community',ticket:'server-ticket'}]);
+  assert.ok(transfers.every(call=>call.init.headers['X-Arena-Session'] === 'private-session'));
+  assert.equal(app.location.replaced,'/arena/push-up?mode=community');
+  assert.ok(!JSON.stringify(app.outgoing).includes('server-ticket'));
+});
+
+test('failed destination shell keeps controls available and issues no transfer ticket', async () => {
+  const elevator = {};
+  const app = await launch({elevator,failUrl:'/arena/push-up?mode=community',failStatus:503});
+  app.message(ready);
+  app.message({...ready,event:'ELEVATOR_OPEN'});
+  await new Promise(resolve=>setImmediate(resolve));
+  const list = elevator.panel.children[2];
+  await list.children[0].onclick();
+  assert.equal(list.hidden,false);
+  assert.equal(app.location.replaced,undefined);
+  assert.ok(!app.calls.some(call=>call.url === '/api/game/transfer'));
+});
+
+test('READY frees the captured canvas so the browser joystick receives real coordinates', async () => {
+  const app = await launch();
+  let released = 0;
+  app.game.contentDocument = {pointerLockElement:{}, exitPointerLock(){released++;}};
+  app.message(ready,{});
+  assert.equal(released,0);
+  app.message(ready);
+  assert.equal(released,1);
 });

@@ -1,18 +1,18 @@
 {
   "protocolVersion": 1,
-  "buildId": "pocketpt-fm03h2c-rugby-den-6d39771",
+  "buildId": "pocketpt-fm03h2d-elevator-3db49d7",
   "godotVersion": "4.5.1",
-  "godotSourceCommit": "6d39771d3a3217a88d47d75683253446c5ba6289",
-  "reportedGodotSourceCommit": "6d39771d3a3217a88d47d75683253446c5ba6289",
-  "godotCandidateCommit": "cc56f2b40c334aa336c28b36709751971a679308",
+  "godotSourceCommit": "3db49d7fcc22d652c7457ae9a13db54844bf2088",
+  "reportedGodotSourceCommit": "3db49d7fcc22d652c7457ae9a13db54844bf2088",
+  "godotCandidateCommit": "697347afdb5c482a18c8fe0129914a54cd46df12",
   "producerHashVerification": "pass",
   "mainScene": "res://Main.tscn",
-  "pckBytes": 55085316,
-  "pckSha256": "a095acabfa0fdf53ab1972d67f65f7c39456f0c7fb63f4ef4a46cd22db067e5a",
-  "producerHtmlSha256": "89529f7ee4eceb501cfb8bf1e479bf992de382f80172f1945119ffed36008949",
+  "pckBytes": 55086724,
+  "pckSha256": "e99fb57a6aaa99a90f15e1a7df3436c30014428936b96f24ebcdcb40eeaf5207",
+  "producerHtmlSha256": "20539dfcce73dce210346836c1be3f2f8d828d68f67f48bfae7f8e2ff3cf7538",
   "htmlPresentationTransform": "rdh-branding-v1",
   "htmlBytes": 5843,
-  "htmlSha256": "0010918872010458a007243a6c96121b0678315c3ae68a99bd607bd5d9615985",
+  "htmlSha256": "2c8d47a313914d011723188cd07c286bb3156fbaf7a8caa7ba093f22000e873c",
   "jsBytes": 305185,
   "jsSha256": "8a7c7d57f7da69bb71da9de302480b87e4c7ecb467ce643665b4a288683cd18f",
   "splashBytes": 1761902,
@@ -33,5 +33,5 @@
     "reconnectNoGhost": "pending",
     "threeDistinctMembersVisible": "pending"
   },
-  "note": "Pinned FM-03H2C Rugby Den candidate with branded HTML presentation staged from the tested source commit after producer hash verification. Server and arena control regressions passed before staging. Physical authenticated multi-device acceptance remains pending."
+  "note": "FM-03H2D. Godot Web Export 50130577336, five producer hashes verified. Branded HTML retained. Owner device and multiplayer acceptance pending."
 }

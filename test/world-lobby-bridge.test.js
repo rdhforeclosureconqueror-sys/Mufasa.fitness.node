@@ -82,6 +82,7 @@ async function startFixture(options = {}) {
     now
   });
   const app = express();
+  app.use(express.json());
   lobby.registerHttp(app);
   bridge.register(app);
   const server = http.createServer(app);
@@ -428,4 +429,31 @@ test("community, Rugby Den and gym isolate snapshots, joins, movement and depart
     await Promise.all(["PLAYER_JOINED","PLAYER_STATE","PLAYER_LEFT"].map(type =>
       Promise.all([gym, rugby].map(client => assert.rejects(client.next(type, 250), /Timed out/)))));
   } finally { await stopFixture(fixture, clients); }
+});
+
+test("transfer retires source presence before a single destination join", async () => {
+  const f = await startFixture(), clients = [];
+  try {
+    const cookie = createArenaCookie(f.bridge, "traveller", "Traveller", "community");
+    const observer = connectClient(f.url,createArenaCookie(f.bridge,"observer","Observer","community"));
+    clients.push(observer);
+    await observer.next("ROOM_SNAPSHOT");
+    const source = connectClient(f.url,cookie);
+    clients.push(source);
+    await source.next("ROOM_SNAPSHOT");
+    const id = (await (await fetch(f.baseUrl+"/api/game/bootstrap",{headers:{cookie}})).json()).data.session.id;
+    const post = ticket => fetch(f.baseUrl+"/api/game/transfer",{
+      method:"POST",headers:{cookie,"content-type":"application/json","x-arena-session":id},
+      body:JSON.stringify({roomId:"rugby_den",ticket})
+    });
+    const result = await post((await (await post()).json()).data.ticket);
+    assert.equal((await observer.next("PLAYER_LEFT")).reason,"TRANSFERRED");
+    assert.equal(f.lobby.diagnostics().playerCount,1);
+    const next = connectClient(f.url,result.headers.get("set-cookie").split(";")[0]);
+    clients.push(next);
+    const snapshot = await next.next("ROOM_SNAPSHOT");
+    assert.equal(snapshot.roomId,"rugby_den");
+    assert.equal(snapshot.players.length,1);
+    assert.equal(f.lobby.diagnostics().playerCount,2);
+  } finally { await stopFixture(f,clients); }
 });

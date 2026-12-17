@@ -103,10 +103,121 @@
       view.setOpen(true);
     });
   }
+  // The game reports cabin occupancy only. Credentials and tickets stay here.
+  let arenaSessionId;
+  let elevator;
+  let travelling = false;
+  function closeElevator() {
+    if (!elevator || travelling) return;
+    elevator.close();
+    elevator.remove();
+    elevator = null;
+    (document.getElementById("arenaJoystick") || game).focus();
+  }
+
+  function roomPath(path) {
+    if (typeof path !== 'string' || !/^\/arena\/push-up(?:\?(?:entry=release|mode=[a-z0-9_]+))?$/.test(path)) {
+      throw new Error('Invalid room path');
+    }
+    return path;
+  }
+
+  async function openElevator() {
+    if (elevator || travelling || !readyReceived || underwaterPreview) return;
+    const panel = elevator = document.createElement('dialog');
+    panel.setAttribute('aria-label', 'Milele Fit elevator');
+    panel.style.cssText = 'box-sizing:border-box;width:min(92vw,390px);max-height:88dvh;overflow:auto;padding:18px;border:1px solid #c9ac68;border-radius:18px;background:#081b16;color:#fff;font:16px/1.4 system-ui;text-align:center';
+    const heading = document.createElement('strong');
+    heading.textContent = 'MILELE FIT  /  ELEVATOR';
+    heading.style.color = '#edcd85';
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+    feedback.textContent = 'Checking destinations…';
+    const list = document.createElement('div');
+    panel.append(heading, feedback, list);
+    function button(label, action, disabled = false) {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.style.cssText = 'width:100%;min-height:46px;margin:4px 0;padding:8px;border:1px solid #71927a;border-radius:10px;background:#214b36;color:#fff;font:inherit;cursor:pointer';
+      element.textContent = label;
+      element.disabled = disabled;
+      if (disabled) element.style.background = '#24302e';
+      element.onclick = action;
+      list.append(element);
+    }
+    function cancel() {
+      if (!communityLounge) button('Rugby training floors', () => {
+        closeElevator();
+        game.contentWindow.postMessage({type:'POCKETPT_GODOT_BRIDGE', protocolVersion:1, event:'ELEVATOR_TRAINING'}, location.origin);
+      });
+      button('Stay here', closeElevator);
+    }
+    panel.oncancel = event => { event.preventDefault(); closeElevator(); };
+    document.body.append(panel);
+    phone?.stopMovement?.();
+    if (game.contentDocument?.pointerLockElement) game.contentDocument.exitPointerLock();
+    document.exitPointerLock?.();
+    panel.showModal();
+    try {
+      const directory = await jsonFetch('/api/game/destinations');
+      if (panel !== elevator) return;
+      const current = directory.destinations.find(room => room.id === expectedRoom);
+      if (!current || directory.currentRoom !== expectedRoom) throw new Error('Room changed');
+      feedback.textContent = 'You are in ' + current.name;
+      for (const room of directory.destinations) {
+        if (room === current || typeof room.id !== 'string' || !/^[a-z0-9_]+$/.test(room.id)) continue;
+        const locked = room.allowed !== true;
+        button(locked ? room.name + ' · Locked · ' + room.lockedReason : room.name, () => travel(room), locked);
+      }
+    } catch (error) {
+      feedback.textContent = error.safeCode === 'HTTP_401' ? 'Session expired. Re-enter the world.' : 'Destinations unavailable. Step out and try again.';
+    }
+    cancel();
+
+    async function travel(room) {
+      if (travelling || panel !== elevator || room.allowed !== true) return;
+      travelling = true;
+      list.hidden = true;
+      feedback.textContent = 'Travelling to ' + room.name + '…';
+      const transfer = ticket => jsonFetch('/api/game/transfer', {
+        method: 'POST', headers: {'X-Arena-Session': arenaSessionId},
+        body: JSON.stringify({roomId: room.id, ticket})
+      }, 10000);
+      try {
+        const path = roomPath(room.path);
+        const shell = await fetch(path, {redirect:'error', cache:'no-store', signal:AbortSignal.timeout(10000)});
+        if (!shell.ok || !(await shell.text()).includes('/arena-push-up.js?')) throw new Error('Shell unavailable');
+        const build = await jsonFetch('/api/game/build', {}, 5000);
+        if (!build.available || disposed || leaving) throw new Error('Build unavailable');
+        const pending = await transfer();
+        if (pending.path !== path || !pending.ticket) throw new Error('Invalid transfer');
+        const result = await transfer(pending.ticket);
+        if (result.roomId !== room.id || result.path !== path) throw new Error('Room mismatch');
+        location.replace(path);
+      } catch (error) {
+        // The response may have been lost after the cookie rotated.
+        try {
+          const state = await jsonFetch('/api/game/destinations', {}, 5000);
+          if (state.currentRoom === room.id) return location.replace(roomPath(state.currentPath));
+        } catch (_) { /* Display a retry path if offline. */ }
+        travelling = false;
+        feedback.textContent = error.safeCode === 'HTTP_401' ? 'Session expired. Re-enter the world.' :
+          error.safeCode === 'HTTP_409' ? 'Transfer pending. Try again in 30 seconds.' : 'Unable to travel. Stay here or try again.';
+        list.hidden = false;
+      }
+    }
+  }
+
   window.addEventListener('message', event => {
     if (!frameStarted || disposed || leaving || !diagnostics.isGameMessage(event, game, location.origin)) return;
     if (Date.now() >= expiresAt) { expireSession(); return; }
     const data = event.data;
+    if (data.event === 'ELEVATOR_OPEN' || data.event === 'ELEVATOR_CLOSE') {
+      if (Object.keys(data).length !== 3 || Array.isArray(data)) return;
+      if (data.event === 'ELEVATOR_OPEN') openElevator();
+      else closeElevator();
+      return;
+    }
     if (data.event === 'READY') {
       if (frameLoaded && readyDocument !== game.contentDocument) {
         startGameGeneration();
@@ -117,7 +228,13 @@
       readyReceived = true;
       cancelTimer('ready');
       mark('GODOT_HANDSHAKE', 'PASS', 'HANDSHAKE_READY');
-      if (firstReady) {requestDiagnostics(); phone?.connect();}
+      if (firstReady) {
+        // Godot captures the canvas at startup. A captured pointer delivers
+        // zero coordinates to the parent joystick on touch-capable browsers.
+        if (!underwaterPreview && game.contentDocument?.pointerLockElement) game.contentDocument.exitPointerLock();
+        requestDiagnostics();
+        phone?.connect();
+      }
     } else if (data.event === 'ERROR') {
       phone?.close();
       const sessionError = data.code === 'ARENA_SESSION_INVALID';
@@ -240,6 +357,8 @@
       if (build.available !== true || build.entryPath !== '/game/push-up-arena/index.html' || build.protocolVersion !== 1) throw {safeCode: 'INVALID_PAYLOAD'};
       mark('BUILD_PROBE', 'PASS', 'BUILD_AVAILABLE');
     } catch (error) { showError('BUILD_PROBE', errorCode(error)); return; }
+    arenaSessionId = bootstrap.session.id;
+    if (!underwaterPreview) window.mileleElevatorVersion = 1;
     frameStarted = true;
     startGameGeneration();
     mark('IFRAME_LOAD', 'RUNNING', 'REQUEST_STARTED');

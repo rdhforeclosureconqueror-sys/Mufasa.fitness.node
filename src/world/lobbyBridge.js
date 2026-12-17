@@ -88,6 +88,13 @@ function createLobbyBridge(options = {}) {
     return true;
   }
 
+  const unsubscribeTransfer = worldBridge.onTransferRetired?.(sessionId => {
+    const presence = presencesById.get(presenceIdBySessionId.get(sessionId));
+    if (!presence) return;
+    removePresence(presence.presenceId, "TRANSFERRED");
+    try { presence.ws.close(1000, "Room changed"); } catch (_) {}
+  });
+
   function sessionExpired(presence) {
     return !Number.isFinite(presence.expiresAt) || presence.expiresAt <= now();
   }
@@ -361,6 +368,7 @@ function createLobbyBridge(options = {}) {
   }
 
   function close() {
+    unsubscribeTransfer?.();
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     heartbeatTimer = null;
     for (const presence of [...presencesById.values()]) {
