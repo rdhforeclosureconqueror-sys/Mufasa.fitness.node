@@ -18,7 +18,9 @@ Policy `push_up/60s/v2` snapshots server trial start, exclusive trial access end
 
 On a lapse, hide eligible performances and suspend reward consideration. On resumption under the same account, restore previously qualifying performances even with a different subscription ID. Recheck current payment, verification and per-attempt consent. Never infer past eligibility from present membership. Preserve withdrawn consent.
 
-Before merge verify the controlled Stripe flow with an authorized sandbox. Local signed fixtures and mobile checkout mocks do not establish provider acceptance.
+Stripe sandbox checks on December 16 covered creation of an embedded checkout session and a separate test-card subscription. Stripe rejected the prior embedded UI name and accepted `embedded_page`. Retry the older name only on an explicit parameter rejection. Both paths request automatic tax and billing location. A $19.99 monthly software fixture returned $0 tax with `not_collecting` and no active registration. The subscription was canceled after testing. A local replay of the paid invoice verified payment proof, conversion, deduplication, persistence and rejection of test evidence in production mode. The hosted customer journey and deployed webhook still require verification.
+
+Before enabling live checkout confirm the intended standalone merchant, product tax classification, tax settings and any applicable registrations. Test results do not determine tax obligations. Never use an unrelated entity or create a live registration from a business address.
 
 Private `pushup-payment-proof.json` in the persistent data directory stores qualifying signed invoice evidence by invoice ID. An authenticated server lookup of the current subscription can recover its latest invoice for preexisting subscribers. Arrival time never replaces paid time. Evaluate immutable trial windows against that ledger on each read. Missing proof stays private. The implementation inherits single-writer file storage. Do not enable concurrent writers without coordinated persistence.
 

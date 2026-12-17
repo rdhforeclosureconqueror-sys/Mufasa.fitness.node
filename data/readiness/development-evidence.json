@@ -13840,6 +13840,52 @@
       "prNumber": 1666,
       "commitSha": "106a49b4e83b33dc5f37b6c908e31d7b341226e1",
       "timestamp": "2026-12-17T03:02:35.247Z"
+    },
+    {
+      "operationId": "6ee91080-67a0-43bd-a317-e7204d777638",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03G4",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T03:16:34.940Z"
+    },
+    {
+      "operationId": "bed76377-77c9-45f7-8085-a8feaa4a0006",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03G4",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-17T03:16:35.175Z"
+    },
+    {
+      "operationId": "cc359f97-8e6c-41be-89f3-d0a2580dc522",
+      "board": "launch",
+      "cardId": "launch-development-pushup-video-competition",
+      "sourceType": "implementation",
+      "taskId": "FM-03G4",
+      "files": [
+        "docs/project-management/DELIVERY_REGISTER.md",
+        "docs/project-management/FM03_PUSHUP_RELEASE.md",
+        "public/membership.html",
+        "public/membership.js",
+        "src/services/membershipService.js",
+        "test/billing-api.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "FM-03G4 Stripe sandbox checkout creation and separate test subscription payment PASS. Replaced unsupported embedded mode, tax calculation not_collecting, no live changes. Replayed test invoice locally including duplicate, restart and production rejection. 220/220 tests PASS. Fixture build and mobile Chromium PASS. Pending live merchant separation, CI, deployment and owner device A-G. Rollback reviewed revert without deleting data.",
+      "prNumber": 1666,
+      "commitSha": "9a6e92201ffd4095393d8249b66f558206334984",
+      "timestamp": "2026-12-17T03:24:47.975Z"
     }
   ]
 }

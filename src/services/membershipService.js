@@ -143,6 +143,7 @@ function createFetchStripeClient({ fetchImpl = global.fetch } = {}) {
     if (!response.ok) {
       throw new ApiError("STRIPE_REQUEST_FAILED", data?.error?.message || "Stripe request failed", 502, {
         stripeStatus: response.status,
+        stripeParam: data?.error?.param || null,
         stripeCode: data?.error?.code || null
       });
     }
@@ -158,9 +159,12 @@ function createFetchStripeClient({ fetchImpl = global.fetch } = {}) {
   }
 
   async function createCheckoutSession({ secretKey, priceId, userId, email, customerId, returnUrl, idempotencyKey }) {
-    return stripeRequest(secretKey, "/checkout/sessions", {
+    const session = {
       mode: "subscription",
-      ui_mode: "embedded",
+      ui_mode: "embedded_page",
+      automatic_tax: { enabled: true },
+      billing_address_collection: "required",
+      customer_update: customerId ? { address: "auto" } : undefined,
       return_url: returnUrl,
       customer: customerId || undefined,
       customer_email: customerId ? undefined : email || undefined,
@@ -171,7 +175,17 @@ function createFetchStripeClient({ fetchImpl = global.fetch } = {}) {
       subscription_data: {
         metadata: { userId, authenticatedEmail: email || undefined, stripePriceId: priceId }
       }
-    }, { idempotencyKey });
+    };
+    try {
+      return await stripeRequest(secretKey, "/checkout/sessions", session, { idempotencyKey });
+    } catch (error) {
+      // Older account versions only accept the previous embedded UI name.
+      // Never retry ambiguous failures, or turn off tax to bypass an error.
+      if (error.details?.stripeStatus !== 400 || error.details.stripeParam !== "ui_mode" ||
+          !/embedded_page/.test(error.message)) throw error;
+      return stripeRequest(secretKey, "/checkout/sessions", { ...session, ui_mode: "embedded" },
+        { idempotencyKey: idempotencyKey ? idempotencyKey + "-legacy" : undefined });
+    }
   }
 
   async function createPortalSession({ secretKey, customerId, returnUrl, idempotencyKey }) {
@@ -390,7 +404,7 @@ function createMembershipService({ userStore, stripeClient = createFetchStripeCl
       returnUrl,
       trialPeriodDays: 0,
       paymentMethodCollection: "always",
-      idempotencyKey: `pocket-pt-embedded-checkout-${userId}-${priceId}`
+      idempotencyKey: `pocket-pt-embedded-checkout-tax-v1-${userId}-${priceId}`
     });
 
     const trialEnd = normalizeTimestamp(session?.subscription?.trial_end);

@@ -171,7 +171,7 @@
   function trialDisclosure(trialEnd) {
     const plan = planById(state.selectedPlanId);
     const price = plan?.priceLabel || "the selected monthly price";
-    return `Starting with your first payment today, ${plan?.name || "your membership"} renews monthly at ${price} until canceled.`;
+    return `Starting with your first payment today, ${plan?.name || "your membership"} renews monthly at ${price} plus any applicable tax until canceled.`;
   }
 
   function renderTrialDates(trialEnd) {
@@ -399,7 +399,7 @@
     }
     if (state.mounted) await destroyCheckout();
 
-    if (!global.confirm(`Start paid membership now? Stripe will charge ${plan.priceLabel} when you subscribe, then monthly until canceled. Cancel this prompt to keep your current access.`)) return;
+    if (!global.confirm(`Start paid membership now? Stripe will charge ${plan.priceLabel} plus any applicable tax when you subscribe, then monthly until canceled. Cancel this prompt to keep your current access.`)) return;
     const key = publishableKey();
     if (!key) {
       setStatus("Stripe publishable key is not configured for this frontend build.", "error");

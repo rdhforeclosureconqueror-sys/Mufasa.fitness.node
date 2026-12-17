@@ -10,7 +10,7 @@ Rashad Harbor owns scope and physical acceptance. Track FM-03 on launch card `la
 | --- | --- |
 | FM-01 | Owner reports [administrator media flow and return](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1663#issuecomment-7786111326) and [new trial account, original email, recorded and uploaded branding](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1664#issuecomment-7787649802). These cover the earlier participation flow only. |
 | FM-02 | [Competition contract](REUSABLE_COMPETITION_CONTRACT_V1.md) merged in #1665. Preserve progression and video competition ownership. |
-| FM-03 | Active. [Championship controls and acceptance](FM03_PUSHUP_RELEASE.md). PR #1666 implements approved early payment, Dallas cutoff and reinstatement. Verify Stripe sandbox, CI and deployment before device acceptance. |
+| FM-03 | Active. [Championship controls and acceptance](FM03_PUSHUP_RELEASE.md). PR #1666 implements approved early payment, Dallas cutoff and reinstatement. Stripe sandbox checkout and invoice checks complete. Confirm live merchant separation, CI and deployment before device acceptance. |
 | FM-04 | Resume #1579 after championship closure. Verify active workout and combine visuals on phones. |
 | FM-05 | Rugby IQ, Nutrition, Fitness and critical navigation defects only. |
 
