@@ -5,8 +5,16 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   if (recording?.schemaVersion !== 1 || !Array.isArray(recording.frames) || !recording.frames.length) throw new TypeError('invalid_recording');
   if (side !== undefined && !['left','right'].includes(side)) throw new TypeError('invalid_side');
   if (imageAspectRatio !== undefined && (!Number.isFinite(imageAspectRatio) || imageAspectRatio <= 0 || imageAspectRatio > 100 || imageAspectRatio < .01)) throw new TypeError('invalid_aspect_ratio');
-  const aspect = imageAspectRatio ?? 1;
   const frames = recording.frames;
+  const metadata = frames.map(f => f?.imageGeometry ?? null);
+  const known = metadata.filter(m => m !== null);
+  if (known.some(m => m.coordinateSpace !== 'mirrored-image-normalized' || !Number.isInteger(m.width) || !Number.isInteger(m.height) || m.width <= 0 || m.height <= 0)) throw new TypeError('invalid_image_geometry');
+  const first = known[0];
+  if (first && (known.length !== frames.length || known.some(m => m.width !== first.width || m.height !== first.height))) throw new TypeError('inconsistent_image_geometry');
+  const recordedAspect = first ? first.width / first.height : undefined;
+  if (recordedAspect !== undefined && (recordedAspect < .01 || recordedAspect > 100)) throw new TypeError('invalid_aspect_ratio');
+  if (recordedAspect !== undefined && imageAspectRatio !== undefined && Math.abs(recordedAspect-imageAspectRatio)>1e-8) throw new TypeError('conflicting_aspect_ratio');
+  const aspect = recordedAspect ?? imageAspectRatio ?? 1;
   let previous = -1;
   for (const frame of frames) {
     if (!Number.isFinite(frame?.t) || frame.t < 0 || frame.t <= previous) throw new TypeError('invalid_timestamp');
@@ -47,6 +55,6 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   if (lastUsable !== null) closeSegment();
   const diagnostics = segments.reduce((best, current) => current.completedSequenceRepetitions > best.completedSequenceRepetitions ? current : best, segments[0] || engine.diagnostics());
   // Report the strongest contiguous segment, not a stitched repetition count.
-  return { exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { coordinateSpace:'normalized_2d', imageAspectRatio:imageAspectRatio ?? null, aspectCorrection:imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
+  return { exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
 }
 module.exports = { analyzeRecording };
