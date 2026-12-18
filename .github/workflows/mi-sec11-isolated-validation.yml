@@ -1,0 +1,89 @@
+name: SEC-11 isolated candidate verification
+on:
+  push:
+    branches:
+      - ci/mi-sec11-validation-320dc5e7
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      READINESS_OPS_FILE: ${{ runner.temp }}/mi-sec11-readiness.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Verify exact candidate and select canonical readiness card
+        run: |
+          echo '60e61d7de1547febd40808e115f742a1c2b01cdc308f23dc00dc59d94fb2c9b4  docs/motion/validation/SEC-10E-candidate.patch' | sha256sum -c -
+          npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "Isolated SEC-11 validation only"
+          npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "Isolated SEC-11 validation only"
+          git apply --check docs/motion/validation/SEC-10E-candidate.patch
+          git apply --index docs/motion/validation/SEC-10E-candidate.patch
+          git diff --cached --check
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Authorization inventory
+        id: inventory
+        continue-on-error: true
+        run: npm run security:validate-routes
+      - name: Inventory all currently unlisted HTML sinks
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const sinks = require('./config/intentional-html-sinks');
+          for (const f of fs.readdirSync('public').filter(x => /\.(js|html)$/.test(x))) {
+            const source = fs.readFileSync('public/'+f,'utf8');
+            if (/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(/.test(source) && !sinks['public/'+f]) console.log('UNLISTED: '+f);
+          }
+          NODE
+      - name: Security suite
+        id: security
+        continue-on-error: true
+        run: npm run test:security
+      - name: Candidate and MI focused tests
+        id: focused
+        continue-on-error: true
+        run: node --test test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
+      - name: Record machine evidence and validate readiness
+        id: readiness
+        continue-on-error: true
+        env:
+          INVENTORY: ${{ steps.inventory.outcome }}
+          SECURITY: ${{ steps.security.outcome }}
+          FOCUSED: ${{ steps.focused.outcome }}
+        run: |
+          files="$(git diff --cached --name-only | paste -sd, -)"
+          result=FAIL
+          if [ "$INVENTORY/$SECURITY/$FOCUSED" = success/success/success ]; then result=PASS; fi
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-11 candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
+          npm run readiness:validate
+      - name: Save candidate diff and CLI evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/mi-evidence"
+          git diff HEAD --binary > "$RUNNER_TEMP/mi-evidence/candidate.diff"
+          cp data/readiness/development-evidence.json "$RUNNER_TEMP/mi-evidence/development-evidence.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mi-sec11-candidate-evidence
+          path: ${{ runner.temp }}/mi-evidence
+          retention-days: 7
+      - name: Enforce verification gate
+        if: always()
+        env:
+          INVENTORY: ${{ steps.inventory.outcome }}
+          SECURITY: ${{ steps.security.outcome }}
+          FOCUSED: ${{ steps.focused.outcome }}
+          READINESS: ${{ steps.readiness.outcome }}
+        run: |
+          echo "inventory=$INVENTORY security=$SECURITY focused=$FOCUSED readiness=$READINESS"
+          test "$INVENTORY/$SECURITY/$FOCUSED/$READINESS" = success/success/success/success
