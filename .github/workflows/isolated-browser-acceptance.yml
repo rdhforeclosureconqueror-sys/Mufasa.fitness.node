@@ -2,6 +2,8 @@ name: Isolated Chromium browser acceptance
 on:
   pull_request:
     paths:
+      - 'scripts/acceptance-browser-admin-rendering.js'
+      - 'public/admin-event-checkins.js'
       - 'scripts/acceptance-browser-dom-smoke.js'
       - 'scripts/acceptance-browser-authenticated.js'
       - 'scripts/acceptance-browser-registration-form.js'
@@ -31,3 +33,5 @@ jobs:
       - run: node scripts/acceptance-browser-dom-smoke.js
       - run: node scripts/acceptance-browser-authenticated.js
       - run: node scripts/acceptance-browser-registration-form.js
+
+      - run: node scripts/acceptance-browser-admin-rendering.js
