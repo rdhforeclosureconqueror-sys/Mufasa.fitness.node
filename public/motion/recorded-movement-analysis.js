@@ -1,6 +1,11 @@
+(function(root,factory){
+  'use strict';
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('../generic-exercise-sequence-engine'),require('../exercise-sequence-definitions'));
+  else if(root.GenericExerciseSequenceEngine&&root.ExerciseSequenceDefinitions)root.PocketPTRecordedMovementAnalysis=factory(root.GenericExerciseSequenceEngine,root.ExerciseSequenceDefinitions);
+})(typeof window!=='undefined'?window:globalThis,function(engineApi,definitions){
 'use strict';
-const { ExerciseSequenceEngine } = require('../generic-exercise-sequence-engine');
-const { pushUp } = require('../exercise-sequence-definitions');
+const {ExerciseSequenceEngine}=engineApi;
+const {pushUp}=definitions;
 function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   if (recording?.schemaVersion !== 1 || !Array.isArray(recording.frames) || !recording.frames.length) throw new TypeError('invalid_recording');
   if (side !== undefined && !['left','right'].includes(side)) throw new TypeError('invalid_side');
@@ -57,4 +62,5 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   // Report the strongest contiguous segment, not a stitched repetition count.
   return { exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
 }
-module.exports = { analyzeRecording };
+return Object.freeze({ analyzeRecording });
+});
