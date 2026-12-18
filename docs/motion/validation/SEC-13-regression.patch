@@ -1,0 +1,408 @@
+diff --git a/test/arena-debug-consolidation.test.js b/test/arena-debug-consolidation.test.js
+--- a/test/arena-debug-consolidation.test.js
++++ b/test/arena-debug-consolidation.test.js
+@@ -1,95 +1,95 @@
+-'use strict';
+-const test = require('node:test');
+-const assert = require('node:assert/strict');
+-const fs = require('node:fs');
+-const path = require('node:path');
+-const vm = require('node:vm');
+-const root = path.join(__dirname, '..');
+-const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+-
+-test('Arena shell loads the debug entry instead of documenting a missing integration', () => {
+-  const html = read('public/arena-push-up.html');
+-  assert.match(html, /<script defer src="\/arena-push-up-debug-entry\.js\?v=20260910-consolidation-v3"><\/script>/);
+-  assert.equal((html.match(/arena-push-up-debug-entry\.js/g) || []).length, 1);
+-  assert.ok(html.indexOf('/arena-push-up-debug-entry.js') < html.indexOf('/runtime-state.js'), 'authority contract loads before diagnostic-capable runtime');
+-  assert.doesNotMatch(html, /ARENA_DEBUG_ENTRY_NOT_WIRED/);
+-});
+-
+-test('debug entry starts the cache-busted authority chain during deferred execution', () => {
+-  const entry = read('public/arena-push-up-debug-entry.js');
+-  const loader = read('public/arena-debug-consolidation-loader.js');
+-  new vm.Script(entry); new vm.Script(loader);
+-  assert.match(entry, /arena-debug-consolidation-loader\.js\?v=20260910-consolidation-v3/);
+-  assert.match(loader, /arena-debug-consolidation\.js\?v=20260910-consolidation-v3/);
+-  assert.doesNotMatch(entry, /addEventListener\('DOMContentLoaded'/);
+-  assert.match(entry, /suppressLegacyAuthority\(\);\s*start\(\);/);
+-  assert.match(loader, /PocketPTArenaDebugConsolidationLoader/);
+-});
+-
+-test('debug entry enrolls the legacy board in the presentation contract before the authority loads', () => {
+-  const entry = read('public/arena-push-up-debug-entry.js');
+-  assert.match(entry, /arena-debug-legacy-suppression/);
+-  assert.match(entry, /data-pocketpt-debug-producer/);
+-  assert.match(entry, /suppressLegacyAuthority\(\);/);
+-  assert.match(entry, /style\.setProperty\('display', 'none', 'important'\)/);
+-});
+-
+-test('one debug authority owns launcher, Copy All, Close and FIRST FAILURE while preserving the producer', () => {
+-  const source = read('public/arena-debug-consolidation.js');
+-  new vm.Script(source);
+-  assert.match(source, /arenaDebugAuthorityLauncher/);
+-  assert.match(source, /Copy All/); assert.match(source, />Close</); assert.match(source, /FIRST FAILURE:/);
+-  assert.match(source, /bridgeDebugBoard/); assert.match(source, /MANAGED_ATTRIBUTE/);
+-  assert.doesNotMatch(source, /\.remove\(.*bridgeDebugBoard/);
+-});
+-
+-test('authority owns every producer family and keeps dynamically created or rerendered panels suppressed', () => {
+-  const source = read('public/arena-debug-consolidation.js');
+-  assert.match(source, /PocketPTDebugPresentation/);
+-  assert.match(source, /MutationObserver/);
+-  assert.match(source, /observer\.observe\(doc\.body, \{childList: true, subtree: true, attributes: true/);
+-  assert.match(source, /record\.type === 'attributes' && suppress\(record\.target\)/);
+-  assert.match(source, /\^mirrorMotion\.\*\(\?:Debug\|Acceptance\|Controls\)/);
+-  assert.match(source, /pocketptMirrorDebugCenter/);
+-  assert.match(source, /data-pocketpt-debug-producer/);
+-  assert.match(source, /\[\$\{MANAGED_ATTRIBUTE\}=\"true\"\]\{display:none!important\}/);
+-  assert.match(source, /host\.style\?\.setProperty\('display', 'none', 'important'\)/);
+-});
+-
+-test('closed mobile authority leaves one launcher and reopening rebuilds current evidence and copy report', () => {
+-  const source = read('public/arena-debug-consolidation.js');
+-  assert.match(source, /@media\(max-width:600px\)/);
+-  assert.match(source, /panel\.hidden = !open; launcher\.hidden = open/);
+-  assert.match(source, /close\(\) \{open = false; render\(\);\}/);
+-  assert.match(source, /open\(\) \{open = true; render\(\);\}/);
+-  assert.match(source, /panel\.dataset\.copyText = report\(allSources\)/);
+-  assert.match(source, /allSources = sources\(\)/);
+-});
+-
+-test('copy and FIRST FAILURE aggregate the bridge, live acceptance, avatar runtime and rest-pose producers', () => {
+-  const authority = require('../public/arena-debug-consolidation');
+-  const evidence = [
+-    {id: 'bridgeDebugBoard', label: 'Arena', text: 'FIRST FAILURE: GODOT_HANDSHAKE'},
+-    {id: 'mirrorMotionLiveAcceptanceDebug', label: 'Mirror', text: 'First failing boundary: PHASE10_PHASE9_RENDERER_NOT_BOUND\nAvatar runtime present: YES\nProtected rest pose: REST_POSE_NOT_OBSERVABLE'}
+-  ];
+-  assert.equal(authority.firstFailure(evidence), 'GODOT_HANDSHAKE');
+-  const copied = authority.report(evidence);
+-  assert.match(copied, /FIRST FAILURE: GODOT_HANDSHAKE/);
+-  assert.match(copied, /PHASE10_PHASE9_RENDERER_NOT_BOUND/);
+-  assert.match(copied, /Avatar runtime present: YES/);
+-  assert.match(copied, /REST_POSE_NOT_OBSERVABLE/);
+-});
+-
+-test('mirror debug center yields visual authority while continuing to provide evidence', () => {
+-  const source = read('public/mirror-debug-center.js');
+-  assert.match(source, /PocketPTDebugPresentation\?\.authority === 'arena'/);
+-  assert.match(source, /registerProducer\?\.\('mirror-debug-center'/);
+-  assert.match(source, /PocketPTDebugPresentation\.suppress\?\.\(panel\)/);
+-  assert.match(source, /return;/);
+-});
+-
+-test('the embedded Godot document has only its canvas and boot status surface, not diagnostic DOM authorities', () => {
+-  const html = read('public/game/push-up-arena/index.html');
+-  assert.equal((html.match(/<canvas\b/g) || []).length, 1);
+-  assert.doesNotMatch(html, /mirrorMotion|LIVE ACCEPTANCE|bridgeDebugBoard|arenaDebugAuthority/);
+-});
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const vm = require('node:vm');
++const root = path.join(__dirname, '..');
++const read = file => fs.readFileSync(path.join(root, file), 'utf8');
++
++test('Arena shell loads the debug entry instead of documenting a missing integration', () => {
++  const html = read('public/arena-push-up.html');
++  assert.match(html, /<script defer src="\/arena-push-up-debug-entry\.js\?v=20260910-consolidation-v3"><\/script>/);
++  assert.equal((html.match(/arena-push-up-debug-entry\.js/g) || []).length, 1);
++  assert.ok(html.indexOf('/arena-push-up-debug-entry.js') < html.indexOf('/runtime-state.js'), 'authority contract loads before diagnostic-capable runtime');
++  assert.doesNotMatch(html, /ARENA_DEBUG_ENTRY_NOT_WIRED/);
++});
++
++test('debug entry starts the cache-busted authority chain during deferred execution', () => {
++  const entry = read('public/arena-push-up-debug-entry.js');
++  const loader = read('public/arena-debug-consolidation-loader.js');
++  new vm.Script(entry); new vm.Script(loader);
++  assert.match(entry, /arena-debug-consolidation-loader\.js\?v=20260910-consolidation-v3/);
++  assert.match(loader, /arena-debug-consolidation\.js\?v=20260910-consolidation-v3/);
++  assert.doesNotMatch(entry, /addEventListener\('DOMContentLoaded'/);
++  assert.match(entry, /suppressLegacyAuthority\(\);\s*start\(\);/);
++  assert.match(loader, /PocketPTArenaDebugConsolidationLoader/);
++});
++
++test('debug entry enrolls the legacy board in the presentation contract before the authority loads', () => {
++  const entry = read('public/arena-push-up-debug-entry.js');
++  assert.match(entry, /arena-debug-legacy-suppression/);
++  assert.match(entry, /data-pocketpt-debug-producer/);
++  assert.match(entry, /suppressLegacyAuthority\(\);/);
++  assert.match(entry, /style\.setProperty\('display', 'none', 'important'\)/);
++});
++
++test('one debug authority owns launcher, Copy All, Close and FIRST FAILURE while preserving the producer', () => {
++  const source = read('public/arena-debug-consolidation.js');
++  new vm.Script(source);
++  assert.match(source, /arenaDebugAuthorityLauncher/);
++  assert.match(source, /Copy All/); assert.match(source, /closeButton\.textContent\s*=\s*'Close'/); assert.match(source, /closeButton\.setAttribute\('data-close', ''\)/); assert.match(source, /button\.hasAttribute\('data-close'\)\) \{ open = false; render\(\); launcher\.focus\?\.\(\);/); assert.match(source, /FIRST FAILURE:/);
++  assert.match(source, /bridgeDebugBoard/); assert.match(source, /MANAGED_ATTRIBUTE/);
++  assert.doesNotMatch(source, /\.remove\(.*bridgeDebugBoard/);
++});
++
++test('authority owns every producer family and keeps dynamically created or rerendered panels suppressed', () => {
++  const source = read('public/arena-debug-consolidation.js');
++  assert.match(source, /PocketPTDebugPresentation/);
++  assert.match(source, /MutationObserver/);
++  assert.match(source, /observer\.observe\(doc\.body, \{childList: true, subtree: true, attributes: true/);
++  assert.match(source, /record\.type === 'attributes' && suppress\(record\.target\)/);
++  assert.match(source, /\^mirrorMotion\.\*\(\?:Debug\|Acceptance\|Controls\)/);
++  assert.match(source, /pocketptMirrorDebugCenter/);
++  assert.match(source, /data-pocketpt-debug-producer/);
++  assert.match(source, /\[\$\{MANAGED_ATTRIBUTE\}=\"true\"\]\{display:none!important\}/);
++  assert.match(source, /host\.style\?\.setProperty\('display', 'none', 'important'\)/);
++});
++
++test('closed mobile authority leaves one launcher and reopening rebuilds current evidence and copy report', () => {
++  const source = read('public/arena-debug-consolidation.js');
++  assert.match(source, /@media\(max-width:600px\)/);
++  assert.match(source, /panel\.hidden = !open; launcher\.hidden = open/);
++  assert.match(source, /close\(\) \{open = false; render\(\);\}/);
++  assert.match(source, /open\(\) \{open = true; render\(\);\}/);
++  assert.match(source, /panel\.dataset\.copyText = report\(allSources\)/);
++  assert.match(source, /allSources = sources\(\)/);
++});
++
++test('copy and FIRST FAILURE aggregate the bridge, live acceptance, avatar runtime and rest-pose producers', () => {
++  const authority = require('../public/arena-debug-consolidation');
++  const evidence = [
++    {id: 'bridgeDebugBoard', label: 'Arena', text: 'FIRST FAILURE: GODOT_HANDSHAKE'},
++    {id: 'mirrorMotionLiveAcceptanceDebug', label: 'Mirror', text: 'First failing boundary: PHASE10_PHASE9_RENDERER_NOT_BOUND\nAvatar runtime present: YES\nProtected rest pose: REST_POSE_NOT_OBSERVABLE'}
++  ];
++  assert.equal(authority.firstFailure(evidence), 'GODOT_HANDSHAKE');
++  const copied = authority.report(evidence);
++  assert.match(copied, /FIRST FAILURE: GODOT_HANDSHAKE/);
++  assert.match(copied, /PHASE10_PHASE9_RENDERER_NOT_BOUND/);
++  assert.match(copied, /Avatar runtime present: YES/);
++  assert.match(copied, /REST_POSE_NOT_OBSERVABLE/);
++});
++
++test('mirror debug center yields visual authority while continuing to provide evidence', () => {
++  const source = read('public/mirror-debug-center.js');
++  assert.match(source, /PocketPTDebugPresentation\?\.authority === 'arena'/);
++  assert.match(source, /registerProducer\?\.\('mirror-debug-center'/);
++  assert.match(source, /PocketPTDebugPresentation\.suppress\?\.\(panel\)/);
++  assert.match(source, /return;/);
++});
++
++test('the embedded Godot document has only its canvas and boot status surface, not diagnostic DOM authorities', () => {
++  const html = read('public/game/push-up-arena/index.html');
++  assert.equal((html.match(/<canvas\b/g) || []).length, 1);
++  assert.doesNotMatch(html, /mirrorMotion|LIVE ACCEPTANCE|bridgeDebugBoard|arenaDebugAuthority/);
++});
+diff --git a/test/workout-live-avatar-mirror-wiring.test.js b/test/workout-live-avatar-mirror-wiring.test.js
+--- a/test/workout-live-avatar-mirror-wiring.test.js
++++ b/test/workout-live-avatar-mirror-wiring.test.js
+@@ -1,80 +1,80 @@
+-const test = require("node:test");
+-const assert = require("node:assert/strict");
+-const fs = require("node:fs");
+-const path = require("node:path");
+-
+-const root = path.join(__dirname, "..");
+-const workout = fs.readFileSync(path.join(root, "public/workout.html"), "utf8");
+-const avatarRuntime = fs.readFileSync(path.join(root, "public/avatar-runtime.js"), "utf8");
+-const motionLab = fs.readFileSync(path.join(root, "motion-lab/live-avatar-mirror.html"), "utf8");
+-
+-test("production workout loads the existing Phase 1B module graph in dependency order", () => {
+-  const fullBodyBuild = "2026-08-29-full-body-loss-recovery-v1";
+-  const modules = [
+-    "/motion/normalized-pose.js",
+-    "/motion/avaturn-live-pose-solver.js",
+-    "/motion/live-avatar-mirror.js"
+-  ];
+-  const positions = modules.map(module => workout.indexOf(`src="${module}`));
+-  assert.ok(positions.every(position => position > 0));
+-  assert.ok(positions[0] < positions[1] && positions[1] < positions[2]);
+-  for (const module of modules) {
+-    const asset = module.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+-    assert.match(workout, new RegExp(`${asset}\\?v=${fullBodyBuild}`));
+-    assert.match(motionLab, new RegExp(`${asset}\\?v=${fullBodyBuild}`));
+-  }
+-  assert.equal((motionLab.match(new RegExp(fullBodyBuild, "g")) || []).length, modules.length);
+-
+-});
+-
+-test("one mirror owns the actual mounted Avaturn root and existing render RAF update seam", () => {
+-  assert.match(workout, /const avatar = runtime\?\.modelRoot;/);
+-  assert.match(workout, /new window\.PocketPTLiveAvatarMirror\.LiveAvatarMirror\(\{/);
+-  assert.match(workout, /session: avatarControl/);
+-  assert.match(workout, /liveAvatarMirror\?\.update\(deltaSeconds, Date\.now\(\)\);/);
+-  assert.match(workout, /runtime\.renderer\.render\(runtime\.scene, runtime\.camera\);/);
+-  assert.equal((workout.match(/new window\.PocketPTLiveAvatarMirror\.LiveAvatarMirror/g) || []).length, 1);
+-  assert.doesNotMatch(workout, /PocketPTDisposableMotionSession\.createMotionSession/);
+-});
+-
+-test("AvatarRuntime writer is suspended while normalized full-rig mirror has exclusive bone ownership", () => {
+-  const guard = avatarRuntime.indexOf("isLiveAvatarMirrorActive?.()");
+-  const legacyWriter = avatarRuntime.indexOf("return renderAvatar3d(posePacket)", guard);
+-  assert.ok(guard > 0 && legacyWriter > guard);
+-  assert.match(workout, /isLiveAvatarMirrorActive: \(\) => Boolean\(liveAvatarMirror\)/);
+-  assert.match(workout, /runtime\.avatarMixer\?\.stopAllAction\?\.\(\)/);
+-});
+-
+-test("camera and both avatar modes have bounded, repeatable ownership transitions", () => {
+-  assert.match(workout, /const liveMode = mode === "avatar_overlay" \|\| mode === "avatar_only";/);
+-  assert.match(workout, /if \(!liveMode\) \{\s*disposeLiveAvatarMirror\(\);/);
+-  assert.match(workout, /if \(liveAvatarMirror && liveAvatarMirrorAvatar === avatar\) return true;/);
+-  assert.match(workout, /liveAvatarMirror\?\.dispose\(\);/);
+-  assert.match(workout, /window\.addEventListener\("pagehide", disposeLiveAvatarMirror, \{ once: true \}\)/);
+-  assert.match(workout, /if \(animId\?\.stop\) return animId;/);
+-  assert.match(workout, /setAvatar3dCanvasVisibility\(avatarVisible\)/);
+-  assert.match(workout, /setPersonLayerSuppressed\(mode === "avatar_only"\)/);
+-  assert.match(workout, /applyLiveAvatarRenderPresentation\(getRenderMode\(\)\); lastRenderMode = getRenderMode\(\)/);
+-});
+-
+-test("production mirror reuses the existing camera, detector, PoseRuntime stream, renderer and RAF", () => {
+-  assert.match(workout, /if \(!detector\) await initDetector\(\);/);
+-  assert.match(workout, /if \(!animId\) runPoseLoop\(\);/);
+-  assert.match(workout, /isRunning: \(\) => Boolean\(videoEl\?\.srcObject/);
+-  assert.doesNotMatch(workout, /new\s+CameraController/);
+-  assert.doesNotMatch(workout, /new\s+AvaturnLivePoseSolver/);
+-  assert.equal((workout.match(/new threeRef\.WebGLRenderer/g) || []).length, 1);
+-  assert.equal((workout.match(/function ensureAvatarRenderLoop/g) || []).length, 1);
+-  assert.match(workout, /poseListenerOwners: liveAvatarMirror \? 1 : 0/);
+-  assert.match(workout, /diagnosticsMatchLoadedAvatar: Boolean\(proof\.avatarRoot && proof\.avatarRoot === avatarThreeRuntime\?\.modelRoot\)/);
+-});
+-
+-test("normalized mirror maps the full bilateral rig", () => {
+-  const solver = fs.readFileSync(path.join(root, "public/motion/avaturn-live-pose-solver.js"), "utf8");
+-  const mirror = fs.readFileSync(path.join(root, "public/motion/live-avatar-mirror.js"), "utf8");
+-  assert.match(mirror, /addEventListener\("pose-runtime:frame"/);
+-  assert.match(mirror, /normalized\.fromMoveNetPosePacket/);
+-  assert.match(mirror, /new solverApi\.AvaturnLivePoseSolver/);
+-  assert.match(solver, /b\.bone\.quaternion\.copy\(b\.currentQuaternion\)/);
+-  for (const segment of ["leftUpperArm", "rightUpperArm", "leftForearm", "rightForearm", "leftThigh", "rightThigh", "leftLowerLeg", "rightLowerLeg"]) assert.match(solver, new RegExp(segment));
+-});
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++
++const root = path.join(__dirname, "..");
++const workout = fs.readFileSync(path.join(root, "public/workout.html"), "utf8");
++const avatarRuntime = fs.readFileSync(path.join(root, "public/avatar-runtime.js"), "utf8");
++const motionLab = fs.readFileSync(path.join(root, "motion-lab/live-avatar-mirror.html"), "utf8");
++
++test("production workout loads the existing Phase 1B module graph in dependency order", () => {
++  const fullBodyBuild = "2026-12-17-mi14d";
++  const modules = [
++    "/motion/normalized-pose.js",
++    "/motion/avaturn-live-pose-solver.js",
++    "/motion/live-avatar-mirror.js"
++  ];
++  const positions = modules.map(module => workout.indexOf(`src="${module}`));
++  assert.ok(positions.every(position => position > 0));
++  assert.ok(positions[0] < positions[1] && positions[1] < positions[2]);
++  for (const module of modules) {
++    const asset = module.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++    assert.match(workout, new RegExp(`${asset}\\?v=${fullBodyBuild}`));
++    assert.match(motionLab, new RegExp(`${asset}\\?v=${fullBodyBuild}`));
++  }
++  assert.equal((motionLab.match(new RegExp(fullBodyBuild, "g")) || []).length, modules.length);
++
++});
++
++test("one mirror owns the actual mounted Avaturn root and existing render RAF update seam", () => {
++  assert.match(workout, /const avatar = runtime\?\.modelRoot;/);
++  assert.match(workout, /new window\.PocketPTLiveAvatarMirror\.LiveAvatarMirror\(\{/);
++  assert.match(workout, /session: avatarControl/);
++  assert.match(workout, /liveAvatarMirror\?\.update\(deltaSeconds, Date\.now\(\)\);/);
++  assert.match(workout, /runtime\.renderer\.render\(runtime\.scene, runtime\.camera\);/);
++  assert.equal((workout.match(/new window\.PocketPTLiveAvatarMirror\.LiveAvatarMirror/g) || []).length, 1);
++  assert.doesNotMatch(workout, /PocketPTDisposableMotionSession\.createMotionSession/);
++});
++
++test("AvatarRuntime writer is suspended while normalized full-rig mirror has exclusive bone ownership", () => {
++  const guard = avatarRuntime.indexOf("isLiveAvatarMirrorActive?.()");
++  const legacyWriter = avatarRuntime.indexOf("return renderAvatar3d(posePacket)", guard);
++  assert.ok(guard > 0 && legacyWriter > guard);
++  assert.match(workout, /isLiveAvatarMirrorActive: \(\) => Boolean\(liveAvatarMirror\)/);
++  assert.match(workout, /runtime\.avatarMixer\?\.stopAllAction\?\.\(\)/);
++});
++
++test("camera and both avatar modes have bounded, repeatable ownership transitions", () => {
++  assert.match(workout, /const liveMode = mode === "avatar_overlay" \|\| mode === "avatar_only";/);
++  assert.match(workout, /if \(!liveMode\) \{\s*disposeLiveAvatarMirror\(\);/);
++  assert.match(workout, /if \(liveAvatarMirror && liveAvatarMirrorAvatar === avatar\) return true;/);
++  assert.match(workout, /liveAvatarMirror\?\.dispose\(\);/);
++  assert.match(workout, /window\.addEventListener\("pagehide", disposeLiveAvatarMirror, \{ once: true \}\)/);
++  assert.match(workout, /if \(animId\?\.stop\) return animId;/);
++  assert.match(workout, /setAvatar3dCanvasVisibility\(avatarVisible\)/);
++  assert.match(workout, /setPersonLayerSuppressed\(mode === "avatar_only"\)/);
++  assert.match(workout, /applyLiveAvatarRenderPresentation\(getRenderMode\(\)\); lastRenderMode = getRenderMode\(\)/);
++});
++
++test("production mirror reuses the existing camera, detector, PoseRuntime stream, renderer and RAF", () => {
++  assert.match(workout, /if \(!detector\) await initDetector\(\);/);
++  assert.match(workout, /if \(!animId\) runPoseLoop\(\);/);
++  assert.match(workout, /isRunning: \(\) => Boolean\(videoEl\?\.srcObject/);
++  assert.doesNotMatch(workout, /new\s+CameraController/);
++  assert.doesNotMatch(workout, /new\s+AvaturnLivePoseSolver/);
++  assert.equal((workout.match(/new threeRef\.WebGLRenderer/g) || []).length, 1);
++  assert.equal((workout.match(/function ensureAvatarRenderLoop/g) || []).length, 1);
++  assert.match(workout, /poseListenerOwners: liveAvatarMirror \? 1 : 0/);
++  assert.match(workout, /diagnosticsMatchLoadedAvatar: Boolean\(proof\.avatarRoot && proof\.avatarRoot === avatarThreeRuntime\?\.modelRoot\)/);
++});
++
++test("normalized mirror maps the full bilateral rig", () => {
++  const solver = fs.readFileSync(path.join(root, "public/motion/avaturn-live-pose-solver.js"), "utf8");
++  const mirror = fs.readFileSync(path.join(root, "public/motion/live-avatar-mirror.js"), "utf8");
++  assert.match(mirror, /addEventListener\("pose-runtime:frame"/);
++  assert.match(mirror, /normalized\.fromMoveNetPosePacket/);
++  assert.match(mirror, /new solverApi\.AvaturnLivePoseSolver/);
++  assert.match(solver, /b\.bone\.quaternion\.copy\(b\.currentQuaternion\)/);
++  for (const segment of ["leftUpperArm", "rightUpperArm", "leftForearm", "rightForearm", "leftThigh", "rightThigh", "leftLowerLeg", "rightLowerLeg"]) assert.match(solver, new RegExp(segment));
++});
+diff --git a/motion-lab/live-avatar-mirror.html b/motion-lab/live-avatar-mirror.html
+--- a/motion-lab/live-avatar-mirror.html
++++ b/motion-lab/live-avatar-mirror.html
+@@ -1,23 +1,23 @@
+-<!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<title>PocketPT Live Avatar Mirror — Right Arm Lab</title><link rel="stylesheet" href="/dev/live-avatar-mirror.css"></head>
+-<body><main><header><p>DEVELOPMENT ONLY · PHASE 1B</p><h1>Live Avatar Mirror — Right Upper Arm</h1></header>
+-<section class="stages"><article><h2>Camera + MoveNet landmarks</h2><div id="cameraStage" class="stage"><video id="camera" muted playsinline></video><canvas id="landmarks"></canvas></div></article><article><h2>Avaturn avatar</h2><div id="avatarStage" class="stage"></div></article></section>
+-<section class="controls"><button id="start" type="button">Start camera and mirror</button><button id="stop" type="button" disabled>Stop and restore arm</button><button id="copyMirrorDebug" type="button">Copy Mirror Debug</button></section>
+-<section class="status" aria-live="polite"><h2>Scientific status</h2><dl>
+-<div><dt>MoveNet</dt><dd id="moveNetState">WAITING</dd></div><div><dt>Body detected</dt><dd id="bodyState">NO</dd></div>
+-<div><dt>Right shoulder confidence</dt><dd id="shoulderConfidence">0%</dd></div><div><dt>Right elbow confidence</dt><dd id="elbowConfidence">0%</dd></div>
+-<div><dt>Avatar</dt><dd id="avatarState">WAITING</dd></div><div><dt>Avatar profile</dt><dd>avaturn-personalized-candidate</dd></div>
+-<div><dt>Skeleton profile</dt><dd>avaturn-native-v1</dd></div><div><dt>Mirror state</dt><dd id="mirrorState">WAITING</dd></div>
+-<div><dt>Upper-arm direction</dt><dd id="direction">—</dd></div><div><dt>Runtime ownership</dt><dd id="ownership">0 sessions · 0 RAF · 0 canvas</dd></div>
+-</dl><h2>Retarget first-failure trace</h2><dl>
+-<div><dt>Calibration state</dt><dd id="calibrationState">WAITING</dd></div><div><dt>Retarget gate</dt><dd id="retargetGate">CLOSED</dd></div>
+-<div><dt>Pose frames received</dt><dd id="poseFramesReceived">0</dd></div><div><dt>Frames blocked by calibration</dt><dd id="calibrationBlockedFrames">0</dd></div>
+-<div><dt>Retarget frames executed</dt><dd id="retargetFramesExecuted">0</dd></div><div><dt>Changed bones</dt><dd id="changedBones">none</dd></div>
+-<div><dt>First failing boundary</dt><dd id="firstFailingBoundary">POSE_FRAME_NOT_RECEIVED</dd></div><div><dt>Next action</dt><dd id="mirrorNextAction">Start the camera.</dd></div>
+-</dl><pre id="mirrorDebugReport">Mirror diagnostics not started.</pre><p id="error" role="alert"></p></section></main>
+-<script src="/runtime-state.js"></script><script>window.RuntimeState?.initHeadRuntime?.();</script>
+-<script src="/pose-runtime.js"></script><script src="/exercise-metadata.js"></script><script src="/push-up-challenge.js"></script>
+-<script src="/motion/shared3d-loader.js"></script><script src="/motion/disposable-motion-session.js"></script><script src="/motion/avatar-profiles.js"></script>
+-<script src="/motion/normalized-pose.js?v=2026-08-29-full-body-loss-recovery-v1"></script><script src="/motion/avaturn-live-pose-solver.js?v=2026-08-29-full-body-loss-recovery-v1"></script><script src="/motion/live-avatar-mirror.js?v=2026-08-29-full-body-loss-recovery-v1"></script>
+-<script src="/dev/live-avatar-mirror.js"></script></body></html>
++<!doctype html>
++<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>PocketPT Live Avatar Mirror — Right Arm Lab</title><link rel="stylesheet" href="/dev/live-avatar-mirror.css"></head>
++<body><main><header><p>DEVELOPMENT ONLY · PHASE 1B</p><h1>Live Avatar Mirror — Right Upper Arm</h1></header>
++<section class="stages"><article><h2>Camera + MoveNet landmarks</h2><div id="cameraStage" class="stage"><video id="camera" muted playsinline></video><canvas id="landmarks"></canvas></div></article><article><h2>Avaturn avatar</h2><div id="avatarStage" class="stage"></div></article></section>
++<section class="controls"><button id="start" type="button">Start camera and mirror</button><button id="stop" type="button" disabled>Stop and restore arm</button><button id="copyMirrorDebug" type="button">Copy Mirror Debug</button></section>
++<section class="status" aria-live="polite"><h2>Scientific status</h2><dl>
++<div><dt>MoveNet</dt><dd id="moveNetState">WAITING</dd></div><div><dt>Body detected</dt><dd id="bodyState">NO</dd></div>
++<div><dt>Right shoulder confidence</dt><dd id="shoulderConfidence">0%</dd></div><div><dt>Right elbow confidence</dt><dd id="elbowConfidence">0%</dd></div>
++<div><dt>Avatar</dt><dd id="avatarState">WAITING</dd></div><div><dt>Avatar profile</dt><dd>avaturn-personalized-candidate</dd></div>
++<div><dt>Skeleton profile</dt><dd>avaturn-native-v1</dd></div><div><dt>Mirror state</dt><dd id="mirrorState">WAITING</dd></div>
++<div><dt>Upper-arm direction</dt><dd id="direction">—</dd></div><div><dt>Runtime ownership</dt><dd id="ownership">0 sessions · 0 RAF · 0 canvas</dd></div>
++</dl><h2>Retarget first-failure trace</h2><dl>
++<div><dt>Calibration state</dt><dd id="calibrationState">WAITING</dd></div><div><dt>Retarget gate</dt><dd id="retargetGate">CLOSED</dd></div>
++<div><dt>Pose frames received</dt><dd id="poseFramesReceived">0</dd></div><div><dt>Frames blocked by calibration</dt><dd id="calibrationBlockedFrames">0</dd></div>
++<div><dt>Retarget frames executed</dt><dd id="retargetFramesExecuted">0</dd></div><div><dt>Changed bones</dt><dd id="changedBones">none</dd></div>
++<div><dt>First failing boundary</dt><dd id="firstFailingBoundary">POSE_FRAME_NOT_RECEIVED</dd></div><div><dt>Next action</dt><dd id="mirrorNextAction">Start the camera.</dd></div>
++</dl><pre id="mirrorDebugReport">Mirror diagnostics not started.</pre><p id="error" role="alert"></p></section></main>
++<script src="/runtime-state.js"></script><script>window.RuntimeState?.initHeadRuntime?.();</script>
++<script src="/pose-runtime.js"></script><script src="/exercise-metadata.js"></script><script src="/push-up-challenge.js"></script>
++<script src="/motion/shared3d-loader.js"></script><script src="/motion/disposable-motion-session.js"></script><script src="/motion/avatar-profiles.js"></script>
++<script src="/motion/normalized-pose.js?v=2026-12-17-mi14d"></script><script src="/motion/avaturn-live-pose-solver.js?v=2026-12-17-mi14d"></script><script src="/motion/live-avatar-mirror.js?v=2026-12-17-mi14d"></script>
++<script src="/dev/live-avatar-mirror.js"></script></body></html>
