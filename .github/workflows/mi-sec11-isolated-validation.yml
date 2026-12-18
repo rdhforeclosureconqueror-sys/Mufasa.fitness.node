@@ -22,7 +22,7 @@ jobs:
         run: echo "READINESS_OPS_FILE=$RUNNER_TEMP/mi-sec11-readiness.json" >> "$GITHUB_ENV"
       - name: Verify exact candidate and select canonical readiness card
         run: |
-          echo '60e61d7de1547febd40808e115f742a1c2b01cdc308f23dc00dc59d94fb2c9b4  docs/motion/validation/SEC-10E-candidate.patch' | sha256sum -c -
+          echo 'c3dacf4a812ec42133fe309c2e14f8c72362d786931728dfe20d8d8daac82926  docs/motion/validation/SEC-10E-candidate.patch' | sha256sum -c -
           npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "Isolated SEC-11 validation only"
           npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "Isolated SEC-11 validation only"
           git apply --check docs/motion/validation/SEC-10E-candidate.patch
