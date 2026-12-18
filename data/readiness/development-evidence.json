@@ -14162,6 +14162,50 @@
       "prNumber": 1673,
       "commitSha": "918eeb63c1a8507b206882c8658a658c6821f8cb",
       "timestamp": "2026-12-17T19:01:15.425Z"
+    },
+    {
+      "operationId": "2d3b1623-5056-480b-81cf-751588a31185",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-recording-integrity",
+      "sourceType": "card_creation",
+      "taskId": "MI-14D",
+      "files": [],
+      "automated": null,
+      "evidence": "MI-14D on PR 1662. Rashad owns MI-14E physical acceptance.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T05:38:49.687Z"
+    },
+    {
+      "operationId": "defd2c29-2a9a-454c-9641-6ad26d4f4447",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-recording-integrity",
+      "sourceType": "implementation",
+      "taskId": "MI-14D",
+      "files": [
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-cards.json",
+        "data/readiness/development-evidence.json",
+        "docs/motion/movement-analysis-report.v1.md",
+        "motion-lab/index.html",
+        "public/boot-core.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/movement-recorder.js",
+        "public/motion/normalized-pose.js",
+        "public/motion/pose-observation-v2.js",
+        "public/motion/recorded-movement-analysis.js",
+        "public/workout.html",
+        "scripts/acceptance-mi-recording.js",
+        "test/fixtures/mi-side-capture.js",
+        "test/movement-analysis-report.test.js",
+        "test/movement-recorder-report-roundtrip.test.js",
+        "test/recorded-movement-analysis.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Local focused tests 44/44. Synchronized baseline CI passed Motion Lab 157, sequence 28, world 95. Current authenticated browser and full CI pending. Physical acceptance remains open.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T05:42:19.292Z"
     }
   ]
 }

@@ -25,3 +25,19 @@ jobs:
 
       - name: Verify offline movement report
         run: timeout 180s node --test --test-timeout=30000 test/movement-analysis-report.test.js test/motion-lab-movement-import.test.js test/movement-recorder-report-roundtrip.test.js
+  authenticated-import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify offline import with a disposable local Motion Lab session
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mi-browser" --no-audit --no-fund playwright@1.55.1
+          "$RUNNER_TEMP/mi-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/mi-browser/node_modules" node scripts/acceptance-mi-recording.js

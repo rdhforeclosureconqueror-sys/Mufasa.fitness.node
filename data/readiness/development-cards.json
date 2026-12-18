@@ -1948,6 +1948,20 @@
       "createdAt": "2026-12-17T05:11:40.385Z",
       "source": "readiness:update",
       "taskId": null
+    },
+    {
+      "id": "avatar-development-mi-recording-integrity",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Movement Intelligence recording evidence integrity",
+      "category": "DEVELOPMENT",
+      "description": "MI-14D on PR 1662. Rashad owns MI-14E physical acceptance.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-18T05:38:49.687Z",
+      "source": "readiness:update",
+      "taskId": "MI-14D"
     }
   ]
 }

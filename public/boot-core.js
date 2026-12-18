@@ -235,7 +235,7 @@
     state.movementRecorderRequested = true;
     const script = document.createElement('script');
     script.id = 'movementRecorderRuntimeScript';
-    script.src = '/motion/movement-recorder.js?v=2026-09-01-movement-lego-recorder-v1';
+    script.src = '/motion/movement-recorder.js?v=2026-12-17-mi14d';
     script.async = true;
     script.onload = async () => {
       try {

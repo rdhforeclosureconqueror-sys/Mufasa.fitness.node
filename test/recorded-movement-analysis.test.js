@@ -2,15 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { analyzeRecording } = require('../public/motion/recorded-movement-analysis');
-function recording() {
-  const angles = [180,180,180,165,150,130,110,90,90,90,110,130,150,165,180,180,180];
-  return {schemaVersion:1,frames:angles.map((angle,i)=>{
-    const a=angle*Math.PI/360;
-    const p=(x,y)=>({x,y,confidence:.99,authoritative:true,provenance:'OBSERVED_MODEL'});
-    const y=.8-.3*Math.sin(a);
-    return {t:i*300,quality:{usable:true},joints:{left_shoulder:p(.7,y),left_elbow:p(.7+.15*Math.cos(a),(.8+y)/2),left_wrist:p(.7,.8),left_hip:p(.4,y),left_ankle:p(.1,y)}};
-  })};
-}
+const {recording}=require('./fixtures/mi-side-capture');
 test('selects a consistent observed side and preserves duration',()=>{
   const result=analyzeRecording(recording());
   assert.equal(result.selectedSide,'left');
@@ -58,7 +50,8 @@ test('tracking loss splits sequence evidence',()=>{
   assert.equal(result.status,'insufficient_sequence_evidence');
 });
 test('long timestamp gap splits sequence evidence',()=>{
-  const r=recording();for(const f of r.frames.slice(8)) f.t+=1000;
+  const r=recording();for(const f of r.frames.slice(8)){f.t+=1000;f.sourceTimestamp+=1000;}
+  r.endedAt=new Date(Date.parse(r.endedAt)+1000).toISOString();r.meta.requestedDurationMs=6000;
   const result=analyzeRecording(r);
   assert.equal(result.segmentCount,2);
   assert.equal(result.status,'insufficient_sequence_evidence');
@@ -68,20 +61,22 @@ test('overlapping elbow and wrist are not usable',()=>{
  const r=recording();for(const f of r.frames) f.joints.left_elbow={...f.joints.left_wrist};
  assert.equal(analyzeRecording(r).usableFrameCount,0);
 });
-test('aspect correction preserves synthetic phase evidence across coordinate scales',()=>{
- const r=recording();for(const f of r.frames) for(const p of Object.values(f.joints)) p.x/=2;
+test('caller-supplied aspect cannot replace missing recorded geometry',()=>{
+ const r=recording();for(const f of r.frames) for(const p of Object.values(f.joints)) if(p) p.x/=2;
+ for(const f of r.frames)delete f.imageGeometry;
  const result=analyzeRecording(r,{imageAspectRatio:2});
- assert.equal(result.status,'sequence_matched');
+ assert.equal(result.status,'insufficient_sequence_evidence');
  assert.equal(result.geometry.aspectCorrection,'caller_supplied');
  assert.equal(result.geometry.animationEligible,false);
 });
 test('unknown aspect is explicitly unverified and invalid aspect rejected',()=>{
- assert.equal(analyzeRecording(recording()).geometry.aspectCorrection,'unknown_unverified');
+ const r=recording();for(const f of r.frames)delete f.imageGeometry;
+ assert.equal(analyzeRecording(r).geometry.aspectCorrection,'unknown_unverified');
  assert.throws(()=>analyzeRecording(recording(),{imageAspectRatio:0}),/invalid_aspect_ratio/);
 });
 
 test('recorded dimensions supply aspect automatically',()=>{
- const r=recording();for(const f of r.frames){f.imageGeometry={width:1600,height:800,coordinateSpace:'mirrored-image-normalized'};for(const p of Object.values(f.joints))p.x/=2;}
+ const r=recording();r.contract.width=1600;for(const f of r.frames){f.imageGeometry={width:1600,height:800,coordinateSpace:'mirrored-image-normalized'};for(const p of Object.values(f.joints))if(p)p.x/=2;}
  const result=analyzeRecording(r);assert.equal(result.status,'sequence_matched');assert.equal(result.geometry.aspectCorrection,'recorded_dimensions');
  assert.throws(()=>analyzeRecording(r,{imageAspectRatio:1}),/conflicting_aspect_ratio/);
  r.frames[1].imageGeometry.width=800;assert.throws(()=>analyzeRecording(r),/inconsistent_image_geometry/);

@@ -2,10 +2,11 @@
   const normalized = typeof module === 'object' && module.exports
     ? require('./normalized-pose')
     : root.PocketPTNormalizedPose;
-  const api = factory(normalized);
+  const api = factory(normalized, typeof module === 'object' && module.exports
+    ? require('./pose-observation-v2') : root.PocketPTPoseObservationV2);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PocketPTMovementRecorder = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (normalized) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (normalized, observation) {
   'use strict';
 
   const STORAGE_KEY = 'pocketpt.motionLegoRecordings.v1';
@@ -29,26 +30,27 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
-  function point(joint) {
-    if (!joint || joint.provenance === 'LOST') return null;
+  const unit = value => Number.isFinite(value) && value >= 0 && value <= 1;
+  function point(joint, evidence = false) {
+    if (!joint || joint.provenance === 'LOST' || !unit(joint.x) || !unit(joint.y)) return null;
+    const confidence = evidence ? joint.detectorConfidence : joint.confidence;
     return Object.freeze({
-      x: number(joint.x),
-      y: number(joint.y),
-      confidence: number(joint.confidence),
-      visibility: joint.visibility == null ? null : number(joint.visibility),
-      presence: joint.presence == null ? null : number(joint.presence),
-      detectorConfidence: number(joint.detectorConfidence, joint.confidence),
-      trackingConfidence: number(joint.trackingConfidence, joint.confidence),
-      provenance: joint.provenance || 'OBSERVED_MODEL',
-      authoritative: joint.authoritative !== false
+      x:joint.x, y:joint.y, confidence:unit(confidence) ? confidence : null,
+      visibility:unit(joint.visibility) ? joint.visibility : null,
+      presence:unit(joint.presence) ? joint.presence : null,
+      detectorConfidence:unit(joint.detectorConfidence) ? joint.detectorConfidence : null,
+      trackingConfidence:unit(joint.trackingConfidence) ? joint.trackingConfidence : null,
+      provenance:joint.provenance || null,
+      authoritative:evidence && joint.authoritative === true && joint.provenance === 'OBSERVED_MODEL' &&
+        observation.isObserved(joint) && unit(confidence) && unit(joint.trackingConfidence)
     });
   }
 
-  function angle(a, b, c) {
-    if (!a || !b || !c) return null;
-    const abx = a.x - b.x;
+  function angle(a, b, c, aspect) {
+    if (!a?.authoritative || !b?.authoritative || !c?.authoritative || !Number.isFinite(aspect)) return null;
+    const abx = (a.x - b.x) * aspect;
     const aby = a.y - b.y;
-    const cbx = c.x - b.x;
+    const cbx = (c.x - b.x) * aspect;
     const cby = c.y - b.y;
     const denom = Math.hypot(abx, aby) * Math.hypot(cbx, cby);
     if (!denom) return null;
@@ -64,26 +66,36 @@
   function compactLandmark(landmark) {
     if (landmark == null) return null;
     if (typeof landmark === 'number') return number(landmark);
-    if (Number.isFinite(Number(landmark.x)) && Number.isFinite(Number(landmark.y))) return point(landmark);
+    if (Number.isFinite(landmark.x) && Number.isFinite(landmark.y)) return point(landmark);
     return null;
   }
 
-  function compactFrame(frame, relativeMs) {
+  function compactFrame(frame, relativeMs, captureView) {
     const joints = {};
-    for (const name of RECORDED_JOINTS) joints[name] = point(frame?.jointEvidence?.[name] ? { ...frame.joints?.[name], ...frame.jointEvidence[name], confidence:frame.joints?.[name]?.confidence } : frame?.joints?.[name]);
-    const visibleJointCount = Object.values(joints).filter((joint) => joint && joint.confidence >= MIN_CONFIDENCE).length;
-    const bodyHeight = number(frame?.landmarks?.bodyHeightNormalized);
-    const overallConfidence = number(frame?.confidence?.overall, frame?.confidence?.bodyDetected ? 1 : 0);
-    const bodyDetected = Boolean(frame?.confidence?.bodyDetected);
+    for (const name of RECORDED_JOINTS) {
+      const evidence = frame?.jointEvidence?.[name];
+      joints[name] = point(frame?.jointEvidence ? evidence : frame?.joints?.[name], !!evidence && !frame.presentationOnly);
+    }
+    const visible = joint => joint?.authoritative && joint.confidence >= MIN_CONFIDENCE;
+    const visibleJointCount = Object.values(joints).filter(visible).length;
+    const bodyHeight = Number.isFinite(frame?.landmarks?.bodyHeightNormalized) ? frame.landmarks.bodyHeightNormalized : null;
+    const overallConfidence = unit(frame?.confidence?.overall) ? frame.confidence.overall : null;
+    const bodyDetected = frame?.confidence?.bodyDetected === true;
+    const aspect = frame?.videoWidth / frame?.videoHeight;
+    const sideSpan = side => {
+      const a = joints[side+'_shoulder'], b = joints[side+'_ankle'];
+      return visible(a) && visible(b) && Math.hypot(a.x-b.x,a.y-b.y) >= .1;
+    };
+    const bodyVisible = captureView === 'side' ? sideSpan('left') || sideSpan('right') : bodyHeight >= .1;
     return Object.freeze({
       t: Math.max(0, Math.round(number(relativeMs))),
-      sourceTimestamp: number(frame?.timestamp),
+      sourceTimestamp: Number.isFinite(frame?.timestamp) ? frame.timestamp : null,
       imageGeometry: Number.isInteger(frame?.videoWidth) && frame.videoWidth > 0 && Number.isInteger(frame?.videoHeight) && frame.videoHeight > 0 ? Object.freeze({ width:frame.videoWidth, height:frame.videoHeight, coordinateSpace:'mirrored-image-normalized' }) : null,
       quality: Object.freeze({
         bodyDetected,
         overallConfidence,
         visibleJointCount,
-        usable: bodyDetected && overallConfidence >= MIN_CONFIDENCE && bodyHeight >= 0.1
+        usable: !frame?.presentationOnly && bodyDetected && overallConfidence >= MIN_CONFIDENCE && bodyVisible
       }),
       joints: Object.freeze(joints),
       landmarks: Object.freeze({
@@ -100,10 +112,10 @@
         bodyAxis: compactDirection(frame?.directions?.bodyAxis || frame?.landmarks?.bodyAxis)
       }),
       derivedAngles: Object.freeze({
-        leftElbow: angle(joints.left_shoulder, joints.left_elbow, joints.left_wrist),
-        rightElbow: angle(joints.right_shoulder, joints.right_elbow, joints.right_wrist),
-        leftKnee: angle(joints.left_hip, joints.left_knee, joints.left_ankle),
-        rightKnee: angle(joints.right_hip, joints.right_knee, joints.right_ankle)
+        leftElbow: angle(joints.left_shoulder, joints.left_elbow, joints.left_wrist, aspect),
+        rightElbow: angle(joints.right_shoulder, joints.right_elbow, joints.right_wrist, aspect),
+        leftKnee: angle(joints.left_hip, joints.left_knee, joints.left_ankle, aspect),
+        rightKnee: angle(joints.right_hip, joints.right_knee, joints.right_ankle, aspect)
       })
     });
   }
@@ -111,8 +123,8 @@
   function normalizePacket(posePacket, cameraState = {}) {
     if (!posePacket || typeof normalized?.fromPosePacket !== 'function') return null;
     return normalized.fromPosePacket(posePacket, {
-      cameraFacing: cameraState.facingMode || 'user',
-      previewMirrored: cameraState.isMirrored !== false
+      cameraFacing: cameraState.facingMode || 'unknown',
+      previewMirrored: cameraState.isMirrored
     });
   }
 
@@ -180,6 +192,9 @@
       this.latest = null;
       this.captureContract = null;
       this.startedAt = this.now();
+      this.previousSource = null;
+      this.interrupted = false;
+      this.intervalMinimum = {};
       this.lastAcceptedAt = null;
       this.meta = Object.freeze({
         label: cleanLabel || cleanPrimitive,
@@ -208,16 +223,55 @@
       const at = this.now();
       this.lastPoseAt = at;
       if (this.state !== 'RECORDING') return false;
-      if (this.lastAcceptedAt != null && at - this.lastAcceptedAt < MIN_FRAME_INTERVAL_MS) return false;
-      const frame = normalizePacket(event?.detail?.poseObservation || event?.detail?.posePacket, this.cameraState() || {});
-      if (!frame) return false;
-      this.captureContract ||= Object.freeze({
-        engine: frame.source?.engine || Object.freeze({ id:'tensorflow-js', version:'unknown' }),
-        model: Object.freeze({ id:frame.source?.detector || 'MoveNet.SinglePose.Lightning', version:frame.source?.packageVersion || 'unknown' }),
-        schema: frame.source?.schema || Object.freeze({ id:'legacy-normalized-pose', version:1 }),
-        ruleset: frame.source?.ruleset || Object.freeze({ id:'pose-authority-v1', version:1 })
-      });
-      this.frames.push(compactFrame(frame, at - this.startedAt));
+      if (at < this.startedAt ||
+          (this.lastAcceptedAt !== null && at < this.lastAcceptedAt)) {
+        this.stop('invalid_capture_clock');
+        return false;
+      }
+      if (at - this.startedAt > this.meta.requestedDurationMs) {
+        this.stop('duration_complete');
+        return false;
+      }
+      const camera = this.cameraState() || {};
+      if (camera.live === false) { this.stop('camera_stopped'); return false; }
+      let frame;
+      try {
+        frame = normalizePacket(event?.detail?.poseObservation || event?.detail?.posePacket, camera);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+      }
+      if (!frame) { this.interrupted = true; return false; }
+      const contract = {
+        engine:frame.source.engine,
+        model:{ id:frame.source.detector, version:frame.source.packageVersion, detector:frame.source.detectorName },
+        schema:frame.source.schema, ruleset:frame.source.ruleset, coordinates:frame.source.imageCoordinates,
+        camera:{ facingMode:frame.source.cameraFacing, previewMirrored:frame.source.previewMirrored, flipHorizontal:camera.flipHorizontal ?? null },
+        width:frame.videoWidth, height:frame.videoHeight
+      };
+      this.captureContract ||= Object.freeze(contract);
+      if (JSON.stringify(this.captureContract) !== JSON.stringify(contract)) {
+        this.stop('capture_contract_changed');
+        return false;
+      }
+      if (!Number.isSafeInteger(frame.timestamp) || frame.timestamp < this.startedAt || frame.timestamp > at ||
+          (this.previousSource !== null && frame.timestamp <= this.previousSource)) {
+        this.stop('invalid_source_clock');
+        return false;
+      }
+      this.previousSource = frame.timestamp;
+      const sample = compactFrame(frame, at - this.startedAt, this.meta.captureView);
+      if (this.lastAcceptedAt !== null && at - this.lastAcceptedAt < MIN_FRAME_INTERVAL_MS) {
+        if (!sample.quality.usable) this.interrupted = true;
+        for (const [name,joint] of Object.entries(sample.joints)) {
+          this.intervalMinimum[name] = Math.min(this.intervalMinimum[name] ?? 1,
+            joint?.authoritative ? Math.min(joint.confidence,joint.trackingConfidence) : 0);
+        }
+        return false;
+      }
+      this.frames.push(Object.freeze({...sample, interruptedBefore:this.interrupted,
+        intervalMinimum:Object.freeze(this.intervalMinimum)}));
+      this.interrupted = false;
+      this.intervalMinimum = {};
       this.lastAcceptedAt = at;
       this.notify();
       return true;
@@ -386,7 +440,20 @@
     `;
     host.appendChild(wrapper);
 
-    const recorder = new MovementRecorder({ eventTarget: global });
+    function cameraState() {
+      const video = document.getElementById('video');
+      const track = video?.srcObject?.getVideoTracks?.()[0];
+      const transform = video && global.getComputedStyle?.(video)?.transform;
+      const matrix = transform && global.DOMMatrixReadOnly ? new global.DOMMatrixReadOnly(transform === 'none' ? undefined : transform) : null;
+      return {
+        live:track?.readyState === 'live' && !track.muted && !video.paused,
+        facingMode:track?.getSettings?.().facingMode || 'unknown',
+        isMirrored:matrix ? matrix.a < 0 : null,
+        // The emitting pose-runtime loop requests detector flipHorizontal.
+        flipHorizontal:true
+      };
+    }
+    const recorder = new MovementRecorder({ eventTarget:global, cameraState });
     const $ = (id) => document.getElementById(id);
     const status = $('mlrStatus');
     const startBtn = $('mlrStart');
@@ -446,7 +513,7 @@
 
     startBtn.addEventListener('click', () => {
       try {
-        if (!global.__lastPoseFrame) throw new Error('MoveNet has not produced a pose frame yet. Connect Camera and wait for tracking.');
+        if (!cameraState().live || !Number.isFinite(global.__lastPoseFrame?.at) || Date.now() - global.__lastPoseFrame.at > 1000) throw new Error('MoveNet has not produced a pose frame yet. Connect Camera and wait for tracking.');
         const select = $('mlrPrimitive');
         const selected = select.options[select.selectedIndex];
         recorder.start({
