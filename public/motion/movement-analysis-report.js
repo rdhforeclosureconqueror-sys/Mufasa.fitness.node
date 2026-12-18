@@ -28,10 +28,10 @@
     });
     const measurementRanges=new Map();
     for(const entry of diagnostics.decisionEvidence)for(const m of entry.measurements){
-      if(typeof m.id!=='string'||!Number.isFinite(m.value))continue;
-      const previous=measurementRanges.get(m.id)||{id:m.id,min:m.value,max:m.value,validSampleCount:0};
+      if(typeof m.measurement!=='string'||!Number.isFinite(m.value))continue;
+      const previous=measurementRanges.get(m.measurement)||{id:m.measurement,min:m.value,max:m.value,validSampleCount:0};
       previous.min=Math.min(previous.min,m.value);previous.max=Math.max(previous.max,m.value);previous.validSampleCount++;
-      measurementRanges.set(m.id,previous);
+      measurementRanges.set(m.measurement,previous);
     }
     let maxObservedGapMs=0;
     for(let i=1;i<recording.frames.length;i++)maxObservedGapMs=Math.max(maxObservedGapMs,recording.frames[i].t-recording.frames[i-1].t);
