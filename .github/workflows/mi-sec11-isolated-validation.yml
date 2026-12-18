@@ -29,7 +29,10 @@ jobs:
           git apply --index docs/motion/validation/SEC-10E-candidate.patch
           git apply --check docs/motion/validation/SEC-12-rendering.patch
           git apply --index docs/motion/validation/SEC-12-rendering.patch
+          git apply --check docs/motion/validation/SEC-12B-rendering.patch
+          git apply --index docs/motion/validation/SEC-12B-rendering.patch
           git diff --cached --check
+          for f in public/stepping-into-greatness.js public/trainer-navigation.js public/transformation-profile.js; do node --check "$f"; done
           for f in public/guide-center.js public/intake-start.js public/retention-journey-start.js public/free-run-club.js; do node --check "$f"; done
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
@@ -54,7 +57,7 @@ jobs:
       - name: Candidate and MI focused tests
         id: focused
         continue-on-error: true
-        run: node --test test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
+        run: node --test test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
       - name: Record machine evidence and validate readiness
         id: readiness
         continue-on-error: true
@@ -66,7 +69,7 @@ jobs:
           files="$(git diff --cached --name-only | paste -sd, -)"
           result=FAIL
           if [ "$INVENTORY/$SECURITY/$FOCUSED" = success/success/success ]; then result=PASS; fi
-          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-12 candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-12B candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
           npm run readiness:validate
       - name: Save candidate diff and CLI evidence
         if: always()
@@ -91,6 +94,7 @@ jobs:
           echo "inventory=$INVENTORY security=$SECURITY focused=$FOCUSED readiness=$READINESS"
           test "$INVENTORY/$SECURITY/$FOCUSED/$READINESS" = success/success/success/success
   main-baseline:
+    if: github.sha == 'afce8f6b04636b714d1a5f455d310eab8e78e93a'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

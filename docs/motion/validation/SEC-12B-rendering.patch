@@ -1,0 +1,599 @@
+diff --git a/public/stepping-into-greatness.js b/public/stepping-into-greatness.js
+--- a/public/stepping-into-greatness.js
++++ b/public/stepping-into-greatness.js
+@@ -1,51 +1,51 @@
+-(() => {
+-  "use strict";
+-
+-  const PRODUCTION_FRONTEND_ORIGIN = "https://mufasafitsite.onrender.com";
+-  const PRODUCTION_BACKEND_ORIGIN = "https://mufasa-fitness-node.onrender.com";
+-  const RUN_CLUB_ROUTE = "/greatness.html?mode=run-club";
+-  const links = document.querySelectorAll('[data-start-greatness]');
+-
+-  function configureRunClubPresentation() {
+-    document.title = "PocketPT Run Club | Free Digital Run Club";
+-    document.querySelectorAll(".brand span:last-child").forEach((node) => {
+-      node.innerHTML = "PocketPT <b>Run Club</b>";
+-    });
+-    const eyebrow = document.querySelector(".hero .eyebrow");
+-    if (eyebrow) eyebrow.innerHTML = "<span></span> PocketPT free digital run club";
+-    const heroTitle = document.getElementById("hero-title");
+-    if (heroTitle) heroTitle.innerHTML = "Run your city. <em>Build your greatness.</em>";
+-    links.forEach((link) => link.setAttribute("href", RUN_CLUB_ROUTE));
+-  }
+-
+-  async function restoreCanonicalRunClubAuth() {
+-    // This public static page historically loaded without runtime-config.js. On
+-    // the production static host that made auth restoration fall back to the
+-    // frontend origin instead of the Node API. Set the canonical backend before
+-    // forcing one clean restore; this does not grant access or create auth state.
+-    if (window.location.origin === PRODUCTION_FRONTEND_ORIGIN && !window.MAAT_BACKEND_ORIGIN) {
+-      window.MAAT_BACKEND_ORIGIN = PRODUCTION_BACKEND_ORIGIN;
+-    }
+-    if (window.AuthStateRuntime?.restoreCanonicalAuthState) {
+-      await window.AuthStateRuntime.restoreCanonicalAuthState({ force: true, reason: "run-club-entry" }).catch(() => null);
+-    }
+-    const result = await window.AuthNavigation?.requireUser?.({ returnTo: RUN_CLUB_ROUTE, redirect: false });
+-    if (!result || result.ok || result.retryable) return;
+-    links.forEach((link) => link.setAttribute("href", result.target));
+-  }
+-
+-  configureRunClubPresentation();
+-  restoreCanonicalRunClubAuth();
+-
+-  const items = document.querySelectorAll('.reveal');
+-  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+-    items.forEach(item => item.classList.add('is-visible'));
+-    return;
+-  }
+-  const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+-    if (!entry.isIntersecting) return;
+-    entry.target.classList.add('is-visible');
+-    observer.unobserve(entry.target);
+-  }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+-  items.forEach(item => observer.observe(item));
+-})();
++(() => {
++  "use strict";
++
++  const PRODUCTION_FRONTEND_ORIGIN = "https://mufasafitsite.onrender.com";
++  const PRODUCTION_BACKEND_ORIGIN = "https://mufasa-fitness-node.onrender.com";
++  const RUN_CLUB_ROUTE = "/greatness.html?mode=run-club";
++  const links = document.querySelectorAll('[data-start-greatness]');
++
++  function configureRunClubPresentation() {
++    document.title = "PocketPT Run Club | Free Digital Run Club";
++    document.querySelectorAll(".brand span:last-child").forEach((node) => {
++      const label = document.createElement("b"); label.textContent = "Run Club"; node.replaceChildren(document.createTextNode("PocketPT "), label);
++    });
++    const eyebrow = document.querySelector(".hero .eyebrow");
++    if (eyebrow) eyebrow.replaceChildren(document.createElement("span"), document.createTextNode(" PocketPT free digital run club"));
++    const heroTitle = document.getElementById("hero-title");
++    if (heroTitle) { const emphasis = document.createElement("em"); emphasis.textContent = "Build your greatness."; heroTitle.replaceChildren(document.createTextNode("Run your city. "), emphasis); }
++    links.forEach((link) => link.setAttribute("href", RUN_CLUB_ROUTE));
++  }
++
++  async function restoreCanonicalRunClubAuth() {
++    // This public static page historically loaded without runtime-config.js. On
++    // the production static host that made auth restoration fall back to the
++    // frontend origin instead of the Node API. Set the canonical backend before
++    // forcing one clean restore; this does not grant access or create auth state.
++    if (window.location.origin === PRODUCTION_FRONTEND_ORIGIN && !window.MAAT_BACKEND_ORIGIN) {
++      window.MAAT_BACKEND_ORIGIN = PRODUCTION_BACKEND_ORIGIN;
++    }
++    if (window.AuthStateRuntime?.restoreCanonicalAuthState) {
++      await window.AuthStateRuntime.restoreCanonicalAuthState({ force: true, reason: "run-club-entry" }).catch(() => null);
++    }
++    const result = await window.AuthNavigation?.requireUser?.({ returnTo: RUN_CLUB_ROUTE, redirect: false });
++    if (!result || result.ok || result.retryable) return;
++    links.forEach((link) => link.setAttribute("href", result.target));
++  }
++
++  configureRunClubPresentation();
++  restoreCanonicalRunClubAuth();
++
++  const items = document.querySelectorAll('.reveal');
++  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
++    items.forEach(item => item.classList.add('is-visible'));
++    return;
++  }
++  const observer = new IntersectionObserver(entries => entries.forEach(entry => {
++    if (!entry.isIntersecting) return;
++    entry.target.classList.add('is-visible');
++    observer.unobserve(entry.target);
++  }), { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
++  items.forEach(item => observer.observe(item));
++})();
+diff --git a/public/trainer-navigation.js b/public/trainer-navigation.js
+--- a/public/trainer-navigation.js
++++ b/public/trainer-navigation.js
+@@ -1,111 +1,115 @@
+-"use strict";
+-(() => {
+-  const ADMIN_ROLES = new Set(["admin", "super_admin"]);
+-  const TRAINER_ROLES = new Set(["trainer", "admin", "super_admin"]);
+-
+-  function rolesFor(user) {
+-    return new Set([user?.role, ...(Array.isArray(user?.roles) ? user.roles : [])]
+-      .filter(Boolean)
+-      .map((value) => String(value).toLowerCase()));
+-  }
+-
+-  function hasAnyRole(roles, allowed) {
+-    return [...roles].some((role) => allowed.has(role));
+-  }
+-
+-  function ensureAdminLaunchLink(row, { id, href, title, description, motionLab = false }) {
+-    if (!row || document.getElementById(id)) return Boolean(document.getElementById(id));
+-    const link = document.createElement("a");
+-    link.id = id;
+-    link.className = "btn";
+-    link.href = href;
+-    if (motionLab) link.dataset.motionLabLaunch = "";
+-    link.innerHTML = `<strong>${title}</strong><br><small>${description}</small>`;
+-    row.append(link);
+-    return true;
+-  }
+-
+-  function installAdminDevelopmentEntries(user) {
+-    const roles = rolesFor(user);
+-    if (!hasAnyRole(roles, ADMIN_ROLES)) return false;
+-
+-    const card = document.getElementById("developmentLaunchCard");
+-    const row = card?.querySelector?.(".btn-row");
+-    if (!row) return false;
+-    card.hidden = false;
+-
+-    if (!document.getElementById("movementCaptureStudioDashboardLink")) {
+-      const link = document.createElement("a");
+-      link.id = "movementCaptureStudioDashboardLink";
+-      link.className = "btn";
+-      link.href = "/workout.html?movementCaptureStudio=1";
+-      link.innerHTML = "<strong>Movement Capture Studio</strong><br><small>Record FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.</small>";
+-      row.prepend(link);
+-    }
+-
+-    ensureAdminLaunchLink(row, {
+-      id: "firstFailureDebugDashboardLink",
+-      href: "/admin-first-failure.html",
+-      title: "First-Failure Debug",
+-      description: "Run read-only system checks in dependency order and stop at the earliest real failure."
+-    });
+-    ensureAdminLaunchLink(row, {
+-      id: "runClubDiagnosticsDashboardLink",
+-      href: "/admin-run-club-diagnostics.html",
+-      title: "Run Club Diagnostics",
+-      description: "Inspect Run Club runtime, route, GPS, session, and backend readiness diagnostics."
+-    });
+-    ensureAdminLaunchLink(row, {
+-      id: "motionLabDashboardLink",
+-      href: "/admin-home.html",
+-      motionLab: true,
+-      title: "Motion Lab",
+-      description: "Open the protected avatar, motion-spec, animation, and movement-engine laboratory."
+-    });
+-    ensureAdminLaunchLink(row, {
+-      id: "clientManagementDashboardLink",
+-      href: "/admin-members.html",
+-      title: "Client Management",
+-      description: "Inspect registered accounts, access state, member journeys, and secure messages."
+-    });
+-
+-    // The full Launch Health Console remains canonical in dashboard.html. These
+-    // links are intentionally duplicated in the stable Development & Launch
+-    // surface so admin observability cannot disappear when one downstream
+-    // dashboard runtime fails before revealing its hidden navigation controls.
+-    const clientManagementCard = document.getElementById("clientManagementCard");
+-    if (clientManagementCard) clientManagementCard.hidden = false;
+-    const runClubDiagnosticsNav = document.getElementById("runClubDiagnosticsNav");
+-    if (runClubDiagnosticsNav) runClubDiagnosticsNav.hidden = false;
+-    const motionLabNav = document.getElementById("motionLabNav");
+-    if (motionLabNav) motionLabNav.hidden = false;
+-
+-    return true;
+-  }
+-
+-  function applyAccess(user) {
+-    const roles = rolesFor(user);
+-    const trainerLink = document.getElementById("trainerWorkspaceNav");
+-    if (trainerLink) trainerLink.hidden = !hasAnyRole(roles, TRAINER_ROLES);
+-    installAdminDevelopmentEntries(user);
+-  }
+-
+-  async function initialize() {
+-    try {
+-      await window.AuthStateRuntime?.whenReady?.();
+-      const state = window.AuthStateRuntime?.getCanonicalAuthState?.();
+-      if (!state?.isAuthenticated || !state.user) return;
+-      applyAccess(state.user);
+-    } catch (_) {
+-      const trainerLink = document.getElementById("trainerWorkspaceNav");
+-      if (trainerLink) trainerLink.hidden = true;
+-    }
+-  }
+-
+-  window.addEventListener?.("auth:changed", (event) => {
+-    const state = event?.detail;
+-    if (state?.isAuthenticated && state.user) applyAccess(state.user);
+-  });
+-
+-  initialize();
+-})();
++"use strict";
++(() => {
++  const ADMIN_ROLES = new Set(["admin", "super_admin"]);
++  const TRAINER_ROLES = new Set(["trainer", "admin", "super_admin"]);
++
++  function rolesFor(user) {
++    return new Set([user?.role, ...(Array.isArray(user?.roles) ? user.roles : [])]
++      .filter(Boolean)
++      .map((value) => String(value).toLowerCase()));
++  }
++
++  function hasAnyRole(roles, allowed) {
++    return [...roles].some((role) => allowed.has(role));
++  }
++
++  function ensureAdminLaunchLink(row, { id, href, title, description, motionLab = false }) {
++    if (!row || document.getElementById(id)) return Boolean(document.getElementById(id));
++    const link = document.createElement("a");
++    link.id = id;
++    link.className = "btn";
++    link.href = href;
++    if (motionLab) link.dataset.motionLabLaunch = "";
++    const strong = document.createElement("strong"); strong.textContent = title;
++    const small = document.createElement("small"); small.textContent = description;
++    link.append(strong, document.createElement("br"), small);
++    row.append(link);
++    return true;
++  }
++
++  function installAdminDevelopmentEntries(user) {
++    const roles = rolesFor(user);
++    if (!hasAnyRole(roles, ADMIN_ROLES)) return false;
++
++    const card = document.getElementById("developmentLaunchCard");
++    const row = card?.querySelector?.(".btn-row");
++    if (!row) return false;
++    card.hidden = false;
++
++    if (!document.getElementById("movementCaptureStudioDashboardLink")) {
++      const link = document.createElement("a");
++      link.id = "movementCaptureStudioDashboardLink";
++      link.className = "btn";
++      link.href = "/workout.html?movementCaptureStudio=1";
++      const strong = document.createElement("strong"); strong.textContent = "Movement Capture Studio";
++      const small = document.createElement("small"); small.textContent = "Record FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.";
++      link.append(strong, document.createElement("br"), small);
++      row.prepend(link);
++    }
++
++    ensureAdminLaunchLink(row, {
++      id: "firstFailureDebugDashboardLink",
++      href: "/admin-first-failure.html",
++      title: "First-Failure Debug",
++      description: "Run read-only system checks in dependency order and stop at the earliest real failure."
++    });
++    ensureAdminLaunchLink(row, {
++      id: "runClubDiagnosticsDashboardLink",
++      href: "/admin-run-club-diagnostics.html",
++      title: "Run Club Diagnostics",
++      description: "Inspect Run Club runtime, route, GPS, session, and backend readiness diagnostics."
++    });
++    ensureAdminLaunchLink(row, {
++      id: "motionLabDashboardLink",
++      href: "/admin-home.html",
++      motionLab: true,
++      title: "Motion Lab",
++      description: "Open the protected avatar, motion-spec, animation, and movement-engine laboratory."
++    });
++    ensureAdminLaunchLink(row, {
++      id: "clientManagementDashboardLink",
++      href: "/admin-members.html",
++      title: "Client Management",
++      description: "Inspect registered accounts, access state, member journeys, and secure messages."
++    });
++
++    // The full Launch Health Console remains canonical in dashboard.html. These
++    // links are intentionally duplicated in the stable Development & Launch
++    // surface so admin observability cannot disappear when one downstream
++    // dashboard runtime fails before revealing its hidden navigation controls.
++    const clientManagementCard = document.getElementById("clientManagementCard");
++    if (clientManagementCard) clientManagementCard.hidden = false;
++    const runClubDiagnosticsNav = document.getElementById("runClubDiagnosticsNav");
++    if (runClubDiagnosticsNav) runClubDiagnosticsNav.hidden = false;
++    const motionLabNav = document.getElementById("motionLabNav");
++    if (motionLabNav) motionLabNav.hidden = false;
++
++    return true;
++  }
++
++  function applyAccess(user) {
++    const roles = rolesFor(user);
++    const trainerLink = document.getElementById("trainerWorkspaceNav");
++    if (trainerLink) trainerLink.hidden = !hasAnyRole(roles, TRAINER_ROLES);
++    installAdminDevelopmentEntries(user);
++  }
++
++  async function initialize() {
++    try {
++      await window.AuthStateRuntime?.whenReady?.();
++      const state = window.AuthStateRuntime?.getCanonicalAuthState?.();
++      if (!state?.isAuthenticated || !state.user) return;
++      applyAccess(state.user);
++    } catch (_) {
++      const trainerLink = document.getElementById("trainerWorkspaceNav");
++      if (trainerLink) trainerLink.hidden = true;
++    }
++  }
++
++  window.addEventListener?.("auth:changed", (event) => {
++    const state = event?.detail;
++    if (state?.isAuthenticated && state.user) applyAccess(state.user);
++  });
++
++  initialize();
++})();
+diff --git a/public/transformation-profile.js b/public/transformation-profile.js
+--- a/public/transformation-profile.js
++++ b/public/transformation-profile.js
+@@ -1,12 +1,12 @@
+-(()=>{"use strict";
+-const agreement=document.querySelector("#agreementForm"),checkIn=document.querySelector("#checkInForm"),agreementStatus=document.querySelector("#agreementStatus"),checkInStatus=document.querySelector("#checkInStatus"),history=document.querySelector("#history");
+-async function api(path,options={}){const r=await window.MaatApiClient.request(path,{...options,body:options.body});if(!r.ok)throw new Error(r.payload?.error?.message||r.error?.message||`HTTP ${r.diagnostics?.status||"error"}`);return r.payload?.data||r.payload;}
+-function resize(file){return new Promise((resolve,reject)=>{if(!file){resolve(null);return;}const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{try{const max=720,scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext("2d").drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL("image/jpeg",.78));}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Unable to read that photo."))};img.src=url;});}
+-function preview(input,id){input.addEventListener("change",async()=>{const data=await resize(input.files?.[0]);const img=document.querySelector(id);if(data){img.src=data;img.hidden=false}else img.hidden=true;});}
+-preview(checkIn.elements.front,"#frontPreview");preview(checkIn.elements.side,"#sidePreview");
+-function render(profile){const items=profile.checkIns||[];history.innerHTML=items.length?items.slice().reverse().map(x=>`<div style="padding:10px 0;border-bottom:1px solid #31543b"><strong>${x.baseline?"Baseline":"Check-in"}</strong> · ${new Date(x.createdAt).toLocaleDateString()}${x.weight?` · ${x.weight} lb`:""}<br><span class="muted">Waist ${x.measurements?.waist??"—"} · Hips ${x.measurements?.hips??"—"} · Chest ${x.measurements?.chest??"—"}</span></div>`).join(""):"No check-ins saved yet.";if(profile.returnAgreement){for(const k of ["returnProcess","why","whyImportant","whoAffected"])agreement.elements[k].value=profile.returnAgreement[k]||"";agreement.elements.checkInPreference.value=profile.checkInPreference||"weekly";}}
+-async function load(){await window.AuthStateRuntime.whenReady();const d=await api("/api/me/transformation-profile");render(d.profile);}
+-agreement.addEventListener("submit",async e=>{e.preventDefault();agreementStatus.textContent="Saving…";const f=new FormData(agreement);try{const d=await api("/api/me/transformation-profile/return-agreement",{method:"PUT",body:Object.fromEntries(f.entries())});render(d.profile);agreementStatus.textContent="Return Agreement saved ✓";}catch(err){agreementStatus.textContent=err.message;}});
+-checkIn.addEventListener("submit",async e=>{e.preventDefault();checkInStatus.textContent="Preparing your private check-in…";try{const f=new FormData(checkIn),front=await resize(checkIn.elements.front.files?.[0]),side=await resize(checkIn.elements.side.files?.[0]);const body={baseline:checkIn.elements.baseline.checked,weight:f.get("weight"),measurements:{bicep:f.get("bicep"),chest:f.get("chest"),waist:f.get("waist"),hips:f.get("hips"),thigh:f.get("thigh")},photos:{front,side},notes:f.get("notes"),similarClothingAcknowledged:checkIn.elements.similar.checked,transformationVideoConsent:checkIn.elements.videoConsent.checked};await api("/api/me/transformation-profile/check-ins",{method:"POST",body});checkIn.reset();document.querySelector("#frontPreview").hidden=true;document.querySelector("#sidePreview").hidden=true;checkInStatus.textContent="Check-in saved ✓";render((await api("/api/me/transformation-profile")).profile);}catch(err){checkInStatus.textContent=err.message;}});
+-load().catch(err=>{agreementStatus.textContent=err.message;checkInStatus.textContent=err.message;});
+-})();
+\ No newline at end of file
++(()=>{"use strict";
++const agreement=document.querySelector("#agreementForm"),checkIn=document.querySelector("#checkInForm"),agreementStatus=document.querySelector("#agreementStatus"),checkInStatus=document.querySelector("#checkInStatus"),history=document.querySelector("#history");
++async function api(path,options={}){const r=await window.MaatApiClient.request(path,{...options,body:options.body});if(!r.ok)throw new Error(r.payload?.error?.message||r.error?.message||`HTTP ${r.diagnostics?.status||"error"}`);return r.payload?.data||r.payload;}
++function resize(file){return new Promise((resolve,reject)=>{if(!file){resolve(null);return;}const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{try{const max=720,scale=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));c.getContext("2d").drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL("image/jpeg",.78));}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Unable to read that photo."))};img.src=url;});}
++function preview(input,id){input.addEventListener("change",async()=>{const data=await resize(input.files?.[0]);const img=document.querySelector(id);if(data){img.src=data;img.hidden=false}else img.hidden=true;});}
++preview(checkIn.elements.front,"#frontPreview");preview(checkIn.elements.side,"#sidePreview");
++function render(profile){const items=profile.checkIns||[];const rows=items.slice().reverse().map(x=>{const row=document.createElement("div");row.style.cssText="padding:10px 0;border-bottom:1px solid #31543b";const label=document.createElement("strong");label.textContent=x.baseline?"Baseline":"Check-in";const date=" · "+new Date(x.createdAt).toLocaleDateString()+(x.weight?" · "+x.weight+" lb":"");const measurements=document.createElement("span");measurements.className="muted";measurements.textContent="Waist "+(x.measurements?.waist??"—")+" · Hips "+(x.measurements?.hips??"—")+" · Chest "+(x.measurements?.chest??"—");row.append(label,document.createTextNode(date),document.createElement("br"),measurements);return row;});history.replaceChildren(...rows);if(!rows.length)history.textContent="No check-ins saved yet.";if(profile.returnAgreement){for(const k of ["returnProcess","why","whyImportant","whoAffected"])agreement.elements[k].value=profile.returnAgreement[k]||"";agreement.elements.checkInPreference.value=profile.checkInPreference||"weekly";}}
++async function load(){await window.AuthStateRuntime.whenReady();const d=await api("/api/me/transformation-profile");render(d.profile);}
++agreement.addEventListener("submit",async e=>{e.preventDefault();agreementStatus.textContent="Saving…";const f=new FormData(agreement);try{const d=await api("/api/me/transformation-profile/return-agreement",{method:"PUT",body:Object.fromEntries(f.entries())});render(d.profile);agreementStatus.textContent="Return Agreement saved ✓";}catch(err){agreementStatus.textContent=err.message;}});
++checkIn.addEventListener("submit",async e=>{e.preventDefault();checkInStatus.textContent="Preparing your private check-in…";try{const f=new FormData(checkIn),front=await resize(checkIn.elements.front.files?.[0]),side=await resize(checkIn.elements.side.files?.[0]);const body={baseline:checkIn.elements.baseline.checked,weight:f.get("weight"),measurements:{bicep:f.get("bicep"),chest:f.get("chest"),waist:f.get("waist"),hips:f.get("hips"),thigh:f.get("thigh")},photos:{front,side},notes:f.get("notes"),similarClothingAcknowledged:checkIn.elements.similar.checked,transformationVideoConsent:checkIn.elements.videoConsent.checked};await api("/api/me/transformation-profile/check-ins",{method:"POST",body});checkIn.reset();document.querySelector("#frontPreview").hidden=true;document.querySelector("#sidePreview").hidden=true;checkInStatus.textContent="Check-in saved ✓";render((await api("/api/me/transformation-profile")).profile);}catch(err){checkInStatus.textContent=err.message;}});
++load().catch(err=>{agreementStatus.textContent=err.message;checkInStatus.textContent=err.message;});
++})();
+\ No newline at end of file
+diff --git a/public/rugby-player.html b/public/rugby-player.html
+--- a/public/rugby-player.html
++++ b/public/rugby-player.html
+@@ -1,69 +1,69 @@
+-<!doctype html>
+-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Rugby HQ | Milele Fit</title><style>
+-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1915;color:#f3f7f2}*{box-sizing:border-box}body{margin:0}main,header{max-width:1000px;margin:auto;padding:20px}a{color:#d9bd7b}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(2rem,5vw,3rem);margin:.3em 0}h2{font-size:1.2rem}p{color:#c9d6cd;line-height:1.6}.eyebrow{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:#d9bd7b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{padding:20px;background:#1b2c23;border:1px solid #34503e;border-radius:16px;margin-bottom:14px}.muted{color:#afc1b4;font-size:.9rem}.tag{display:inline-block;border-radius:99px;background:#304537;padding:5px 10px;font-size:.8rem}button,input,select{font:inherit;border-radius:10px;padding:12px;background:#d9bd7b;color:#102018;border:0;cursor:pointer}select,input{max-width:100%;width:100%;background:#e6eadf}label{display:block;margin:12px 0}label input,label select{display:block;margin-top:5px}.hidden{display:none!important}#error{color:#ffb2a5}ul{padding-left:22px;line-height:1.7}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid white;outline-offset:3px}@media(max-width:600px){header{display:block}}
+-#welcome,#identity{overflow-wrap:anywhere;min-width:0}.grid{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}.grid>*{min-width:0}header{flex-wrap:wrap}@media(max-width:600px){header>a{display:block;margin-top:8px}#rugby-game-entry{display:block!important;text-align:center}}
+-</style><style>
+-.quins-module-list{display:grid;gap:12px;margin-top:20px}.quins-module{border:1px solid rgba(218,190,120,.35);border-radius:18px;overflow:hidden;background:rgba(0,0,0,.12)}.quins-module summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;cursor:pointer;list-style:none;min-height:72px}.quins-module summary::-webkit-details-marker{display:none}.quins-module summary strong{display:block;font-size:1.1rem;color:#f6f3e9}.quins-module summary small{display:block;color:#b9c9bd;font-size:.88rem;margin-top:5px}.quins-module[open] summary{border-bottom:1px solid rgba(218,190,120,.25)}.quins-module[open] summary>span:last-child{transform:rotate(45deg)}.quins-module-content{padding:18px}.quins-module-content .card{margin:0;padding:0;border:0;background:transparent;box-shadow:none}.quins-module-content fieldset{min-width:0;max-width:100%;box-sizing:border-box}.quins-module-content button{max-width:100%;white-space:normal}.quins-module-content label{display:block;margin:12px 0}
+-@media(max-width:480px){.quins-module summary{padding:16px}.quins-module-content{padding:14px}.quins-module-content .grid{display:grid;grid-template-columns:1fr}}
+-</style><style>
+-#attack-intelligence.quins-academy{padding:0;overflow:hidden;border-color:#5b6748;background:#12241c}.quins-academy-head{padding:26px 22px 20px;background:linear-gradient(140deg,#1d4332,#14271f 75%);border-bottom:1px solid #66734c}.quins-academy-head h2{font-size:clamp(1.65rem,5vw,2.25rem);margin:7px 0}.quins-academy-head p:last-child{margin:0;font-size:.94rem}.quins-academy .quins-module-list{padding:14px;margin:0}.quins-academy .quins-module{background:#192c22;border:1px solid #51624b;border-radius:15px}.quins-academy .quins-module summary{gap:12px;min-width:0;padding:15px}.quins-module-icon{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#d9bd7b;color:#13231b;font-size:.95rem;font-weight:900}.quins-module-label{min-width:0;flex:1}.quins-academy .quins-module summary strong{font-size:1rem;line-height:1.25}.quins-academy .quins-module summary small{font-size:.75rem}.quins-module-chevron{font-size:1.5rem;color:#d9bd7b}.quins-academy .quins-module-content{padding:15px}.quins-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.quins-role-grid article{background:#233a2d;border:1px solid #51624b;border-radius:12px;padding:13px;min-width:0}.quins-role-grid b{display:block;color:#e1c886;font-size:.78rem;letter-spacing:.05em}.quins-role-grid span{display:block;font-size:.82rem;color:#d2ded3;line-height:1.5;margin-top:8px}.quins-academy .quins-module-content fieldset{border:1px solid #66734c;border-radius:12px;padding:14px;margin:18px 0;min-width:0}.quins-academy .quins-module-content legend{font-size:.95rem;line-height:1.4;padding:0 6px;max-width:100%}.quins-academy .quins-module-content label{display:flex;align-items:flex-start;gap:10px;padding:12px;background:#23382b;border-radius:10px;font-size:.88rem;line-height:1.45}.quins-academy .quins-module-content label input{width:18px;min-width:18px;height:18px;margin:2px 0;accent-color:#d9bd7b}.quins-academy .quins-module-content button{font-weight:700}.quins-field{width:100%;height:auto;display:block;border:1px solid #567b61;border-radius:14px;margin:12px 0;background:#173f2d}.quins-scene-controls{display:flex;gap:8px;flex-wrap:wrap}.quins-scene-controls button{flex:1;min-width:110px}.quins-scene-note{font-size:.9rem;min-height:2.7em}.quins-academy .quins-module-content h3{font-size:1.12rem;margin:10px 0}.quins-academy .quins-module-content p{font-size:.91rem;line-height:1.55}@media(max-width:420px){.quins-role-grid{grid-template-columns:1fr}.quins-academy-head{padding:22px 16px}.quins-academy .quins-module-list{padding:10px}}
+-</style><link rel="stylesheet" href="/rugby-playbook.css"><link rel="stylesheet" href="/rugby-iq-quiz.css"><link rel="stylesheet" href="/workspace-navigation.css?v=1">
+-<script defer src="/workspace-navigation.js?v=2"></script>
+-</head><body data-workspace-context="customer" data-workspace-page="customer">
+-<header><strong>MILELE FIT · RUGBY HQ</strong><nav aria-label="Rugby navigation"><a href="/rugby-club-sign-in.html">Coach sign-in</a> <a href="/community-hub.html">Community Hub</a> · <a href="/rugby.html">Rugby overview</a></nav></header>
+-<main><div id="loading" role="status">Checking your Milele Fit session…</div><div id="error" class="hidden" role="alert"></div>
+-<div id="dashboard" class="hidden"><p class="eyebrow">Free in-season player headquarters</p><h1 id="welcome">Your rugby performance</h1><p>Protect what you built. Recover smart. Perform ready.</p><section class="card" aria-labelledby="baseline-title"><h2 id="baseline-title">Start with your baseline</h2><p>Choose a procedure, record your actual result, then reload your saved history. Your assessment is a starting point for review, not an automatic training prescription.</p><p><a data-rugby-journey href="/rugby-assessments.html">Open my baseline assessments</a></p><p><a href="/rugby-learning.html">Understand the tests first</a></p></section><section class="card"><h2>Rugby HQ navigation</h2><p><a href="/independent-workouts.html?from=rugby">My Workout Journal · Log your own training</a></p><a href="/anatomy-engine/exercise-preview.html?from=rugby" style="display:block;padding:14px;margin:12px 0;border:1px solid #d4af37;border-radius:10px;color:inherit;text-decoration:none"><strong>Intentional Movement</strong><span style="display:block;font-size:.9em;margin-top:4px">The Milele Way · Understand your body. Train with purpose.</span></a><p><a href="/push-up-mastery.html?from=rugby">Push-Up Mastery</a></p><p><a href="/rugby-learning.html">Position and assessment learning library</a></p><p>Your training and learning tools are below.</p><p><a href="/rugby-assessments.html">Movement assessments · Physical tests · Combines</a></p><p><a href="/community-hub.html">Return to Community Hub</a></p></section>
+-<section class="card" aria-labelledby="rugby-saq-title"><h2 id="rugby-saq-title">Speed, Agility and Quickness</h2><p>Practice ladder footwork and cone changes of direction with the 21-day SAQ challenge.</p><a href="/rugby-saq.html">Open the 21-day SAQ challenge</a></section>
+-<section class="card" aria-labelledby="rugby-game-title"><h2 id="rugby-game-title">Play Rugby HQ</h2><p>Enter the 3D rugby training game and practice your decisions on the field.</p><a id="rugby-game-entry" href="/game/rugby-hq/index.html" style="display:inline-block;background:#d9bd7b;color:#102018;border-radius:10px;padding:14px 20px;font-weight:800;text-decoration:none">Play Rugby Game</a> <a href="/push-up-release.html" style="display:inline-block;background:#d9bd7b;color:#102018;border-radius:10px;padding:14px 20px;font-weight:800;text-decoration:none"><span style="display:block;font-size:.75em">Enter Rugby Digital Headquarters Lounge</span><strong>COACHES RDH</strong></a><p><a href="#milele-rugby-iq" data-rugby-iq-entry>Rugby IQ Test — read the defense and call a play</a></p></section>
+-<div class="grid"><section class="card"><h2>My profile</h2><p id="identity" class="muted"></p><form id="rugby-profile"><label>Club<input name="club" maxlength="80" required placeholder="Dallas Harlequins"></label><label>Position<input name="position" maxlength="40" required placeholder="Wing"></label><button type="submit">Save profile</button></form><p id="profile-status" role="status" class="muted"></p><h3>Check-in review status</h3><p id="profile-readiness" role="status" class="muted">Loading your check-in status…</p><div id="profile-checkin-feedback" hidden><h3>Coach feedback on your check-in</h3><ul id="profile-checkin-feedback-items"></ul></div></section><section class="card"><h2>Quick self-reported results</h2><p class="muted">For procedure-based baselines and development review, use <a data-rugby-journey href="/rugby-assessments.html">the assessment workspace</a>. Quick results remain separate.</p><form id="rugby-assessment"><label>Test<select name="type"><option value="sprint_10m">10 m sprint</option><option value="sprint_20m">20 m sprint</option><option value="ankle_knee_to_wall">Ankle knee-to-wall</option><option value="agility_505_left">505 agility · left</option><option value="agility_505_right">505 agility · right</option></select></label><label>Measurement (<span id="rugby-assessment-unit">seconds</span>)<input name="value" type="number" min="0" max="1000" step="any" required></label><p class="muted">Enter your measured result in the displayed unit. For sprints and agility, enter seconds (for example, 2.10), not milliseconds.</p><label>Assessment date<input name="date" type="date" required></label><button type="submit">Save self-reported result</button></form><p id="assessment-status" role="status" class="muted"></p><ul id="assessment-history"></ul><p class="muted">Self-reported measurements are not trainer verified. Use consistent timing and test protocols.</p></section><section class="card"><h2>My recovery log</h2><form id="rugby-checkin"><label>How ready do you feel?<select name="readiness"><option value="normal">Normal</option><option value="fresh">Fresh</option><option value="fatigued">Fatigued</option><option value="pain">Pain or injury concern</option></select></label><label><input name="teamHighLoad" type="checkbox"> Heavy team training load</label><label><input name="injuryConcern" type="checkbox"> Injury concern</label><button type="submit">Save daily check-in</button></form><p id="checkin-status" role="status"></p><div id="checkin-guidance" aria-live="polite"></div><p class="muted">Until your match schedule is verified, the guide recommends recovery only. Check-ins are private to your account.</p></section></div>
+-<section class="card quins-academy" id="attack-intelligence"><div class="quins-academy-head"><p class="eyebrow">Milele Fit · Original Rugby Academy</p><h2>Attack Intelligence</h2><p>See the picture. Make the decision. Execute at pace.</p></div><div class="quins-module-list">
+-<details class="quins-module" id="quins-module-structure"><summary><span class="quins-module-icon" aria-hidden="true">01</span><span class="quins-module-label"><strong>Structure &amp; Chaos</strong><small>Read the defense · Adapt at pace</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content" id="quins-structure-lesson"></div></details>
+-<details class="quins-module" id="quins-module-four-ps"><summary><span class="quins-module-icon" aria-hidden="true">02</span><span class="quins-module-label"><strong>Our Four Ps</strong><small>Perceive · Position · Provoke · Progress</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content"><div class="milele-academy-path"><h3>Our academy pathway</h3><p>Learn the principle → Watch the diagram → Practice the decision → Explain what happened.</p><p>Every position practices all four habits. Start with two players, connect a third, then add a fourth.</p></div><div class="milele-lesson-grid"><details class="milele-lesson"><summary><span>01 · Perceive</span><small>Read before you call</small></summary><div><h4>Learning goal</h4><p>Identify defenders, available space and cover.</p><h4>Worked example</h4><p>In 3v2, locate both defenders and ask which receiver each can reach. Look again as they move.</p><h4>Practice task</h4><p>Pause before release. Name the nearest defender, outside defender and free channel.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>Does an extra attacker always create an overlap?</strong></p><p>No. Spacing, cover and passing time decide whether the extra player is usable.</p></details></div></details><details class="milele-lesson"><summary><span>02 · Position</span><small>Become a usable option</small></summary><div><h4>Learning goal</h4><p>Offer width, legal depth and connected support.</p><h4>Worked example</h4><p>The unders runner offers an inside seam while the outside runner preserves width. Arrive behind the ball, ready to catch.</p><h4>Practice task</h4><p>Compare narrow and wider spacing in the same combination. Explain what changed for the receiver.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>What makes support useful?</strong></p><p>The carrier can see and reach it, the pass is legal, and support connects to the next action.</p></details></div></details><details class="milele-lesson"><summary><span>03 · Provoke</span><small>Ask the defender a question</small></summary><div><h4>Learning goal</h4><p>Threaten genuine space while keeping another option.</p><h4>Worked example</h4><p>Carry square. If the defender narrows, examine the overs line. If the defender holds, reconsider the pass.</p><h4>Practice task</h4><p>Watch against hold and drift. Name the actual response before choosing carry or pass.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>Must we complete the called move?</strong></p><p>No. Keep the intention flexible when the expected opening does not appear.</p></details></div></details><details class="milele-lesson"><summary><span>04 · Progress</span><small>Finish and reconnect</small></summary><div><h4>Learning goal</h4><p>Use the opening, or retain and build the next opportunity.</p><h4>Worked example</h4><p>The receiver advances after the catch; the passer works back into support. Closing cover may make a supported next phase useful.</p><h4>Practice task</h4><p>Watch to the end. Identify the final carrier, support and defenders, then explain the next decision.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>Does a completed pass prove success?</strong></p><p>No. Review pressure, usable space, support and possession separately.</p></details></div></details></div></div></details>
+-<details class="quins-module" id="quins-module-mf"><summary><span class="quins-module-icon" aria-hidden="true">03</span><span class="quins-module-label"><strong>Our Original Playbook</strong><small>Two, three and four players · Read the defense</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content"><div id="quins-tactical-board"></div><p class="muted">Original Milele Fit teaching combinations. Study the opportunity, the defensive counter and the adjustment. Field validation is pending.</p></div></details>
+-<details class="quins-module" id="milele-module-iq"><summary><span class="quins-module-icon" aria-hidden="true">04</span><span class="quins-module-label"><strong>Rugby IQ Test</strong><small>Read the defense · Call a play · Learn why</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content"><div id="milele-rugby-iq">Loading the training quiz…</div></div></details>
+-</div></section>
+-<section class="card"><h2>Connection diagnostics</h2><p class="muted">Read-only account checks. No test records are created.</p><button type="button" id="rugby-diagnostic-run">Check my Rugby HQ connection</button><p id="rugby-diagnostic-result" role="status" aria-live="polite">Not checked yet.</p></section><section class="card"><h2>Explore the eight-week in-season pathway</h2><p class="muted">General educational guidance, not an individualized prescription. Match and team workloads take priority. Weeks are themes, not automatic progressions.</p><label for="week">Choose a week</label><select id="week"><option value="0">Week 1 · Baseline and readiness</option><option value="1">Week 2 · Ankle and hip mobility</option><option value="2">Week 3 · Single-leg control</option><option value="3">Week 4 · Recheck and adjust</option><option value="4">Week 5 · Deceleration mechanics</option><option value="5">Week 6 · Agility maintenance</option><option value="6">Week 7 · Individual focus</option><option value="7">Week 8 · Review and next phase</option></select><div id="week-content" aria-live="polite"></div></section>
+-<section class="card"><h2>Match-week decision guide</h2><div class="grid"><div><h3>Recently played?</h3><p>Prioritize sleep, food, hydration and comfortable movement. Skip extra high-intensity work when fatigued.</p></div><div><h3>Feeling recovered?</h3><p>Keep speed exposure brief and high quality only when it fits your team's workload and you're ready.</p></div><div><h3>In a longer break?</h3><p>Consider progressive training with your coaches; a bye week alone doesn't guarantee recovery.</p></div></div></section>
+-<p class="muted">Pain, concussion symptoms or other injury concerns: stop activity and seek appropriate professional evaluation. This program does not provide diagnosis, clearance or return-to-play decisions.</p></div></main>
+-<script src="/rugby-journey-links.js"></script><script src="/runtime-config.js"></script><script src="/api-client.js"></script><script src="/auth-state-runtime.js"></script><script src="/auth-navigation.js"></script><script src="/rugby-records.js"></script><script src="/rugby-checkin.js"></script><script src="/rugby-diagnostics.js"></script><script>
+-(function(){'use strict';
+-const weeks=[
+-["Baseline and readiness","Record manual mobility and SAQ baselines with your trainer; learn a gentle full-body mobility routine.","Keep speed work optional and low volume; avoid testing while fatigued."],
+-["Ankle and hip mobility","Try comfortable ankle rocks and supported low lunges; avoid forcing end range.","Focus on controlled foot placement and warm-up mechanics, not extra conditioning."],
+-["Single-leg control","Practice supported balance and pain-free bridge variations.","Use easy, controlled lateral movement technique if recovered."],
+-["Recheck and adjust","Repeat the same manual mobility screens under comparable conditions.","Compare results without chasing personal records during match congestion."],
+-["Deceleration mechanics","Maintain comfortable hips, ankles and trunk mobility.","Practice low-volume controlled stopping only if rested and approved by team coaches."],
+-["Agility maintenance","Use a short recovery yoga routine and relaxed breathing.","Add brief change-of-direction skill work only if training load permits."],
+-["Individual focus","Repeat the mobility practices that support your own movement goals.","Maintain the movement qualities most relevant to your position without adding fatigue."],
+-["Review and next phase","Review consistency, comfort and movement assessment results.","Plan any development block around matches and recovery rather than forcing progression."]
+-];
+-function render(){const n=Number(document.getElementById('week').value)||0;const w=weeks[n];document.getElementById('week-content').innerHTML='<h3>'+w[0]+'</h3><p><strong>Mobility / recovery:</strong> '+w[1]+'</p><p><strong>SAQ maintenance:</strong> '+w[2]+'</p><p class="muted">Optional: gentle breathing or meditation for relaxation. Sound sessions are a personal preference, not a substitute for recovery fundamentals.</p>';}
+-document.getElementById('week').addEventListener('change',render);render();
+-(async()=>{const error=document.getElementById('error');try{const auth=await window.AuthNavigation?.requireUser?.({returnTo:location.pathname+location.search+location.hash});document.getElementById('loading').classList.add('hidden');if(!auth?.ok){if(auth?.redirected)return;error.textContent='Could not verify your session. Please sign in again or retry later.';error.classList.remove('hidden');return;}const user=auth.user||{};const name=String(user.name||user.displayName||'Athlete').slice(0,80);document.getElementById('welcome').textContent='Welcome, '+name;document.getElementById('identity').textContent=String(user.email||'Milele Fit member').slice(0,120);document.getElementById('dashboard').classList.remove('hidden');const lessonScript=document.createElement('script');lessonScript.src='/rugby-attack-intelligence.js';document.body.appendChild(lessonScript);lessonScript.addEventListener('load',()=>{const overlapScript=document.createElement('script');overlapScript.src='/rugby-three-v-two.js';document.body.appendChild(overlapScript);});const dataScript=document.createElement('script');dataScript.src='/rugby-playbook-data.js';dataScript.onload=()=>{const boardScript=document.createElement('script');boardScript.src='/rugby-tactical-board.js';document.body.appendChild(boardScript);const quizData=document.createElement('script');quizData.src='/rugby-iq-data.js';quizData.onload=()=>{const quizScript=document.createElement('script');quizScript.src='/rugby-iq-quiz.js';quizScript.onerror=()=>{document.getElementById('milele-rugby-iq').textContent='Quiz unavailable. Reload to try again.';};document.body.appendChild(quizScript);};quizData.onerror=()=>{document.getElementById('milele-rugby-iq').textContent='Quiz unavailable. Reload to try again.';};document.body.appendChild(quizData);};dataScript.onerror=()=>{document.getElementById('quins-tactical-board').textContent='Playbook unavailable. Reload to try again.';document.getElementById('milele-rugby-iq').textContent='Quiz unavailable. Reload to try again.';};document.body.appendChild(dataScript);const threeView=document.createElement('script');threeView.src='/rugby-threejs-existing-drills.js';document.body.appendChild(threeView);window.RugbyRecords?.init?.();window.RugbyCheckin?.init?.();window.RugbyDiagnostics?.init?.();}catch(_){document.getElementById('loading').classList.add('hidden');error.textContent='Session check unavailable. Please try again later.';error.classList.remove('hidden');}})();
+-})();
+-</script><style>
+-.quins-lesson-card{margin:12px 0;border:1px solid #627d64;border-radius:14px;background:#1a3326;border-radius:14px}
+-.quins-lesson-card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:17px 15px;color:#f4e4b2;font-weight:800;min-height:56px}
+-.quins-lesson-card>summary::-webkit-details-marker{display:none}.quins-lesson-card>summary::after{content:'+';font-size:1.5rem}.quins-lesson-card[open]>summary::after{content:'−'}
+-.quins-lesson-body{padding:4px 12px 14px;min-width:0}.quins-lesson-card .quins-lesson-card{background:#223b2d}.quins-lesson-card .quins-lesson-card>summary{font-size:.9rem;padding:12px}.quins-lesson-card .quins-lesson-card .quins-lesson-body{padding:0 8px 10px}
+-@media(max-width:480px){.quins-lesson-body{padding:4px 7px 12px}}
+-</style><script>
+-(function(){'use strict';
+-const host=document.getElementById('quins-structure-lesson');if(!host)return;
+-function wrap(node,title,key){
+- if(!node||node.closest('details[data-rugby-card]')?.dataset.rugbyCard===key)return;
+- const card=document.createElement('details');card.className='quins-lesson-card';card.dataset.rugbyCard=key;
+- const summary=document.createElement('summary');summary.textContent=title;
+- const body=document.createElement('div');body.className='quins-lesson-body';
+- const enclosing=node.closest('details[data-rugby-card]');const anchor=key==='3v2'?(host.querySelector('[data-rugby-card="2v2"]')||enclosing):null;if(anchor)anchor.after(card);else node.before(card);card.append(summary,body);body.appendChild(node);
+-}
+-function organize(){
+- const two=host.querySelector('.quins-simulator');if(two){wrap(two,'2v1 · Beat one defender','2v1');const card=two.closest('details[data-rugby-card]');if(card&&!card.dataset.modeBound){card.dataset.modeBound='true';card.addEventListener('toggle',()=>{if(card.open){const b=two.querySelector('[data-format="2v1"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();}});}}
+- if(two&&!host.querySelector('[data-rugby-card="2v2"]')){const card=document.createElement('details');card.className='quins-lesson-card';card.dataset.rugbyCard='2v2';const title=document.createElement('summary');title.textContent='2v2 · Create space against cover';const body=document.createElement('div');body.className='quins-lesson-body';const p=document.createElement('p');p.textContent='Two attackers against two defenders. Open the shared simulator in 2v2 mode to train drawing cover and creating space.';const btn=document.createElement('button');btn.type='button';btn.textContent='Open 2v2 simulator';btn.addEventListener('click',()=>{const sim=host.querySelector('.quins-simulator');const parent=sim&&sim.closest('details[data-rugby-card="2v1"]');if(parent){parent.open=true;sim.querySelector('[data-format="2v2"]')?.click();parent.scrollIntoView({behavior:'smooth',block:'start'});}});body.append(p,btn);card.append(title,body);two.closest('details[data-rugby-card="2v1"]').after(card);}
+- const three=document.querySelector('.quins-3v2');if(three)wrap(three,'3v2 · Build the overlap (existing drill)','3v2');
+-
+-}
+-let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;observer.disconnect();organize();observer.observe(host.parentElement,{childList:true,subtree:true});});});
+-organize();observer.observe(host.parentElement,{childList:true,subtree:true});
+-})();
+-</script></body></html>
++<!doctype html>
++<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Rugby HQ | Milele Fit</title><style>
++:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1915;color:#f3f7f2}*{box-sizing:border-box}body{margin:0}main,header{max-width:1000px;margin:auto;padding:20px}a{color:#d9bd7b}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(2rem,5vw,3rem);margin:.3em 0}h2{font-size:1.2rem}p{color:#c9d6cd;line-height:1.6}.eyebrow{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:#d9bd7b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.card{padding:20px;background:#1b2c23;border:1px solid #34503e;border-radius:16px;margin-bottom:14px}.muted{color:#afc1b4;font-size:.9rem}.tag{display:inline-block;border-radius:99px;background:#304537;padding:5px 10px;font-size:.8rem}button,input,select{font:inherit;border-radius:10px;padding:12px;background:#d9bd7b;color:#102018;border:0;cursor:pointer}select,input{max-width:100%;width:100%;background:#e6eadf}label{display:block;margin:12px 0}label input,label select{display:block;margin-top:5px}.hidden{display:none!important}#error{color:#ffb2a5}ul{padding-left:22px;line-height:1.7}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid white;outline-offset:3px}@media(max-width:600px){header{display:block}}
++#welcome,#identity{overflow-wrap:anywhere;min-width:0}.grid{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}.grid>*{min-width:0}header{flex-wrap:wrap}@media(max-width:600px){header>a{display:block;margin-top:8px}#rugby-game-entry{display:block!important;text-align:center}}
++</style><style>
++.quins-module-list{display:grid;gap:12px;margin-top:20px}.quins-module{border:1px solid rgba(218,190,120,.35);border-radius:18px;overflow:hidden;background:rgba(0,0,0,.12)}.quins-module summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;cursor:pointer;list-style:none;min-height:72px}.quins-module summary::-webkit-details-marker{display:none}.quins-module summary strong{display:block;font-size:1.1rem;color:#f6f3e9}.quins-module summary small{display:block;color:#b9c9bd;font-size:.88rem;margin-top:5px}.quins-module[open] summary{border-bottom:1px solid rgba(218,190,120,.25)}.quins-module[open] summary>span:last-child{transform:rotate(45deg)}.quins-module-content{padding:18px}.quins-module-content .card{margin:0;padding:0;border:0;background:transparent;box-shadow:none}.quins-module-content fieldset{min-width:0;max-width:100%;box-sizing:border-box}.quins-module-content button{max-width:100%;white-space:normal}.quins-module-content label{display:block;margin:12px 0}
++@media(max-width:480px){.quins-module summary{padding:16px}.quins-module-content{padding:14px}.quins-module-content .grid{display:grid;grid-template-columns:1fr}}
++</style><style>
++#attack-intelligence.quins-academy{padding:0;overflow:hidden;border-color:#5b6748;background:#12241c}.quins-academy-head{padding:26px 22px 20px;background:linear-gradient(140deg,#1d4332,#14271f 75%);border-bottom:1px solid #66734c}.quins-academy-head h2{font-size:clamp(1.65rem,5vw,2.25rem);margin:7px 0}.quins-academy-head p:last-child{margin:0;font-size:.94rem}.quins-academy .quins-module-list{padding:14px;margin:0}.quins-academy .quins-module{background:#192c22;border:1px solid #51624b;border-radius:15px}.quins-academy .quins-module summary{gap:12px;min-width:0;padding:15px}.quins-module-icon{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:#d9bd7b;color:#13231b;font-size:.95rem;font-weight:900}.quins-module-label{min-width:0;flex:1}.quins-academy .quins-module summary strong{font-size:1rem;line-height:1.25}.quins-academy .quins-module summary small{font-size:.75rem}.quins-module-chevron{font-size:1.5rem;color:#d9bd7b}.quins-academy .quins-module-content{padding:15px}.quins-role-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.quins-role-grid article{background:#233a2d;border:1px solid #51624b;border-radius:12px;padding:13px;min-width:0}.quins-role-grid b{display:block;color:#e1c886;font-size:.78rem;letter-spacing:.05em}.quins-role-grid span{display:block;font-size:.82rem;color:#d2ded3;line-height:1.5;margin-top:8px}.quins-academy .quins-module-content fieldset{border:1px solid #66734c;border-radius:12px;padding:14px;margin:18px 0;min-width:0}.quins-academy .quins-module-content legend{font-size:.95rem;line-height:1.4;padding:0 6px;max-width:100%}.quins-academy .quins-module-content label{display:flex;align-items:flex-start;gap:10px;padding:12px;background:#23382b;border-radius:10px;font-size:.88rem;line-height:1.45}.quins-academy .quins-module-content label input{width:18px;min-width:18px;height:18px;margin:2px 0;accent-color:#d9bd7b}.quins-academy .quins-module-content button{font-weight:700}.quins-field{width:100%;height:auto;display:block;border:1px solid #567b61;border-radius:14px;margin:12px 0;background:#173f2d}.quins-scene-controls{display:flex;gap:8px;flex-wrap:wrap}.quins-scene-controls button{flex:1;min-width:110px}.quins-scene-note{font-size:.9rem;min-height:2.7em}.quins-academy .quins-module-content h3{font-size:1.12rem;margin:10px 0}.quins-academy .quins-module-content p{font-size:.91rem;line-height:1.55}@media(max-width:420px){.quins-role-grid{grid-template-columns:1fr}.quins-academy-head{padding:22px 16px}.quins-academy .quins-module-list{padding:10px}}
++</style><link rel="stylesheet" href="/rugby-playbook.css"><link rel="stylesheet" href="/rugby-iq-quiz.css"><link rel="stylesheet" href="/workspace-navigation.css?v=1">
++<script defer src="/workspace-navigation.js?v=2"></script>
++</head><body data-workspace-context="customer" data-workspace-page="customer">
++<header><strong>MILELE FIT · RUGBY HQ</strong><nav aria-label="Rugby navigation"><a href="/rugby-club-sign-in.html">Coach sign-in</a> <a href="/community-hub.html">Community Hub</a> · <a href="/rugby.html">Rugby overview</a></nav></header>
++<main><div id="loading" role="status">Checking your Milele Fit session…</div><div id="error" class="hidden" role="alert"></div>
++<div id="dashboard" class="hidden"><p class="eyebrow">Free in-season player headquarters</p><h1 id="welcome">Your rugby performance</h1><p>Protect what you built. Recover smart. Perform ready.</p><section class="card" aria-labelledby="baseline-title"><h2 id="baseline-title">Start with your baseline</h2><p>Choose a procedure, record your actual result, then reload your saved history. Your assessment is a starting point for review, not an automatic training prescription.</p><p><a data-rugby-journey href="/rugby-assessments.html">Open my baseline assessments</a></p><p><a href="/rugby-learning.html">Understand the tests first</a></p></section><section class="card"><h2>Rugby HQ navigation</h2><p><a href="/independent-workouts.html?from=rugby">My Workout Journal · Log your own training</a></p><a href="/anatomy-engine/exercise-preview.html?from=rugby" style="display:block;padding:14px;margin:12px 0;border:1px solid #d4af37;border-radius:10px;color:inherit;text-decoration:none"><strong>Intentional Movement</strong><span style="display:block;font-size:.9em;margin-top:4px">The Milele Way · Understand your body. Train with purpose.</span></a><p><a href="/push-up-mastery.html?from=rugby">Push-Up Mastery</a></p><p><a href="/rugby-learning.html">Position and assessment learning library</a></p><p>Your training and learning tools are below.</p><p><a href="/rugby-assessments.html">Movement assessments · Physical tests · Combines</a></p><p><a href="/community-hub.html">Return to Community Hub</a></p></section>
++<section class="card" aria-labelledby="rugby-saq-title"><h2 id="rugby-saq-title">Speed, Agility and Quickness</h2><p>Practice ladder footwork and cone changes of direction with the 21-day SAQ challenge.</p><a href="/rugby-saq.html">Open the 21-day SAQ challenge</a></section>
++<section class="card" aria-labelledby="rugby-game-title"><h2 id="rugby-game-title">Play Rugby HQ</h2><p>Enter the 3D rugby training game and practice your decisions on the field.</p><a id="rugby-game-entry" href="/game/rugby-hq/index.html" style="display:inline-block;background:#d9bd7b;color:#102018;border-radius:10px;padding:14px 20px;font-weight:800;text-decoration:none">Play Rugby Game</a> <a href="/push-up-release.html" style="display:inline-block;background:#d9bd7b;color:#102018;border-radius:10px;padding:14px 20px;font-weight:800;text-decoration:none"><span style="display:block;font-size:.75em">Enter Rugby Digital Headquarters Lounge</span><strong>COACHES RDH</strong></a><p><a href="#milele-rugby-iq" data-rugby-iq-entry>Rugby IQ Test — read the defense and call a play</a></p></section>
++<div class="grid"><section class="card"><h2>My profile</h2><p id="identity" class="muted"></p><form id="rugby-profile"><label>Club<input name="club" maxlength="80" required placeholder="Dallas Harlequins"></label><label>Position<input name="position" maxlength="40" required placeholder="Wing"></label><button type="submit">Save profile</button></form><p id="profile-status" role="status" class="muted"></p><h3>Check-in review status</h3><p id="profile-readiness" role="status" class="muted">Loading your check-in status…</p><div id="profile-checkin-feedback" hidden><h3>Coach feedback on your check-in</h3><ul id="profile-checkin-feedback-items"></ul></div></section><section class="card"><h2>Quick self-reported results</h2><p class="muted">For procedure-based baselines and development review, use <a data-rugby-journey href="/rugby-assessments.html">the assessment workspace</a>. Quick results remain separate.</p><form id="rugby-assessment"><label>Test<select name="type"><option value="sprint_10m">10 m sprint</option><option value="sprint_20m">20 m sprint</option><option value="ankle_knee_to_wall">Ankle knee-to-wall</option><option value="agility_505_left">505 agility · left</option><option value="agility_505_right">505 agility · right</option></select></label><label>Measurement (<span id="rugby-assessment-unit">seconds</span>)<input name="value" type="number" min="0" max="1000" step="any" required></label><p class="muted">Enter your measured result in the displayed unit. For sprints and agility, enter seconds (for example, 2.10), not milliseconds.</p><label>Assessment date<input name="date" type="date" required></label><button type="submit">Save self-reported result</button></form><p id="assessment-status" role="status" class="muted"></p><ul id="assessment-history"></ul><p class="muted">Self-reported measurements are not trainer verified. Use consistent timing and test protocols.</p></section><section class="card"><h2>My recovery log</h2><form id="rugby-checkin"><label>How ready do you feel?<select name="readiness"><option value="normal">Normal</option><option value="fresh">Fresh</option><option value="fatigued">Fatigued</option><option value="pain">Pain or injury concern</option></select></label><label><input name="teamHighLoad" type="checkbox"> Heavy team training load</label><label><input name="injuryConcern" type="checkbox"> Injury concern</label><button type="submit">Save daily check-in</button></form><p id="checkin-status" role="status"></p><div id="checkin-guidance" aria-live="polite"></div><p class="muted">Until your match schedule is verified, the guide recommends recovery only. Check-ins are private to your account.</p></section></div>
++<section class="card quins-academy" id="attack-intelligence"><div class="quins-academy-head"><p class="eyebrow">Milele Fit · Original Rugby Academy</p><h2>Attack Intelligence</h2><p>See the picture. Make the decision. Execute at pace.</p></div><div class="quins-module-list">
++<details class="quins-module" id="quins-module-structure"><summary><span class="quins-module-icon" aria-hidden="true">01</span><span class="quins-module-label"><strong>Structure &amp; Chaos</strong><small>Read the defense · Adapt at pace</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content" id="quins-structure-lesson"></div></details>
++<details class="quins-module" id="quins-module-four-ps"><summary><span class="quins-module-icon" aria-hidden="true">02</span><span class="quins-module-label"><strong>Our Four Ps</strong><small>Perceive · Position · Provoke · Progress</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content"><div class="milele-academy-path"><h3>Our academy pathway</h3><p>Learn the principle → Watch the diagram → Practice the decision → Explain what happened.</p><p>Every position practices all four habits. Start with two players, connect a third, then add a fourth.</p></div><div class="milele-lesson-grid"><details class="milele-lesson"><summary><span>01 · Perceive</span><small>Read before you call</small></summary><div><h4>Learning goal</h4><p>Identify defenders, available space and cover.</p><h4>Worked example</h4><p>In 3v2, locate both defenders and ask which receiver each can reach. Look again as they move.</p><h4>Practice task</h4><p>Pause before release. Name the nearest defender, outside defender and free channel.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>Does an extra attacker always create an overlap?</strong></p><p>No. Spacing, cover and passing time decide whether the extra player is usable.</p></details></div></details><details class="milele-lesson"><summary><span>02 · Position</span><small>Become a usable option</small></summary><div><h4>Learning goal</h4><p>Offer width, legal depth and connected support.</p><h4>Worked example</h4><p>The unders runner offers an inside seam while the outside runner preserves width. Arrive behind the ball, ready to catch.</p><h4>Practice task</h4><p>Compare narrow and wider spacing in the same combination. Explain what changed for the receiver.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>What makes support useful?</strong></p><p>The carrier can see and reach it, the pass is legal, and support connects to the next action.</p></details></div></details><details class="milele-lesson"><summary><span>03 · Provoke</span><small>Ask the defender a question</small></summary><div><h4>Learning goal</h4><p>Threaten genuine space while keeping another option.</p><h4>Worked example</h4><p>Carry square. If the defender narrows, examine the overs line. If the defender holds, reconsider the pass.</p><h4>Practice task</h4><p>Watch against hold and drift. Name the actual response before choosing carry or pass.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>Must we complete the called move?</strong></p><p>No. Keep the intention flexible when the expected opening does not appear.</p></details></div></details><details class="milele-lesson"><summary><span>04 · Progress</span><small>Finish and reconnect</small></summary><div><h4>Learning goal</h4><p>Use the opening, or retain and build the next opportunity.</p><h4>Worked example</h4><p>The receiver advances after the catch; the passer works back into support. Closing cover may make a supported next phase useful.</p><h4>Practice task</h4><p>Watch to the end. Identify the final carrier, support and defenders, then explain the next decision.</p><details class="milele-check"><summary>Check your understanding</summary><p><strong>Does a completed pass prove success?</strong></p><p>No. Review pressure, usable space, support and possession separately.</p></details></div></details></div></div></details>
++<details class="quins-module" id="quins-module-mf"><summary><span class="quins-module-icon" aria-hidden="true">03</span><span class="quins-module-label"><strong>Our Original Playbook</strong><small>Two, three and four players · Read the defense</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content"><div id="quins-tactical-board"></div><p class="muted">Original Milele Fit teaching combinations. Study the opportunity, the defensive counter and the adjustment. Field validation is pending.</p></div></details>
++<details class="quins-module" id="milele-module-iq"><summary><span class="quins-module-icon" aria-hidden="true">04</span><span class="quins-module-label"><strong>Rugby IQ Test</strong><small>Read the defense · Call a play · Learn why</small></span><span class="quins-module-chevron" aria-hidden="true">+</span></summary><div class="quins-module-content"><div id="milele-rugby-iq">Loading the training quiz…</div></div></details>
++</div></section>
++<section class="card"><h2>Connection diagnostics</h2><p class="muted">Read-only account checks. No test records are created.</p><button type="button" id="rugby-diagnostic-run">Check my Rugby HQ connection</button><p id="rugby-diagnostic-result" role="status" aria-live="polite">Not checked yet.</p></section><section class="card"><h2>Explore the eight-week in-season pathway</h2><p class="muted">General educational guidance, not an individualized prescription. Match and team workloads take priority. Weeks are themes, not automatic progressions.</p><label for="week">Choose a week</label><select id="week"><option value="0">Week 1 · Baseline and readiness</option><option value="1">Week 2 · Ankle and hip mobility</option><option value="2">Week 3 · Single-leg control</option><option value="3">Week 4 · Recheck and adjust</option><option value="4">Week 5 · Deceleration mechanics</option><option value="5">Week 6 · Agility maintenance</option><option value="6">Week 7 · Individual focus</option><option value="7">Week 8 · Review and next phase</option></select><div id="week-content" aria-live="polite"></div></section>
++<section class="card"><h2>Match-week decision guide</h2><div class="grid"><div><h3>Recently played?</h3><p>Prioritize sleep, food, hydration and comfortable movement. Skip extra high-intensity work when fatigued.</p></div><div><h3>Feeling recovered?</h3><p>Keep speed exposure brief and high quality only when it fits your team's workload and you're ready.</p></div><div><h3>In a longer break?</h3><p>Consider progressive training with your coaches; a bye week alone doesn't guarantee recovery.</p></div></div></section>
++<p class="muted">Pain, concussion symptoms or other injury concerns: stop activity and seek appropriate professional evaluation. This program does not provide diagnosis, clearance or return-to-play decisions.</p></div></main>
++<script src="/rugby-journey-links.js"></script><script src="/runtime-config.js"></script><script src="/api-client.js"></script><script src="/auth-state-runtime.js"></script><script src="/auth-navigation.js"></script><script src="/rugby-records.js"></script><script src="/rugby-checkin.js"></script><script src="/rugby-diagnostics.js"></script><script>
++(function(){'use strict';
++const weeks=[
++["Baseline and readiness","Record manual mobility and SAQ baselines with your trainer; learn a gentle full-body mobility routine.","Keep speed work optional and low volume; avoid testing while fatigued."],
++["Ankle and hip mobility","Try comfortable ankle rocks and supported low lunges; avoid forcing end range.","Focus on controlled foot placement and warm-up mechanics, not extra conditioning."],
++["Single-leg control","Practice supported balance and pain-free bridge variations.","Use easy, controlled lateral movement technique if recovered."],
++["Recheck and adjust","Repeat the same manual mobility screens under comparable conditions.","Compare results without chasing personal records during match congestion."],
++["Deceleration mechanics","Maintain comfortable hips, ankles and trunk mobility.","Practice low-volume controlled stopping only if rested and approved by team coaches."],
++["Agility maintenance","Use a short recovery yoga routine and relaxed breathing.","Add brief change-of-direction skill work only if training load permits."],
++["Individual focus","Repeat the mobility practices that support your own movement goals.","Maintain the movement qualities most relevant to your position without adding fatigue."],
++["Review and next phase","Review consistency, comfort and movement assessment results.","Plan any development block around matches and recovery rather than forcing progression."]
++];
++function render(){const n=Number(document.getElementById('week').value)||0;const w=weeks[n]||weeks[0];const title=document.createElement('h3');title.textContent=w[0];const paragraph=(label,value)=>{const p=document.createElement('p'),strong=document.createElement('strong');strong.textContent=label;p.append(strong,document.createTextNode(' '+value));return p;};const note=document.createElement('p');note.className='muted';note.textContent='Optional: gentle breathing or meditation for relaxation. Sound sessions are a personal preference, not a substitute for recovery fundamentals.';document.getElementById('week-content').replaceChildren(title,paragraph('Mobility / recovery:',w[1]),paragraph('SAQ maintenance:',w[2]),note);}
++document.getElementById('week').addEventListener('change',render);render();
++(async()=>{const error=document.getElementById('error');try{const auth=await window.AuthNavigation?.requireUser?.({returnTo:location.pathname+location.search+location.hash});document.getElementById('loading').classList.add('hidden');if(!auth?.ok){if(auth?.redirected)return;error.textContent='Could not verify your session. Please sign in again or retry later.';error.classList.remove('hidden');return;}const user=auth.user||{};const name=String(user.name||user.displayName||'Athlete').slice(0,80);document.getElementById('welcome').textContent='Welcome, '+name;document.getElementById('identity').textContent=String(user.email||'Milele Fit member').slice(0,120);document.getElementById('dashboard').classList.remove('hidden');const lessonScript=document.createElement('script');lessonScript.src='/rugby-attack-intelligence.js';document.body.appendChild(lessonScript);lessonScript.addEventListener('load',()=>{const overlapScript=document.createElement('script');overlapScript.src='/rugby-three-v-two.js';document.body.appendChild(overlapScript);});const dataScript=document.createElement('script');dataScript.src='/rugby-playbook-data.js';dataScript.onload=()=>{const boardScript=document.createElement('script');boardScript.src='/rugby-tactical-board.js';document.body.appendChild(boardScript);const quizData=document.createElement('script');quizData.src='/rugby-iq-data.js';quizData.onload=()=>{const quizScript=document.createElement('script');quizScript.src='/rugby-iq-quiz.js';quizScript.onerror=()=>{document.getElementById('milele-rugby-iq').textContent='Quiz unavailable. Reload to try again.';};document.body.appendChild(quizScript);};quizData.onerror=()=>{document.getElementById('milele-rugby-iq').textContent='Quiz unavailable. Reload to try again.';};document.body.appendChild(quizData);};dataScript.onerror=()=>{document.getElementById('quins-tactical-board').textContent='Playbook unavailable. Reload to try again.';document.getElementById('milele-rugby-iq').textContent='Quiz unavailable. Reload to try again.';};document.body.appendChild(dataScript);const threeView=document.createElement('script');threeView.src='/rugby-threejs-existing-drills.js';document.body.appendChild(threeView);window.RugbyRecords?.init?.();window.RugbyCheckin?.init?.();window.RugbyDiagnostics?.init?.();}catch(_){document.getElementById('loading').classList.add('hidden');error.textContent='Session check unavailable. Please try again later.';error.classList.remove('hidden');}})();
++})();
++</script><style>
++.quins-lesson-card{margin:12px 0;border:1px solid #627d64;border-radius:14px;background:#1a3326;border-radius:14px}
++.quins-lesson-card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;padding:17px 15px;color:#f4e4b2;font-weight:800;min-height:56px}
++.quins-lesson-card>summary::-webkit-details-marker{display:none}.quins-lesson-card>summary::after{content:'+';font-size:1.5rem}.quins-lesson-card[open]>summary::after{content:'−'}
++.quins-lesson-body{padding:4px 12px 14px;min-width:0}.quins-lesson-card .quins-lesson-card{background:#223b2d}.quins-lesson-card .quins-lesson-card>summary{font-size:.9rem;padding:12px}.quins-lesson-card .quins-lesson-card .quins-lesson-body{padding:0 8px 10px}
++@media(max-width:480px){.quins-lesson-body{padding:4px 7px 12px}}
++</style><script>
++(function(){'use strict';
++const host=document.getElementById('quins-structure-lesson');if(!host)return;
++function wrap(node,title,key){
++ if(!node||node.closest('details[data-rugby-card]')?.dataset.rugbyCard===key)return;
++ const card=document.createElement('details');card.className='quins-lesson-card';card.dataset.rugbyCard=key;
++ const summary=document.createElement('summary');summary.textContent=title;
++ const body=document.createElement('div');body.className='quins-lesson-body';
++ const enclosing=node.closest('details[data-rugby-card]');const anchor=key==='3v2'?(host.querySelector('[data-rugby-card="2v2"]')||enclosing):null;if(anchor)anchor.after(card);else node.before(card);card.append(summary,body);body.appendChild(node);
++}
++function organize(){
++ const two=host.querySelector('.quins-simulator');if(two){wrap(two,'2v1 · Beat one defender','2v1');const card=two.closest('details[data-rugby-card]');if(card&&!card.dataset.modeBound){card.dataset.modeBound='true';card.addEventListener('toggle',()=>{if(card.open){const b=two.querySelector('[data-format="2v1"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();}});}}
++ if(two&&!host.querySelector('[data-rugby-card="2v2"]')){const card=document.createElement('details');card.className='quins-lesson-card';card.dataset.rugbyCard='2v2';const title=document.createElement('summary');title.textContent='2v2 · Create space against cover';const body=document.createElement('div');body.className='quins-lesson-body';const p=document.createElement('p');p.textContent='Two attackers against two defenders. Open the shared simulator in 2v2 mode to train drawing cover and creating space.';const btn=document.createElement('button');btn.type='button';btn.textContent='Open 2v2 simulator';btn.addEventListener('click',()=>{const sim=host.querySelector('.quins-simulator');const parent=sim&&sim.closest('details[data-rugby-card="2v1"]');if(parent){parent.open=true;sim.querySelector('[data-format="2v2"]')?.click();parent.scrollIntoView({behavior:'smooth',block:'start'});}});body.append(p,btn);card.append(title,body);two.closest('details[data-rugby-card="2v1"]').after(card);}
++ const three=document.querySelector('.quins-3v2');if(three)wrap(three,'3v2 · Build the overlap (existing drill)','3v2');
++
++}
++let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;observer.disconnect();organize();observer.observe(host.parentElement,{childList:true,subtree:true});});});
++organize();observer.observe(host.parentElement,{childList:true,subtree:true});
++})();
++</script></body></html>
+diff --git a/config/intentional-html-sinks.js b/config/intentional-html-sinks.js
+--- a/config/intentional-html-sinks.js
++++ b/config/intentional-html-sinks.js
+@@ -1,34 +1,39 @@
+-"use strict";
+-// Temporary, reviewed template-rendering sinks. Every entry requires escaping of interpolated untrusted values.
+-module.exports = Object.freeze({
+-  "public/challenges.js": "Challenge library templates escape every definition-derived string with safe(); structural URLs use encodeURIComponent().",
+-  "public/challenge-page.js": "Challenge detail and mission templates escape every definition and progress string with safe(); structural identifiers are server-generated and URL components are encoded.",
+-  "public/kettlebell-workout-runtime.js": "Active workout templates escape every canonical workout, education, progress, and error string with safe(); URLs are fixed application routes or encoded identifiers.",
+-  "public/gamification.js": "Member progression templates encode every projection-derived string with esc(); numeric and state values are validated server projections.",
+-  "public/generated-workout-runtime.js": "Member workout templates use the local esc() encoder for all persisted display values.",
+-  "public/retention-journey-wizard.js": "Journey review templates encode persisted answers with esc().",
+-  "public/nutrition-runtime.js": "Nutrition templates encode provider/member strings with escapeHtml(); structural templates are constants.",
+-  "public/workout-runtime.js": "Challenge table template is reviewed and member strings must remain encoded.",
+-  "public/retention-flow.js": "Legacy retention structural templates use esc() for interpolated member data.",
+-  "public/dashboard.js": "Dashboard structural templates require follow-up consolidation; error formatter escapes text.",
+-  "public/profile-runtime.js": "Profile summary uses escaped fixed status output only.",
+-  "public/member-home-runtime.js": "Member home template uses local esc() for API strings.",
+-  "public/exercise-library.js": "Exercise cards encode catalog data; error output is rendered as text.",
+-  "public/app-hydration-runtime.js": "Only clears an existing container.",
+-  "public/coach-runtime.js": "Only clears a select before createElement option rendering."
+-  ,"public/notifications.js": "Constant structural shell only; all notification fields are rendered with textContent and action URLs are allow-listed."
+-  ,"public/leaderboards.js": "Constant structural shell and table header only; every ranking field is rendered with textContent."
+-  ,"public/workout.html": "Compatibility bootstrap writes a constant local script tag only; no untrusted interpolation."
+-  ,"public/greatness.js": "Greatness templates render server-controlled activity enums, identifiers, numeric metrics, and fixed application copy; route geometry is drawn to canvas."
+-  ,"public/map-diagnostics.js": "Temporary diagnostics templates escape every browser, URL, error, and event value; structural markup is fixed."
+-  ,"public/admin-trail-routes.js": "Admin route templates encode every persisted value before rendering; structural markup is fixed."
+-  ,"public/yoga.js": "Yoga session templates encode every catalog string with esc(); structural empty, error, and completion templates are fixed."
+-  ,"public/yoga-workout-runtime.js": "Yoga target SVG is derived from numeric canonical BodyFrame coordinates; completion markup uses only the already rendered canonical session name via text outside the structural template."
+-  ,"public/pocketpt-youth-program.js": "Youth program templates encode all server and participant strings with esc(); numeric values are canonical projections and inline actions are fixed same-origin reloads."
+-  ,"public/admin-members.js": "CRM summary templates encode every API-derived string with esc(); action identifiers are URL-encoded."
+-  ,"public/admin-client.js": "Client profile and message templates encode every API-derived value with esc(); structural routes use encoded identifiers."
+-  ,"public/inbox.js": "Member message templates encode every body and timestamp with esc(); conversation identifiers originate server-side."
+-  ,"public/global-nav.js": "Navigation templates use only fixed local definitions, document.title text, and the backend-authenticated user's display fields; destinations are fixed same-origin routes."
+-  ,"public/guided-experience.js": "Tour structure and tour identifiers are fixed internal definitions; user-facing step text is assigned with textContent."
+-  ,"public/admin-launch-readiness.js": "Administrative board templates encode every durable/API-derived display string with esc(); status values and identifiers are server-validated enums/slugs."
+-});
++"use strict";
++// Temporary, reviewed template-rendering sinks. Every entry requires escaping of interpolated untrusted values.
++module.exports = Object.freeze({
++  "public/challenges.js": "Challenge library templates escape every definition-derived string with safe(); structural URLs use encodeURIComponent().",
++  "public/challenge-page.js": "Challenge detail and mission templates escape every definition and progress string with safe(); structural identifiers are server-generated and URL components are encoded.",
++  "public/kettlebell-workout-runtime.js": "Active workout templates escape every canonical workout, education, progress, and error string with safe(); URLs are fixed application routes or encoded identifiers.",
++  "public/gamification.js": "Member progression templates encode every projection-derived string with esc(); numeric and state values are validated server projections.",
++  "public/generated-workout-runtime.js": "Member workout templates use the local esc() encoder for all persisted display values.",
++  "public/retention-journey-wizard.js": "Journey review templates encode persisted answers with esc().",
++  "public/nutrition-runtime.js": "Nutrition templates encode provider/member strings with escapeHtml(); structural templates are constants.",
++  "public/workout-runtime.js": "Challenge table template is reviewed and member strings must remain encoded.",
++  "public/retention-flow.js": "Legacy retention structural templates use esc() for interpolated member data.",
++  "public/dashboard.js": "Dashboard structural templates require follow-up consolidation; error formatter escapes text.",
++  "public/profile-runtime.js": "Profile summary uses escaped fixed status output only.",
++  "public/member-home-runtime.js": "Member home template uses local esc() for API strings.",
++  "public/exercise-library.js": "Exercise cards encode catalog data; error output is rendered as text.",
++  "public/app-hydration-runtime.js": "Only clears an existing container.",
++  "public/coach-runtime.js": "Only clears a select before createElement option rendering."
++  ,"public/notifications.js": "Constant structural shell only; all notification fields are rendered with textContent and action URLs are allow-listed."
++  ,"public/leaderboards.js": "Constant structural shell and table header only; every ranking field is rendered with textContent."
++  ,"public/workout.html": "Compatibility bootstrap writes a constant local script tag only; no untrusted interpolation."
++  ,"public/greatness.js": "Greatness templates render server-controlled activity enums, identifiers, numeric metrics, and fixed application copy; route geometry is drawn to canvas."
++  ,"public/map-diagnostics.js": "Temporary diagnostics templates escape every browser, URL, error, and event value; structural markup is fixed."
++  ,"public/admin-trail-routes.js": "Admin route templates encode every persisted value before rendering; structural markup is fixed."
++  ,"public/yoga.js": "Yoga session templates encode every catalog string with esc(); structural empty, error, and completion templates are fixed."
++  ,"public/yoga-workout-runtime.js": "Yoga target SVG is derived from numeric canonical BodyFrame coordinates; completion markup uses only the already rendered canonical session name via text outside the structural template."
++  ,"public/pocketpt-youth-program.js": "Youth program templates encode all server and participant strings with esc(); numeric values are canonical projections and inline actions are fixed same-origin reloads."
++  ,"public/admin-members.js": "CRM summary templates encode every API-derived string with esc(); action identifiers are URL-encoded."
++  ,"public/admin-client.js": "Client profile and message templates encode every API-derived value with esc(); structural routes use encoded identifiers."
++  ,"public/inbox.js": "Member message templates encode every body and timestamp with esc(); conversation identifiers originate server-side."
++  ,"public/global-nav.js": "Navigation templates use only fixed local definitions, document.title text, and the backend-authenticated user's display fields; destinations are fixed same-origin routes."
++  ,"public/guided-experience.js": "Tour structure and tour identifiers are fixed internal definitions; user-facing step text is assigned with textContent."
++  ,"public/admin-launch-readiness.js": "Administrative board templates encode every durable/API-derived display string with esc(); status values and identifiers are server-validated enums/slugs."
++  ,"public/rugby-attack-intelligence.js": "Reviewed fixed literal teaching shell; no interpolation in the HTML assignment. Static-shell regression test rejects new or interpolated sinks."
++  ,"public/rugby-iq-quiz.js": "Reviewed fixed literal teaching shell; no interpolation in the HTML assignment. Static-shell regression test rejects new or interpolated sinks."
++  ,"public/rugby-tactical-board.js": "Reviewed fixed literal teaching shell; no interpolation in the HTML assignment. Static-shell regression test rejects new or interpolated sinks."
++  ,"public/rugby-three-v-two.js": "Reviewed fixed literal teaching shell; no interpolation in the HTML assignment. Static-shell regression test rejects new or interpolated sinks."
++  ,"public/rugby-watch-first.js": "Reviewed fixed literal teaching shell; no interpolation in the HTML assignment. Static-shell regression test rejects new or interpolated sinks."
++});
+diff --git a/test/sec12-reviewed-rendering.test.js b/test/sec12-reviewed-rendering.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/sec12-reviewed-rendering.test.js
+@@ -0,0 +1,9 @@
++"use strict";
++const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
++const root=path.resolve(__dirname,"..");
++const staticFiles=["rugby-attack-intelligence.js","rugby-iq-quiz.js","rugby-tactical-board.js","rugby-three-v-two.js","rugby-watch-first.js"];
++const removed=["public/stepping-into-greatness.js","public/trainer-navigation.js","public/transformation-profile.js","public/rugby-player.html"];
++const read=p=>fs.readFileSync(path.join(root,p),"utf8");
++const sink=/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(/g;
++for(const file of staticFiles)test(file+" has one fixed HTML shell",()=>{const source=read("public/"+file);assert.equal([...source.matchAll(sink)].length,1);const match=source.match(/\.innerHTML\s*=\s*`([^`]*)`\s*;/);assert.ok(match);assert.ok(!match[1].includes("$"+"{"));assert.ok(require("../config/intentional-html-sinks")["public/"+file]);});
++for(const file of removed)test(file+" has no inventoried HTML sink",()=>assert.equal([...read(file).matchAll(sink)].length,0));
