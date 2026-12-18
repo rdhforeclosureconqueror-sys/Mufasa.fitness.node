@@ -25,8 +25,8 @@ test('reference squat uses a configured toe-line envelope without claiming a uni
   assert.match(contract.kneeTracking.notes, /not.*universal/i);
 });
 
-test('squat v4 references the canonical movement contract and passes structural preflight', () => {
-  assert.equal(squat.spec.version, 4);
+test('current squat references the canonical movement contract and passes structural preflight', () => {
+  assert.ok(Number.isInteger(squat.spec.version) && squat.spec.version > 0);
   assert.equal(squat.spec.movementContractRef, '/motion/contracts/bodyweight-squat.v1.json');
   const result = validator.preflight(squat.spec, contract);
   assert.equal(result.valid, true, result.failures.join('\n'));

@@ -14678,6 +14678,57 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-18T21:19:07.399Z"
+    },
+    {
+      "operationId": "bf02e61f-915b-41ff-9ba7-46d4563b6026",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-25 calibration boundary and Motion Lab reference qualification",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T21:27:32.145Z"
+    },
+    {
+      "operationId": "21fcc182-4e73-4414-b1bc-a5b1aa6379cc",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-25 calibration boundary and Motion Lab reference qualification",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T21:27:32.512Z"
+    },
+    {
+      "operationId": "8cf9cbc9-8f35-4113-ab84-87ddc967e2ee",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [
+        "public/arena-pose-calibration.js",
+        "public/arena-push-up.html",
+        "public/motion/motion-spec-clip.js",
+        "public/motion/squat-motion-spec.js",
+        "test/arena-calibration-hardening.test.js",
+        "test/coach-speech-activation.test.js",
+        "test/motion-spec-real-avatar.test.js",
+        "test/movement-contract-squat-v1.test.js",
+        "test/phase28-new-exercise-capability-audit.test.js",
+        "test/timed-workout-progression.test.js",
+        "test/workout-coach-runtime.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "SEC-25: 115 focused regressions passed. Chromium reference squat peak foot drift fell from 4.34% to 1.53% of avatar height. The 2.5% engineering regression passed; 1.5% motion contract target still open. Owner device and production pending.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T21:31:41.528Z"
     }
   ]
 }

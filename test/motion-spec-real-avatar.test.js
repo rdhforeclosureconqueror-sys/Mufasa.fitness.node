@@ -44,16 +44,20 @@ test("both engineering specs bind to the shipped GLTFLoader reference skeleton",
   assert.equal(compiler.compile(THREE, squat.spec, avatar).code, "motion_targets_ambiguous");
 });
 
-test("squat root offsets use avatar height through the rotated, scaled armature", async () => {
+test("authored squat root offsets use avatar height through the rotated, scaled armature before grounding", async () => {
   const { THREE, avatar } = await referenceAvatar();
   avatar.updateMatrixWorld(true);
   const root = avatar.getObjectByName("mixamorigHips");
   const original = root.getWorldPosition(new THREE.Vector3());
   const restRotation = root.quaternion.clone();
   const height = new THREE.Box3().setFromObject(avatar).getSize(new THREE.Vector3()).y;
-  const { clip } = compiler.compile(THREE, squat.spec, avatar);
+  const authoredSpec = { ...squat.spec, groundingPolicy: { ...squat.spec.groundingPolicy, enforceContactAnchors: false } };
+  const result = compiler.compile(THREE, authoredSpec, avatar);
+  assert.equal(result.status, "ready");
   const mixer = new THREE.AnimationMixer(avatar);
-  mixer.clipAction(clip).play();
+  const action = mixer.clipAction(result.clip).setLoop(THREE.LoopOnce, 1);
+  action.clampWhenFinished = true;
+  action.play();
   for (const phase of squat.spec.phases) {
     mixer.setTime(phase.normalizedTime * squat.spec.durationSeconds);
     avatar.updateMatrixWorld(true);
@@ -91,9 +95,18 @@ test("the reference squat avoids reversed knee travel and catastrophic foot drif
   const { THREE, avatar } = await referenceAvatar();
   avatar.updateMatrixWorld(true);
   const height = new THREE.Box3().setFromObject(avatar).getSize(new THREE.Vector3()).y;
-  const { clip } = compiler.compile(THREE, squat.spec, avatar);
+  const result = compiler.compile(THREE, squat.spec, avatar);
+  assert.equal(result.status, "ready");
+  const { clip } = result;
+  const rootTrack = clip.tracks.find(track => track.name.endsWith(".position"));
+  assert.ok(rootTrack.times.length > squat.spec.phases.length);
+  assert.equal(result.diagnostics.contactLockApplied, true);
   const mixer = new THREE.AnimationMixer(avatar);
-  mixer.clipAction(clip).play(); mixer.update(0); avatar.updateMatrixWorld(true);
+  const action = mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+  action.clampWhenFinished = true;
+  action.play();
+  mixer.update(0);
+  avatar.updateMatrixWorld(true);
   const feet = ["LeftFoot", "RightFoot"].map(name => avatar.getObjectByName("mixamorig" + name));
   const startFeet = feet.map(bone => bone.getWorldPosition(new THREE.Vector3()));
   for (let sample = 0; sample <= 100; sample++) {
@@ -104,7 +117,10 @@ test("the reference squat avoids reversed knee travel and catastrophic foot drif
       assert.ok(displacement < height * 0.025, "foot drift at sample " + sample);
     });
   }
-  mixer.setTime(squat.spec.durationSeconds / 2); avatar.updateMatrixWorld(true);
+  const bottom = squat.spec.phases.find(phase => phase.id === "bottom");
+  action.reset().play();
+  mixer.setTime(bottom.normalizedTime * squat.spec.durationSeconds);
+  avatar.updateMatrixWorld(true);
   for (const side of ["Left", "Right"]) {
     const knee = avatar.getObjectByName("mixamorig" + side + "Leg").getWorldPosition(new THREE.Vector3());
     const hip = avatar.getObjectByName("mixamorig" + side + "UpLeg").getWorldPosition(new THREE.Vector3());

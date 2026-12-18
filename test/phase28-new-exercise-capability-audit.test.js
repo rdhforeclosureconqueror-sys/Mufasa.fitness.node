@@ -49,11 +49,66 @@ test("Phase 28 pilot movement mappings remain intact", () => {
   assert.equal(engine.mapExerciseToMovementPattern({ name: "Lunge" }), "lunge");
 });
 
-test("Phase 28 Exercise Library Use for workout still persists canonical workout selection", () => {
+test("Exercise Library sends the chosen exercise to the active workout", async () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "public", "exercise-library.js"), "utf8");
-  assert.match(source, /selectBtn\.textContent = "Use for workout"/);
-  assert.match(source, /selectBtn\.addEventListener\("click", \(\) => selectExerciseForWorkout\(ex\)\)/);
-  assert.match(source, /localStorage\.setItem\(ACTIVE_WORKOUT_SELECTION_KEY, JSON\.stringify\(selection\)\)/);
-  assert.match(source, /window\.location\.href = "\/index\.html#today-workout"/);
-});
+  const fixture = {
+    exerciseId: "bodyweight_squat",
+    contentVersion: 2,
+    name: "Bodyweight Squat",
+    media: {},
+    classification: {difficulty: "beginner", equipment: "none", movementPattern: "squat"}
+  };
+  function element(tag) {
+    const events = new Map();
+    return {
+      tag,
+      children: [],
+      classList: { add() {}, remove() {}, toggle() {} },
+      append(...children) { this.children.push(...children); },
+      replaceChildren() { this.children = []; },
+      setAttribute() {},
+      addEventListener(type, handler) { events.set(type, handler); },
+      click() { events.get("click")(); }
+    };
+  }
+  const elements = new Map();
+  const storage = new Map();
+  const location = { search: "", href: "/exercise-library.html" };
+  const document = {
+    createElement: element,
+    querySelectorAll: () => [],
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, element(selector));
+      return elements.get(selector);
+    }
+  };
+  const requested = [];
+  const window = {
+    location,
+    AuthStateRuntime: { whenReady: async () => ({ok: true}) },
+    MaatApiClient: { async request(url) {
+      requested.push(url);
+      return { ok: true, payload: { data: { exercises: [fixture], total: 1, hasMore: false } } };
+    } }
+  };
+  vm.runInNewContext(source, {
+    window, document, location, URLSearchParams,
+    localStorage: { setItem: (key, value) => storage.set(key, value) },
+    setInterval: () => 0,
+    setTimeout: () => 0
+  });
+  await new Promise(resolve => setImmediate(resolve));
 
+  assert.match(requested[0], /^\/api\/me\/exercises\?/);
+  const [card] = elements.get("#cards").children;
+  const button = card.children.flatMap(child => child.children).find(child => child.tag === "button");
+  assert.equal(button.textContent, "Use for workout");
+  button.click();
+  assert.equal(location.href, "/workout.html?source=exercise-hub");
+  const selection = JSON.parse(storage.get("ACTIVE_WORKOUT_SELECTION_V1"));
+  assert.equal(selection.schemaVersion, 1);
+  assert.equal(selection.source, "exercise-hub");
+  assert.equal(selection.exercises.length, 1);
+  assert.equal(selection.exercises[0].exerciseId, fixture.exerciseId);
+  assert.equal(selection.exercises[0].contentVersion, fixture.contentVersion);
+});

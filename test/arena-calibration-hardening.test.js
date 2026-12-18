@@ -86,13 +86,17 @@ test('tracking loss pauses capture and preserves references until the bounded ph
   assert.equal(f.calibration.snapshot().reason,null);
   assert.equal(f.calibration.snapshot().topCaptured,true);
 });
-test('calibrated references reject stale classification and are erased by source changes',()=>{
+test('calibrated references allow either tracked side and reject stale or mismatched input',()=>{
   const f=fixture();f.calibration.start();f.hold('TOP');f.hold('BOTTOM');f.hold('TOP');
   assert.equal(f.calibration.classify(pose('TOP',f.now()),.75),'TOP');
   assert.equal(f.calibration.classify(pose('TOP',f.now()-2001),.75),'UNUSABLE');
-  assert.equal(f.calibration.classify(pose('TOP',f.now(),640,480,'right'),.75),'UNUSABLE');
+  assert.equal(f.calibration.classify(pose('TOP',f.now(),640,480,'right'),.75),'TOP');
+  assert.equal(f.calibration.classify(pose('TOP',f.now(),640,480,null),.75),'UNUSABLE');
+  assert.equal(f.calibration.classify(pose('TOP',f.now(),1280,480),.75),'UNUSABLE');
   f.at(f.now()+100);f.calibration.observe(pose('TOP',f.now(),1280,480,'left'),.75);
   assert.equal(f.calibration.snapshot().stage,'NEEDS_RETRY');
+  assert.equal(f.calibration.snapshot().topCaptured,false);
+  assert.equal(f.calibration.snapshot().bottomCaptured,false);
 });
 test('a long sampling gap resets the hold even without an explicit unusable frame',()=>{
   const f=fixture();f.calibration.start();f.calibration.beginReadyCapture();

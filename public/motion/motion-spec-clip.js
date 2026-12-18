@@ -110,10 +110,50 @@
       }
       phaseRootPositions.push(localRoot.clone());for(const name of targets)phaseBoneQuaternions.get(name).push(resolved.get(name).object.quaternion.clone());
     }
+    let rootTimes = times;
+    let rootPositions = phaseRootPositions;
+    let rootInterpolation = THREE.InterpolateSmooth;
+    let maxInterpolatedContactResidual = 0;
+    if (enforceContacts && !spec.groundingPolicy.enforceGeneratedIK && spec.groundingPolicy.interpolateContactAnchors) {
+      // Quaternion tracks interpolate independently of the root. Re-solve the
+      // root at intermediate poses so grounded feet do not slide between keys.
+      const subdivisions = 8;
+      rootTimes = [times[0]];
+      rootPositions = [phaseRootPositions[0]];
+      rootInterpolation = THREE.InterpolateLinear;
+      for (let next = 1; next < times.length; next += 1) {
+        const previous = next - 1;
+        const nextContacts = spec.phases[next].contacts || [];
+        const continuousContacts = (spec.phases[previous].contacts || []).filter(id => nextContacts.includes(id));
+        const segmentSamples = continuousContacts.length ? subdivisions : 1;
+        for (let step = 1; step < segmentSamples; step += 1) {
+          const alpha = step / segmentSamples;
+          rootNode.position.copy(phaseRootPositions[previous]).lerp(phaseRootPositions[next], alpha);
+          for (const [name, quaternions] of phaseBoneQuaternions) {
+            resolved.get(name).object.quaternion.copy(quaternions[previous]).slerp(quaternions[next], alpha);
+          }
+          avatar.updateMatrixWorld?.(true);
+          const contacts = continuousContacts.map(id => {
+            const node = resolved.get(contactBones[id]).object;
+            return {id, node, anchor: anchorWorld.get(id), current: node.getWorldPosition(new THREE.Vector3())};
+          });
+          const constrained = intelligenceAdapter.solvePhaseContacts({THREE, avatar, rootNode, bodyScale: scale, contacts});
+          if (constrained.status !== "ready") {
+            restoreRestPose();
+            return Object.freeze({status:"failed",code:constrained.code,diagnostics:constrained.diagnostics});
+          }
+          maxInterpolatedContactResidual = Math.max(maxInterpolatedContactResidual, constrained.diagnostics.maxResidualWorldUnits);
+          rootTimes.push(times[previous] + (times[next] - times[previous]) * alpha);
+          rootPositions.push(constrained.rootLocalPosition);
+        }
+        rootTimes.push(times[next]);
+        rootPositions.push(phaseRootPositions[next]);
+      }
+    }
     restoreRestPose();
     for(const requestedName of targets){const node=resolved.get(requestedName).object,captured=phaseBoneQuaternions.get(requestedName);const values = captured.flatMap(quaternion => quaternion.toArray());tracks.push(new THREE.QuaternionKeyframeTrack(`${node.uuid||node.name}.quaternion`,times,values,THREE.InterpolateLinear));}
-    tracks.push(new THREE.VectorKeyframeTrack(`${rootNode.uuid||rootNode.name}.position`,times,phaseRootPositions.flatMap(position=>position.toArray()),THREE.InterpolateSmooth));
-    const clip=new THREE.AnimationClip(spec.motionId,spec.durationSeconds,tracks),aliasBindings=[...resolved.values()].filter(match=>match.mode==="normalized-alias").map(match=>Object.freeze({requestedName:match.requestedName,actualName:match.actualName})),maxContactResidual=contactResiduals.reduce((max,item)=>Math.max(max,item.maxResidualWorldUnits),0),chainDiagnostics=phaseConstraintDiagnostics.flatMap(item=>item.chainDiagnostics||[]),maxChainResidual=chainDiagnostics.reduce((max,item)=>Math.max(max,Number(item.chainResidualWorldUnits)||0),0),maxSurfaceResidual=surfaceResiduals.reduce((max,item)=>Math.max(max,item.residualWorldUnits),0);
+    tracks.push(new THREE.VectorKeyframeTrack(`${rootNode.uuid||rootNode.name}.position`,rootTimes,rootPositions.flatMap(position=>position.toArray()),rootInterpolation));
+    const clip=new THREE.AnimationClip(spec.motionId,spec.durationSeconds,tracks),aliasBindings=[...resolved.values()].filter(match=>match.mode==="normalized-alias").map(match=>Object.freeze({requestedName:match.requestedName,actualName:match.actualName})),maxContactResidual=contactResiduals.reduce((max,item)=>Math.max(max,item.maxResidualWorldUnits),maxInterpolatedContactResidual),chainDiagnostics=phaseConstraintDiagnostics.flatMap(item=>item.chainDiagnostics||[]),maxChainResidual=chainDiagnostics.reduce((max,item)=>Math.max(max,Number(item.chainResidualWorldUnits)||0),0),maxSurfaceResidual=surfaceResiduals.reduce((max,item)=>Math.max(max,item.residualWorldUnits),0);
     return Object.freeze({status:"ready",clip,diagnostics:Object.freeze({motionId:spec.motionId,exerciseId:spec.exerciseId,phaseCount:spec.phases.length,duration:clip.duration,targetCount:targets.size,boundTargetCount:targets.size,unboundTargetCount:0,unboundTargets:Object.freeze([]),ambiguousTargetCount:0,aliasBindingCount:aliasBindings.length,aliasBindings:Object.freeze(aliasBindings),contactLockApplied:enforceContacts,contactAnchorPhaseId:anchorPhaseId,kinematicValidationApplied:enforceContacts,generatedIKApplied:Boolean(spec.groundingPolicy?.enforceGeneratedIK&&kinematicChains.length),generatedIKChainCount:kinematicChains.length,postSolveTracksCaptured: true,intelligenceAdapterVersion:intelligenceAdapter?.VERSION||null,maxContactResidualWorldUnits:maxContactResidual,maxChainResidualWorldUnits:maxChainResidual,contactResiduals:Object.freeze(contactResiduals),phaseConstraintDiagnostics:Object.freeze(phaseConstraintDiagnostics),surfaceSupportValidationApplied:surfaceConstraints.length>0,surfaceSupportAnchorPhaseId:surfaceAnchorPhaseId,surfaceSupportConstraintCount:surfaceConstraints.length,maxSurfaceSupportResidualWorldUnits:maxSurfaceResidual,surfaceSupportResiduals:Object.freeze(surfaceResiduals),lowerBodySpatialPolicyApplied:Boolean(lowerBodyGeometry),lowerBodySpatialPolicyVersion:lowerBodyPolicy?.VERSION||null,lowerBodySpatialDiagnostics:lowerBodyGeometry?Object.freeze({...lowerBodyGeometry,...(lowerBodyMeasurements.at(-1)||{}),avatarHeight:scale,measurements:Object.freeze(lowerBodyMeasurements),ikSupportEnforcementSucceeded:true}):null,firstFailedSemanticConstraint:lowerBodyGeometry?.firstFailedSemanticConstraint||null,trackCount:tracks.length})});
   }
   return Object.freeze({compile,normalizedBoneKey});

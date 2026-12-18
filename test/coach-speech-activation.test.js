@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../public/coach-runtime.js'), 'utf8');
 
-function harness({ conversationTimeoutMs = 25000, conversationWarningMs, conversationWarningEnabled } = {}) {
+function harness({ conversationTimeoutMs = 25000, conversationWarningMs, conversationWarningEnabled, timers = { setTimeout, clearTimeout } } = {}) {
   const events = [];
   const recognizers = [];
   let fetches = 0;
@@ -40,7 +40,7 @@ function harness({ conversationTimeoutMs = 25000, conversationWarningMs, convers
       return { ok: true, blob: async () => ({ size: 1 }), headers: { get: () => 'audio/mpeg' } };
     },
     console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
-    setTimeout, clearTimeout, queueMicrotask
+    ...timers, queueMicrotask
   };
   scope.window = scope;
   scope.globalThis = scope;
@@ -83,8 +83,16 @@ test('concurrent Voice On actions share activation and never duplicate recognize
   assert.equal(h.recognizers[0].starts, 1);
 });
 
-test('wake phrase dispatches intent and a normal recognition end restarts the singleton', async () => {
-  const h = harness();
+test('wake phrase dispatches intent and a normal recognition end restarts the singleton after backoff', async () => {
+  const pending = new Map();
+  let timerId = 0;
+  const h = harness({ timers: {
+    setTimeout(fn, delay) {
+      pending.set(++timerId, { fn, delay });
+      return timerId;
+    },
+    clearTimeout(id) { pending.delete(id); }
+  } });
   await h.runtime.activateVoice();
   const recognizer = h.recognizers[0];
   recognizer.onresult({ resultIndex: 0, results: [[{ transcript: 'Hey Mufasa start my workout' }]] });
@@ -92,6 +100,12 @@ test('wake phrase dispatches intent and a normal recognition end restarts the si
   recognizer.onresult({ resultIndex: 0, results: [[{ transcript: 'Pause' }]] });
   assert.ok(h.events.includes('command-Pause'));
   recognizer.onend();
+  assert.equal(recognizer.starts, 1);
+  const retries = [...pending.entries()].filter(([, timer]) => timer.delay === 120);
+  assert.equal(retries.length, 1);
+  const [id, retry] = retries[0];
+  pending.delete(id);
+  retry.fn();
   assert.equal(recognizer.starts, 2);
   assert.equal(h.recognizers.length, 1);
   assert.ok(h.runtime.getSpeechTrace().some((entry) => entry.module === 'stt' && entry.event === 'result'));

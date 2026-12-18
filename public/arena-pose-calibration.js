@@ -285,7 +285,7 @@
     }
     function classify(frame, minimumConfidence) {
       if (stage !== 'CALIBRATED') return 'UNAVAILABLE';
-      const vector = fresh(frame) && sameCameraSource(frame) ? signature(frame, minimumConfidence) : null;
+      const vector = fresh(frame) && ['left','right'].includes(frame.side) && sameCameraSource(frame) ? signature(frame, minimumConfidence) : null;
       if (!vector) return 'UNUSABLE';
       const topDistance = distance(vector, top.center), bottomDistance = distance(vector, bottom.center);
       if (topDistance <= tolerance && topDistance < bottomDistance) return 'TOP';
