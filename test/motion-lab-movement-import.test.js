@@ -1,0 +1,71 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const api=require('../public/motion/movement-analysis-report');
+const source=fs.readFileSync(path.join(__dirname,'../public/motion/motion-lab-movement-import.js'),'utf8');
+const valid=JSON.stringify({schemaVersion:1,recordingId:'fixture',frames:[{t:0,quality:{usable:false},joints:{}}]});
+function harness(authority=api){
+  const elements={};
+  for(const id of ['miImportFile','miImportSide','miAnalyze','miReset','miDownload','miReport','miStatus']){
+    const handlers={};
+    elements[id]={disabled:false,value:'',textContent:'',addEventListener(event,fn){handlers[event]=fn;},fire(event){return handlers[event]();}};
+  }
+  const file=elements.miImportFile;
+  let files=[],value='';
+  Object.defineProperties(file,{files:{get:()=>files},value:{get:()=>value,set(v){value=v;if(v==='')files=[];}}});
+  const downloads=[],revoked=[],timers=[];
+  let blob;
+  const document={getElementById:id=>elements[id],body:{appendChild(){}},createElement(tag){assert.equal(tag,'a');return {click(){downloads.push({href:this.href,name:this.download});},remove(){}};}};
+  const window={PocketPTMovementAnalysisReport:authority,URL:{createObjectURL(b){blob=b;return 'blob:test';},revokeObjectURL(u){revoked.push(u);}},setTimeout(fn){timers.push(fn);}};
+  vm.runInNewContext(source,{window,document,Blob});
+  function select(text,options={}){files=[{size:Buffer.byteLength(text),text:async()=>text,...options}];value='selected';file.fire('change');}
+  return {e:elements,select,downloads,revoked,timers,getBlob:()=>blob};
+}
+test('local import, export, malformed file recovery and reset',async()=>{
+  const h=harness(),e=h.e;
+  assert.equal(e.miAnalyze.disabled,true);
+  h.select(valid);
+  await e.miAnalyze.fire('click');
+  const report=JSON.parse(e.miReport.value);
+  assert.deepEqual(report,api.importReport(valid));
+  assert.equal(e.miDownload.disabled,false);
+  e.miDownload.fire('click');
+  assert.deepEqual(h.downloads,[{href:'blob:test',name:'movement-analysis-report.json'}]);
+  assert.deepEqual(JSON.parse(await h.getBlob().text()),report);
+  h.timers[0]();assert.deepEqual(h.revoked,['blob:test']);
+  h.select('{');
+  assert.equal(e.miReport.value,'');
+  assert.equal(e.miDownload.disabled,true);
+  await e.miAnalyze.fire('click');
+  assert.match(e.miStatus.textContent,/invalid_json/);
+  assert.equal(e.miAnalyze.disabled,false);
+  assert.equal(e.miDownload.disabled,true);
+  h.select(valid);await e.miAnalyze.fire('click');
+  assert.equal(e.miDownload.disabled,false);
+  e.miReset.fire('click');
+  assert.equal(e.miReport.value,'');assert.equal(e.miAnalyze.disabled,true);assert.equal(e.miDownload.disabled,true);
+  e.miDownload.fire('click');assert.equal(h.downloads.length,1);
+});
+test('reset and file replacement invalidate pending reads',async()=>{
+  for(const action of ['reset','replace','side']){
+    const h=harness(),e=h.e;let resolve;
+    h.select(valid,{text:()=>new Promise(r=>{resolve=r;})});
+    const pending=e.miAnalyze.fire('click');
+    if(action==='reset')e.miReset.fire('click');
+    else if(action==='replace')h.select('{');
+    else {e.miImportSide.value='right';e.miImportSide.fire('change');}
+    resolve(valid);await pending;
+    assert.equal(e.miReport.value,'');assert.equal(e.miDownload.disabled,true);
+    assert.equal(e.miAnalyze.disabled,action==='reset');
+  }
+});
+test('oversized file rejected before reading; unavailable dependency stays disabled',async()=>{
+  const h=harness();let reads=0;
+  h.select(valid,{size:api.MAX_BYTES+1,text:async()=>{reads++;return valid;}});
+  await h.e.miAnalyze.fire('click');
+  assert.equal(reads,0);assert.match(h.e.miStatus.textContent,/recording_too_large/);
+  assert.equal(h.e.miDownload.disabled,true);
+  const missing=harness(null);
+  missing.select(valid);
+  assert.equal(missing.e.miAnalyze.disabled,true);
+  assert.equal(missing.e.miDownload.disabled,true);
+});
