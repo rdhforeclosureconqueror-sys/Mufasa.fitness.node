@@ -14453,6 +14453,49 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-18T19:53:24.668Z"
+    },
+    {
+      "operationId": "d0a72dd2-c725-48d2-a1da-0d309facf2f5",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-20 behavioral contract tests",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T20:15:48.792Z"
+    },
+    {
+      "operationId": "914e7f34-a7ce-442c-80d2-b6088900a4b5",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-20 behavioral contract tests",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T20:15:48.957Z"
+    },
+    {
+      "operationId": "afba2c26-18e0-414f-8d5c-a4e4035ee5d7",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [
+        "test/avatar-integration-recovery.test.js",
+        "test/avatar-body-follow-root-motion.test.js",
+        "test/avatar-calibration-speech-arbitration.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "SEC-20 launch and calibration behavioral contracts PASS; deployment and owner acceptance pending",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T20:15:50.098Z"
     }
   ]
 }

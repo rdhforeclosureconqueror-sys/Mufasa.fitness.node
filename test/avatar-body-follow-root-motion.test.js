@@ -74,27 +74,21 @@ test("guided calibration waits for full-body framing and speaks framing prompts"
   assert.match(cues.at(-1), /resume when you're in position/);
 });
 
-test("guided calibration performs settle, 3-2-1-hold, capture, then ready", () => {
-  let now = 0;
-  const cues = [];
-  const calibration = new AvatarMirrorCalibration({ now: () => now, speak: text => cues.push(text), stableFrames: 1, settleMs: 100, countdownStepMs: 100, baseHoldMs: 100 });
-  calibration.observe(frame({ timestamp: now }), now);
-  assert.equal(calibration.state, "SETTLING");
-  now = 100; calibration.observe(frame({ timestamp: now }), now);
-  assert.equal(calibration.state, "COUNTDOWN");
-  now = 200; calibration.observe(frame({ timestamp: now }), now);
-  now = 300; calibration.observe(frame({ timestamp: now }), now);
-  now = 400; assert.equal(calibration.observe(frame({ timestamp: now }), now), true);
-  assert.equal(calibration.state, "CAPTURING");
-  assert.equal(calibration.captureEnabled(), true);
-  now = 500; calibration.observe(frame({ timestamp: now }), now);
-  assert.equal(calibration.state, "READY");
-  assert.equal(calibration.ready(), true);
-  assert.ok(cues.some(cue => /Taking your base position in 3/.test(cue)));
-  assert.ok(cues.includes("2."));
-  assert.ok(cues.includes("1."));
-  assert.ok(cues.includes("Hold."));
-  assert.ok(cues.some(cue => /Base position set/.test(cue)));
+test("guided calibration performs settle, 3-2-1-hold, capture, then ready", async () => {
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  let now=0;
+  const cues=[];
+  const calibration=new AvatarMirrorCalibration({now:()=>now,speak:async text=>{cues.push(text);return {ok:true};},stableFrames:1,settleMs:100,baseHoldMs:100});
+  calibration.observe(frame({timestamp:now}),now);
+  assert.equal(calibration.state,"BODY_FOUND");assert.equal(calibration.captureEnabled(),false);
+  await flush();assert.equal(calibration.state,"SETTLING");
+  now=100;calibration.observe(frame({timestamp:now}),now);
+  assert.equal(calibration.state,"COUNTDOWN_SPEAKING");assert.equal(calibration.captureEnabled(),false);
+  await flush();assert.equal(calibration.state,"CAPTURING_BASE");assert.equal(calibration.captureEnabled(),true);
+  now=200;assert.equal(calibration.observe(frame({timestamp:now}),now),true);
+  assert.equal(calibration.state,"BASE_READY_SPEAKING");assert.equal(calibration.ready(),false);
+  await flush();assert.equal(calibration.state,"READY");assert.equal(calibration.ready(),true);
+  assert.deepEqual(cues,["I can see you. Get into your base position and hold still.","Taking your base position in 3... 2... 1... Hold.","Base position set. Start moving."]);
 });
 
 test("live mirror strengthens canonical vertical root travel for squat and floor transitions", () => {
