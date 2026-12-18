@@ -9,8 +9,6 @@ jobs:
   candidate:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      READINESS_OPS_FILE: ${{ runner.temp }}/mi-sec11-readiness.json
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,6 +18,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Isolate readiness operations
+        run: echo "READINESS_OPS_FILE=$RUNNER_TEMP/mi-sec11-readiness.json" >> "$GITHUB_ENV"
       - name: Verify exact candidate and select canonical readiness card
         run: |
           echo '60e61d7de1547febd40808e115f742a1c2b01cdc308f23dc00dc59d94fb2c9b4  docs/motion/validation/SEC-10E-candidate.patch' | sha256sum -c -
