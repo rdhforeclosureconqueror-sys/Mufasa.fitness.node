@@ -102,6 +102,6 @@ test("camera activation path delegates click handling to connectCamera and getUs
   assert.match(buttonRuntime, /refs\.connectBtn\) refs\.connectBtn\.onclick = async \(\) => \{[\s\S]*return globalScope\.connectCamera\(\);[\s\S]*\};/, "camera button should invoke global connectCamera from a user click");
   assert.match(index, /if \(typeof connectCamera === "function"\) window\.connectCamera = connectCamera;/, "index should expose connectCamera after activation wiring");
   assert.match(workoutRuntime, /global\.navigator\?\.mediaDevices\?\.getUserMedia/, "WorkoutRuntime should check getUserMedia support");
-  assert.match(workoutRuntime, /global\.navigator\.mediaDevices\.getUserMedia\(\{ video: true, audio: false \}\)/, "WorkoutRuntime should request the camera stream");
+  assert.match(workoutRuntime, /global\.navigator\.mediaDevices\.getUserMedia\(\{ video: \{ facingMode: 'user' \}, audio: false \}\)/, "WorkoutRuntime should request the camera stream");
   assert.match(workoutRuntime, /const video = getVideoElement\(\);[\s\S]*video\.srcObject = stream;[\s\S]*await video\.play\(\);/, "WorkoutRuntime should attach the stream to a video element and play it");
 });

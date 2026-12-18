@@ -24,8 +24,16 @@ test("retention/avatar loading does not block auth flow", () => {
 });
 
 test("camera start triggers lazy pose runtime load", () => {
-  const html = read("public/workout.html");
-  assert.match(html, /async function initDetector\([\s\S]*await window\.__ensurePoseRuntime\(\)/, "initDetector should lazy-load pose runtime");
+  const workout = read("public/workout-runtime.js");
+  const pose = read("public/pose-runtime.js");
+  const connect = workout.slice(workout.indexOf("async function connectCameraOnce"), workout.indexOf("function setWorkoutFocusMode"));
+  const playback = connect.indexOf("await video.play()");
+  const predicate = connect.indexOf("if (!cameraActive)");
+  const bootstrap = connect.indexOf("await global.PoseRuntime.bootstrapCamera");
+  assert.ok(playback >= 0 && predicate > playback && bootstrap > predicate, "pose bootstrap follows verified live video");
+  assert.match(connect, /if \(!cameraActive\) \{[\s\S]*?throw new Error/);
+  assert.match(pose, /function bootstrapCamera\([\s\S]*?await initMoveNetDetector\(\{ ensurePoseRuntime: global\.__ensurePoseRuntime/);
+  assert.match(pose, /async function initMoveNetDetector\([\s\S]*?await ensurePoseRuntime\(\)/);
 });
 
 test("avatar mode path triggers lazy three runtime", () => {
