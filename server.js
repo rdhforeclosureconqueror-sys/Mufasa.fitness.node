@@ -418,8 +418,10 @@ function createApp(options = {}) {
       }
     }
   });
+  // Authenticate MI before its dedicated bounded parser reads diagnostic bodies.
+  const usesMovementIntelligenceParser = req => /^\/api\/dev\/movement-intelligence(?:\/|$)/i.test(req.path);
   // File bodies are bounded separately, after authentication, entitlement and throttling.
-  app.use((req, res, next) => /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) || /^\/api\/(?:challenges\/pushup\/video-submissions|game\/pushup-video-submissions)\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
+  app.use((req, res, next) => usesMovementIntelligenceParser(req) || /^\/api\/me\/independent-workouts\/interpret-file\/?$/i.test(req.path) || /^\/api\/(?:challenges\/pushup\/video-submissions|game\/pushup-video-submissions)\/?$/i.test(req.path) ? next() : standardJsonParser(req, res, next));
   const speakLimit = createRateLimiter({ name: "tts", max: Number(process.env.TTS_RATE_LIMIT || 20), windowMs: 60_000 });
   const legacyLimit = createRateLimiter({ name: "legacy-command", max: 60, windowMs: 60_000 });
   const challengeLimit = createRateLimiter({ name: "pushup-results", max: 20, windowMs: 60_000 });
@@ -1468,7 +1470,20 @@ function createApp(options = {}) {
     res.set(SHELL_NO_STORE_HEADERS);
     return res.sendFile(path.join(rootDir, "motion-lab", "motion-lab-launch.js"));
   });
-  app.get("/dev/motion-lab", motionLabGate, sendMotionLabFile("index.html"));
+  const privateMovementIntelligence = require("./src/motion-intelligence/routes").installMovementIntelligence({
+    app,env,rootDir,publicDir:PUBLIC_DIR,dataDir:DATA_DIR,readMotionLabSession,
+    build:APP_BUILD_VERSION,commit:safeCommit(env.RENDER_GIT_COMMIT || env.GIT_COMMIT)
+  });
+  app.get("/dev/motion-lab", motionLabGate, (req,res,next)=>{
+    if (!privateMovementIntelligence.isOwner(req)) return sendMotionLabFile("index.html")(req,res);
+    fs.readFile(path.join(rootDir,"motion-lab","index.html"),"utf8",(error,html)=>{
+      if(error)return next(error);
+      res.vary("Cookie");
+      res.set({...SHELL_NO_STORE_HEADERS,"Cache-Control":"private, no-store"});
+      return res.type("html").send(html.replace("<!-- private-motion-intelligence-link -->",
+        '<p><a href="/dev/movement-intelligence">Open private Movement Intelligence</a></p>'));
+    });
+  });
   app.get("/dev/motion-lab.css", motionLabGate, sendMotionLabFile("motion-lab.css"));
   app.get("/dev/motion-lab-bootstrap.js", motionLabGate, sendMotionLabFile("motion-lab-bootstrap.js"));
   app.get("/dev/motion-lab-runtime.js", motionLabGate, sendMotionLabFile("motion-lab-runtime.js"));
@@ -1479,6 +1494,7 @@ function createApp(options = {}) {
   app.get("/dev/pose-engine-test-lab.css", motionLabGate, sendMotionLabFile("pose-engine-test-lab.css"));
   app.get("/dev/pose-engine-test-lab.js", motionLabGate, sendMotionLabFile("pose-engine-test-lab.js"));
   app.get("/dev/motion-lab-assets/:filename", motionLabGate, (req, res, next) => {
+    if (["motion-lab-movement-import.js","recorded-movement-analysis.js","movement-analysis-report.js"].includes(req.params.filename)) return res.sendStatus(404);
     if (!/^[a-z0-9-]+\.js$/.test(req.params.filename)) return next();
     res.set(SHELL_NO_STORE_HEADERS);
     return res.sendFile(path.join(PUBLIC_DIR, "motion", req.params.filename));

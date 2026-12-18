@@ -90,6 +90,7 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   const maxGapMs = 500; // provisional; calibrate against real recordings before release
   let engine = new ExerciseSequenceEngine(pushUp);
   const segments = [];
+  const observationQuality = [];
   let lastUsable = null, lastSource = null, maxObservedGapMs = 0;
   const closeSegment = () => {
     if (lastUsable !== null) segments.push(engine.diagnostics());
@@ -98,6 +99,12 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   };
   for (const frame of frames) {
     const valid = usable(frame,selectedSide);
+    const quality = {
+      timestampMs:frame.t, usable:valid,
+      confidence:unit(frame.quality?.overallConfidence) ? frame.quality.overallConfidence : null,
+      interrupted:!valid
+    };
+    observationQuality.push(quality);
     if (!valid) { if (lastUsable !== null) closeSegment(); continue; }
     const gap = lastSource === null ? 0 : Math.max(frame.t-lastSource.t,frame.sourceTimestamp-lastSource.sourceTimestamp);
     maxObservedGapMs = Math.max(maxObservedGapMs,gap);
@@ -105,7 +112,8 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
       const confidence = frame.intervalMinimum[selectedSide+'_'+name];
       return confidence !== undefined && (!unit(confidence) || confidence < minimum);
     });
-    if (lastUsable !== null && (gap > maxGapMs || frame.interruptedBefore || missed)) closeSegment();
+    quality.interrupted = gap > maxGapMs || frame.interruptedBefore || missed;
+    if (lastUsable !== null && quality.interrupted) closeSegment();
     lastSource = frame;
     engine.observe({ timestamp:frame.t, analysisUsable:true, landmarks:Object.fromEntries(names.map(n => [n, {...frame.joints[selectedSide+'_'+n], x:frame.joints[selectedSide+'_'+n].x*aspect}])) });
     lastUsable = frame.t;
@@ -113,7 +121,7 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   if (lastUsable !== null) closeSegment();
   const diagnostics = segments.reduce((best, current) => current.completedSequenceRepetitions > best.completedSequenceRepetitions ? current : best, segments[0] || engine.diagnostics());
   // Report the strongest contiguous segment, not a stitched repetition count.
-  return {sourceFailure,maxObservedGapMs,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
+  return {sourceFailure,maxObservedGapMs,observationQuality,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
 }
 return Object.freeze({ analyzeRecording, measurementDefinitions:pushUp.measurements });
 });

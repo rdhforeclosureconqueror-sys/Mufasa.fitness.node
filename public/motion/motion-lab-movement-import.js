@@ -13,16 +13,23 @@
     const token=generation,selected=file.files?.[0];
     if(!api||!selected){clear('Select a recording first.');return;}
     analyze.disabled=true;
+    const started=window.performance?.now();
+    let diagnostic=null;
     try{
-      if(selected.size>api.MAX_BYTES)throw Error('recording_too_large');
+      if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
       const text=await selected.text();
       if(token!==generation)return;
       report=api.importReport(text,{side:side.value||undefined});
+      diagnostic=report;
       output.value=JSON.stringify(report,null,2);
       status.textContent='Candidate: standard push-up — '+report.status+'; '+report.usableFrameCount+'/'+report.frameCount+' usable frames; '+report.repetitions.length+' candidate sequence(s). Not an official score or animation approval.';
       download.disabled=false;
-    }catch(error){if(token!==generation)return;clear('Import rejected: '+(error?.message||'invalid_recording'));}
-    finally{if(token===generation)analyze.disabled=false;}
+    }catch(error){if(token!==generation)return;diagnostic={status:'import_rejected',reasonCodes:[error instanceof TypeError ? error.message : 'read_failed']};clear('Import rejected: '+(error?.message||'invalid_recording'));}
+    finally{
+      if(token===generation)analyze.disabled=false;
+      if(diagnostic)window.PocketPTMovementDiagnostics?.record(diagnostic,
+        started === undefined ? null : window.performance.now()-started);
+    }
   });
   download.addEventListener('click',()=>{
     if(!report)return;

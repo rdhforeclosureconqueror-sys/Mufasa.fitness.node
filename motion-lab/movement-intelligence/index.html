@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Private Movement Intelligence</title><link rel="stylesheet" href="/dev/motion-lab.css"></head><body><main>
+<header><h1>Private Movement Intelligence</h1><a href="/dev/motion-lab">Back to Motion Lab</a></header>
+  <section id="miOfflineImport"><h2>Movement Intelligence — offline analysis</h2>
+    <p>Import a Movement Lego Recorder JSON file to inspect a standard push-up. The recording stays on your device. Each analysis saves a sanitized diagnostic report for 14 days, up to 60 reports. You can export or delete reports below.</p>
+    <div class="controls"><label for="miImportFile">Recording JSON</label><input id="miImportFile" type="file" accept=".json,application/json"><label for="miImportSide">Observed side</label><select id="miImportSide"><option value="">Auto-select observed side</option><option value="left">Left</option><option value="right">Right</option></select><button id="miAnalyze" disabled>Analyze recording</button><button id="miDownload" disabled>Export report JSON</button><button id="miReset">Reset import</button></div>
+    <p id="miStatus" role="status">Loading offline analyzer…</p><textarea id="miReport" rows="14" readonly aria-label="Movement analysis report"></textarea>
+  </section>
+<section><h2>Diagnostic history</h2>
+  <label for="miSessions">Session</label><select id="miSessions"><option value="">Choose a session</option></select>
+  <button type="button" id="miRefreshHistory">Refresh history</button>
+  <label for="miFeedback">Feedback</label><select id="miFeedback">
+    <option value="agrees_with_take">Report matches the take</option><option value="unexpected_phase">Unexpected phase</option>
+    <option value="tracking_issue">Tracking issue</option><option value="measurement_issue">Measurement issue</option>
+    <option value="browser_issue">Browser issue</option><option value="needs_review">Needs review</option>
+  </select>
+  <button type="button" id="miSaveFeedback">Save feedback</button>
+  <button type="button" id="miExportDiagnostic">Export diagnostic for DevBot</button>
+  <button type="button" id="miDeleteDiagnostic">Delete diagnostic</button>
+  <p id="miHistoryStatus" role="status"></p>
+</section></main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script></body></html>

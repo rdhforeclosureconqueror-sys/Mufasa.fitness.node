@@ -1,0 +1,83 @@
+"use strict";
+const path = require("node:path");
+const express = require("express");
+const {createDiagnosticHistory} = require("./diagnostics");
+
+const sharedAssets = new Set(["pose-observation-v2.js","recorded-movement-analysis.js",
+  "movement-analysis-report.js","motion-lab-movement-import.js"]);
+const privateAssets = new Set(["history.js"]);
+const ui = "/dev/movement-intelligence";
+const api = "/api/dev/movement-intelligence";
+
+function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, build, commit, readMotionLabSession}) {
+  const ownerId = String(env.MOVEMENT_INTELLIGENCE_OWNER_USER_ID || "").trim();
+  const enabled = env.ENABLE_MOTION_LAB === "true" && env.ENABLE_MOVEMENT_INTELLIGENCE === "true" &&
+    /^[a-zA-Z0-9_-]{1,128}$/.test(ownerId);
+  const isOwner = req => enabled && readMotionLabSession(req)?.userId === ownerId;
+  function gate(req,res,next) {
+    res.vary("Cookie");
+    res.set({"Cache-Control":"private, no-store","X-Robots-Tag":"noindex"});
+    if (!isOwner(req)) return res.sendStatus(404);
+    return next();
+  }
+  const files = path.join(rootDir,"motion-lab","movement-intelligence");
+  app.get(ui,gate,(_req,res)=>{
+    res.set({
+      "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Permissions-Policy":"camera=(), microphone=()",
+      "Referrer-Policy":"no-referrer"
+    });
+    return res.sendFile(path.join(files,"index.html"));
+  });
+  app.get(ui+"/assets/:filename",gate,(req,res)=>{
+    const {filename}=req.params;
+    if(sharedAssets.has(filename))return res.sendFile(path.join(publicDir,"motion",filename));
+    if(privateAssets.has(filename))return res.sendFile(path.join(files,filename));
+    return res.sendStatus(404);
+  });
+  const directory = path.join(dataDir,"movement-intelligence","diagnostics");
+  const history = createDiagnosticHistory({directory,build,commit});
+  const router = express.Router();
+  router.use(gate);
+  router.use((req,res,next)=>{
+    if (req.method === "GET" || req.method === "HEAD") return next();
+    // Same-origin fetch metadata plus a header that HTML forms cannot send.
+    if (req.get("Sec-Fetch-Site") !== "same-origin" || req.get("X-MI-Request") !== "1") return res.sendStatus(403);
+    return next();
+  });
+  router.use(express.json({limit:"96kb",inflate:false}));
+  router.get("/sessions",(_req,res)=>{
+    return res.json(history.list().map(({id,createdAtMs,report,feedback})=>({id,createdAtMs,status:report.status,feedback})));
+  });
+  router.get("/sessions/:id",(req,res)=>{
+    const entry=history.get(req.params.id);
+    return entry ? res.json(entry) : res.sendStatus(404);
+  });
+  router.post("/sessions",(req,res)=>{
+    if(!req.is("application/json"))return res.sendStatus(415);
+    const entry=history.add(req.body);
+    if(!entry)return res.sendStatus(400);
+    if(entry.historyFull)return res.status(409).json({error:"history_full"});
+    return res.status(201).json(entry);
+  });
+  router.put("/sessions/:id/feedback",(req,res)=>{
+    if(!req.is("application/json"))return res.sendStatus(415);
+    const entry=history.feedback(req.params.id,req.body?.value);
+    return entry ? res.json(entry) : res.sendStatus(400);
+  });
+  router.delete("/sessions/:id",(req,res)=>res.sendStatus(history.remove(req.params.id)?204:404));
+  router.use((err,_req,res,_next)=>{
+    const status=err.type==="entity.too.large"?413:err.type==="entity.parse.failed"?400:
+      err.type==="encoding.unsupported"?415:500;
+    return res.sendStatus(status);
+  });
+  app.use(api,router);
+  // Access always prunes expired sessions. Also sweep persisted reports after restarts and while idle.
+  if (env.NODE_ENV==="production") {
+    const prune=()=>{try{if(require("node:fs").existsSync(directory))history.list();}catch(_){console.error("[movement-intelligence] diagnostic retention sweep failed");}};
+    prune();
+    setInterval(prune,60*60*1000).unref();
+  }
+  return {isOwner};
+}
+module.exports={installMovementIntelligence};

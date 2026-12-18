@@ -1962,6 +1962,20 @@
       "createdAt": "2026-12-18T05:38:49.687Z",
       "source": "readiness:update",
       "taskId": "MI-14D"
+    },
+    {
+      "id": "avatar-development-mi-owner-lab",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Private Movement Intelligence laboratory",
+      "category": "DEVELOPMENT",
+      "description": "MI-14E owner access and sanitized diagnostics on PR 1662. Owner physical acceptance required.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-18T07:05:59.865Z",
+      "source": "readiness:update",
+      "taskId": "MI-14E"
     }
   ]
 }

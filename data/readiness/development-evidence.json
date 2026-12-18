@@ -14206,6 +14206,49 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-18T05:42:19.292Z"
+    },
+    {
+      "operationId": "3c88a87b-86e7-418e-a19d-6484368fbe32",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "card_creation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "MI-14E owner access and sanitized diagnostics on PR 1662. Owner physical acceptance required.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T07:05:59.865Z"
+    },
+    {
+      "operationId": "464ddb9c-6b2a-4361-b6ef-5f20afafe7c9",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [
+        ".env.example",
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-cards.json",
+        "data/readiness/development-evidence.json",
+        "docs/motion/MI-14E-PRIVATE-LAB.md",
+        "motion-lab/index.html",
+        "motion-lab/movement-intelligence/history.js",
+        "motion-lab/movement-intelligence/index.html",
+        "public/motion/motion-lab-movement-import.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/recorded-movement-analysis.js",
+        "scripts/acceptance-mi-recording.js",
+        "server.js",
+        "src/motion-intelligence/diagnostics.js",
+        "src/motion-intelligence/routes.js",
+        "test/movement-intelligence-diagnostics.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Private owner route and allowlisted history implemented. Local diagnostics and import tests 5/5. Owner browser, release gates and physical camera acceptance pending.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-18T07:09:32.860Z"
     }
   ]
 }
