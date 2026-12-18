@@ -2,6 +2,16 @@
 
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
+  // Business OS routes: mirror the explicit liveAdmin and commandRead middleware.
+  ...[["GET","/admin-controlled-live.html"],["GET","/api/admin/business-os/controlled-live"],["POST","/api/admin/business-os/controlled-live"],["POST","/api/admin/business-os/controlled-live/authorize"],["POST","/api/admin/business-os/controlled-live/revoke"],["POST","/api/admin/business-os/controlled-live/kill-switch"]].map(([method,path])=>({
+    method,path,authentication:"required",allowedRoles:[],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:null,compatibility:null,publicWrite:null
+  })),
+  ...[["GET","/command-center"],["GET","/command-center.html"],["GET","/api/admin/business-os/command"],["GET","/api/admin/business-os/command/diagnostics"],["POST","/api/admin/business-os/command/intelligence"]].map(([method,path])=>({
+    method,path,authentication:"required",allowedRoles:[],requiredPermissions:["ops.read_observability"],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:method==="POST"?"30/minute":null,compatibility:null,publicWrite:null
+  })),
+  ...["/api/admin/analytics/registrations","/api/admin/analytics/quick-connect","/api/admin/event-checkins"].map(path=>({
+    method:"GET",path,authentication:"required",allowedRoles:["admin","super_admin"],requiredPermissions:[],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:null,compatibility:null,publicWrite:null
+  })),
   ...[["GET","/api/challenges/pushup/video-leaderboard"],["GET","/api/me/challenges/pushup/video-attempts"],
     ["PUT","/api/me/challenges/pushup/video-attempts/:id/public-consent"]].map(([method,path])=>({
       method,path,authentication:"required",allowedRoles:[],requiredPermissions:[],
