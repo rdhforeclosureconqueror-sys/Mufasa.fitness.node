@@ -1,0 +1,421 @@
+diff --git a/public/boot-core.js b/public/boot-core.js
+--- a/public/boot-core.js
++++ b/public/boot-core.js
+@@ -104,5 +104,17 @@
+       denied.id = 'movementCaptureAccessDenied';
+       denied.style.cssText = 'max-width:760px;margin:40px auto;padding:20px;border:1px solid #ef4444;border-radius:14px;background:#020617;color:#fff';
+-      denied.innerHTML = '<h1>Movement Capture Studio</h1><p>Admin access is required.</p><p><a href="/dashboard.html" style="color:#fde68a">Return to Dashboard</a></p>';
++      const title = document.createElement('h1');
++      title.textContent = 'Movement Capture Studio';
++      const message = document.createElement('p');
++      message.textContent = 'Admin access is required.';
++      const navigation = document.createElement('p');
++      const link = document.createElement('a');
++      link.href = '/dashboard.html';
++      link.style.color = '#fde68a';
++      link.textContent = 'Return to Dashboard';
++      navigation.appendChild(link);
++      denied.appendChild(title);
++      denied.appendChild(message);
++      denied.appendChild(navigation);
+       document.body.prepend(denied);
+     }
+@@ -132,5 +144,19 @@
+       heading = document.createElement('section');
+       heading.id = 'movementCaptureStudioHeading';
+-      heading.innerHTML = '<h1>Movement Capture Studio</h1><p>Admin motion-intelligence workspace: collect FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.</p><p>Use the canonical camera and pose runtime below. No raw video is stored by the Movement Lego Recorder.</p><a href="/dashboard.html">← Back to Dashboard</a>';
++      const title = document.createElement('h1');
++      title.textContent = 'Movement Capture Studio';
++      heading.appendChild(title);
++      for (const copy of [
++        'Admin motion-intelligence workspace: collect FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.',
++        'Use the canonical camera and pose runtime below. No raw video is stored by the Movement Lego Recorder.'
++      ]) {
++        const paragraph = document.createElement('p');
++        paragraph.textContent = copy;
++        heading.appendChild(paragraph);
++      }
++      const link = document.createElement('a');
++      link.href = '/dashboard.html';
++      link.textContent = '← Back to Dashboard';
++      heading.appendChild(link);
+       stage.prepend(heading);
+     }
+diff --git a/config/route-authorization-contract.js b/config/route-authorization-contract.js
+--- a/config/route-authorization-contract.js
++++ b/config/route-authorization-contract.js
+@@ -79,3 +79,44 @@
+   ...["/dev/motion-lab-launch", "/dev/motion-lab-launch.js"].map((routePath) => ({ method:"GET", path:routePath, authentication:"public-handoff-shell", allowedRoles:[], requiredPermissions:[], membership:"not-required", ownership:"no-protected-data", featureFlag:"ENABLE_MOTION_LAB", publicOutput:"static-session-handoff-code-only", rateLimit:null, compatibility:null, publicWrite:null })),
+-  ...["/dev/motion-lab", "/dev/motion-lab-bootstrap.js", "/dev/motion-lab-runtime.js", "/dev/motion-lab.css", "/dev/motion-lab-assets/:filename", "/dev/motion-lab-assets/phase-e/:filename", "/dev/motion-lab-avatar-assets/:filename", "/motion/assets/phase-e/:filename"].map((routePath) => ({ method:"GET", path:routePath, authentication:"motion-lab-session-or-ops-read-observability", allowedRoles:["super_admin","admin","operator"], requiredPermissions:["ops.read_observability"], membership:"not-required", ownership:"privileged", featureFlag:"ENABLE_MOTION_LAB", publicOutput:"private-static-diagnostic-asset", rateLimit:null, compatibility:null, publicWrite:null })),
++  ...["/dev/motion-lab", "/dev/motion-lab-bootstrap.js", "/dev/motion-lab-runtime.js", "/dev/motion-lab.css", "/dev/motion-lab-assets/:filename", "/dev/motion-lab-assets/phase-e/:filename", "/dev/motion-lab-avatar-assets/:filename", "/motion/assets/phase-e/:filename", "/dev/pose-engine-test-lab", "/dev/pose-engine-test-lab.css", "/dev/pose-engine-test-lab.js", "/motion/assets/thriller/runtime/:filename"].map((routePath) => ({ method:"GET", path:routePath, authentication:"motion-lab-session-or-ops-read-observability", allowedRoles:["super_admin","admin","operator"], requiredPermissions:["ops.read_observability"], membership:"not-required", ownership:"privileged", featureFlag:"ENABLE_MOTION_LAB", publicOutput:"private-static-diagnostic-asset", rateLimit:null, compatibility:null, publicWrite:null })),
+   ...["/dev/live-avatar-mirror", "/dev/live-avatar-mirror.css", "/dev/live-avatar-mirror.js"].map((routePath) => ({ method:"GET", path:routePath, authentication:"motion-lab-session-or-ops-read-observability", allowedRoles:["super_admin","admin","operator"], requiredPermissions:["ops.read_observability"], membership:"not-required", ownership:"privileged", featureFlag:"ENABLE_MOTION_LAB", publicOutput:"private-live-avatar-diagnostic", rateLimit:null, compatibility:null, publicWrite:null })),
++  {"method":"GET","path":"/api/admin/clients/:clientUserId/community","authentication":"required","allowedRoles":["super_admin","admin","trainer"],"requiredPermissions":["client.crm.read"],"membership":"not-required","ownership":"admin-all-or-assigned-trainer","featureFlag":null,"publicOutput":"minimum-necessary-client-crm","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/admin/clients/:clientUserId/timeline","authentication":"required","allowedRoles":["super_admin","admin","trainer"],"requiredPermissions":["client.crm.read"],"membership":"not-required","ownership":"admin-all-or-assigned-trainer","featureFlag":null,"publicOutput":"minimum-necessary-client-crm","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/admin/diagnostics/billing-preflight","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":["ops.read_observability"],"membership":"not-required","ownership":"privileged","featureFlag":null,"publicOutput":"sanitized-billing-preflight-evidence","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/admin/diagnostics/billing-preflight","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":["ops.read_observability"],"membership":"not-required","ownership":"privileged","featureFlag":null,"publicOutput":"sanitized-billing-preflight-evidence","rateLimit":null,"compatibility":null,"publicWrite":"validated-four-check-report"},
++  {"method":"GET","path":"/api/challenges/pushup/video-attempts","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":[],"membership":"not-required","ownership":"privileged","featureFlag":"ENABLE_PUSHUP_VIDEO_EMAIL","publicOutput":"internal-competition-attempts","rateLimit":"60/minute","compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/challenges/pushup/video-review","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":[],"membership":"not-required","ownership":"privileged","featureFlag":"ENABLE_PUSHUP_VIDEO_EMAIL","publicOutput":"internal-competition-review","rateLimit":"60/minute","compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/challenges/pushup/video-test-access","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":[],"membership":"not-required","ownership":"privileged","featureFlag":"ENABLE_PUSHUP_VIDEO_EMAIL","publicOutput":"internal-availability-acknowledgement","rateLimit":"60/minute","compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/challenges/pushup/video-attempts/:id/verify","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":[],"membership":"not-required","ownership":"privileged-non-self-review","featureFlag":"ENABLE_PUSHUP_VIDEO_EMAIL","publicOutput":"verified-competition-attempt","rateLimit":"30/minute","compatibility":null,"publicWrite":"validated-official-count"},
++  {"method":"GET","path":"/api/community/members/:userId/avatar","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"member-visible-card-consent-and-asset-owner","featureFlag":null,"publicOutput":"private-member-visible-avatar-glb","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/event-checkin/status","authentication":"public","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"not-applicable","featureFlag":null,"publicOutput":"active-event-boolean","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/me/nutrition/daily-goals","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-nutrition-goals","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"PUT","path":"/api/me/nutrition/daily-goals","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-nutrition-goals","rateLimit":null,"compatibility":null,"publicWrite":"service-validated-goals"},
++  {"method":"POST","path":"/api/me/nutrition/research","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-nutrition-research","rateLimit":"8/minute","compatibility":null,"publicWrite":"bounded-question-and-member-ai-quota"},
++  {"method":"GET","path":"/api/me/daily-check-in","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-daily-checkin","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/me/daily-check-in","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-daily-checkin","rateLimit":null,"compatibility":null,"publicWrite":"server-attributed-checkin"},
++  {"method":"POST","path":"/api/admin/diagnostics/daily-check-in/run","authentication":"required","allowedRoles":["super_admin","admin","operator"],"requiredPermissions":["gamification.operations.manage"],"membership":"not-required","ownership":"privileged","featureFlag":null,"publicOutput":"daily-checkin-diagnostic","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/analytics/quick-connect","authentication":"public","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"aggregate-only","featureFlag":null,"publicOutput":"aggregate-write-acknowledgement","rateLimit":"80/minute","compatibility":null,"publicWrite":"allowlisted-event-counter"},
++  {"method":"POST","path":"/api/event-checkin","authentication":"public","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"new-guest-checkin","featureFlag":"WELLNESS_ACTIVE_EVENT","publicOutput":"new-checkin-id-and-reflection-token","rateLimit":"8/minute","compatibility":null,"publicWrite":"validated-event-guest-intake"},
++  {"method":"POST","path":"/api/event-checkin/reflection","authentication":"event-checkin-token","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"token-bound-checkin","featureFlag":null,"publicOutput":"completion-acknowledgement","rateLimit":"8/minute","compatibility":null,"publicWrite":"token-validated-single-reflection"},
++  {"method":"PUT","path":"/api/me/residential-wellness","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-residential-profile","rateLimit":null,"compatibility":null,"publicWrite":"service-validated-profile"},
++  {"method":"POST","path":"/api/me/trial-access/accept","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-trial-status","rateLimit":null,"compatibility":null,"publicWrite":"explicit-consent-idempotent-trial"},
++  {"method":"GET","path":"/api/me/trial-access","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-trial-status","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"PUT","path":"/api/admin/pan-african/members/:userId","authentication":"required","allowedRoles":["super_admin","admin"],"requiredPermissions":[],"membership":"not-required","ownership":"privileged-membership-administration","featureFlag":null,"publicOutput":"membership-decision-acknowledgement","rateLimit":null,"compatibility":null,"publicWrite":"validated-approve-or-revoke"},
++  {"method":"POST","path":"/api/me/pan-african/browse-session","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"pan-african-approved-or-admin","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"private-single-use-navigation-ticket","rateLimit":null,"compatibility":null,"publicWrite":"issue-expiring-navigation-ticket"},
++  {"method":"GET","path":"/api/pan-african/enter","authentication":"single-use-pan-african-ticket","allowedRoles":[],"requiredPermissions":[],"membership":"pan-african-approved-or-admin","ownership":"ticket-bound-subject","featureFlag":null,"publicOutput":"private-session-redirect","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/pan-african/progress","authentication":"pan-african-session","allowedRoles":[],"requiredPermissions":[],"membership":"pan-african-approved-or-admin","ownership":"session-bound-subject","featureFlag":null,"publicOutput":"owner-scoped-journey-progress","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/pan-african/start","authentication":"pan-african-session","allowedRoles":[],"requiredPermissions":[],"membership":"pan-african-approved-or-admin","ownership":"session-bound-subject","featureFlag":null,"publicOutput":"owner-scoped-journey-progress","rateLimit":null,"compatibility":null,"publicWrite":"validated-idempotent-journey-start"},
++  {"method":"GET","path":"/api/me/rugby/profile-readiness","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-rugby-readiness","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"GET","path":"/api/me/rugby/checkins","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-rugby-checkins","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/me/rugby/checkins","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-rugby-checkin","rateLimit":null,"compatibility":null,"publicWrite":"validated-self-checkin-no-detailed-recovery"},
++  {"method":"GET","path":"/api/me/rugby/assessments","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-self-reported-assessments","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"POST","path":"/api/me/rugby/assessments","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-self-reported-assessment","rateLimit":null,"compatibility":null,"publicWrite":"validated-self-report-unverified"},
++  {"method":"GET","path":"/api/me/rugby/profile","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-rugby-profile","rateLimit":null,"compatibility":null,"publicWrite":null},
++  {"method":"PUT","path":"/api/me/rugby/profile","authentication":"required","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"authenticated-user-self","featureFlag":null,"publicOutput":"owner-scoped-rugby-profile","rateLimit":null,"compatibility":null,"publicWrite":"validated-profile"},
++  {"method":"GET","path":"/dev/movement-intelligence","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-no-store-lab-shell","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":null},
++  {"method":"GET","path":"/dev/movement-intelligence/assets/:filename","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-allowlisted-asset","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":null},
++  {"method":"GET","path":"/api/dev/movement-intelligence/sessions","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-history-summary","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":null},
++  {"method":"GET","path":"/api/dev/movement-intelligence/sessions/:id","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-sanitized-diagnostic","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":null},
++  {"method":"POST","path":"/api/dev/movement-intelligence/sessions","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-sanitized-diagnostic","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":"same-origin-header-bounded-json-allowlisted-report"},
++  {"method":"PUT","path":"/api/dev/movement-intelligence/sessions/:id/feedback","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-sanitized-diagnostic","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":"same-origin-header-bounded-json-allowlisted-feedback"},
++  {"method":"DELETE","path":"/api/dev/movement-intelligence/sessions/:id","authentication":"owner-motion-lab-session","allowedRoles":[],"requiredPermissions":[],"membership":"not-required","ownership":"exact-configured-owner-id","featureFlag":"ENABLE_MOVEMENT_INTELLIGENCE","publicOutput":"private-deletion-acknowledgement","rateLimit":null,"compatibility":"requires-ENABLE_MOTION_LAB","publicWrite":"same-origin-header-owner-delete"},
+diff --git a/scripts/validate-route-authorization.js b/scripts/validate-route-authorization.js
+--- a/scripts/validate-route-authorization.js
++++ b/scripts/validate-route-authorization.js
+@@ -1,9 +1,10 @@
+ #!/usr/bin/env node
+ "use strict";
+-const fs=require("node:fs"),path=require("node:path"),contract=require("../config/route-authorization-contract");
+-const source=fs.readFileSync(path.join(__dirname,"..","server.js"),"utf8");
+-const runtime=[...source.matchAll(/app\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g)].map(match=>`${match[1].toUpperCase()} ${match[2]}`);
+-const declared=contract.map(item=>`${item.method} ${item.path}`),unique=values=>[...new Set(values)].sort();
+-const runtimeSet=new Set(runtime),contractSet=new Set(declared),missing=unique(runtime.filter(route=>!contractSet.has(route))),stale=unique(declared.filter(route=>!runtimeSet.has(route))),duplicates=declared.filter((route,index)=>declared.indexOf(route)!==index);
+-const incomplete=contract.filter(item=>!item.publicOutput||(item.authentication==="required"&&!item.ownership&&!item.requiredPermissions?.length)||(item.method!=="GET"&&item.authentication==="public"&&!item.publicWrite)).map(item=>`${item.method} ${item.path}`);
+-if(missing.length||stale.length||duplicates.length||incomplete.length){console.error(JSON.stringify({missing,stale,duplicates:unique(duplicates),incomplete:unique(incomplete)},null,2));process.exitCode=1;}else console.log(`Route authorization contract matches ${unique(runtime).length} runtime routes.`);
++const path = require("node:path"), contract = require("../config/route-authorization-contract");
++const {collectInventory, auditInventory} = require("./route-authorization-inventory");
++const routes = collectInventory(path.join(__dirname,".."));
++const result = auditInventory(routes, contract);
++if (Object.values(result).some(items => items.length)) {
++  console.error(JSON.stringify(result,null,2));
++  process.exitCode = 1;
++} else console.log(`Route authorization contract matches ${routes.length} inventoried source routes (bounded coverage).`);
+diff --git a/test/phase12a-security-remediation.test.js b/test/phase12a-security-remediation.test.js
+--- a/test/phase12a-security-remediation.test.js
++++ b/test/phase12a-security-remediation.test.js
+@@ -7,3 +7,3 @@
+ async function post(base,route,body,auth){const r=await fetch(base+route,{method:"POST",headers:{"content-type":"application/json",...(auth?{authorization:`Bearer ${auth}`}:{})},body:JSON.stringify(body)});return{r,j:await r.json().catch(()=>({}))}}
+-test("route authorization contract exactly inventories declarations and has complete policies",()=>{const source=fs.readFileSync(path.join(__dirname,"..","server.js"),"utf8"),actual=[];for(const m of source.matchAll(/app\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g))actual.push(`${m[1].toUpperCase()} ${m[2]}`);const declared=contract.map(x=>`${x.method} ${x.path}`);assert.deepEqual([...new Set(declared)].sort(),[...new Set(actual)].sort());for(const x of contract){assert.ok(x.publicOutput);if(x.authentication==="required")assert.ok(x.ownership||x.requiredPermissions.length);if(x.method!=="GET"&&x.authentication==="public")assert.ok(x.publicWrite)}});
++test("route authorization contract exactly inventories declarations and has complete policies",()=>{const {collectInventory,auditInventory}=require("../scripts/route-authorization-inventory");const result=auditInventory(collectInventory(path.join(__dirname,"..")),contract);assert.deepEqual(result,{missing:[],stale:[],duplicates:[],incomplete:[]})});
+ test("dangerous HTML sinks are inventoried and safe rendering rejects active URLs",()=>{const files=fs.readdirSync(path.join(__dirname,"..","public")).filter(x=>/\.(js|html)$/.test(x));for(const file of files){const source=fs.readFileSync(path.join(__dirname,"..","public",file),"utf8");if(/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(/.test(source))assert.ok(sinks[`public/${file}`],`unallowlisted sink: ${file}`)}const node={textContent:""};setText(node,'<img src=x onerror=alert(1)> & "雪"');assert.equal(node.textContent,'<img src=x onerror=alert(1)> & "雪"');for(const value of ["javascript:alert(1)"," JaVaScRiPt:alert(1)","data:text/html,<script>x</script>"])assert.throws(()=>safeUrl(value),/Unsafe URL/);assert.equal(safeUrl("https://example.test/a?q=%26"),"https://example.test/a?q=%26")});
+diff --git a/scripts/route-authorization-inventory.js b/scripts/route-authorization-inventory.js
+new file mode 100644
+--- /dev/null
++++ b/scripts/route-authorization-inventory.js
+@@ -0,0 +1,68 @@
++"use strict";
++const fs = require("node:fs");
++const path = require("node:path");
++const unique = values => [...new Set(values)].sort();
++
++// Incremental source inventory: legacy literal server declarations plus the
++// explicitly reviewed mounted modules and public shell below. Not an Express
++// runtime stack audit; other route installers require separate reconciliation.
++const literalRoutes = source => [...source.matchAll(/app\.(get|post|put|patch|delete)\(\s*["'`]([^"'`]+)["'`]/g)]
++  .map(match => `${match[1].toUpperCase()} ${match[2]}`);
++function requireEvidence(condition, message) {
++  if (!condition) throw new Error(`Route inventory source drift: ${message}`);
++}
++function movementRoutes(source) {
++  const constant = name => {
++    const matches = [...source.matchAll(new RegExp(`\\bconst ${name}\\s*=\\s*["']([^"']+)["']`, "g"))];
++    requireEvidence(matches.length === 1, `MI ${name} constant`);
++    return matches[0][1];
++  };
++  const ui = constant("ui"), api = constant("api");
++  requireEvidence(/app\.use\(\s*api\s*,\s*router\s*\)/.test(source), "MI API mount");
++  const registrations = [...source.matchAll(/\b(app|router)\.(get|post|put|patch|delete)\s*\(/g)];
++  const routes = [];
++  for (const match of registrations) {
++    const rest = source.slice(match.index + match[0].length);
++    const arg = match[1] === "app"
++      ? rest.match(/^\s*ui\s*(?:\+\s*["']([^"']+)["']\s*)?,/)
++      : rest.match(/^\s*["']([^"']+)["']\s*,/);
++    requireEvidence(arg, `unrecognized MI ${match[1]}.${match[2]} registration`);
++    routes.push(`${match[2].toUpperCase()} ${match[1] === "app" ? ui : api}${arg[1] || ""}`);
++  }
++  return routes;
++}
++function collectInventory(root) {
++  const read = file => fs.readFileSync(path.join(root,file),"utf8");
++  const server = read("server.js"), world = read("world-bridge-server.js");
++  const modules = [
++    [server, /\binstallAdminWorkspaceRoutes\s*\(\s*\{/, "src/routes/adminWorkspaceRoutes.js"],
++    [server, /\binstallCommunityCardRoutes\s*\(\s*\{/, "src/routes/communityCardRoutes.js"],
++    [world, /\binstallRugbyProfileRoutes\s*\(\s*\{/, "src/routes/rugbyProfileRoutes.js"]
++  ];
++  const routes = literalRoutes(server);
++  for (const [host, install, file] of modules) {
++    requireEvidence(install.test(host), `installer ${file}`);
++    routes.push(...literalRoutes(read(file)));
++  }
++  requireEvidence(/\binstallMovementIntelligence\s*\(\s*\{/.test(server), "MI installer");
++  routes.push(...movementRoutes(read("src/motion-intelligence/routes.js")));
++  requireEvidence(/app\.use\(\s*express\.static\(\s*PUBLIC_DIR\b/.test(server), "public shell static mount");
++  requireEvidence(fs.statSync(path.join(root,"public/community-entrance.html")).isFile(), "community entrance shell");
++  routes.push("GET /community-entrance.html");
++  return unique(routes);
++}
++function auditInventory(runtime, contract) {
++  const declared = contract.map(item => `${item.method} ${item.path}`);
++  const runtimeSet = new Set(runtime), contractSet = new Set(declared), seen = new Set();
++  const duplicates = [];
++  for (const key of declared) { if (seen.has(key)) duplicates.push(key); seen.add(key); }
++  const incomplete = contract.filter(item => !item.publicOutput ||
++    (item.authentication === "required" && !item.ownership && !item.requiredPermissions?.length) ||
++    (item.method !== "GET" && item.authentication === "public" && !item.publicWrite) ||
++    (item.authentication === "owner-motion-lab-session" && (!item.ownership || !item.featureFlag ||
++      (item.method !== "GET" && !item.publicWrite))))
++    .map(item => `${item.method} ${item.path}`);
++  return {missing: unique(runtime.filter(key => !contractSet.has(key))),
++    stale: unique(declared.filter(key => !runtimeSet.has(key))), duplicates: unique(duplicates), incomplete: unique(incomplete)};
++}
++module.exports = {collectInventory, auditInventory, movementRoutes};
+diff --git a/test/route-authorization-inventory.test.js b/test/route-authorization-inventory.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/route-authorization-inventory.test.js
+@@ -0,0 +1,40 @@
++"use strict";
++const test = require("node:test"), assert = require("node:assert/strict");
++const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
++const {collectInventory, auditInventory, movementRoutes} = require("../scripts/route-authorization-inventory");
++const mi = `const ui = "/dev/movement-intelligence"; const api = "/api/dev/movement-intelligence";
++app.get(ui,gate,handler); app.get(ui+"/assets/:filename",gate,handler);
++router.get("/sessions",handler); router.get("/sessions/:id",handler);
++router.post("/sessions",handler); router.put("/sessions/:id/feedback",handler);
++router.delete("/sessions/:id",handler); app.use(api,router);`;
++const expected = ["GET /dev/movement-intelligence", "GET /dev/movement-intelligence/assets/:filename",
++  "GET /api/dev/movement-intelligence/sessions", "GET /api/dev/movement-intelligence/sessions/:id",
++  "POST /api/dev/movement-intelligence/sessions", "PUT /api/dev/movement-intelligence/sessions/:id/feedback",
++  "DELETE /api/dev/movement-intelligence/sessions/:id"];
++test("MI source paths include both private pages and all five API methods",()=>{
++  assert.deepEqual(movementRoutes(mi).sort(),expected.sort());
++});
++test("MI source discovery includes new literal routes and fails on unsupported route expressions or missing mount",()=>{
++  assert.ok(movementRoutes(mi+'\nrouter.get("/new",handler);').includes("GET /api/dev/movement-intelligence/new"));
++  assert.throws(()=>movementRoutes(mi+'\nrouter.get(dynamicPath,handler);'),/source drift/);
++  assert.throws(()=>movementRoutes(mi.replace('app.use(api,router);','')),/API mount/);
++});
++test("inventory includes reviewed modules and shell and detects missing mount",t=>{
++  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"route-inventory-"));
++  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
++  const write=(file,source)=>{const f=path.join(dir,file);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,source);};
++  const server=`app.get("/health",handler); installAdminWorkspaceRoutes({app}); installCommunityCardRoutes({app}); installMovementIntelligence({app}); app.use(express.static(PUBLIC_DIR));`;
++  write("server.js",server);write("world-bridge-server.js","installRugbyProfileRoutes({app});");
++  write("src/routes/adminWorkspaceRoutes.js","app.get('/api/admin/workspace',handler);");
++  write("src/routes/communityCardRoutes.js","app.get('/api/me/community-card',handler); app.put('/api/me/community-card',handler);");
++  write("src/routes/rugbyProfileRoutes.js","app.get('/api/me/rugby/evidence',handler);");
++  write("src/motion-intelligence/routes.js",mi);write("public/community-entrance.html","<!doctype html>");
++  assert.deepEqual(collectInventory(dir),[...expected,"GET /health","GET /api/admin/workspace","GET /api/me/community-card","PUT /api/me/community-card","GET /api/me/rugby/evidence","GET /community-entrance.html"].sort());
++  write("server.js",server.replace("installCommunityCardRoutes({app});",""));
++  assert.throws(()=>collectInventory(dir),/installer/);
++});
++test("audit retains missing, stale, duplicate and incomplete controls",()=>{
++  const ok={method:"GET",path:"/ok",authentication:"required",ownership:"self",publicOutput:"private"};
++  const result=auditInventory(["GET /ok","GET /missing"],[ok,ok,{method:"POST",path:"/stale",authentication:"public"},{method:"POST",path:"/mi",authentication:"owner-motion-lab-session",ownership:"owner",featureFlag:"ENABLE_MOVEMENT_INTELLIGENCE",publicOutput:"private"}]);
++  assert.deepEqual(result,{missing:["GET /missing"],stale:["POST /mi","POST /stale"],duplicates:["GET /ok"],incomplete:["POST /mi","POST /stale"]});
++});
+diff --git a/server.js b/server.js
+--- a/server.js
++++ b/server.js
+@@ -38,3 +38,4 @@
+ const { getPanAfricanAccess } = require("./src/services/panAfricanMembershipService");
+ const { PAC_PROTECTED_ASSETS } = require("./src/config/pacProtectedAssets");
++const { MI_PRIVATE_MOTION_FILES, isPrivateMotionAssetPath } = require("./src/config/miPrivateAssets");
+ const { createPrivateCoachingQuoteService } = require("./src/services/privateCoachingQuoteService");
+@@ -1496,3 +1497,6 @@
+   app.get("/dev/motion-lab-assets/:filename", motionLabGate, (req, res, next) => {
+-    if (["motion-lab-movement-import.js","recorded-movement-analysis.js","movement-analysis-report.js"].includes(req.params.filename)) return res.sendStatus(404);
++    if (MI_PRIVATE_MOTION_FILES.includes(req.params.filename)) {
++      res.set("Cache-Control", "private, no-store");
++      return res.sendStatus(404);
++    }
+     if (!/^[a-z0-9-]+\.js$/.test(req.params.filename)) return next();
+@@ -4343,4 +4347,10 @@
+   // ---- Static assets ----
++  // Private analysis modules may be loaded only via the configured-owner MI route.
++  app.use((req, res, next) => {
++    if (!isPrivateMotionAssetPath(req.path)) return next();
++    res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
++    return res.sendStatus(404);
++  });
+   app.use(express.static(PUBLIC_DIR, { setHeaders(res, filePath) { if (filePath.endsWith(".html") || filePath.endsWith(".js")) res.set(SHELL_NO_STORE_HEADERS); } }));
+ 
+   // ---- central error handler ----
+diff --git a/src/motion-intelligence/routes.js b/src/motion-intelligence/routes.js
+--- a/src/motion-intelligence/routes.js
++++ b/src/motion-intelligence/routes.js
+@@ -4,5 +4,5 @@
+ const {createDiagnosticHistory} = require("./diagnostics");
++const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
+ 
+-const sharedAssets = new Set(["pose-observation-v2.js","recorded-movement-analysis.js",
+-  "movement-analysis-report.js","motion-lab-movement-import.js"]);
++const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES]);
+ const privateAssets = new Set(["history.js"]);
+diff --git a/scripts/build-frontend.js b/scripts/build-frontend.js
+--- a/scripts/build-frontend.js
++++ b/scripts/build-frontend.js
+@@ -10,3 +10,4 @@
+ const {PAC_PROTECTED_ASSETS}=require("../src/config/pacProtectedAssets");
++const {excludePrivateMotionAssets}=require("../src/config/miPrivateAssets");
+ 
+ function safeCommit(value){return /^[a-f0-9]{7,40}$/i.test(String(value||""))?String(value):null;}
+@@ -24,3 +25,4 @@
+ fs.rmSync(output,{recursive:true,force:true});
+ fs.cpSync(source,output,{recursive:true});
++excludePrivateMotionAssets(output);
+ // Embed only the browser key in the existing membership shell.
+@@ -65,2 +67,4 @@
+ fs.writeFileSync(mapPath,sourceText.replaceAll(token,()=>browserKey));
++// Recheck after all publishing transforms, not only after the initial copy.
++excludePrivateMotionAssets(output);
+ console.log(`Frontend static artifact built at ${output} from public (build ${build}; runtime config ${commit||build}; browser Maps key present; value redacted)`);
+diff --git a/scripts/acceptance-mi-recording.js b/scripts/acceptance-mi-recording.js
+--- a/scripts/acceptance-mi-recording.js
++++ b/scripts/acceptance-mi-recording.js
+@@ -8,3 +8,4 @@
+ const {importReport} = require("../public/motion/movement-analysis-report");
++const {MI_PRIVATE_MOTION_FILES} = require("../src/config/miPrivateAssets");
+ 
+ const credentials = {email:"mi-test@example.invalid",password:"isolated-mi-test-password"};
+@@ -30,3 +31,18 @@
+     const ui="/dev/movement-intelligence", api="/api/dev/movement-intelligence/sessions";
++    const staticAliases=MI_PRIVATE_MOTION_FILES.flatMap(name=>[
++      "/motion/"+name, "/motion//"+name, "/motion%2F"+name,
++      "/motion/%"+name.charCodeAt(0).toString(16)+name.slice(1),
++      "/motion/sub/%2e%2e/"+name
++    ]);
++    async function checkStaticAliases(request,origin){
++      for(const route of staticAliases){
++        for(const method of ["GET","HEAD"]){
++          const response=await request.fetch(origin+route,{method});
++          assert.equal(response.status(),404,method+" "+route);
++        }
++      }
++      assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
++    }
+     for(const url of [...assets,base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
++    await checkStaticAliases(context.request,base);
+     for (const app of [alternate,disabled]) {
+@@ -43,3 +59,4 @@
+-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js","/dev/motion-lab-assets/movement-analysis-report.js"])
++      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
+         assert.equal((await other.request.get(origin+url)).status(),404,url);
++      await checkStaticAliases(other.request,origin);
+       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
+@@ -53,2 +70,7 @@
+     assert.equal((await context.request.post(base+"/api/dev/motion-lab/session",{headers})).status(),201);
++    await checkStaticAliases(context.request,base);
++    for(const name of MI_PRIVATE_MOTION_FILES){
++      assert.equal((await context.request.get(base+ui+"/assets/"+name)).status(),200,name);
++      assert.equal((await context.request.get(base+"/dev/motion-lab-assets/"+name)).status(),404,name);
++    }
+     const diagnosticPayload={report:{status:"matched"}};
+diff --git a/src/config/miPrivateAssets.js b/src/config/miPrivateAssets.js
+new file mode 100644
+--- /dev/null
++++ b/src/config/miPrivateAssets.js
+@@ -0,0 +1,32 @@
++"use strict";
++const fs = require("node:fs");
++const path = require("node:path");
++
++// The pose-observation runtime is intentionally shared with ordinary workouts.
++const MI_PRIVATE_MOTION_FILES = Object.freeze([
++  "recorded-movement-analysis.js",
++  "movement-analysis-report.js",
++  "motion-lab-movement-import.js"
++]);
++const privatePaths = new Set(MI_PRIVATE_MOTION_FILES.map(name => "/motion/" + name));
++
++function isPrivateMotionAssetPath(pathname) {
++  if (typeof pathname !== "string") return false;
++  try {
++    const decoded = decodeURIComponent(pathname).replace(/\\/g, "/");
++    return privatePaths.has(path.posix.normalize("/" + decoded).toLowerCase());
++  } catch (_) {
++    // Malformed URI escapes cannot resolve to a valid static file.
++    return false;
++  }
++}
++
++function excludePrivateMotionAssets(output) {
++  for (const filename of MI_PRIVATE_MOTION_FILES) {
++    const target = path.join(output, "motion", filename);
++    fs.rmSync(target, { force: true });
++    if (fs.existsSync(target)) throw new Error("Private MI asset leaked into frontend build: " + filename);
++  }
++}
++
++module.exports = { MI_PRIVATE_MOTION_FILES, isPrivateMotionAssetPath, excludePrivateMotionAssets };
+diff --git a/test/mi-private-assets.test.js b/test/mi-private-assets.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/mi-private-assets.test.js
+@@ -0,0 +1,43 @@
++"use strict";
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const os = require("node:os");
++const path = require("node:path");
++const { MI_PRIVATE_MOTION_FILES, isPrivateMotionAssetPath, excludePrivateMotionAssets } = require("../src/config/miPrivateAssets");
++
++test("all MI-only modules and normalized static aliases are recognized", () => {
++  assert.equal(MI_PRIVATE_MOTION_FILES.length, 3);
++  for (const name of MI_PRIVATE_MOTION_FILES) {
++    for (const alias of ["/motion/" + name, "/motion//" + name,
++      "/motion/sub/../" + name, "/motion%2F" + name,
++      "/motion/%" + name.charCodeAt(0).toString(16) + name.slice(1),
++      "/MOTION/" + name, "/motion\\" + name]) {
++      assert.equal(isPrivateMotionAssetPath(alias), true, alias);
++    }
++  }
++});
++
++test("shared pose runtime and unrelated assets are not blocked", () => {
++  for (const pathname of ["/motion/pose-observation-v2.js", "/motion/normalized-pose.js",
++    "/generic-exercise-sequence-engine.js", "/motion/recorded-movement-analysis.js.map", "/%ZZ", null]) {
++    assert.equal(isPrivateMotionAssetPath(pathname), false);
++  }
++});
++
++test("frontend exclusion removes MI-only files, retains shared assets and is idempotent", t => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mi-static-"));
++  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
++  const source = path.join(root, "public"), output = path.join(root, "dist");
++  fs.mkdirSync(path.join(source, "motion"), { recursive: true });
++  const shared = "pose-observation-v2.js";
++  for (const name of [...MI_PRIVATE_MOTION_FILES, shared]) fs.writeFileSync(path.join(source, "motion", name), name);
++  fs.cpSync(source, output, { recursive: true });
++  excludePrivateMotionAssets(output);
++  excludePrivateMotionAssets(output);
++  for (const name of MI_PRIVATE_MOTION_FILES) {
++    assert.equal(fs.existsSync(path.join(output, "motion", name)), false);
++    assert.equal(fs.readFileSync(path.join(source, "motion", name), "utf8"), name);
++  }
++  assert.equal(fs.readFileSync(path.join(output, "motion", shared), "utf8"), shared);
++});
