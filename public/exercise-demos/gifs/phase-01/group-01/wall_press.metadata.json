@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "exerciseId": "wall_press",
+  "catalogId": "wall_press",
+  "filename": "wall_press.gif",
+  "displayName": "Wall push-up",
+  "tags": [
+    "push_up_mastery",
+    "level_0",
+    "assisted_foundation",
+    "wall_push_up",
+    "upper_body_push",
+    "bodyweight",
+    "beginner"
+  ],
+  "progression": {
+    "course": "push_up_mastery",
+    "level": 0,
+    "movement": "wall push-up"
+  },
+  "media": {
+    "status": "awaiting_upload",
+    "review": "pending",
+    "publication": "not_approved"
+  },
+  "notes": "Upload GIF alongside this metadata. Existing discovery indexes GIF candidates for review; this sidecar is descriptive and is not yet consumed by participant renderer."
+}
