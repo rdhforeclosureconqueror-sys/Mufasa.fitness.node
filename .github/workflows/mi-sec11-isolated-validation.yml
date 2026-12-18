@@ -33,6 +33,8 @@ jobs:
           git apply --index docs/motion/validation/SEC-12B-rendering.patch
           git apply --check docs/motion/validation/SEC-12C-rendering.patch
           git apply --index docs/motion/validation/SEC-12C-rendering.patch
+          git apply --check docs/motion/validation/SEC-12D-rendering.patch
+          git apply --index docs/motion/validation/SEC-12D-rendering.patch
           git diff --cached --check
           for f in public/community-hub.js public/community-presence-hub.js public/event-studio.js public/command-center.js public/world-bridge-launch.js public/residential-wellness.js; do node --check "$f"; done
           for f in public/stepping-into-greatness.js public/trainer-navigation.js public/transformation-profile.js; do node --check "$f"; done
@@ -60,7 +62,7 @@ jobs:
       - name: Candidate and MI focused tests
         id: focused
         continue-on-error: true
-        run: node --test test/sec12c-safe-dom.test.js test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
+        run: node --test test/sec12d-reviewed-sinks.test.js test/sec12c-safe-dom.test.js test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
       - name: Record machine evidence and validate readiness
         id: readiness
         continue-on-error: true
@@ -72,7 +74,7 @@ jobs:
           files="$(git diff --cached --name-only | paste -sd, -)"
           result=FAIL
           if [ "$INVENTORY/$SECURITY/$FOCUSED" = success/success/success ]; then result=PASS; fi
-          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-12C candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-12D candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
           npm run readiness:validate
       - name: Save candidate diff and CLI evidence
         if: always()
@@ -148,3 +150,41 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/mi-browser" --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/mi-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/mi-browser/node_modules" node scripts/acceptance-mi-recording.js
+  candidate-full-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Apply full candidate
+        run: |
+          for patch in SEC-10E-candidate SEC-12-rendering SEC-12B-rendering SEC-12C-rendering SEC-12D-rendering; do
+            git apply --check "docs/motion/validation/$patch.patch"
+            git apply "docs/motion/validation/$patch.patch"
+          done
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Bounded full repository comparison
+        run: |
+          set +e
+          timeout 12m node --test --test-timeout=30000 > "$RUNNER_TEMP/mi-candidate-full.log" 2>&1
+          status=$?
+          grep -E '^(not ok [0-9]+ - |# (tests|pass|fail|cancelled|duration_ms) )' "$RUNNER_TEMP/mi-candidate-full.log" || true
+          node - "$RUNNER_TEMP/mi-candidate-full.log" <<'NODE'
+          const fs=require('node:fs');
+          const base=new Set(JSON.parse(fs.readFileSync('docs/motion/validation/SEC-12-main-baseline-failures.json','utf8')));
+          const failures=[...new Set(fs.readFileSync(process.argv[2],'utf8').split('\n').map(s=>s.match(/^not ok \d+ - (.+)$/)).filter(Boolean).map(m=>m[1]))];
+          console.log(JSON.stringify({matched:failures.filter(x=>base.has(x)),unmatched:failures.filter(x=>!base.has(x))},null,2));
+          NODE
+          echo "candidate_exit=$status"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mi-candidate-full-log
+          path: ${{ runner.temp }}/mi-candidate-full.log
+          retention-days: 7
