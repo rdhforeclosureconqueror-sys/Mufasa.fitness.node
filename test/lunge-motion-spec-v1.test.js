@@ -80,9 +80,22 @@ test('validator rejects old intermediate step phases and split calibration drift
   assert.ok(result.errors.some(error => /LUNGE_OWNER_SPLIT_CALIBRATION/.test(error)));
 });
 
-test('Motion Lab loader dynamically labels phase-first v3 while using protected asset graph', () => {
+test('Motion Lab loader uses canonical version and protected asset graph', () => {
   const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
   const bootstrap = fs.readFileSync(path.join(ROOT, 'motion-lab/motion-lab-bootstrap.js'), 'utf8');
-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+  const vm = require('node:vm');
+  for(const version of [Lunge.spec.version, 42, null]){
+    const button={dataset:{},disabled:true,handlers:[],addEventListener(type,fn){this.handlers.push({type,fn});}};
+    const compiler={compile(){},__semanticDirectionPolicyInstalled:true};
+    const window={PocketPTLungeMotionSpec:{spec:{version}},PocketPTMotionSpecSemanticDirectionPolicy:{install:()=>compiler},PocketPTMotionSpecClip:compiler,PocketPTOverheadSquatAssessmentMotionSpec:{},PocketPTMotionLabOverheadSquatAssessmentPreview:{wire(){}}};
+    const document={getElementById:id=>id==='loadSynthesizedLunge'?button:null};
+    vm.runInNewContext(preview,{window,document,console});
+    window.PocketPTMotionLabLungePreview.wire();
+    window.PocketPTMotionLabLungePreview.wire();
+    assert.equal(button.textContent,'Load Stationary Lunge Left '+(version==null?'current':'v'+version)+' (Coach Avatar)');
+    assert.equal(button.disabled,false);
+    assert.equal(button.handlers.length,1);
+    assert.equal(button.handlers[0].type,'click');
+  }
   assert.ok(bootstrap.includes('/dev/motion-lab-assets/lunge-motion-spec.js'));
 });
