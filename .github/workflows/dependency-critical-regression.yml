@@ -1,0 +1,27 @@
+name: Dependency critical service regression
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/dependency-critical-regression.yml'
+permissions:
+  contents: read
+jobs:
+  critical:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=low
+      - name: Billing and membership regression
+        run: node --test --test-timeout=60000 test/billing-api.test.js test/membership-tier-plans.test.js test/membership-catalog-production-repair.test.js test/pushup-video-championship.test.js test/pushup-video-session.test.js
+      - name: Multiplayer authorization and revocation regression
+        if: ${{ !cancelled() }}
+        run: node --test --test-timeout=60000 test/world-bridge.test.js test/world-lobby-bridge.test.js test/world-lobby-session-revocation.test.js

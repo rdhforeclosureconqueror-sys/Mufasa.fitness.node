@@ -1,0 +1,87 @@
+name: Production dependency security gate
+on:
+  pull_request:
+    paths: ['package.json', 'package-lock.json', '.github/workflows/dependency-remediation-candidate.yml']
+concurrency:
+  group: dependency-security-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=low
+      - run: npm run test:security
+      - if: ${{ !cancelled() }}
+        run: npm run security:validate-routes
+      - if: ${{ !cancelled() }}
+        run: node --test test/pushup-video*.test.js test/push-up-challenge-mvp.test.js test/push-up-mastery.test.js test/arena-camera.test.js test/arena-phone-flow.test.js test/arena-phone-ui.test.js test/arena-handsfree-calibration.test.js test/arena-coach-runtime.test.js test/arena-pre-ready-trace.test.js test/world-bridge.test.js
+      - name: Full application regression
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=15s 8m npm test -- --test-timeout=60000 2>&1 | tee "$RUNNER_TEMP/full-regression.log"
+      - name: Preserve regression logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-regression-logs
+          path: ${{ runner.temp }}/full-regression.log
+      - name: Record security readiness evidence
+        if: success() && github.head_ref == 'fix/fm-security-dependencies'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/security-readiness-ops.json"
+          npm run readiness:update -- --board launch --action create --card launch-development-dependency-security-dec17 --title "Production dependency security remediation" --category "Security" --priority HIGH --description "Production dependency remediation" --started true --current true --humanRequired true
+          npm run readiness:update -- --board launch --action evidence --card launch-development-dependency-security-dec17 --files "package-lock.json,.github/workflows/dependency-remediation-candidate.yml" --pr "$PR_NUMBER" --commit "$HEAD_SHA" --result PASS --note "Clean lockfile install, zero production audit findings, security, route and application regression gates passed. Physical and production acceptance pending."
+          npm run readiness:validate -- --base origin/main
+      - uses: actions/upload-artifact@v4
+        if: github.head_ref == 'fix/fm-security-dependencies'
+        with:
+          name: security-readiness-evidence
+          path: |
+            data/readiness/development-cards.json
+            data/readiness/development-evidence.json
+  baseline:
+    if: github.head_ref == 'fix/fm-security-dependencies'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Baseline security regression
+        run: npm run test:security
+      - name: Baseline route authorization
+        if: ${{ !cancelled() }}
+        run: npm run security:validate-routes
+      - name: Baseline push-up and arena regression
+        if: ${{ !cancelled() }}
+        run: node --test test/pushup-video*.test.js test/push-up-challenge-mvp.test.js test/push-up-mastery.test.js test/arena-camera.test.js test/arena-phone-flow.test.js test/arena-phone-ui.test.js test/arena-handsfree-calibration.test.js test/arena-coach-runtime.test.js test/arena-pre-ready-trace.test.js test/world-bridge.test.js
+      - name: Baseline full application regression
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          timeout --signal=TERM --kill-after=15s 8m npm test -- --test-timeout=60000 2>&1 | tee "$RUNNER_TEMP/baseline-regression.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-security-regression
+          path: ${{ runner.temp }}/baseline-regression.log

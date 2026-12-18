@@ -1,6 +1,24 @@
 # FM-03 · Push-Up Championship release control
 
-Baseline main and healthy frontend/backend on December 16 were `18f8394bc598ca2c866abe2c45771d0cb28097f7`. This document describes a candidate. Deployment and owner acceptance are pending.
+Baseline main and healthy frontend/backend on December 16 were `18f8394bc598ca2c866abe2c45771d0cb28097f7`. The original candidate controls and checklist are retained below as historical scope; the December 17 closure checkpoint records the subsequent release and owner acceptance.
+
+## December 17 closure checkpoint
+
+The product owner explicitly accepted the final seven physical checks on deployed release `32c04780b87ca683361d09869d2fc58f7ea1b13c` and directed closure of FM-03 and transition to FM-04. See [PR #1674](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/pull/1674). Both production services reported the release live. The earlier elevator and dependency changes are retained.
+
+| Final timing correction check | Owner-reported result |
+| --- | --- |
+| Record and submit a 60-second attempt | PASS |
+| Administrator evidence email | PASS |
+| Create and play branded video | PASS |
+| Approximately 60-second branded duration | PASS |
+| Download branded video | PASS |
+| Social sharing | PASS |
+| Return to RDH | PASS |
+
+Automated evidence: [run 50180112710](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/actions/runs/50180112710), 163/163 tests, real Chromium interrupted export 59.990833 seconds, zero production dependency audit findings; all four associated workflows passed. [CLI-generated readiness evidence artifact](https://github.com/rdhforeclosureconqueror-sys/Mufasa.fitness.node/actions/runs/50180112710/artifacts/17173833908) records technical validation before the final phone test. This document records attributed owner feedback, not an authenticated readiness UI mutation. The broader original owner checklist below is retained; live billing and all ranking/consent/rejoin variants are not individually certified by these seven checks. Security inventory #1677 and rendering PR #1676 remain separate. No billing or data changes in this documentation increment.
+
+Rollback for a demonstrated regression: reviewed revert of the applicable squash commit, redeploy both services and preserve attempts, evidence and billing proof. FM-04 is now the active delivery priority.
 
 ## Authority and access
 
@@ -32,7 +50,7 @@ Private `pushup-payment-proof.json` in the persistent data directory stores qual
 
 ## Owner checklist
 
-Each item in every row is **NOT VERIFIED** for FM-03. Only the authorized owner records PASS or FAIL after deployment. Use controlled test billing for conversions.
+The original account-specific checklist is retained for follow-up. Do not infer all these checks from the final seven accepted timing-correction checks above. Only the authorized owner records human PASS or FAIL in the readiness UI. Use controlled test billing for conversions.
 
 | Account or flow | Checks |
 | --- | --- |
