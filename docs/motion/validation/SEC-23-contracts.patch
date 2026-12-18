@@ -1,0 +1,394 @@
+diff --git a/test/avatar-modal-controls.test.js b/test/avatar-modal-controls.test.js
+--- a/test/avatar-modal-controls.test.js
++++ b/test/avatar-modal-controls.test.js
+@@ -1,56 +1,56 @@
+-"use strict";
+-const test = require("node:test");
+-const assert = require("node:assert/strict");
+-const fs = require("node:fs");
+-const path = require("node:path");
+-const vm = require("node:vm");
+-
+-function element(id) {
+-  return { id, textContent:"", value:"", files:[], disabled:false, dataset:{}, style:{}, classList:{ values:new Set(id === "avatarModal" ? ["hidden"] : []), add(v){this.values.add(v);}, remove(v){this.values.delete(v);}, toggle(){} }, removeAttribute(){}, setAttribute(){} };
+-}
+-function harness({ open=()=>({}), runtime, profile }={}) {
+-  const ids=["connectBtn","avatarCreateBtn","avatarModal","avatarCreationStatus","closeAvatarModalBtn","launchAvaturnBtn","avatarFileInput","uploadAvatarBtn","saveAvatarBtn","clearAvatarBtn","avatarDiagControls","avatarDiagLaunch","avatarDiagFile","avatarDiagApiOrigin","avatarDiagContractUrl","avatarDiagContractVersion","avatarDiagContractStatus","avatarDiagBackendBuild","avatarDiagUploadRoute","avatarDiagUploadMethod","avatarDiagMultipartField","avatarDiagMaxUpload","avatarDiagUpload","avatarDiagHttp","avatarDiagServerCode","avatarDiagCompatibility","avatarDiagProfile","avatarDiagReload","avatarDiagComponent","avatarDiagRuntime","avatarDiagError"];
+-  const elements=Object.fromEntries(ids.map(id=>[id,element(id)]));
+-  const window={ document:{readyState:"complete",getElementById:id=>elements[id]||null}, open, AvatarRuntime:runtime, ProfileWriteRuntime:profile };
+-  window.window=window;
+-  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../public/workout-control-activation.js"),"utf8"),{window,Promise});
+-  return {window,elements};
+-}
+-
+-test("modal opens and Close works without AvatarRuntime",()=>{ const h=harness(); h.elements.avatarCreateBtn.onclick(); assert.equal(h.elements.avatarModal.classList.values.has("hidden"),false); h.elements.closeAvatarModalBtn.onclick(); assert.equal(h.elements.avatarModal.classList.values.has("hidden"),true); assert.equal(h.elements.avatarDiagControls.textContent,"READY"); });
+-test("Avaturn is opened synchronously from the tap without AvatarRuntime",()=>{ let duringClick=false,called=false; const h=harness({open:url=>{called=duringClick; assert.equal(url,"https://www.avaturn.me/"); return {};}}); duringClick=true; h.elements.launchAvaturnBtn.onclick(); duringClick=false; assert.equal(called,true); assert.equal(h.elements.avatarDiagLaunch.textContent,"OPENED"); });
+-test("blocked Avaturn launch is visibly reported",()=>{ const h=harness({open:()=>null}); h.elements.launchAvaturnBtn.onclick(); assert.equal(h.elements.avatarDiagLaunch.textContent,"FAILED"); assert.match(h.elements.avatarDiagError.textContent,/could not open/i); });
+-test("file change displays filename, size, type, and permits blank MIME",()=>{ const h=harness(); h.elements.avatarFileInput.files=[{name:"model 2.glb",size:2048,type:""}]; h.elements.avatarFileInput.onchange(); assert.match(h.elements.avatarDiagFile.textContent,/FILE SELECTED \| name: model 2\.glb \| size: 2\.0 KB \| browser MIME: not provided/); assert.equal(h.elements.avatarDiagUpload.textContent,"IDLE"); });
+-test("non-GLB selection gives useful feedback",()=>{ const h=harness(); h.elements.avatarFileInput.files=[{name:"model.zip",size:2048,type:"application/zip"}]; h.elements.avatarFileInput.onchange(); assert.match(h.elements.avatarDiagFile.textContent,/INVALID FILE/); assert.equal(h.elements.avatarDiagError.textContent,"AVATAR_FILE_EXTENSION"); });
+-test("upload passes the exact click-time File object to transport",async()=>{ const selected={name:"model 2.glb",size:3500000,type:"model/gltf-binary"}; let received; const h=harness({profile:{uploadAvatarFile:async file=>{received=file;return {ok:true};}}}); h.elements.avatarFileInput.files=[selected]; assert.equal(await h.elements.uploadAvatarBtn.onclick(),true); assert.equal(received,selected); assert.equal(h.elements.avatarDiagUpload.textContent,"SUCCESS"); });
+-test("one upload runs while pending and success is visible",async()=>{ let calls=0,release; const pending=new Promise(resolve=>release=resolve); const h=harness({profile:{uploadAvatarFile:async()=>{calls++; await pending; return {ok:true};}}}); const first=h.elements.uploadAvatarBtn.onclick(),second=h.elements.uploadAvatarBtn.onclick(); assert.equal(calls,1); assert.equal(await second,false); release(); assert.equal(await first,true); assert.equal(h.elements.avatarDiagUpload.textContent,"SUCCESS"); assert.equal(h.elements.uploadAvatarBtn.disabled,false); });
+-test("server and network upload failures are visible",async()=>{ for(const reason of ["incompatible GLB: required humanoid skeleton missing","Network request failed"]){ const h=harness({profile:{uploadAvatarFile:async()=>{throw new Error(reason);}}}); assert.equal(await h.elements.uploadAvatarBtn.onclick(),false); assert.equal(h.elements.avatarDiagUpload.textContent,"FAILED"); assert.equal(h.elements.avatarDiagError.textContent,reason); } });
+-test("a later reload failure does not relabel successful upload transport as failed",async()=>{ const h=harness({profile:{uploadAvatarFile:async()=>{ const error=Object.assign(new Error("backend_read_client_unavailable"),{code:"BACKEND_READ_CLIENT_UNAVAILABLE",uploadTransportSucceeded:true}); throw error; }}}); h.elements.avatarDiagUpload.textContent="SUCCESS"; assert.equal(await h.elements.uploadAvatarBtn.onclick(),false); assert.equal(h.elements.avatarDiagUpload.textContent,"SUCCESS"); assert.equal(h.elements.avatarDiagError.textContent,"backend_read_client_unavailable"); });
+-test("profile save and remove success/failure are visible",async()=>{ const success=harness({profile:{saveAvatarFromInputs:async()=>({ok:true}),clearAvatarMetadata:async()=>({ok:true})}}); await success.elements.saveAvatarBtn.onclick(); assert.equal(success.elements.avatarDiagProfile.textContent,"SUCCESS"); await success.elements.clearAvatarBtn.onclick(); assert.equal(success.elements.avatarDiagProfile.textContent,"SUCCESS"); const failure=harness({profile:{saveAvatarFromInputs:async()=>{throw new Error("profile save failure")},clearAvatarMetadata:async()=>({ok:false,reason:"owner rejected"})}}); await failure.elements.saveAvatarBtn.onclick(); assert.equal(failure.elements.avatarDiagProfile.textContent,"FAILED"); await failure.elements.clearAvatarBtn.onclick(); assert.match(failure.elements.avatarDiagError.textContent,/owner rejected/); });
+-test("optional runtime failure leaves handlers attached and rebinding does not duplicate",async()=>{ let uploads=0; const h=harness({runtime:{ensureThreeModules:async()=>{throw new Error("Three unavailable")}},profile:{uploadAvatarFile:async()=>{uploads++;return {ok:true}}}}); const close=h.elements.closeAvatarModalBtn.onclick,upload=h.elements.uploadAvatarBtn.onclick; h.elements.avatarCreateBtn.onclick(); await new Promise(resolve=>setImmediate(resolve)); assert.equal(h.elements.avatarDiagComponent.textContent,"FAILED"); assert.equal(h.elements.avatarDiagRuntime.textContent,""); assert.equal(h.elements.closeAvatarModalBtn.onclick,close); h.window.WorkoutControlActivation.bind(); assert.equal(typeof h.elements.uploadAvatarBtn.onclick,"function"); await h.elements.uploadAvatarBtn.onclick(); assert.equal(uploads,1); });
+-test("runtime configuration does not claim modal button ownership",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/avatar-runtime.js"),"utf8"); const bind=source.slice(source.indexOf("function bindControls"),source.indexOf("function handlePosePacket")); assert.doesNotMatch(bind,/\.onclick\s*=/); });
+-test("upload contract remains authenticated, discoverable, owner-scoped, and auto-saves profile",()=>{ const client=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),server=fs.readFileSync(path.join(__dirname,"../server.js"),"utf8"),contract=require("../public/avatar-upload-contract"); assert.deepEqual(contract,{version:1,discoveryPath:"/api/avatar/upload-contract",path:"/api/avatar/upload",method:"POST",field:"avatar"}); assert.match(client,/authorization: `Bearer \$\{authToken\}`/); assert.match(client,/verifyUploadContract/); assert.match(server,/app\.get\("\/api\/avatar\/upload-contract"/); assert.match(server,/app\.post\("\/api\/avatar\/upload", requireAuth/); assert.match(server,/ownerUserId: req\.auth\.userId/); assert.match(server,/user\.profile\.avatar =/); });
+-test("avatar contract discovery and upload reuse the canonical API client origin",()=>{ const client=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"); assert.match(client,/global\.MaatApiClient\?\.resolve/); assert.match(client,/const discoveryUrl = resolveCanonicalApiUrl\(contract\.discoveryPath\)/); assert.match(client,/const uploadUrl = resolveCanonicalApiUrl\(advertisedContract\.path\)/); assert.doesNotMatch(client,/String\(state\.endpoints\.nodeBaseUrl\).*contract\.discoveryPath/); });
+-test("workout exposes public-safe contract and deployment diagnostics",()=>{ const workout=fs.readFileSync(path.join(__dirname,"../public/workout.html"),"utf8"),client=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=client.slice(client.indexOf("async function uploadAvatarFile"),client.indexOf("async function clearAvatarMetadata")); for(const id of ["avatarDiagApiOrigin","avatarDiagContractUrl","avatarDiagContractVersion","avatarDiagContractStatus","avatarDiagBackendBuild","avatarDiagUploadRoute","avatarDiagUploadMethod","avatarDiagMultipartField","avatarDiagMaxUpload"]) assert.match(workout,new RegExp(`id="${id}"`)); assert.match(client,/UPLOAD_CONTRACT_VERSION_MISMATCH/); assert.match(client,/AVATAR_UPLOAD_DISABLED/); assert.ok(flow.indexOf("await verifyUploadContract") < flow.indexOf("postAvatarMultipart({")); });
+-test("Render frontend and backend deployments are pinned to the same branch",()=>{ const render=fs.readFileSync(path.join(__dirname,"../render.yaml"),"utf8"); assert.equal((render.match(/^    branch: main$/gm)||[]).length,2); assert.match(render,/name: mufasafitsite[\s\S]*?branch: main[\s\S]*?name: mufasa-fitness-node[\s\S]*?branch: main/); });
+-test("profile reload and avatar activation are awaited only after server-confirmed profile save",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=source.slice(source.indexOf("async function uploadAvatarFile"),source.indexOf("async function clearAvatarMetadata")),saved=flow.indexOf("payload.data.avatarModelUrl"),reload=flow.indexOf("await reloadProfile({ authToken })"),mount=flow.indexOf('await refreshAvatarAsset("uploaded_file")'); assert.ok(saved < reload); assert.ok(reload < mount); assert.match(flow,/profileReloadSucceeded = true;[\s\S]*diagnostic\("avatarDiagRuntime", "ACTIVE"\)/); assert.match(flow,/diagnostic\("avatarDiagError", "NONE"\)/); });
+-
+-test("post-reload mount failures are visibly distinguished from reload failures",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=source.slice(source.indexOf("async function uploadAvatarFile"),source.indexOf("async function clearAvatarMetadata")); assert.match(flow,/if \(uploadTransportSucceeded && !profileReloadSucceeded\) diagnostic\("avatarDiagRuntime", "NOT ACTIVATED"\)/); assert.match(flow,/if \(profileReloadSucceeded\) diagnostic\("avatarDiagRuntime", "FAILED"\)/); });
+-
+-test("profile reload falls back to the canonical hydration runtime when shell injection is absent",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),resolver=source.slice(source.indexOf("function resolveProfileReload"),source.indexOf("async function verifyUploadContract")); assert.match(resolver,/state\.deps\.reloadProfile/); assert.match(resolver,/global\.AppHydrationRuntime\?\.hydrateProfileFromBackend/); assert.match(resolver,/global\.AppHydrationRuntime\.hydrateProfileFromBackend\(options\)/); });
+-
+-test("workout wires canonical profile reload into avatar transport",()=>{ const workout=fs.readFileSync(path.join(__dirname,"../public/workout.html"),"utf8"); assert.match(workout,/reloadProfile: \(options\) => window\.AppHydrationRuntime\?\.hydrateProfileFromBackend\?\.\(options\)/); assert.match(workout,/await window\.AuthNavigation\.requireUser/); });
+-
+-test("post-upload reload reuses the accepted upload token",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=source.slice(source.indexOf("async function uploadAvatarFile"),source.indexOf("async function clearAvatarMetadata")); assert.match(flow,/reloadProfile\(\{ authToken \}\)/); });
+-
+-test("production avatar chooser leaves native browsing permissive and validates after selection",()=>{
+-  const workout=fs.readFileSync(path.join(__dirname,"../public/workout.html"),"utf8");
+-  const input=workout.match(/<input\b[^>]*\bid="avatarFileInput"[^>]*>/g)||[];
+-  assert.equal(input.length,1,"one authoritative production avatar file input");
+-  assert.match(input[0],/\btype="file"/);
+-  assert.doesNotMatch(input[0],/\b(?:accept|capture|multiple|webkitdirectory|hidden|disabled|name|form)\b/i);
+-  for(const source of [workout,fs.readFileSync(path.join(__dirname,"../public/workout-control-activation.js"),"utf8")]) {
+-    assert.doesNotMatch(source,/(?:\.accept\s*=|setAttribute\(["']accept|removeAttribute\(["']accept)/);
+-  }
+-  assert.match(fs.readFileSync(path.join(__dirname,"../public/workout-control-activation.js"),"utf8"),/\/\\\.glb\$\/i\.test\(selected\.name/);
+-});
++"use strict";
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++const vm = require("node:vm");
++
++function element(id) {
++  return { id, textContent:"", value:"", files:[], disabled:false, dataset:{}, style:{}, classList:{ values:new Set(id === "avatarModal" ? ["hidden"] : []), add(v){this.values.add(v);}, remove(v){this.values.delete(v);}, toggle(){} }, removeAttribute(){}, setAttribute(){} };
++}
++function harness({ open=()=>({}), runtime, profile }={}) {
++  const ids=["connectBtn","avatarCreateBtn","avatarModal","avatarCreationStatus","closeAvatarModalBtn","launchAvaturnBtn","avatarFileInput","uploadAvatarBtn","saveAvatarBtn","clearAvatarBtn","avatarDiagControls","avatarDiagLaunch","avatarDiagFile","avatarDiagApiOrigin","avatarDiagContractUrl","avatarDiagContractVersion","avatarDiagContractStatus","avatarDiagBackendBuild","avatarDiagUploadRoute","avatarDiagUploadMethod","avatarDiagMultipartField","avatarDiagMaxUpload","avatarDiagUpload","avatarDiagHttp","avatarDiagServerCode","avatarDiagCompatibility","avatarDiagProfile","avatarDiagReload","avatarDiagComponent","avatarDiagRuntime","avatarDiagError"];
++  const elements=Object.fromEntries(ids.map(id=>[id,element(id)]));
++  const window={ document:{readyState:"complete",getElementById:id=>elements[id]||null}, open, AvatarRuntime:runtime, ProfileWriteRuntime:profile };
++  window.window=window;
++  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../public/workout-control-activation.js"),"utf8"),{window,Promise});
++  return {window,elements};
++}
++
++test("modal opens and Close works without AvatarRuntime",()=>{ const h=harness(); h.elements.avatarCreateBtn.onclick(); assert.equal(h.elements.avatarModal.classList.values.has("hidden"),false); h.elements.closeAvatarModalBtn.onclick(); assert.equal(h.elements.avatarModal.classList.values.has("hidden"),true); assert.equal(h.elements.avatarDiagControls.textContent,"READY"); });
++test("Avaturn is opened synchronously from the tap without AvatarRuntime",()=>{ let duringClick=false,called=false; const h=harness({open:url=>{called=duringClick; assert.equal(url,"https://www.avaturn.me/"); return {};}}); duringClick=true; h.elements.launchAvaturnBtn.onclick(); duringClick=false; assert.equal(called,true); assert.equal(h.elements.avatarDiagLaunch.textContent,"OPENED"); });
++test("blocked Avaturn launch is visibly reported",()=>{ const h=harness({open:()=>null}); h.elements.launchAvaturnBtn.onclick(); assert.equal(h.elements.avatarDiagLaunch.textContent,"FAILED"); assert.match(h.elements.avatarDiagError.textContent,/could not open/i); });
++test("file change displays filename, size, type, and permits blank MIME",()=>{ const h=harness(); h.elements.avatarFileInput.files=[{name:"model 2.glb",size:2048,type:""}]; h.elements.avatarFileInput.onchange(); assert.match(h.elements.avatarDiagFile.textContent,/FILE SELECTED \| name: model 2\.glb \| size: 2\.0 KB \| browser MIME: not provided/); assert.equal(h.elements.avatarDiagUpload.textContent,"IDLE"); });
++test("non-GLB selection gives useful feedback",()=>{ const h=harness(); h.elements.avatarFileInput.files=[{name:"model.zip",size:2048,type:"application/zip"}]; h.elements.avatarFileInput.onchange(); assert.match(h.elements.avatarDiagFile.textContent,/INVALID FILE/); assert.equal(h.elements.avatarDiagError.textContent,"AVATAR_FILE_EXTENSION"); });
++test("upload passes the exact click-time File object to transport",async()=>{ const selected={name:"model 2.glb",size:3500000,type:"model/gltf-binary"}; let received; const h=harness({profile:{uploadAvatarFile:async file=>{received=file;return {ok:true};}}}); h.elements.avatarFileInput.files=[selected]; assert.equal(await h.elements.uploadAvatarBtn.onclick(),true); assert.equal(received,selected); assert.equal(h.elements.avatarDiagUpload.textContent,"SUCCESS"); });
++test("one upload runs while pending and success is visible",async()=>{ let calls=0,release; const pending=new Promise(resolve=>release=resolve); const h=harness({profile:{uploadAvatarFile:async()=>{calls++; await pending; return {ok:true};}}}); const first=h.elements.uploadAvatarBtn.onclick(),second=h.elements.uploadAvatarBtn.onclick(); assert.equal(calls,1); assert.equal(await second,false); release(); assert.equal(await first,true); assert.equal(h.elements.avatarDiagUpload.textContent,"SUCCESS"); assert.equal(h.elements.uploadAvatarBtn.disabled,false); });
++test("server and network upload failures are visible",async()=>{ for(const reason of ["incompatible GLB: required humanoid skeleton missing","Network request failed"]){ const h=harness({profile:{uploadAvatarFile:async()=>{throw new Error(reason);}}}); assert.equal(await h.elements.uploadAvatarBtn.onclick(),false); assert.equal(h.elements.avatarDiagUpload.textContent,"FAILED"); assert.equal(h.elements.avatarDiagError.textContent,reason); } });
++test("a later reload failure does not relabel successful upload transport as failed",async()=>{ const h=harness({profile:{uploadAvatarFile:async()=>{ const error=Object.assign(new Error("backend_read_client_unavailable"),{code:"BACKEND_READ_CLIENT_UNAVAILABLE",uploadTransportSucceeded:true}); throw error; }}}); h.elements.avatarDiagUpload.textContent="SUCCESS"; assert.equal(await h.elements.uploadAvatarBtn.onclick(),false); assert.equal(h.elements.avatarDiagUpload.textContent,"SUCCESS"); assert.equal(h.elements.avatarDiagError.textContent,"backend_read_client_unavailable"); });
++test("profile save and remove success/failure are visible",async()=>{ const success=harness({profile:{saveAvatarFromInputs:async()=>({ok:true}),clearAvatarMetadata:async()=>({ok:true})}}); await success.elements.saveAvatarBtn.onclick(); assert.equal(success.elements.avatarDiagProfile.textContent,"SUCCESS"); await success.elements.clearAvatarBtn.onclick(); assert.equal(success.elements.avatarDiagProfile.textContent,"SUCCESS"); const failure=harness({profile:{saveAvatarFromInputs:async()=>{throw new Error("profile save failure")},clearAvatarMetadata:async()=>({ok:false,reason:"owner rejected"})}}); await failure.elements.saveAvatarBtn.onclick(); assert.equal(failure.elements.avatarDiagProfile.textContent,"FAILED"); await failure.elements.clearAvatarBtn.onclick(); assert.match(failure.elements.avatarDiagError.textContent,/owner rejected/); });
++test("optional runtime failure leaves handlers attached and rebinding does not duplicate",async()=>{ let uploads=0; const h=harness({runtime:{ensureThreeModules:async()=>{throw new Error("Three unavailable")}},profile:{uploadAvatarFile:async()=>{uploads++;return {ok:true}}}}); const close=h.elements.closeAvatarModalBtn.onclick,upload=h.elements.uploadAvatarBtn.onclick; h.elements.avatarCreateBtn.onclick(); await new Promise(resolve=>setImmediate(resolve)); assert.equal(h.elements.avatarDiagComponent.textContent,"FAILED"); assert.equal(h.elements.avatarDiagRuntime.textContent,""); assert.equal(h.elements.closeAvatarModalBtn.onclick,close); h.window.WorkoutControlActivation.bind(); assert.equal(typeof h.elements.uploadAvatarBtn.onclick,"function"); await h.elements.uploadAvatarBtn.onclick(); assert.equal(uploads,1); });
++test("runtime configuration does not claim modal button ownership",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/avatar-runtime.js"),"utf8"); const bind=source.slice(source.indexOf("function bindControls"),source.indexOf("function handlePosePacket")); assert.doesNotMatch(bind,/\.onclick\s*=/); });
++test("upload contract remains authenticated, discoverable, owner-scoped, and auto-saves profile",()=>{ const client=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),server=fs.readFileSync(path.join(__dirname,"../server.js"),"utf8"),contract=require("../public/avatar-upload-contract"); assert.deepEqual(contract,{version:1,discoveryPath:"/api/avatar/upload-contract",path:"/api/avatar/upload",method:"POST",field:"avatar"}); assert.match(client,/authorization: `Bearer \$\{authToken\}`/); assert.match(client,/verifyUploadContract/); assert.match(server,/app\.get\("\/api\/avatar\/upload-contract"/); assert.match(server,/app\.post\("\/api\/avatar\/upload", requireAuth/); assert.match(server,/ownerUserId: req\.auth\.userId/); assert.match(server,/user\.profile\.avatar =/); });
++test("avatar contract discovery and upload reuse the canonical API client origin",()=>{ const client=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"); assert.match(client,/global\.MaatApiClient\?\.resolve/); assert.match(client,/const discoveryUrl = resolveCanonicalApiUrl\(contract\.discoveryPath\)/); assert.match(client,/const uploadUrl = resolveCanonicalApiUrl\(advertisedContract\.path\)/); assert.doesNotMatch(client,/String\(state\.endpoints\.nodeBaseUrl\).*contract\.discoveryPath/); });
++test("workout exposes public-safe contract and deployment diagnostics",()=>{ const workout=fs.readFileSync(path.join(__dirname,"../public/workout.html"),"utf8"),client=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=client.slice(client.indexOf("async function uploadAvatarFile"),client.indexOf("async function clearAvatarMetadata")); for(const id of ["avatarDiagApiOrigin","avatarDiagContractUrl","avatarDiagContractVersion","avatarDiagContractStatus","avatarDiagBackendBuild","avatarDiagUploadRoute","avatarDiagUploadMethod","avatarDiagMultipartField","avatarDiagMaxUpload"]) assert.match(workout,new RegExp(`id="${id}"`)); assert.match(client,/UPLOAD_CONTRACT_VERSION_MISMATCH/); assert.match(client,/AVATAR_UPLOAD_DISABLED/); assert.ok(flow.indexOf("await verifyUploadContract") < flow.indexOf("postAvatarMultipart({")); });
++test("Render frontend and backend deployments are pinned to the same branch",()=>{ const render=fs.readFileSync(path.join(__dirname,"../render.yaml"),"utf8"); assert.equal((render.match(/^    branch: main$/gm)||[]).length,2); assert.match(render,/name: mufasafitsite[\s\S]*?branch: main[\s\S]*?name: mufasa-fitness-node[\s\S]*?branch: main/); });
++test("profile reload and avatar activation are awaited only after server-confirmed profile save",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=source.slice(source.indexOf("async function uploadAvatarFile"),source.indexOf("async function clearAvatarMetadata")),saved=flow.indexOf("payload.data.avatarModelUrl"),reload=flow.indexOf("await reloadProfile({ authToken })"),mount=flow.indexOf('await refreshAvatarAsset("uploaded_file")'); assert.ok(saved >= 0 && saved < reload && reload < mount); assert.match(flow,/profileReloadSucceeded = true;[\s\S]*?const avatarMounted = await refreshAvatarAsset\("uploaded_file"\)/); assert.match(flow,/if \(avatarMounted === false\) throw makeError/); assert.match(flow,/const presentationActive = presentation\.presentationState === "ACTIVE" && presentation\.rendererAvailable && presentation\.sceneAvailable &&\s*presentation\.cameraAvailable && presentation\.renderLoopInitialized;/); assert.match(flow,/diagnostic\("avatarDiagRuntime", presentationActive \? "ACTIVE" : "MOUNTED, NOT ACTIVE"\)/); assert.match(flow,/diagnostic\("avatarDiagError", "NONE"\)/); });
++
++test("post-reload mount failures are visibly distinguished from reload failures",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=source.slice(source.indexOf("async function uploadAvatarFile"),source.indexOf("async function clearAvatarMetadata")); assert.match(flow,/if \(uploadTransportSucceeded && !profileReloadSucceeded\) diagnostic\("avatarDiagRuntime", "NOT ACTIVATED"\)/); assert.match(flow,/if \(profileReloadSucceeded\) diagnostic\("avatarDiagRuntime", "FAILED"\)/); });
++
++test("profile reload falls back to the canonical hydration runtime when shell injection is absent",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),resolver=source.slice(source.indexOf("function resolveProfileReload"),source.indexOf("async function verifyUploadContract")); assert.match(resolver,/state\.deps\.reloadProfile/); assert.match(resolver,/global\.AppHydrationRuntime\?\.hydrateProfileFromBackend/); assert.match(resolver,/global\.AppHydrationRuntime\.hydrateProfileFromBackend\(options\)/); });
++
++test("workout wires canonical profile reload into avatar transport",()=>{ const workout=fs.readFileSync(path.join(__dirname,"../public/workout.html"),"utf8"); assert.match(workout,/reloadProfile: \(options\) => window\.AppHydrationRuntime\?\.hydrateProfileFromBackend\?\.\(options\)/); assert.match(workout,/await window\.AuthNavigation\.requireUser/); });
++
++test("post-upload reload reuses the accepted upload token",()=>{ const source=fs.readFileSync(path.join(__dirname,"../public/profile-write-runtime.js"),"utf8"),flow=source.slice(source.indexOf("async function uploadAvatarFile"),source.indexOf("async function clearAvatarMetadata")); assert.match(flow,/reloadProfile\(\{ authToken \}\)/); });
++
++test("production avatar chooser leaves native browsing permissive and validates after selection",()=>{
++  const workout=fs.readFileSync(path.join(__dirname,"../public/workout.html"),"utf8");
++  const input=workout.match(/<input\b[^>]*\bid="avatarFileInput"[^>]*>/g)||[];
++  assert.equal(input.length,1,"one authoritative production avatar file input");
++  assert.match(input[0],/\btype="file"/);
++  assert.doesNotMatch(input[0],/\b(?:accept|capture|multiple|webkitdirectory|hidden|disabled|name|form)\b/i);
++  for(const source of [workout,fs.readFileSync(path.join(__dirname,"../public/workout-control-activation.js"),"utf8")]) {
++    assert.doesNotMatch(source,/(?:\.accept\s*=|setAttribute\(["']accept|removeAttribute\(["']accept)/);
++  }
++  assert.match(fs.readFileSync(path.join(__dirname,"../public/workout-control-activation.js"),"utf8"),/\/\\\.glb\$\/i\.test\(selected\.name/);
++});
+diff --git a/test/lunge-motion-spec-v1.test.js b/test/lunge-motion-spec-v1.test.js
+--- a/test/lunge-motion-spec-v1.test.js
++++ b/test/lunge-motion-spec-v1.test.js
+@@ -1,88 +1,101 @@
+-'use strict';
+-const assert = require('node:assert/strict');
+-const test = require('node:test');
+-const fs = require('node:fs');
+-const path = require('node:path');
+-const ROOT = path.resolve(__dirname, '..');
+-const Lunge = require('../public/motion/lunge-motion-spec.js');
+-const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/motion/contracts/stationary-lunge-left.v3.json'), 'utf8'));
+-const phase = id => Lunge.spec.phases.find(item => item.id === id);
+-const pitch = (id, bone) => phase(id)?.boneTargets?.find(item => item.bone === bone)?.rotationOffsetEulerDegrees?.[0];
+-
+-test('stationary left lunge v3 validates as a phase-first reset', () => {
+-  const result = Lunge.validate(Lunge.spec);
+-  assert.equal(result.valid, true, result.errors.join('\n'));
+-  assert.equal(Lunge.spec.version, 3);
+-  assert.equal(Lunge.spec.motionId, 'lunge/stationary_left_phase_first_v3_owner_split_plant');
+-  assert.equal(Lunge.spec.loop, false);
+-  assert.equal(Lunge.spec.lineage.resetMethod, 'phase-first-owner-split-plant');
+-  assert.equal(phase('step_forward'), undefined);
+-  assert.equal(phase('step_back'), undefined);
+-});
+-
+-test('owner step-forward edit is promoted as the absolute split plant pose', () => {
+-  assert.equal(pitch('split_plant', 'mixamorig:LeftUpLeg'), 79);
+-  assert.equal(pitch('split_plant', 'mixamorig:LeftLeg'), -84);
+-  assert.equal(pitch('split_plant', 'mixamorig:LeftFoot'), 8);
+-  assert.equal(pitch('split_plant', 'mixamorig:RightUpLeg'), -49);
+-  assert.equal(pitch('split_plant', 'mixamorig:RightLeg'), -14);
+-  assert.equal(pitch('split_plant', 'mixamorig:RightFoot'), 9);
+-  const deltas = new Map(Lunge.spec.acceptedAuthoringAdjustment.deltas.map(item => [item.bone, item]));
+-  assert.deepEqual(deltas.get('mixamorig:LeftUpLeg'), { bone:'mixamorig:LeftUpLeg', axis:'x', deltaDegrees:45, baseDegrees:34, canonicalDegrees:79 });
+-  assert.equal(deltas.get('mixamorig:LeftLeg').canonicalDegrees, -84);
+-});
+-
+-test('all loaded phases inherit split pose while pelvis trajectory creates down and up', () => {
+-  const split = phase('split_plant').boneTargets;
+-  for (const id of ['rep1_descent','rep1_bottom','rep1_top','rep2_descent','rep2_bottom','rep2_top','rep3_descent','rep3_bottom','rep3_top']) {
+-    assert.deepEqual(phase(id).boneTargets, split);
+-    assert.deepEqual(phase(id).contacts, ['left_front_foot','right_rear_forefoot']);
+-  }
+-  assert.deepEqual(phase('rep1_descent').root.positionOffset, [0,-0.07,0]);
+-  assert.deepEqual(phase('rep1_bottom').root.positionOffset, [0,-0.14,0]);
+-  assert.deepEqual(phase('rep1_top').root.positionOffset, [0,0,0]);
+-});
+-
+-test('generated IK and contacts remain final loaded-leg authority', () => {
+-  assert.equal(Lunge.spec.groundingPolicy.enforceContactAnchors, true);
+-  assert.equal(Lunge.spec.groundingPolicy.enforceGeneratedIK, true);
+-  assert.equal(Lunge.spec.groundingPolicy.anchorPhaseId, 'split_plant');
+-  assert.equal(Lunge.spec.groundingPolicy.kinematicChains.length, 2);
+-  assert.equal(Lunge.spec.trajectoryPolicy.phaseAuthority.includes('generated IK'), true);
+-});
+-
+-test('start and finish are identical neutral standing with contacts released', () => {
+-  assert.deepEqual(phase('stand_start').root, phase('stand_finish').root);
+-  assert.deepEqual(phase('stand_start').boneTargets, phase('stand_finish').boneTargets);
+-  assert.deepEqual(phase('stand_start').contacts, []);
+-  assert.deepEqual(phase('stand_finish').contacts, []);
+-});
+-
+-test('v3 movement contract matches runtime split calibration and phase order', () => {
+-  assert.equal(contract.schemaVersion, 3);
+-  assert.equal(contract.canonicalMotion.motionId, Lunge.spec.motionId);
+-  assert.equal(contract.canonicalMotion.version, Lunge.spec.version);
+-  assert.deepEqual(contract.phaseOrder, Lunge.spec.phaseOrder);
+-  assert.equal(contract.ownerSplitPlantCalibration.canonicalPitchDegrees['mixamorig:LeftUpLeg'], 79);
+-  assert.equal(contract.ownerSplitPlantCalibration.canonicalPitchDegrees['mixamorig:RightLeg'], -14);
+-  assert.equal(contract.phaseAuthority.nextCalibrationTarget, 'rep1_bottom');
+-});
+-
+-test('validator rejects old intermediate step phases and split calibration drift', () => {
+-  let candidate = { ...Lunge.spec, phaseOrder: ['stand_start','step_forward',...Lunge.spec.phaseOrder.slice(1)] };
+-  let result = Lunge.validate(candidate);
+-  assert.equal(result.valid, false);
+-  assert.ok(result.errors.some(error => /LUNGE_PHASE_ORDER/.test(error)));
+-
+-  candidate = { ...Lunge.spec, phases: Lunge.spec.phases.map(item => item.id !== 'split_plant' ? item : { ...item, boneTargets: item.boneTargets.map(target => target.bone !== 'mixamorig:LeftLeg' ? target : { ...target, rotationOffsetEulerDegrees: [-80,0,0] }) }) };
+-  result = Lunge.validate(candidate);
+-  assert.equal(result.valid, false);
+-  assert.ok(result.errors.some(error => /LUNGE_OWNER_SPLIT_CALIBRATION/.test(error)));
+-});
+-
+-test('Motion Lab loader dynamically labels phase-first v3 while using protected asset graph', () => {
+-  const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
+-  const bootstrap = fs.readFileSync(path.join(ROOT, 'motion-lab/motion-lab-bootstrap.js'), 'utf8');
+-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+-  assert.ok(bootstrap.includes('/dev/motion-lab-assets/lunge-motion-spec.js'));
+-});
++'use strict';
++const assert = require('node:assert/strict');
++const test = require('node:test');
++const fs = require('node:fs');
++const path = require('node:path');
++const ROOT = path.resolve(__dirname, '..');
++const Lunge = require('../public/motion/lunge-motion-spec.js');
++const contract = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/motion/contracts/stationary-lunge-left.v3.json'), 'utf8'));
++const phase = id => Lunge.spec.phases.find(item => item.id === id);
++const pitch = (id, bone) => phase(id)?.boneTargets?.find(item => item.bone === bone)?.rotationOffsetEulerDegrees?.[0];
++
++test('stationary left lunge v3 validates as a phase-first reset', () => {
++  const result = Lunge.validate(Lunge.spec);
++  assert.equal(result.valid, true, result.errors.join('\n'));
++  assert.equal(Lunge.spec.version, 3);
++  assert.equal(Lunge.spec.motionId, 'lunge/stationary_left_phase_first_v3_owner_split_plant');
++  assert.equal(Lunge.spec.loop, false);
++  assert.equal(Lunge.spec.lineage.resetMethod, 'phase-first-owner-split-plant');
++  assert.equal(phase('step_forward'), undefined);
++  assert.equal(phase('step_back'), undefined);
++});
++
++test('owner step-forward edit is promoted as the absolute split plant pose', () => {
++  assert.equal(pitch('split_plant', 'mixamorig:LeftUpLeg'), 79);
++  assert.equal(pitch('split_plant', 'mixamorig:LeftLeg'), -84);
++  assert.equal(pitch('split_plant', 'mixamorig:LeftFoot'), 8);
++  assert.equal(pitch('split_plant', 'mixamorig:RightUpLeg'), -49);
++  assert.equal(pitch('split_plant', 'mixamorig:RightLeg'), -14);
++  assert.equal(pitch('split_plant', 'mixamorig:RightFoot'), 9);
++  const deltas = new Map(Lunge.spec.acceptedAuthoringAdjustment.deltas.map(item => [item.bone, item]));
++  assert.deepEqual(deltas.get('mixamorig:LeftUpLeg'), { bone:'mixamorig:LeftUpLeg', axis:'x', deltaDegrees:45, baseDegrees:34, canonicalDegrees:79 });
++  assert.equal(deltas.get('mixamorig:LeftLeg').canonicalDegrees, -84);
++});
++
++test('all loaded phases inherit split pose while pelvis trajectory creates down and up', () => {
++  const split = phase('split_plant').boneTargets;
++  for (const id of ['rep1_descent','rep1_bottom','rep1_top','rep2_descent','rep2_bottom','rep2_top','rep3_descent','rep3_bottom','rep3_top']) {
++    assert.deepEqual(phase(id).boneTargets, split);
++    assert.deepEqual(phase(id).contacts, ['left_front_foot','right_rear_forefoot']);
++  }
++  assert.deepEqual(phase('rep1_descent').root.positionOffset, [0,-0.07,0]);
++  assert.deepEqual(phase('rep1_bottom').root.positionOffset, [0,-0.14,0]);
++  assert.deepEqual(phase('rep1_top').root.positionOffset, [0,0,0]);
++});
++
++test('generated IK and contacts remain final loaded-leg authority', () => {
++  assert.equal(Lunge.spec.groundingPolicy.enforceContactAnchors, true);
++  assert.equal(Lunge.spec.groundingPolicy.enforceGeneratedIK, true);
++  assert.equal(Lunge.spec.groundingPolicy.anchorPhaseId, 'split_plant');
++  assert.equal(Lunge.spec.groundingPolicy.kinematicChains.length, 2);
++  assert.equal(Lunge.spec.trajectoryPolicy.phaseAuthority.includes('generated IK'), true);
++});
++
++test('start and finish are identical neutral standing with contacts released', () => {
++  assert.deepEqual(phase('stand_start').root, phase('stand_finish').root);
++  assert.deepEqual(phase('stand_start').boneTargets, phase('stand_finish').boneTargets);
++  assert.deepEqual(phase('stand_start').contacts, []);
++  assert.deepEqual(phase('stand_finish').contacts, []);
++});
++
++test('v3 movement contract matches runtime split calibration and phase order', () => {
++  assert.equal(contract.schemaVersion, 3);
++  assert.equal(contract.canonicalMotion.motionId, Lunge.spec.motionId);
++  assert.equal(contract.canonicalMotion.version, Lunge.spec.version);
++  assert.deepEqual(contract.phaseOrder, Lunge.spec.phaseOrder);
++  assert.equal(contract.ownerSplitPlantCalibration.canonicalPitchDegrees['mixamorig:LeftUpLeg'], 79);
++  assert.equal(contract.ownerSplitPlantCalibration.canonicalPitchDegrees['mixamorig:RightLeg'], -14);
++  assert.equal(contract.phaseAuthority.nextCalibrationTarget, 'rep1_bottom');
++});
++
++test('validator rejects old intermediate step phases and split calibration drift', () => {
++  let candidate = { ...Lunge.spec, phaseOrder: ['stand_start','step_forward',...Lunge.spec.phaseOrder.slice(1)] };
++  let result = Lunge.validate(candidate);
++  assert.equal(result.valid, false);
++  assert.ok(result.errors.some(error => /LUNGE_PHASE_ORDER/.test(error)));
++
++  candidate = { ...Lunge.spec, phases: Lunge.spec.phases.map(item => item.id !== 'split_plant' ? item : { ...item, boneTargets: item.boneTargets.map(target => target.bone !== 'mixamorig:LeftLeg' ? target : { ...target, rotationOffsetEulerDegrees: [-80,0,0] }) }) };
++  result = Lunge.validate(candidate);
++  assert.equal(result.valid, false);
++  assert.ok(result.errors.some(error => /LUNGE_OWNER_SPLIT_CALIBRATION/.test(error)));
++});
++
++test('Motion Lab loader uses canonical version and protected asset graph', () => {
++  const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
++  const bootstrap = fs.readFileSync(path.join(ROOT, 'motion-lab/motion-lab-bootstrap.js'), 'utf8');
++  const vm = require('node:vm');
++  for(const version of [Lunge.spec.version, 42, null]){
++    const button={dataset:{},disabled:true,handlers:[],addEventListener(type,fn){this.handlers.push({type,fn});}};
++    const compiler={compile(){},__semanticDirectionPolicyInstalled:true};
++    const window={PocketPTLungeMotionSpec:{spec:{version}},PocketPTMotionSpecSemanticDirectionPolicy:{install:()=>compiler},PocketPTMotionSpecClip:compiler,PocketPTOverheadSquatAssessmentMotionSpec:{},PocketPTMotionLabOverheadSquatAssessmentPreview:{wire(){}}};
++    const document={getElementById:id=>id==='loadSynthesizedLunge'?button:null};
++    vm.runInNewContext(preview,{window,document,console});
++    window.PocketPTMotionLabLungePreview.wire();
++    window.PocketPTMotionLabLungePreview.wire();
++    assert.equal(button.textContent,'Load Stationary Lunge Left '+(version==null?'current':'v'+version)+' (Coach Avatar)');
++    assert.equal(button.disabled,false);
++    assert.equal(button.handlers.length,1);
++    assert.equal(button.handlers[0].type,'click');
++  }
++  assert.ok(bootstrap.includes('/dev/motion-lab-assets/lunge-motion-spec.js'));
++});
+diff --git a/test/lunge-v2-2-exit-neutralization.test.js b/test/lunge-v2-2-exit-neutralization.test.js
+--- a/test/lunge-v2-2-exit-neutralization.test.js
++++ b/test/lunge-v2-2-exit-neutralization.test.js
+@@ -1,34 +1,47 @@
+-'use strict';
+-const test = require('node:test');
+-const assert = require('node:assert/strict');
+-const fs = require('node:fs');
+-const path = require('node:path');
+-const ROOT = path.resolve(__dirname, '..');
+-const Lunge = require('../public/motion/lunge-motion-spec.js');
+-const phase = id => Lunge.spec.phases.find(item => item.id === id);
+-
+-test('v3 removes separate step-forward and step-back key poses', () => {
+-  assert.equal(phase('step_forward'), undefined);
+-  assert.equal(phase('step_back'), undefined);
+-  assert.deepEqual(Lunge.spec.phaseOrder.slice(0, 2), ['stand_start','split_plant']);
+-  assert.equal(Lunge.spec.phaseOrder.at(-1), 'stand_finish');
+-});
+-
+-test('v3 exit is direct from rep3_top to neutral standing after contacts release', () => {
+-  assert.deepEqual(phase('rep3_top').contacts, ['left_front_foot','right_rear_forefoot']);
+-  assert.deepEqual(phase('stand_finish').contacts, []);
+-  assert.deepEqual(phase('stand_finish').boneTargets, phase('stand_start').boneTargets);
+-  assert.deepEqual(phase('stand_finish').root, phase('stand_start').root);
+-});
+-
+-test('validator rejects reintroducing old intermediate step phases', () => {
+-  const candidate = { ...Lunge.spec, phaseOrder: ['stand_start','step_forward',...Lunge.spec.phaseOrder.slice(1)] };
+-  const result = Lunge.validate(candidate);
+-  assert.equal(result.valid, false);
+-  assert.ok(result.errors.some(error => /LUNGE_PHASE_ORDER/.test(error)));
+-});
+-
+-test('Motion Lab preview exposes phase-first v3 label dynamically', () => {
+-  const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
+-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+-});
++'use strict';
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const ROOT = path.resolve(__dirname, '..');
++const Lunge = require('../public/motion/lunge-motion-spec.js');
++const phase = id => Lunge.spec.phases.find(item => item.id === id);
++
++test('v3 removes separate step-forward and step-back key poses', () => {
++  assert.equal(phase('step_forward'), undefined);
++  assert.equal(phase('step_back'), undefined);
++  assert.deepEqual(Lunge.spec.phaseOrder.slice(0, 2), ['stand_start','split_plant']);
++  assert.equal(Lunge.spec.phaseOrder.at(-1), 'stand_finish');
++});
++
++test('v3 exit is direct from rep3_top to neutral standing after contacts release', () => {
++  assert.deepEqual(phase('rep3_top').contacts, ['left_front_foot','right_rear_forefoot']);
++  assert.deepEqual(phase('stand_finish').contacts, []);
++  assert.deepEqual(phase('stand_finish').boneTargets, phase('stand_start').boneTargets);
++  assert.deepEqual(phase('stand_finish').root, phase('stand_start').root);
++});
++
++test('validator rejects reintroducing old intermediate step phases', () => {
++  const candidate = { ...Lunge.spec, phaseOrder: ['stand_start','step_forward',...Lunge.spec.phaseOrder.slice(1)] };
++  const result = Lunge.validate(candidate);
++  assert.equal(result.valid, false);
++  assert.ok(result.errors.some(error => /LUNGE_PHASE_ORDER/.test(error)));
++});
++
++test('Motion Lab preview exposes canonical version label dynamically', () => {
++  const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
++  const vm = require('node:vm');
++  for(const version of [Lunge.spec.version, 42, null]){
++    const button={dataset:{},disabled:true,handlers:[],addEventListener(type,fn){this.handlers.push({type,fn});}};
++    const compiler={compile(){},__semanticDirectionPolicyInstalled:true};
++    const window={PocketPTLungeMotionSpec:{spec:{version}},PocketPTMotionSpecSemanticDirectionPolicy:{install:()=>compiler},PocketPTMotionSpecClip:compiler,PocketPTOverheadSquatAssessmentMotionSpec:{},PocketPTMotionLabOverheadSquatAssessmentPreview:{wire(){}}};
++    const document={getElementById:id=>id==='loadSynthesizedLunge'?button:null};
++    vm.runInNewContext(preview,{window,document,console});
++    window.PocketPTMotionLabLungePreview.wire();
++    window.PocketPTMotionLabLungePreview.wire();
++    assert.equal(button.textContent,'Load Stationary Lunge Left '+(version==null?'current':'v'+version)+' (Coach Avatar)');
++    assert.equal(button.disabled,false);
++    assert.equal(button.handlers.length,1);
++    assert.equal(button.handlers[0].type,'click');
++  }
++});

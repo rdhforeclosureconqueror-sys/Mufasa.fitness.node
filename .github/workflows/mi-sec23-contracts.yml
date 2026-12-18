@@ -1,0 +1,46 @@
+name: MI SEC-23 avatar truth and Motion Lab version contracts
+on:
+  push:
+    branches: [ci/mi-sec23-contracts-7f7fd25c]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare exact-head candidate
+        run: |
+          cp docs/motion/validation/SEC-23-contracts.patch "$RUNNER_TEMP/contracts.patch"
+          git checkout --detach 7f7fd25ccb89520f8ec3dbed4f12740b4baca1d2
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec23-ops.json"
+          npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-23 avatar proof and Motion Lab version contracts"
+          npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-23 avatar proof and Motion Lab version contracts"
+          git apply --check "$RUNNER_TEMP/contracts.patch"
+          git apply --index "$RUNNER_TEMP/contracts.patch"
+          git diff --cached --check
+      - name: Verify avatar proof and dynamic version contracts
+        run: node --test --test-timeout=30000 test/avatar-modal-controls.test.js test/lunge-motion-spec-v1.test.js test/lunge-v2-2-exit-neutralization.test.js test/avatar-integration-recovery.test.js test/mi-private-assets.test.js
+      - name: Record machine evidence
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec23-ops.json"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result PASS --files test/avatar-modal-controls.test.js,test/lunge-motion-spec-v1.test.js,test/lunge-v2-2-exit-neutralization.test.js --note "SEC-23 avatar truth and Motion Lab version tests PASS; production and owner acceptance pending"
+          npm run readiness:validate -- --base f308a0dbe584cad3323163d5f023e1cb268ac49f
+          mkdir -p "$RUNNER_TEMP/sec23-evidence"
+          git diff HEAD --binary > "$RUNNER_TEMP/sec23-evidence/candidate.diff"
+          cp data/readiness/development-evidence.json "$RUNNER_TEMP/sec23-evidence/development-evidence.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec23-contract-evidence
+          path: ${{ runner.temp }}/sec23-evidence
+          retention-days: 7
