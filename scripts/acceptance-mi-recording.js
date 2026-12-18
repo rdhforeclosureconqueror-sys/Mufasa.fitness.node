@@ -47,8 +47,8 @@ async function main(){
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
       for(const url of [ui,api,api+"/missing",ui+"/assets/history.js","/dev/motion-lab-assets/movement-analysis-report.js"])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
-      for(const method of ["POST","PUT","DELETE"])
-        assert.equal((await other.request.fetch(origin+api+"/missing",{method,data:{}})).status(),404);
+      for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
+        assert.equal((await other.request.fetch(origin+route,{method,data:{}})).status(),404);
       await other.close();
     }
     const login=await context.request.post(base+"/api/auth/login",{data:credentials});
@@ -57,15 +57,21 @@ async function main(){
     const headers={Authorization:"Bearer "+token};
     assert.ok((await context.request.post(base+"/api/me/trial-access/accept",{headers,data:{accepted:true}})).ok());
     assert.equal((await context.request.post(base+"/api/dev/motion-lab/session",{headers})).status(),201);
-    assert.equal((await context.request.post(base+api,{data:{report:{status:"matched"}}})).status(),403);
+    const diagnosticPayload={report:{status:"matched"}};
+    assert.equal((await context.request.post(base+api,{data:diagnosticPayload})).status(),403);
+    assert.equal((await context.request.post(base+api,{
+      data:diagnosticPayload,headers:{"Sec-Fetch-Site":"cross-site","X-MI-Request":"1"}
+    })).status(),403);
+    assert.equal((await context.request.post(base+api,{
+      data:{report:{status:"matched"},rawRecording:"x".repeat(100000)},
+      headers:{"Sec-Fetch-Site":"same-origin","X-MI-Request":"1"}
+    })).status(),413);
     const lab=await context.request.get(base+"/dev/motion-lab");
     assert.match(await lab.text(),/Open private Movement Intelligence/);
     const page=await context.newPage();
     const received=new Set();
     page.on("response",res=>{if(res.ok())received.add(res.url());});
     await page.addInitScript(()=>{
-      // The owner page denies camera permission via its response header.
-
       window.cameraRequests=0;
       navigator.mediaDevices.getUserMedia=async()=>{window.cameraRequests++;throw Error("Unexpected camera request");};
     });
@@ -112,7 +118,7 @@ async function main(){
     assert.equal(await file.inputValue(),"");
     assert.ok(await page.locator("#miDownload").isDisabled());
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
-    console.log("PASS authenticated assets, import, malformed recovery, download, reset offline camera isolation, owner-only history, feedback, export and deletion");
+    console.log("PASS authenticated assets, import, malformed recovery, download, reset, offline camera isolation, owner-only history, feedback, export and deletion");
   }finally{
     await browser?.close();
     await Promise.all([server,alternate,disabled].map(app=>new Promise(resolve=>app.close(resolve))));

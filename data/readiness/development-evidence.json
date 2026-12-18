@@ -14249,6 +14249,36 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-18T07:09:32.860Z"
+    },
+    {
+      "operationId": "5fd03ff5-154c-48fa-9ba0-ef35929fd7c6",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [
+        ".env.example",
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-cards.json",
+        "data/readiness/development-evidence.json",
+        "docs/motion/MI-14E-PRIVATE-LAB.md",
+        "motion-lab/index.html",
+        "motion-lab/movement-intelligence/history.js",
+        "motion-lab/movement-intelligence/index.html",
+        "public/motion/motion-lab-movement-import.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/recorded-movement-analysis.js",
+        "scripts/acceptance-mi-recording.js",
+        "server.js",
+        "src/motion-intelligence/diagnostics.js",
+        "src/motion-intelligence/routes.js",
+        "test/movement-intelligence-diagnostics.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Candidate CI verified owner-only page/assets/API, other-admin and anonymous denial, flag-off denial, history, feedback, export and deletion in authenticated Chromium. Targeted, motion, sequence, world/arena pass. Added cross-site and size-limit browser assertions and dedicated security gates. Full regression and production/physical acceptance remain open.",
+      "prNumber": 1662,
+      "commitSha": "faa96710896b9d78b056add3bd3dc18045173c98",
+      "timestamp": "2026-12-18T07:12:11.608Z"
     }
   ]
 }

@@ -52,3 +52,13 @@ test("owner can delete history entries to make space without silently losing old
   assert.ok(history.remove(first));
   assert.ok(history.add({report:{status:"import_rejected"}}).id);
 });
+
+test("records interruption timing without transmitting source timestamps",()=>{
+  const interrupted=capture({between(packet){
+    for(const point of packet.keypoints)if(point.name.endsWith("_elbow"))point.cached=true;
+  }});
+  const report=importReport(JSON.stringify(interrupted));
+  assert.equal(report.segmentCount,2);
+  assert.equal(report.repetitions.length,0);
+  assert.equal(report.observationQuality.find(frame=>frame.interrupted).timestampMs,2400);
+});

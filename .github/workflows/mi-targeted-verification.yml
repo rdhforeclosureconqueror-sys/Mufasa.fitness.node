@@ -41,3 +41,18 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/mi-browser" --no-audit --no-fund playwright@1.55.1
           "$RUNNER_TEMP/mi-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/mi-browser/node_modules" node scripts/acceptance-mi-recording.js
+  release-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=low
+      - name: Security and session regression
+        run: timeout 180s npm run test:security
