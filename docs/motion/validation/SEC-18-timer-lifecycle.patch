@@ -1,0 +1,1178 @@
+diff --git a/public/mirror-motion-phase2.js b/public/mirror-motion-phase2.js
+--- a/public/mirror-motion-phase2.js
++++ b/public/mirror-motion-phase2.js
+@@ -1,408 +1,409 @@
+-(function initMirrorMotionPhase2(root, factory) {
+-  const api = factory(root || globalThis);
+-  if (typeof module === 'object' && module.exports) module.exports = api;
+-  else {
+-    root.PocketPTMirrorMotionPhase2 = api;
+-    api.install();
+-  }
+-})(typeof window !== 'undefined' ? window : globalThis, function mirrorMotionPhase2Factory(globalScope) {
+-  'use strict';
+-
+-  const CRITICAL_JOINTS = Object.freeze([
+-    'left_shoulder','right_shoulder','left_hip','right_hip',
+-    'left_knee','right_knee','left_ankle','right_ankle'
+-  ]);
+-  const CONFIDENCE_PRESENT = 0.18;
+-  const TRACKER_RESET_GAP_MS = 750;
+-  const STABILIZER_RETRY_BACKOFF_MS = 2000;
+-
+-  const state = {
+-    installed: false,
+-    avatarRuntimePatched: false,
+-    stabilizerReady: false,
+-    stabilizerLoadRequested: false,
+-    stabilizerNextRetryAt: 0,
+-    persistentFailure: 'NONE',
+-    rawFrames: 0,
+-    stabilizedFrames: 0,
+-    firstFailingBoundary: 'NONE',
+-    lastPipelineStage: 'BOOT',
+-    lastCriticalJointIssue: 'NONE',
+-    lastFrameStats: { accepted: 0, smoothed: 0, coasted: 0, clamped: 0, dropped: 0 },
+-    lastProcessingMs: 0,
+-    lastRawPoseAt: null,
+-    lastStabilizedPoseAt: null,
+-    lastPersonSeenAt: null,
+-    trackerResets: 0,
+-    rendererErrors: 0,
+-    rendererBound: false
+-  };
+-
+-  let stabilizer = null;
+-  let panelTimer = null;
+-
+-  function nowMs() {
+-    return globalScope.performance?.now?.() ?? Date.now();
+-  }
+-
+-  function recordFailure(boundary, joint = null, { persistent = false } = {}) {
+-    if (persistent) state.persistentFailure = boundary;
+-    state.firstFailingBoundary = boundary;
+-    if (joint) state.lastCriticalJointIssue = `${boundary}:${joint}`;
+-    return boundary;
+-  }
+-
+-  function clearPersistentStabilizerFailure() {
+-    if (/^STABILIZER_/.test(state.persistentFailure)) state.persistentFailure = 'NONE';
+-  }
+-
+-  function scheduleStabilizerRetry() {
+-    state.stabilizerLoadRequested = false;
+-    state.stabilizerNextRetryAt = Date.now() + STABILIZER_RETRY_BACKOFF_MS;
+-  }
+-
+-  function pointMap(packet) {
+-    const map = new Map();
+-    for (const point of packet?.keypoints || []) {
+-      const name = point?.name || point?.part;
+-      if (name) map.set(name, point);
+-    }
+-    return map;
+-  }
+-
+-  function deriveFirstFailure(rawPacket, stabilizedPacket, runtimeStatus = {}) {
+-    const raw = rawPacket?.keypoints || [];
+-    if (!raw.length) return 'DETECTION_NO_POSE';
+-    if (!raw.some(point => Number(point?.score ?? point?.confidence ?? 0) >= CONFIDENCE_PRESENT)) return 'DETECTION_LOW_CONFIDENCE';
+-    if (state.persistentFailure !== 'NONE') return state.persistentFailure;
+-    if (!stabilizedPacket) return state.stabilizerReady ? 'STABILIZATION_NO_OUTPUT' : 'STABILIZER_LOADING';
+-
+-    const byName = pointMap(stabilizedPacket);
+-    for (const joint of CRITICAL_JOINTS) {
+-      const point = byName.get(joint);
+-      if (!point || point.stabilityState === 'dropped') return `STABILIZATION_DROPPED:${joint}`;
+-    }
+-
+-    if (!state.rendererBound) return 'RETARGET_RENDERER_UNBOUND';
+-    const mode = runtimeStatus.presentationAppliedMode || runtimeStatus.presentationMode || runtimeStatus.renderMode;
+-    if ((mode === 'avatar_overlay' || mode === 'avatar_only') && runtimeStatus.renderLoopState === 'STOPPED') return 'AVATAR_RENDER_LOOP_STOPPED';
+-    return 'NONE';
+-  }
+-
+-  function updateRuntimeDiagnostics(extra = {}) {
+-    const runtime = globalScope.AvatarRuntime?.getStatus?.() || globalScope.__avatarRuntimeStatus || {};
+-    Object.assign(runtime, {
+-      mirrorMotionPhase: 2,
+-      mirrorMotionInstalled: state.installed,
+-      mirrorMotionStabilizerReady: state.stabilizerReady,
+-      mirrorMotionRawFrames: state.rawFrames,
+-      mirrorMotionStabilizedFrames: state.stabilizedFrames,
+-      mirrorMotionFirstFailingBoundary: state.firstFailingBoundary,
+-      mirrorMotionPersistentFailure: state.persistentFailure,
+-      mirrorMotionLastPipelineStage: state.lastPipelineStage,
+-      mirrorMotionLastCriticalJointIssue: state.lastCriticalJointIssue,
+-      mirrorMotionFrameStats: { ...state.lastFrameStats },
+-      mirrorMotionProcessingMs: state.lastProcessingMs,
+-      mirrorMotionTrackerResets: state.trackerResets,
+-      mirrorMotionStabilizerNextRetryAt: state.stabilizerNextRetryAt,
+-      mirrorMotionRendererErrors: state.rendererErrors,
+-      ...extra
+-    });
+-    globalScope.__mirrorMotionDiagnostics = { ...state, runtime: { ...extra } };
+-  }
+-
+-  function ensureStabilizer() {
+-    if (stabilizer) return Promise.resolve(stabilizer);
+-    if (globalScope.PocketPTPoseStability?.createPoseStabilizer) {
+-      stabilizer = globalScope.PocketPTPoseStability.createPoseStabilizer();
+-      state.stabilizerReady = true;
+-      state.stabilizerLoadRequested = false;
+-      state.stabilizerNextRetryAt = 0;
+-      clearPersistentStabilizerFailure();
+-      state.lastPipelineStage = 'STABILIZER_READY';
+-      updateRuntimeDiagnostics();
+-      return Promise.resolve(stabilizer);
+-    }
+-    if (state.stabilizerLoadRequested) return Promise.resolve(null);
+-    if (state.stabilizerNextRetryAt && Date.now() < state.stabilizerNextRetryAt) return Promise.resolve(null);
+-
+-    state.stabilizerLoadRequested = true;
+-    state.lastPipelineStage = 'STABILIZER_LOADING';
+-    state.firstFailingBoundary = 'STABILIZER_LOADING';
+-    const loader = globalScope.__loadExternalScript;
+-    if (typeof loader !== 'function') {
+-      recordFailure('STABILIZER_LOADER_UNAVAILABLE', null, { persistent: true });
+-      scheduleStabilizerRetry();
+-      updateRuntimeDiagnostics();
+-      return Promise.resolve(null);
+-    }
+-    return loader('/pose-stability-engine.js?v=20260904-phase2', { async: false, defer: false })
+-      .then(() => {
+-        state.stabilizerLoadRequested = false;
+-        if (!globalScope.PocketPTPoseStability?.createPoseStabilizer) {
+-          recordFailure('STABILIZER_EXPORT_MISSING', null, { persistent: true });
+-          state.stabilizerNextRetryAt = Date.now() + STABILIZER_RETRY_BACKOFF_MS;
+-          updateRuntimeDiagnostics();
+-          return null;
+-        }
+-        stabilizer = globalScope.PocketPTPoseStability.createPoseStabilizer();
+-        state.stabilizerReady = true;
+-        state.stabilizerNextRetryAt = 0;
+-        clearPersistentStabilizerFailure();
+-        state.firstFailingBoundary = 'NONE';
+-        state.lastPipelineStage = 'STABILIZER_READY';
+-        updateRuntimeDiagnostics();
+-        return stabilizer;
+-      })
+-      .catch((error) => {
+-        recordFailure('STABILIZER_LOAD_FAILED', null, { persistent: true });
+-        scheduleStabilizerRetry();
+-        updateRuntimeDiagnostics({ mirrorMotionLastError: String(error?.message || error) });
+-        return null;
+-      });
+-  }
+-
+-  function resetTrackerHistory(reason) {
+-    if (!stabilizer?.reset) return false;
+-    stabilizer.reset();
+-    state.trackerResets += 1;
+-    state.lastFrameStats = { accepted: 0, smoothed: 0, coasted: 0, clamped: 0, dropped: 0 };
+-    state.lastStabilizedPoseAt = null;
+-    state.lastCriticalJointIssue = 'NONE';
+-    state.lastPipelineStage = `TRACKER_RESET:${reason}`;
+-    return true;
+-  }
+-
+-  function processForAvatar(rawPacket) {
+-    const wallNow = Date.now();
+-    const priorRawAt = state.lastRawPoseAt;
+-    state.rawFrames += 1;
+-    state.lastRawPoseAt = wallNow;
+-    state.lastPipelineStage = 'RAW_POSE_RECEIVED';
+-    state.firstFailingBoundary = 'NONE';
+-    state.lastCriticalJointIssue = 'NONE';
+-    const startedAt = nowMs();
+-
+-    const rawPoints = rawPacket?.keypoints || [];
+-    const personPresent = rawPoints.some(point => Number(point?.score ?? point?.confidence ?? 0) >= CONFIDENCE_PRESENT);
+-    let resetReason = null;
+-
+-    if (stabilizer && priorRawAt != null && wallNow - priorRawAt > TRACKER_RESET_GAP_MS) {
+-      resetReason = 'FRAME_GAP';
+-    }
+-
+-    if (personPresent) {
+-      if (!resetReason && stabilizer && state.lastPersonSeenAt != null && wallNow - state.lastPersonSeenAt > TRACKER_RESET_GAP_MS) {
+-        resetReason = 'PERSON_REACQUIRED';
+-      }
+-      state.lastPersonSeenAt = wallNow;
+-    } else if (stabilizer && state.lastPersonSeenAt != null && wallNow - state.lastPersonSeenAt > TRACKER_RESET_GAP_MS) {
+-      if (!resetReason) resetReason = 'PERSON_LOST';
+-      state.lastPersonSeenAt = null;
+-    }
+-
+-    if (resetReason) resetTrackerHistory(resetReason);
+-
+-    if (!stabilizer) {
+-      ensureStabilizer();
+-      const failure = deriveFirstFailure(rawPacket, null, globalScope.__avatarRuntimeStatus || {});
+-      if (failure !== 'NONE') recordFailure(failure);
+-      state.lastProcessingMs = nowMs() - startedAt;
+-      updateRuntimeDiagnostics();
+-      return rawPacket;
+-    }
+-
+-    let stabilizedPacket;
+-    try {
+-      stabilizedPacket = stabilizer.process(rawPacket, rawPacket?.timestampMs ?? rawPacket?.timestamp);
+-    } catch (error) {
+-      recordFailure('STABILIZER_PROCESS_ERROR');
+-      state.lastProcessingMs = nowMs() - startedAt;
+-      updateRuntimeDiagnostics({ mirrorMotionLastError: String(error?.message || error) });
+-      return rawPacket;
+-    }
+-
+-    state.stabilizedFrames += 1;
+-    state.lastStabilizedPoseAt = wallNow;
+-    state.lastFrameStats = { ...state.lastFrameStats, ...(stabilizedPacket?.stability?.frameStats || {}) };
+-    state.lastPipelineStage = 'STABILIZED_POSE_READY';
+-    state.lastProcessingMs = nowMs() - startedAt;
+-
+-    const runtime = globalScope.AvatarRuntime?.getStatus?.() || globalScope.__avatarRuntimeStatus || {};
+-    const failure = deriveFirstFailure(rawPacket, stabilizedPacket, runtime);
+-    if (failure !== 'NONE') {
+-      const [boundary, joint] = failure.split(':');
+-      recordFailure(boundary, joint || null);
+-    }
+-    updateRuntimeDiagnostics();
+-    return stabilizedPacket;
+-  }
+-
+-  function wrapRenderer(renderer) {
+-    state.rendererBound = typeof renderer === 'function';
+-    updateRuntimeDiagnostics();
+-    if (typeof renderer !== 'function') return renderer;
+-    return function stabilizedAvatarRenderer(rawPacket) {
+-      const packet = processForAvatar(rawPacket);
+-      state.lastPipelineStage = 'RETARGET_DISPATCH';
+-      try {
+-        const result = renderer(packet);
+-        state.lastPipelineStage = 'RETARGET_DISPATCHED';
+-        updateRuntimeDiagnostics();
+-        return result;
+-      } catch (error) {
+-        state.rendererErrors += 1;
+-        recordFailure('RETARGET_RENDERER_ERROR');
+-        state.lastPipelineStage = 'RETARGET_RENDERER_ERROR';
+-        updateRuntimeDiagnostics({ mirrorMotionLastError: String(error?.message || error) });
+-        throw error;
+-      }
+-    };
+-  }
+-
+-  function patchAvatarRuntime(runtime) {
+-    if (!runtime || runtime.__mirrorMotionPhase2Patched) return runtime;
+-    const originalBind = runtime.bindPoseFrameRenderer;
+-    if (typeof originalBind !== 'function') {
+-      recordFailure('AVATAR_BIND_API_MISSING', null, { persistent: true });
+-      updateRuntimeDiagnostics();
+-      return runtime;
+-    }
+-    runtime.bindPoseFrameRenderer = function bindStabilizedPoseFrameRenderer(renderer) {
+-      return originalBind.call(runtime, wrapRenderer(renderer));
+-    };
+-    if (typeof runtime.registerPoseRenderer === 'function') {
+-      runtime.registerPoseRenderer = function registerStabilizedPoseRenderer(renderer) {
+-        return originalBind.call(runtime, wrapRenderer(renderer));
+-      };
+-    }
+-    Object.defineProperty(runtime, '__mirrorMotionPhase2Patched', { value: true, enumerable: false });
+-    state.avatarRuntimePatched = true;
+-    if (state.persistentFailure === 'AVATAR_BIND_API_MISSING') state.persistentFailure = 'NONE';
+-    state.lastPipelineStage = 'AVATAR_RUNTIME_PATCHED';
+-    updateRuntimeDiagnostics();
+-    return runtime;
+-  }
+-
+-  function interceptAvatarRuntimeAssignment() {
+-    if (globalScope.AvatarRuntime) {
+-      patchAvatarRuntime(globalScope.AvatarRuntime);
+-      return;
+-    }
+-    const descriptor = Object.getOwnPropertyDescriptor(globalScope, 'AvatarRuntime');
+-    if (descriptor && descriptor.configurable === false) {
+-      recordFailure('AVATAR_RUNTIME_INTERCEPT_BLOCKED', null, { persistent: true });
+-      updateRuntimeDiagnostics();
+-      return;
+-    }
+-    let value;
+-    Object.defineProperty(globalScope, 'AvatarRuntime', {
+-      configurable: true,
+-      enumerable: true,
+-      get() { return value; },
+-      set(next) {
+-        value = patchAvatarRuntime(next);
+-      }
+-    });
+-  }
+-
+-  function diagnosticsText() {
+-    const runtime = globalScope.AvatarRuntime?.getStatus?.() || globalScope.__avatarRuntimeStatus || {};
+-    const age = state.lastStabilizedPoseAt == null ? 'n/a' : `${Math.max(0, Date.now() - state.lastStabilizedPoseAt)}ms`;
+-    const retryIn = state.stabilizerNextRetryAt ? Math.max(0, state.stabilizerNextRetryAt - Date.now()) : 0;
+-    const fs = state.lastFrameStats;
+-    return [
+-      'MIRROR MOTION INTELLIGENCE — PHASE 2',
+-      `First failing boundary: ${state.firstFailingBoundary}`,
+-      `Persistent failure: ${state.persistentFailure}`,
+-      `Pipeline stage: ${state.lastPipelineStage}`,
+-      `Stabilizer: ${state.stabilizerReady ? 'READY' : 'LOADING/UNAVAILABLE'}`,
+-      `Stabilizer retry in: ${retryIn}ms`,
+-      `Avatar runtime patched: ${state.avatarRuntimePatched ? 'YES' : 'NO'}`,
+-      `Renderer bound: ${state.rendererBound ? 'YES' : 'NO'}`,
+-      `Raw / stabilized frames: ${state.rawFrames} / ${state.stabilizedFrames}`,
+-      `Frame accepted/smoothed/coasted/clamped/dropped: ${fs.accepted}/${fs.smoothed}/${fs.coasted}/${fs.clamped}/${fs.dropped}`,
+-      `Critical joint issue: ${state.lastCriticalJointIssue}`,
+-      `Stabilizer processing: ${state.lastProcessingMs.toFixed(2)}ms`,
+-      `Stabilized pose age: ${age}`,
+-      `Tracker resets: ${state.trackerResets}`,
+-      `Retarget frames: ${runtime.retargetFramesExecuted || 0}`,
+-      `Bones changed: ${runtime.bonesChangedLastFrame || 0}`,
+-      `Render loop: ${runtime.renderLoopState || 'UNKNOWN'}`,
+-      `Renderer errors: ${state.rendererErrors}`
+-    ].join('\n');
+-  }
+-
+-  function ensureDebugPanel() {
+-    const doc = globalScope.document;
+-    if (!doc?.body) return null;
+-    let panel = doc.getElementById('mirrorMotionPhase2Debug');
+-    if (!panel) {
+-      panel = doc.createElement('details');
+-      panel.id = 'mirrorMotionPhase2Debug';
+-      panel.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:5000;max-width:min(92vw,520px);max-height:45vh;overflow:auto;background:rgba(2,6,23,.94);color:#e5e7eb;border:1px solid #facc15;border-radius:10px;padding:8px;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;';
+-      const summary = doc.createElement('summary');
+-      summary.textContent = 'Mirror Motion Debug';
+-      summary.style.cssText = 'cursor:pointer;color:#fde68a;font-weight:700;';
+-      const pre = doc.createElement('pre');
+-      pre.dataset.mirrorMotionDiagnostics = 'true';
+-      pre.style.cssText = 'white-space:pre-wrap;margin:8px 0 0;';
+-      panel.append(summary, pre);
+-      doc.body.appendChild(panel);
+-    }
+-    return panel;
+-  }
+-
+-  function refreshDebugPanel() {
+-    const panel = ensureDebugPanel();
+-    const pre = panel?.querySelector?.('[data-mirror-motion-diagnostics]');
+-    if (pre) pre.textContent = diagnosticsText();
+-  }
+-
+-  function install() {
+-    if (state.installed) return api;
+-    state.installed = true;
+-    state.lastPipelineStage = 'INSTALLING';
+-    interceptAvatarRuntimeAssignment();
+-    ensureStabilizer();
+-    const mountPanel = () => {
+-      ensureDebugPanel();
+-      refreshDebugPanel();
+-      if (!panelTimer && globalScope.setInterval) panelTimer = globalScope.setInterval(refreshDebugPanel, 500);
+-    };
+-    if (globalScope.document?.readyState === 'loading') globalScope.document.addEventListener('DOMContentLoaded', mountPanel, { once: true });
+-    else mountPanel();
+-    state.lastPipelineStage = 'INSTALLED';
+-    updateRuntimeDiagnostics();
+-    return api;
+-  }
+-
+-  function reset() {
+-    stabilizer?.reset?.();
+-    if (stabilizer) state.trackerResets += 1;
+-    state.rawFrames = 0;
+-    state.stabilizedFrames = 0;
+-    state.firstFailingBoundary = state.persistentFailure;
+-    state.lastPipelineStage = 'RESET';
+-    state.lastCriticalJointIssue = 'NONE';
+-    state.lastFrameStats = { accepted: 0, smoothed: 0, coasted: 0, clamped: 0, dropped: 0 };
+-    state.lastProcessingMs = 0;
+-    state.lastRawPoseAt = null;
+-    state.lastStabilizedPoseAt = null;
+-    state.lastPersonSeenAt = null;
+-    state.rendererErrors = 0;
+-    updateRuntimeDiagnostics();
+-  }
+-
+-  const api = Object.freeze({
+-    install,
+-    reset,
+-    wrapRenderer,
+-    processForAvatar,
+-    deriveFirstFailure,
+-    patchAvatarRuntime,
+-    diagnostics: () => ({ ...state, lastFrameStats: { ...state.lastFrameStats } }),
+-    diagnosticsText
+-  });
+-  return api;
+-});
+\ No newline at end of file
++(function initMirrorMotionPhase2(root, factory) {
++  const api = factory(root || globalThis);
++  if (typeof module === 'object' && module.exports) module.exports = api;
++  else {
++    root.PocketPTMirrorMotionPhase2 = api;
++    api.install();
++  }
++})(typeof window !== 'undefined' ? window : globalThis, function mirrorMotionPhase2Factory(globalScope) {
++  'use strict';
++
++  const CRITICAL_JOINTS = Object.freeze([
++    'left_shoulder','right_shoulder','left_hip','right_hip',
++    'left_knee','right_knee','left_ankle','right_ankle'
++  ]);
++  const CONFIDENCE_PRESENT = 0.18;
++  const TRACKER_RESET_GAP_MS = 750;
++  const STABILIZER_RETRY_BACKOFF_MS = 2000;
++
++  const state = {
++    installed: false,
++    avatarRuntimePatched: false,
++    stabilizerReady: false,
++    stabilizerLoadRequested: false,
++    stabilizerNextRetryAt: 0,
++    persistentFailure: 'NONE',
++    rawFrames: 0,
++    stabilizedFrames: 0,
++    firstFailingBoundary: 'NONE',
++    lastPipelineStage: 'BOOT',
++    lastCriticalJointIssue: 'NONE',
++    lastFrameStats: { accepted: 0, smoothed: 0, coasted: 0, clamped: 0, dropped: 0 },
++    lastProcessingMs: 0,
++    lastRawPoseAt: null,
++    lastStabilizedPoseAt: null,
++    lastPersonSeenAt: null,
++    trackerResets: 0,
++    rendererErrors: 0,
++    rendererBound: false
++  };
++
++  let stabilizer = null;
++  let panelTimer = null;
++
++  function nowMs() {
++    return globalScope.performance?.now?.() ?? Date.now();
++  }
++
++  function recordFailure(boundary, joint = null, { persistent = false } = {}) {
++    if (persistent) state.persistentFailure = boundary;
++    state.firstFailingBoundary = boundary;
++    if (joint) state.lastCriticalJointIssue = `${boundary}:${joint}`;
++    return boundary;
++  }
++
++  function clearPersistentStabilizerFailure() {
++    if (/^STABILIZER_/.test(state.persistentFailure)) state.persistentFailure = 'NONE';
++  }
++
++  function scheduleStabilizerRetry() {
++    state.stabilizerLoadRequested = false;
++    state.stabilizerNextRetryAt = Date.now() + STABILIZER_RETRY_BACKOFF_MS;
++  }
++
++  function pointMap(packet) {
++    const map = new Map();
++    for (const point of packet?.keypoints || []) {
++      const name = point?.name || point?.part;
++      if (name) map.set(name, point);
++    }
++    return map;
++  }
++
++  function deriveFirstFailure(rawPacket, stabilizedPacket, runtimeStatus = {}) {
++    const raw = rawPacket?.keypoints || [];
++    if (!raw.length) return 'DETECTION_NO_POSE';
++    if (!raw.some(point => Number(point?.score ?? point?.confidence ?? 0) >= CONFIDENCE_PRESENT)) return 'DETECTION_LOW_CONFIDENCE';
++    if (state.persistentFailure !== 'NONE') return state.persistentFailure;
++    if (!stabilizedPacket) return state.stabilizerReady ? 'STABILIZATION_NO_OUTPUT' : 'STABILIZER_LOADING';
++
++    const byName = pointMap(stabilizedPacket);
++    for (const joint of CRITICAL_JOINTS) {
++      const point = byName.get(joint);
++      if (!point || point.stabilityState === 'dropped') return `STABILIZATION_DROPPED:${joint}`;
++    }
++
++    if (!state.rendererBound) return 'RETARGET_RENDERER_UNBOUND';
++    const mode = runtimeStatus.presentationAppliedMode || runtimeStatus.presentationMode || runtimeStatus.renderMode;
++    if ((mode === 'avatar_overlay' || mode === 'avatar_only') && runtimeStatus.renderLoopState === 'STOPPED') return 'AVATAR_RENDER_LOOP_STOPPED';
++    return 'NONE';
++  }
++
++  function updateRuntimeDiagnostics(extra = {}) {
++    const runtime = globalScope.AvatarRuntime?.getStatus?.() || globalScope.__avatarRuntimeStatus || {};
++    Object.assign(runtime, {
++      mirrorMotionPhase: 2,
++      mirrorMotionInstalled: state.installed,
++      mirrorMotionStabilizerReady: state.stabilizerReady,
++      mirrorMotionRawFrames: state.rawFrames,
++      mirrorMotionStabilizedFrames: state.stabilizedFrames,
++      mirrorMotionFirstFailingBoundary: state.firstFailingBoundary,
++      mirrorMotionPersistentFailure: state.persistentFailure,
++      mirrorMotionLastPipelineStage: state.lastPipelineStage,
++      mirrorMotionLastCriticalJointIssue: state.lastCriticalJointIssue,
++      mirrorMotionFrameStats: { ...state.lastFrameStats },
++      mirrorMotionProcessingMs: state.lastProcessingMs,
++      mirrorMotionTrackerResets: state.trackerResets,
++      mirrorMotionStabilizerNextRetryAt: state.stabilizerNextRetryAt,
++      mirrorMotionRendererErrors: state.rendererErrors,
++      ...extra
++    });
++    globalScope.__mirrorMotionDiagnostics = { ...state, runtime: { ...extra } };
++  }
++
++  function ensureStabilizer() {
++    if (stabilizer) return Promise.resolve(stabilizer);
++    if (globalScope.PocketPTPoseStability?.createPoseStabilizer) {
++      stabilizer = globalScope.PocketPTPoseStability.createPoseStabilizer();
++      state.stabilizerReady = true;
++      state.stabilizerLoadRequested = false;
++      state.stabilizerNextRetryAt = 0;
++      clearPersistentStabilizerFailure();
++      state.lastPipelineStage = 'STABILIZER_READY';
++      updateRuntimeDiagnostics();
++      return Promise.resolve(stabilizer);
++    }
++    if (state.stabilizerLoadRequested) return Promise.resolve(null);
++    if (state.stabilizerNextRetryAt && Date.now() < state.stabilizerNextRetryAt) return Promise.resolve(null);
++
++    state.stabilizerLoadRequested = true;
++    state.lastPipelineStage = 'STABILIZER_LOADING';
++    state.firstFailingBoundary = 'STABILIZER_LOADING';
++    const loader = globalScope.__loadExternalScript;
++    if (typeof loader !== 'function') {
++      recordFailure('STABILIZER_LOADER_UNAVAILABLE', null, { persistent: true });
++      scheduleStabilizerRetry();
++      updateRuntimeDiagnostics();
++      return Promise.resolve(null);
++    }
++    return loader('/pose-stability-engine.js?v=20260904-phase2', { async: false, defer: false })
++      .then(() => {
++        state.stabilizerLoadRequested = false;
++        if (!globalScope.PocketPTPoseStability?.createPoseStabilizer) {
++          recordFailure('STABILIZER_EXPORT_MISSING', null, { persistent: true });
++          state.stabilizerNextRetryAt = Date.now() + STABILIZER_RETRY_BACKOFF_MS;
++          updateRuntimeDiagnostics();
++          return null;
++        }
++        stabilizer = globalScope.PocketPTPoseStability.createPoseStabilizer();
++        state.stabilizerReady = true;
++        state.stabilizerNextRetryAt = 0;
++        clearPersistentStabilizerFailure();
++        state.firstFailingBoundary = 'NONE';
++        state.lastPipelineStage = 'STABILIZER_READY';
++        updateRuntimeDiagnostics();
++        return stabilizer;
++      })
++      .catch((error) => {
++        recordFailure('STABILIZER_LOAD_FAILED', null, { persistent: true });
++        scheduleStabilizerRetry();
++        updateRuntimeDiagnostics({ mirrorMotionLastError: String(error?.message || error) });
++        return null;
++      });
++  }
++
++  function resetTrackerHistory(reason) {
++    if (!stabilizer?.reset) return false;
++    stabilizer.reset();
++    state.trackerResets += 1;
++    state.lastFrameStats = { accepted: 0, smoothed: 0, coasted: 0, clamped: 0, dropped: 0 };
++    state.lastStabilizedPoseAt = null;
++    state.lastCriticalJointIssue = 'NONE';
++    state.lastPipelineStage = `TRACKER_RESET:${reason}`;
++    return true;
++  }
++
++  function processForAvatar(rawPacket) {
++    const wallNow = Date.now();
++    const priorRawAt = state.lastRawPoseAt;
++    state.rawFrames += 1;
++    state.lastRawPoseAt = wallNow;
++    state.lastPipelineStage = 'RAW_POSE_RECEIVED';
++    state.firstFailingBoundary = 'NONE';
++    state.lastCriticalJointIssue = 'NONE';
++    const startedAt = nowMs();
++
++    const rawPoints = rawPacket?.keypoints || [];
++    const personPresent = rawPoints.some(point => Number(point?.score ?? point?.confidence ?? 0) >= CONFIDENCE_PRESENT);
++    let resetReason = null;
++
++    if (stabilizer && priorRawAt != null && wallNow - priorRawAt > TRACKER_RESET_GAP_MS) {
++      resetReason = 'FRAME_GAP';
++    }
++
++    if (personPresent) {
++      if (!resetReason && stabilizer && state.lastPersonSeenAt != null && wallNow - state.lastPersonSeenAt > TRACKER_RESET_GAP_MS) {
++        resetReason = 'PERSON_REACQUIRED';
++      }
++      state.lastPersonSeenAt = wallNow;
++    } else if (stabilizer && state.lastPersonSeenAt != null && wallNow - state.lastPersonSeenAt > TRACKER_RESET_GAP_MS) {
++      if (!resetReason) resetReason = 'PERSON_LOST';
++      state.lastPersonSeenAt = null;
++    }
++
++    if (resetReason) resetTrackerHistory(resetReason);
++
++    if (!stabilizer) {
++      ensureStabilizer();
++      const failure = deriveFirstFailure(rawPacket, null, globalScope.__avatarRuntimeStatus || {});
++      if (failure !== 'NONE') recordFailure(failure);
++      state.lastProcessingMs = nowMs() - startedAt;
++      updateRuntimeDiagnostics();
++      return rawPacket;
++    }
++
++    let stabilizedPacket;
++    try {
++      stabilizedPacket = stabilizer.process(rawPacket, rawPacket?.timestampMs ?? rawPacket?.timestamp);
++    } catch (error) {
++      recordFailure('STABILIZER_PROCESS_ERROR');
++      state.lastProcessingMs = nowMs() - startedAt;
++      updateRuntimeDiagnostics({ mirrorMotionLastError: String(error?.message || error) });
++      return rawPacket;
++    }
++
++    state.stabilizedFrames += 1;
++    state.lastStabilizedPoseAt = wallNow;
++    state.lastFrameStats = { ...state.lastFrameStats, ...(stabilizedPacket?.stability?.frameStats || {}) };
++    state.lastPipelineStage = 'STABILIZED_POSE_READY';
++    state.lastProcessingMs = nowMs() - startedAt;
++
++    const runtime = globalScope.AvatarRuntime?.getStatus?.() || globalScope.__avatarRuntimeStatus || {};
++    const failure = deriveFirstFailure(rawPacket, stabilizedPacket, runtime);
++    if (failure !== 'NONE') {
++      const [boundary, joint] = failure.split(':');
++      recordFailure(boundary, joint || null);
++    }
++    updateRuntimeDiagnostics();
++    return stabilizedPacket;
++  }
++
++  function wrapRenderer(renderer) {
++    state.rendererBound = typeof renderer === 'function';
++    updateRuntimeDiagnostics();
++    if (typeof renderer !== 'function') return renderer;
++    return function stabilizedAvatarRenderer(rawPacket) {
++      const packet = processForAvatar(rawPacket);
++      state.lastPipelineStage = 'RETARGET_DISPATCH';
++      try {
++        const result = renderer(packet);
++        state.lastPipelineStage = 'RETARGET_DISPATCHED';
++        updateRuntimeDiagnostics();
++        return result;
++      } catch (error) {
++        state.rendererErrors += 1;
++        recordFailure('RETARGET_RENDERER_ERROR');
++        state.lastPipelineStage = 'RETARGET_RENDERER_ERROR';
++        updateRuntimeDiagnostics({ mirrorMotionLastError: String(error?.message || error) });
++        throw error;
++      }
++    };
++  }
++
++  function patchAvatarRuntime(runtime) {
++    if (!runtime || runtime.__mirrorMotionPhase2Patched) return runtime;
++    const originalBind = runtime.bindPoseFrameRenderer;
++    if (typeof originalBind !== 'function') {
++      recordFailure('AVATAR_BIND_API_MISSING', null, { persistent: true });
++      updateRuntimeDiagnostics();
++      return runtime;
++    }
++    runtime.bindPoseFrameRenderer = function bindStabilizedPoseFrameRenderer(renderer) {
++      return originalBind.call(runtime, wrapRenderer(renderer));
++    };
++    if (typeof runtime.registerPoseRenderer === 'function') {
++      runtime.registerPoseRenderer = function registerStabilizedPoseRenderer(renderer) {
++        return originalBind.call(runtime, wrapRenderer(renderer));
++      };
++    }
++    Object.defineProperty(runtime, '__mirrorMotionPhase2Patched', { value: true, enumerable: false });
++    state.avatarRuntimePatched = true;
++    if (state.persistentFailure === 'AVATAR_BIND_API_MISSING') state.persistentFailure = 'NONE';
++    state.lastPipelineStage = 'AVATAR_RUNTIME_PATCHED';
++    updateRuntimeDiagnostics();
++    return runtime;
++  }
++
++  function interceptAvatarRuntimeAssignment() {
++    if (globalScope.AvatarRuntime) {
++      patchAvatarRuntime(globalScope.AvatarRuntime);
++      return;
++    }
++    const descriptor = Object.getOwnPropertyDescriptor(globalScope, 'AvatarRuntime');
++    if (descriptor && descriptor.configurable === false) {
++      recordFailure('AVATAR_RUNTIME_INTERCEPT_BLOCKED', null, { persistent: true });
++      updateRuntimeDiagnostics();
++      return;
++    }
++    let value;
++    Object.defineProperty(globalScope, 'AvatarRuntime', {
++      configurable: true,
++      enumerable: true,
++      get() { return value; },
++      set(next) {
++        value = patchAvatarRuntime(next);
++      }
++    });
++  }
++
++  function diagnosticsText() {
++    const runtime = globalScope.AvatarRuntime?.getStatus?.() || globalScope.__avatarRuntimeStatus || {};
++    const age = state.lastStabilizedPoseAt == null ? 'n/a' : `${Math.max(0, Date.now() - state.lastStabilizedPoseAt)}ms`;
++    const retryIn = state.stabilizerNextRetryAt ? Math.max(0, state.stabilizerNextRetryAt - Date.now()) : 0;
++    const fs = state.lastFrameStats;
++    return [
++      'MIRROR MOTION INTELLIGENCE — PHASE 2',
++      `First failing boundary: ${state.firstFailingBoundary}`,
++      `Persistent failure: ${state.persistentFailure}`,
++      `Pipeline stage: ${state.lastPipelineStage}`,
++      `Stabilizer: ${state.stabilizerReady ? 'READY' : 'LOADING/UNAVAILABLE'}`,
++      `Stabilizer retry in: ${retryIn}ms`,
++      `Avatar runtime patched: ${state.avatarRuntimePatched ? 'YES' : 'NO'}`,
++      `Renderer bound: ${state.rendererBound ? 'YES' : 'NO'}`,
++      `Raw / stabilized frames: ${state.rawFrames} / ${state.stabilizedFrames}`,
++      `Frame accepted/smoothed/coasted/clamped/dropped: ${fs.accepted}/${fs.smoothed}/${fs.coasted}/${fs.clamped}/${fs.dropped}`,
++      `Critical joint issue: ${state.lastCriticalJointIssue}`,
++      `Stabilizer processing: ${state.lastProcessingMs.toFixed(2)}ms`,
++      `Stabilized pose age: ${age}`,
++      `Tracker resets: ${state.trackerResets}`,
++      `Retarget frames: ${runtime.retargetFramesExecuted || 0}`,
++      `Bones changed: ${runtime.bonesChangedLastFrame || 0}`,
++      `Render loop: ${runtime.renderLoopState || 'UNKNOWN'}`,
++      `Renderer errors: ${state.rendererErrors}`
++    ].join('\n');
++  }
++
++  function ensureDebugPanel() {
++    const doc = globalScope.document;
++    if (!doc?.body) return null;
++    let panel = doc.getElementById('mirrorMotionPhase2Debug');
++    if (!panel) {
++      panel = doc.createElement('details');
++      panel.id = 'mirrorMotionPhase2Debug';
++      panel.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:5000;max-width:min(92vw,520px);max-height:45vh;overflow:auto;background:rgba(2,6,23,.94);color:#e5e7eb;border:1px solid #facc15;border-radius:10px;padding:8px;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;';
++      const summary = doc.createElement('summary');
++      summary.textContent = 'Mirror Motion Debug';
++      summary.style.cssText = 'cursor:pointer;color:#fde68a;font-weight:700;';
++      const pre = doc.createElement('pre');
++      pre.dataset.mirrorMotionDiagnostics = 'true';
++      pre.style.cssText = 'white-space:pre-wrap;margin:8px 0 0;';
++      panel.append(summary, pre);
++      doc.body.appendChild(panel);
++    }
++    return panel;
++  }
++
++  function refreshDebugPanel() {
++    const panel = ensureDebugPanel();
++    const pre = panel?.querySelector?.('[data-mirror-motion-diagnostics]');
++    if (pre) pre.textContent = diagnosticsText();
++  }
++
++  function install() {
++    if (state.installed) return api;
++    state.installed = true;
++    state.lastPipelineStage = 'INSTALLING';
++    interceptAvatarRuntimeAssignment();
++    ensureStabilizer();
++    const mountPanel = () => {
++      // A diagnostic refresh interval belongs to an actual mounted browser panel.
++      if (!ensureDebugPanel()) return;
++      refreshDebugPanel();
++      if (!panelTimer && globalScope.setInterval) panelTimer = globalScope.setInterval(refreshDebugPanel, 500);
++    };
++    if (globalScope.document?.readyState === 'loading') globalScope.document.addEventListener('DOMContentLoaded', mountPanel, { once: true });
++    else mountPanel();
++    state.lastPipelineStage = 'INSTALLED';
++    updateRuntimeDiagnostics();
++    return api;
++  }
++
++  function reset() {
++    stabilizer?.reset?.();
++    if (stabilizer) state.trackerResets += 1;
++    state.rawFrames = 0;
++    state.stabilizedFrames = 0;
++    state.firstFailingBoundary = state.persistentFailure;
++    state.lastPipelineStage = 'RESET';
++    state.lastCriticalJointIssue = 'NONE';
++    state.lastFrameStats = { accepted: 0, smoothed: 0, coasted: 0, clamped: 0, dropped: 0 };
++    state.lastProcessingMs = 0;
++    state.lastRawPoseAt = null;
++    state.lastStabilizedPoseAt = null;
++    state.lastPersonSeenAt = null;
++    state.rendererErrors = 0;
++    updateRuntimeDiagnostics();
++  }
++
++  const api = Object.freeze({
++    install,
++    reset,
++    wrapRenderer,
++    processForAvatar,
++    deriveFirstFailure,
++    patchAvatarRuntime,
++    diagnostics: () => ({ ...state, lastFrameStats: { ...state.lastFrameStats } }),
++    diagnosticsText
++  });
++  return api;
++});
+\ No newline at end of file
+diff --git a/test/mirror-motion-phase2.test.js b/test/mirror-motion-phase2.test.js
+--- a/test/mirror-motion-phase2.test.js
++++ b/test/mirror-motion-phase2.test.js
+@@ -1,171 +1,179 @@
+-'use strict';
+-
+-const test = require('node:test');
+-const assert = require('node:assert/strict');
+-
+-function clearGlobals() {
+-  delete global.PocketPTPoseStability;
+-  delete global.__loadExternalScript;
+-  delete global.AvatarRuntime;
+-  delete global.__mirrorMotionDiagnostics;
+-}
+-
+-function loadWithFakeStabilizer(processImpl) {
+-  clearGlobals();
+-  const modulePath = require.resolve('../public/mirror-motion-phase2.js');
+-  delete require.cache[modulePath];
+-  global.PocketPTPoseStability = {
+-    createPoseStabilizer() {
+-      return {
+-        process: processImpl,
+-        reset() {}
+-      };
+-    }
+-  };
+-  global.__avatarRuntimeStatus = {
+-    presentationAppliedMode: 'avatar_overlay',
+-    renderLoopState: 'RUNNING',
+-    retargetFramesExecuted: 1,
+-    bonesChangedLastFrame: 4
+-  };
+-  const api = require(modulePath);
+-  api.install();
+-  return api;
+-}
+-
+-function fullPacket(overrides = {}) {
+-  const names = [
+-    'nose','left_eye','right_eye','left_ear','right_ear',
+-    'left_shoulder','right_shoulder','left_elbow','right_elbow','left_wrist','right_wrist',
+-    'left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'
+-  ];
+-  return {
+-    timestampMs: 100,
+-    keypoints: names.map((name, index) => ({ name, x: 100 + index, y: 200 + index, score: 0.95, stabilityState: 'smoothed' })),
+-    ...overrides
+-  };
+-}
+-
+-test('avatar renderer receives stabilized packet while the raw packet remains separate', () => {
+-  const stabilized = fullPacket({ stabilizedMarker: true, stability: { frameStats: { accepted: 0, smoothed: 17, coasted: 0, clamped: 0, dropped: 0 } } });
+-  const phase2 = loadWithFakeStabilizer(() => stabilized);
+-  phase2.reset();
+-  let received = null;
+-  const wrapped = phase2.wrapRenderer((packet) => { received = packet; return 'rendered'; });
+-  const raw = fullPacket({ rawMarker: true });
+-  assert.equal(wrapped(raw), 'rendered');
+-  assert.equal(received, stabilized);
+-  assert.equal(raw.rawMarker, true);
+-  assert.equal(raw.stabilizedMarker, undefined);
+-  const diagnostics = phase2.diagnostics();
+-  assert.equal(diagnostics.rawFrames, 1);
+-  assert.equal(diagnostics.stabilizedFrames, 1);
+-});
+-
+-test('first-failure diagnostics identify a dropped critical joint before downstream rendering', () => {
+-  const phase2 = loadWithFakeStabilizer(packet => packet);
+-  phase2.reset();
+-  phase2.wrapRenderer(() => true);
+-  const stabilized = fullPacket();
+-  stabilized.keypoints.find(point => point.name === 'left_knee').stabilityState = 'dropped';
+-  assert.equal(phase2.deriveFirstFailure(fullPacket(), stabilized, { renderLoopState: 'RUNNING', presentationAppliedMode: 'avatar_overlay' }), 'STABILIZATION_DROPPED:left_knee');
+-});
+-
+-test('healthy stabilized packet reports no upstream failure when renderer is bound', () => {
+-  const phase2 = loadWithFakeStabilizer(packet => packet);
+-  phase2.reset();
+-  phase2.wrapRenderer(() => true);
+-  assert.equal(phase2.deriveFirstFailure(fullPacket(), fullPacket(), { renderLoopState: 'RUNNING', presentationAppliedMode: 'avatar_overlay' }), 'NONE');
+-});
+-
+-test('renderer errors are surfaced as the retarget boundary and rethrown', () => {
+-  const stabilized = fullPacket({ stability: { frameStats: { accepted: 0, smoothed: 17, coasted: 0, clamped: 0, dropped: 0 } } });
+-  const phase2 = loadWithFakeStabilizer(() => stabilized);
+-  phase2.reset();
+-  const wrapped = phase2.wrapRenderer(() => { throw new Error('retarget exploded'); });
+-  assert.throws(() => wrapped(fullPacket()), /retarget exploded/);
+-  const diagnostics = phase2.diagnostics();
+-  assert.equal(diagnostics.firstFailingBoundary, 'RETARGET_RENDERER_ERROR');
+-  assert.equal(diagnostics.rendererErrors, 1);
+-});
+-
+-test('concrete stabilizer load failure replaces transient loading status', async () => {
+-  clearGlobals();
+-  const modulePath = require.resolve('../public/mirror-motion-phase2.js');
+-  delete require.cache[modulePath];
+-  global.__avatarRuntimeStatus = { presentationAppliedMode: 'avatar_overlay', renderLoopState: 'RUNNING' };
+-  global.__loadExternalScript = () => Promise.reject(new Error('network down'));
+-  const phase2 = require(modulePath);
+-  phase2.install();
+-  await new Promise(resolve => setImmediate(resolve));
+-  const diagnostics = phase2.diagnostics();
+-  assert.equal(diagnostics.persistentFailure, 'STABILIZER_LOAD_FAILED');
+-  assert.equal(diagnostics.firstFailingBoundary, 'STABILIZER_LOAD_FAILED');
+-});
+-
+-test('failed stabilizer load becomes retryable after bounded backoff', async () => {
+-  clearGlobals();
+-  const modulePath = require.resolve('../public/mirror-motion-phase2.js');
+-  delete require.cache[modulePath];
+-  global.__avatarRuntimeStatus = { presentationAppliedMode: 'avatar_overlay', renderLoopState: 'RUNNING' };
+-  const originalNow = Date.now;
+-  let now = 1000;
+-  let attempts = 0;
+-  Date.now = () => now;
+-  global.__loadExternalScript = () => {
+-    attempts += 1;
+-    if (attempts === 1) return Promise.reject(new Error('temporary network failure'));
+-    global.PocketPTPoseStability = {
+-      createPoseStabilizer() {
+-        return { process: packet => packet, reset() {} };
+-      }
+-    };
+-    return Promise.resolve(true);
+-  };
+-  try {
+-    const phase2 = require(modulePath);
+-    phase2.install();
+-    await new Promise(resolve => setImmediate(resolve));
+-    assert.equal(attempts, 1);
+-    assert.equal(phase2.diagnostics().persistentFailure, 'STABILIZER_LOAD_FAILED');
+-
+-    now = 3501;
+-    phase2.processForAvatar(fullPacket());
+-    await new Promise(resolve => setImmediate(resolve));
+-    assert.equal(attempts, 2);
+-    assert.equal(phase2.diagnostics().stabilizerReady, true);
+-    assert.equal(phase2.diagnostics().persistentFailure, 'NONE');
+-  } finally {
+-    Date.now = originalNow;
+-  }
+-});
+-
+-test('long frame gap and person reacquisition cause only one tracker reset in a frame', () => {
+-  const phase2 = loadWithFakeStabilizer(packet => packet);
+-  phase2.reset();
+-  phase2.wrapRenderer(() => true);
+-  const originalNow = Date.now;
+-  try {
+-    let now = 1000;
+-    Date.now = () => now;
+-    phase2.processForAvatar(fullPacket({ timestampMs: 100 }));
+-    const before = phase2.diagnostics().trackerResets;
+-    now = 2000;
+-    phase2.processForAvatar(fullPacket({ timestampMs: 200 }));
+-    assert.equal(phase2.diagnostics().trackerResets - before, 1);
+-  } finally {
+-    Date.now = originalNow;
+-  }
+-});
+-
+-test('debug text includes the first failing boundary and pipeline counters', () => {
+-  const phase2 = loadWithFakeStabilizer(packet => packet);
+-  phase2.reset();
+-  const text = phase2.diagnosticsText();
+-  assert.match(text, /First failing boundary:/);
+-  assert.match(text, /Persistent failure:/);
+-  assert.match(text, /Stabilizer retry in:/);
+-  assert.match(text, /Raw \/ stabilized frames:/);
+-  assert.match(text, /Critical joint issue:/);
+-  assert.match(text, /Tracker resets:/);
+-});
+\ No newline at end of file
++'use strict';
++
++const test = require('node:test');
++const assert = require('node:assert/strict');
++
++function clearGlobals() {
++  delete global.PocketPTPoseStability;
++  delete global.__loadExternalScript;
++  delete global.AvatarRuntime;
++  delete global.__mirrorMotionDiagnostics;
++}
++
++function loadWithFakeStabilizer(processImpl) {
++  clearGlobals();
++  const modulePath = require.resolve('../public/mirror-motion-phase2.js');
++  delete require.cache[modulePath];
++  global.PocketPTPoseStability = {
++    createPoseStabilizer() {
++      return {
++        process: processImpl,
++        reset() {}
++      };
++    }
++  };
++  global.__avatarRuntimeStatus = {
++    presentationAppliedMode: 'avatar_overlay',
++    renderLoopState: 'RUNNING',
++    retargetFramesExecuted: 1,
++    bonesChangedLastFrame: 4
++  };
++  const api = require(modulePath);
++  api.install();
++  return api;
++}
++
++function fullPacket(overrides = {}) {
++  const names = [
++    'nose','left_eye','right_eye','left_ear','right_ear',
++    'left_shoulder','right_shoulder','left_elbow','right_elbow','left_wrist','right_wrist',
++    'left_hip','right_hip','left_knee','right_knee','left_ankle','right_ankle'
++  ];
++  return {
++    timestampMs: 100,
++    keypoints: names.map((name, index) => ({ name, x: 100 + index, y: 200 + index, score: 0.95, stabilityState: 'smoothed' })),
++    ...overrides
++  };
++}
++
++test('avatar renderer receives stabilized packet while the raw packet remains separate', () => {
++  const stabilized = fullPacket({ stabilizedMarker: true, stability: { frameStats: { accepted: 0, smoothed: 17, coasted: 0, clamped: 0, dropped: 0 } } });
++  const phase2 = loadWithFakeStabilizer(() => stabilized);
++  phase2.reset();
++  let received = null;
++  const wrapped = phase2.wrapRenderer((packet) => { received = packet; return 'rendered'; });
++  const raw = fullPacket({ rawMarker: true });
++  assert.equal(wrapped(raw), 'rendered');
++  assert.equal(received, stabilized);
++  assert.equal(raw.rawMarker, true);
++  assert.equal(raw.stabilizedMarker, undefined);
++  const diagnostics = phase2.diagnostics();
++  assert.equal(diagnostics.rawFrames, 1);
++  assert.equal(diagnostics.stabilizedFrames, 1);
++});
++
++test('first-failure diagnostics identify a dropped critical joint before downstream rendering', () => {
++  const phase2 = loadWithFakeStabilizer(packet => packet);
++  phase2.reset();
++  phase2.wrapRenderer(() => true);
++  const stabilized = fullPacket();
++  stabilized.keypoints.find(point => point.name === 'left_knee').stabilityState = 'dropped';
++  assert.equal(phase2.deriveFirstFailure(fullPacket(), stabilized, { renderLoopState: 'RUNNING', presentationAppliedMode: 'avatar_overlay' }), 'STABILIZATION_DROPPED:left_knee');
++});
++
++test('healthy stabilized packet reports no upstream failure when renderer is bound', () => {
++  const phase2 = loadWithFakeStabilizer(packet => packet);
++  phase2.reset();
++  phase2.wrapRenderer(() => true);
++  assert.equal(phase2.deriveFirstFailure(fullPacket(), fullPacket(), { renderLoopState: 'RUNNING', presentationAppliedMode: 'avatar_overlay' }), 'NONE');
++});
++
++test('renderer errors are surfaced as the retarget boundary and rethrown', () => {
++  const stabilized = fullPacket({ stability: { frameStats: { accepted: 0, smoothed: 17, coasted: 0, clamped: 0, dropped: 0 } } });
++  const phase2 = loadWithFakeStabilizer(() => stabilized);
++  phase2.reset();
++  const wrapped = phase2.wrapRenderer(() => { throw new Error('retarget exploded'); });
++  assert.throws(() => wrapped(fullPacket()), /retarget exploded/);
++  const diagnostics = phase2.diagnostics();
++  assert.equal(diagnostics.firstFailingBoundary, 'RETARGET_RENDERER_ERROR');
++  assert.equal(diagnostics.rendererErrors, 1);
++});
++
++test('concrete stabilizer load failure replaces transient loading status', async () => {
++  clearGlobals();
++  const modulePath = require.resolve('../public/mirror-motion-phase2.js');
++  delete require.cache[modulePath];
++  global.__avatarRuntimeStatus = { presentationAppliedMode: 'avatar_overlay', renderLoopState: 'RUNNING' };
++  global.__loadExternalScript = () => Promise.reject(new Error('network down'));
++  const phase2 = require(modulePath);
++  phase2.install();
++  await new Promise(resolve => setImmediate(resolve));
++  const diagnostics = phase2.diagnostics();
++  assert.equal(diagnostics.persistentFailure, 'STABILIZER_LOAD_FAILED');
++  assert.equal(diagnostics.firstFailingBoundary, 'STABILIZER_LOAD_FAILED');
++});
++
++test('failed stabilizer load becomes retryable after bounded backoff', async () => {
++  clearGlobals();
++  const modulePath = require.resolve('../public/mirror-motion-phase2.js');
++  delete require.cache[modulePath];
++  global.__avatarRuntimeStatus = { presentationAppliedMode: 'avatar_overlay', renderLoopState: 'RUNNING' };
++  const originalNow = Date.now;
++  let now = 1000;
++  let attempts = 0;
++  Date.now = () => now;
++  global.__loadExternalScript = () => {
++    attempts += 1;
++    if (attempts === 1) return Promise.reject(new Error('temporary network failure'));
++    global.PocketPTPoseStability = {
++      createPoseStabilizer() {
++        return { process: packet => packet, reset() {} };
++      }
++    };
++    return Promise.resolve(true);
++  };
++  try {
++    const phase2 = require(modulePath);
++    phase2.install();
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(attempts, 1);
++    assert.equal(phase2.diagnostics().persistentFailure, 'STABILIZER_LOAD_FAILED');
++
++    now = 3501;
++    phase2.processForAvatar(fullPacket());
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(attempts, 2);
++    assert.equal(phase2.diagnostics().stabilizerReady, true);
++    assert.equal(phase2.diagnostics().persistentFailure, 'NONE');
++  } finally {
++    Date.now = originalNow;
++  }
++});
++
++test('long frame gap and person reacquisition cause only one tracker reset in a frame', () => {
++  const phase2 = loadWithFakeStabilizer(packet => packet);
++  phase2.reset();
++  phase2.wrapRenderer(() => true);
++  const originalNow = Date.now;
++  try {
++    let now = 1000;
++    Date.now = () => now;
++    phase2.processForAvatar(fullPacket({ timestampMs: 100 }));
++    const before = phase2.diagnostics().trackerResets;
++    now = 2000;
++    phase2.processForAvatar(fullPacket({ timestampMs: 200 }));
++    assert.equal(phase2.diagnostics().trackerResets - before, 1);
++  } finally {
++    Date.now = originalNow;
++  }
++});
++
++test('debug text includes the first failing boundary and pipeline counters', () => {
++  const phase2 = loadWithFakeStabilizer(packet => packet);
++  phase2.reset();
++  const text = phase2.diagnosticsText();
++  assert.match(text, /First failing boundary:/);
++  assert.match(text, /Persistent failure:/);
++  assert.match(text, /Stabilizer retry in:/);
++  assert.match(text, /Raw \/ stabilized frames:/);
++  assert.match(text, /Critical joint issue:/);
++  assert.match(text, /Tracker resets:/);
++});
++
++test('headless installation does not schedule an orphan debug panel timer', () => {
++  const original = global.setInterval;
++  let calls = 0;
++  global.setInterval = () => { calls += 1; throw new Error('headless panel timer'); };
++  try { loadWithFakeStabilizer(packet => packet); assert.equal(calls, 0); }
++  finally { global.setInterval = original; clearGlobals(); }
++});

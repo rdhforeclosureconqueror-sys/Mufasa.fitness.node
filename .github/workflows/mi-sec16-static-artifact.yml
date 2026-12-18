@@ -100,3 +100,36 @@ jobs:
           name: sec17-contract-evidence
           path: ${{ runner.temp }}/sec17-evidence
           retention-days: 7
+  timer-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply timer candidate and verified contract repairs
+        run: |
+          git apply --check docs/motion/validation/SEC-18-timer-lifecycle.patch
+          git apply docs/motion/validation/SEC-18-timer-lifecycle.patch
+          git apply docs/motion/validation/SEC-17-contract-repair.patch
+      - name: Headless test must exit naturally without force-exit
+        run: timeout 20s node --test test/mirror-motion-phase2.test.js
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Full suite with explicit timeout and preserved failure exit
+        run: |
+          set +e
+          timeout 12m node --test --test-timeout=30000 > "$RUNNER_TEMP/sec18-full.log" 2>&1
+          status=$?
+          grep -E '^(not ok [0-9]+ - |# (tests|pass|fail|cancelled|duration_ms) )' "$RUNNER_TEMP/sec18-full.log" || true
+          echo "full_exit=$status"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec18-full-log
+          path: ${{ runner.temp }}/sec18-full.log
+          retention-days: 7
