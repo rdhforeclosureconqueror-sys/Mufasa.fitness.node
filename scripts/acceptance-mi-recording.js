@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const {capture} = require("../test/fixtures/mi-side-capture");
 const {importReport} = require("../public/motion/movement-analysis-report");
+const {MI_PRIVATE_MOTION_FILES} = require("../src/config/miPrivateAssets");
 
 const credentials = {email:"mi-test@example.invalid",password:"isolated-mi-test-password"};
 Object.assign(process.env,{
@@ -32,7 +33,22 @@ async function main(){
     const assets=["pose-observation-v2","recorded-movement-analysis","movement-analysis-report","motion-lab-movement-import"]
       .map(name=>base+"/dev/movement-intelligence/assets/"+name+".js");
     const ui="/dev/movement-intelligence", api="/api/dev/movement-intelligence/sessions";
+    const staticAliases=MI_PRIVATE_MOTION_FILES.flatMap(name=>[
+      "/motion/"+name, "/motion//"+name, "/motion%2F"+name,
+      "/motion/%"+name.charCodeAt(0).toString(16)+name.slice(1),
+      "/motion/sub/%2e%2e/"+name
+    ]);
+    async function checkStaticAliases(request,origin){
+      for(const route of staticAliases){
+        for(const method of ["GET","HEAD"]){
+          const response=await request.fetch(origin+route,{method});
+          assert.equal(response.status(),404,method+" "+route);
+        }
+      }
+      assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
+    }
     for(const url of [...assets,base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
+    await checkStaticAliases(context.request,base);
     for (const app of [alternate,disabled]) {
       const origin="http://127.0.0.1:"+app.address().port;
       const other=await browser.newContext();
@@ -45,8 +61,9 @@ async function main(){
       const ordinaryLab=await other.request.get(origin+"/dev/motion-lab");
       assert.equal(ordinaryLab.status(),200);
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js","/dev/motion-lab-assets/movement-analysis-report.js"])
+      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
+      await checkStaticAliases(other.request,origin);
       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
         assert.equal((await other.request.fetch(origin+route,{method,data:{}})).status(),404);
       await other.close();
@@ -57,6 +74,11 @@ async function main(){
     const headers={Authorization:"Bearer "+token};
     assert.ok((await context.request.post(base+"/api/me/trial-access/accept",{headers,data:{accepted:true}})).ok());
     assert.equal((await context.request.post(base+"/api/dev/motion-lab/session",{headers})).status(),201);
+    await checkStaticAliases(context.request,base);
+    for(const name of MI_PRIVATE_MOTION_FILES){
+      assert.equal((await context.request.get(base+ui+"/assets/"+name)).status(),200,name);
+      assert.equal((await context.request.get(base+"/dev/motion-lab-assets/"+name)).status(),404,name);
+    }
     const diagnosticPayload={report:{status:"matched"}};
     assert.equal((await context.request.post(base+api,{data:diagnosticPayload})).status(),403);
     assert.equal((await context.request.post(base+api,{

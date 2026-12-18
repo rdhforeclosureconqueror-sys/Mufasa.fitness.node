@@ -82,7 +82,7 @@
     detail.hidden = false;
     $("#detailTitle").textContent = cfg.title;
     $("#detailCopy").textContent = cfg.copy;
-    $("#choices").innerHTML = "";
+    $("#choices").replaceChildren();
     for (const [key, label] of cfg.choices) {
       const b = document.createElement("button");
       b.className = "choice";

@@ -2,9 +2,9 @@
 const path = require("node:path");
 const express = require("express");
 const {createDiagnosticHistory} = require("./diagnostics");
+const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
 
-const sharedAssets = new Set(["pose-observation-v2.js","recorded-movement-analysis.js",
-  "movement-analysis-report.js","motion-lab-movement-import.js"]);
+const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES]);
 const privateAssets = new Set(["history.js"]);
 const ui = "/dev/movement-intelligence";
 const api = "/api/dev/movement-intelligence";

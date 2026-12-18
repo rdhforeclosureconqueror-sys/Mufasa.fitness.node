@@ -37,6 +37,7 @@ const { createResidentialCommunityService } = require("./src/services/residentia
 const { createResidentialWellnessService } = require("./src/services/residentialWellnessService");
 const { getPanAfricanAccess } = require("./src/services/panAfricanMembershipService");
 const { PAC_PROTECTED_ASSETS } = require("./src/config/pacProtectedAssets");
+const { MI_PRIVATE_MOTION_FILES, isPrivateMotionAssetPath } = require("./src/config/miPrivateAssets");
 const { createPrivateCoachingQuoteService } = require("./src/services/privateCoachingQuoteService");
 const { installPrivateCoachingQuoteRoutes } = require("./src/routes/privateCoachingQuoteRoutes");
 const { installCommunityEventCatalogRoutes } = require("./src/routes/communityEventCatalogRoutes");
@@ -1494,7 +1495,10 @@ function createApp(options = {}) {
   app.get("/dev/pose-engine-test-lab.css", motionLabGate, sendMotionLabFile("pose-engine-test-lab.css"));
   app.get("/dev/pose-engine-test-lab.js", motionLabGate, sendMotionLabFile("pose-engine-test-lab.js"));
   app.get("/dev/motion-lab-assets/:filename", motionLabGate, (req, res, next) => {
-    if (["motion-lab-movement-import.js","recorded-movement-analysis.js","movement-analysis-report.js"].includes(req.params.filename)) return res.sendStatus(404);
+    if (MI_PRIVATE_MOTION_FILES.includes(req.params.filename)) {
+      res.set("Cache-Control", "private, no-store");
+      return res.sendStatus(404);
+    }
     if (!/^[a-z0-9-]+\.js$/.test(req.params.filename)) return next();
     res.set(SHELL_NO_STORE_HEADERS);
     return res.sendFile(path.join(PUBLIC_DIR, "motion", req.params.filename));
@@ -4341,6 +4345,12 @@ function createApp(options = {}) {
   });
 
   // ---- Static assets ----
+  // Private analysis modules may be loaded only via the configured-owner MI route.
+  app.use((req, res, next) => {
+    if (!isPrivateMotionAssetPath(req.path)) return next();
+    res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
+    return res.sendStatus(404);
+  });
   app.use(express.static(PUBLIC_DIR, { setHeaders(res, filePath) { if (filePath.endsWith(".html") || filePath.endsWith(".js")) res.set(SHELL_NO_STORE_HEADERS); } }));
 
   // ---- central error handler ----
