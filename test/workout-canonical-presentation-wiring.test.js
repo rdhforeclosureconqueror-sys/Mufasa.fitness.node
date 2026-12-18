@@ -80,7 +80,7 @@ test("production asset order projects backend hydration through avatar runtime i
   assert.equal(hydration.canonicalAvatarUrlPresent, true);
   assert.equal(presentation.canonicalProfileState, "ready");
   assert.equal(presentation.presentationState, "mounted");
-  assert.equal(presentation.appliedRenderMode, "avatar_overlay");
+  assert.equal(presentation.appliedRenderMode, "camera");
   assert.equal(presentation.uiProfileMatchesHydration, true);
   assert.notEqual(label, "No avatar saved.");
   assert.equal(presentation.visibleAvatarLabelState, "saved");

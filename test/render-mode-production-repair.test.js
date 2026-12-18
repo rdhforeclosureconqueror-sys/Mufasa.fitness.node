@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const html = fs.readFileSync(path.join(__dirname, "../public/workout.html"), "utf8");
 const presentationSource = fs.readFileSync(path.join(__dirname, "../public/workout-presentation-state.js"), "utf8");
-const CACHE_ID = "2026-08-29-render-mode-wiring-v1";
+const CACHE_ID = "2026-12-18-render-mode-authority-v2";
 
 class FakeSelect {
   constructor(id) { this.id = id; this.value = "camera"; this.listeners = {}; }
@@ -33,7 +33,7 @@ function loadInstaller(presentationState) {
 function presentationStateFixture() {
   const window = { window: null, console, addEventListener() {}, dispatchEvent() {}, document: { getElementById() {} } };
   window.window = window;
-  vm.runInNewContext(presentationSource, { window, console });
+  vm.runInNewContext(presentationSource, { window, console, CustomEvent });
   return window.WorkoutPresentationState;
 }
 
@@ -85,12 +85,12 @@ test("real binder attaches both selectors and both changes invoke the canonical 
   assert.equal(proof.mobileHandlerAttached, true);
 
   mobile.value = "avatar_only"; mobile.dispatch("change");
-  assert.deepEqual(calls[0], { mode: "avatar_only", source: "mobile" });
+  assert.deepEqual(calls[0], { mode: "avatar_only", source: "presentation_authority:mobile_selector" });
   assert.equal(proof.canonicalRenderMode, "avatar_only");
   assert.equal(proof.workoutPresentationDataset, "avatar_only");
   assert.equal(desktop.value, "avatar_only");
   desktop.value = "avatar_overlay"; desktop.dispatch("change");
-  assert.deepEqual(calls[1], { mode: "avatar_overlay", source: "user" });
+  assert.deepEqual(calls[1], { mode: "avatar_overlay", source: "presentation_authority:desktop_selector" });
   assert.equal(mobile.value, "avatar_overlay");
   assert.ok(proof.lastApplyRenderModeTimestamp);
 });
