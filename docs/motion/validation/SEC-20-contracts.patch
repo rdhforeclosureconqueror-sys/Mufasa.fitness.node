@@ -1,0 +1,444 @@
+diff --git a/test/avatar-integration-recovery.test.js b/test/avatar-integration-recovery.test.js
+--- a/test/avatar-integration-recovery.test.js
++++ b/test/avatar-integration-recovery.test.js
+@@ -1,68 +1,82 @@
+-"use strict";
+-const test = require("node:test");
+-const assert = require("node:assert/strict");
+-const fs = require("node:fs");
+-const os = require("node:os");
+-const path = require("node:path");
+-const { createApp } = require("../server");
+-
+-const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+-
+-test("direct workout shell receives the enabled avatar flag and exposes provisioning modes", async (t) => {
+-  const app = createApp({ env: { ...process.env, NODE_ENV: "test", ENABLE_AVATAR_FEATURE: "true" }, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "pt-avatar-recovery-")) });
+-  const server = app.listen(0);
+-  t.after(() => server.close());
+-  await new Promise((resolve) => server.once("listening", resolve));
+-  const response = await fetch(`http://127.0.0.1:${server.address().port}/workout.html`);
+-  const html = await response.text();
+-  assert.equal(response.status, 200);
+-  assert.match(html, /window\.ENABLE_AVATAR_FEATURE = true/);
+-  assert.doesNotMatch(html, /__ENABLE_AVATAR_FEATURE__/);
+-  assert.match(html, /id="avatarCreateBtn"[^>]*>[^<]*Create Avatar/);
+-  assert.match(html, /value="avatar_overlay"[^>]*>Avatar Overlay/);
+-  assert.match(html, /value="avatar_only"[^>]*>Avatar Only/);
+-  const chooser = html.match(/<input\b[^>]*\bid="avatarFileInput"[^>]*>/g) || [];
+-  assert.equal(chooser.length, 1);
+-  assert.equal(chooser[0], '<input id="avatarFileInput" type="file" />');
+-});
+-
+-test("canonical saved avatar activation reaches the visible workout presentation on every device", () => {
+-  const shell = read("public/workout.html");
+-  const runtime = read("public/avatar-runtime.js");
+-
+-  assert.match(shell, /function activateSavedAvatarPresentation/);
+-  assert.match(shell, /targetMode = currentMode === "avatar_only" \? "avatar_only" : "avatar_overlay"/);
+-  assert.match(shell, /activatePresentation: activateSavedAvatarPresentation/);
+-  assert.match(shell, /id="workoutPresentation"[^>]+data-avatar-state="none"[^>]+data-avatar-presentation="camera"/);
+-  assert.match(shell, /setPresentationState: setSavedAvatarPresentationState/);
+-  assert.match(shell, /mounted = Boolean\(runtime\?\.avatarRoot/);
+-  assert.match(shell, /presentation\.dataset\.avatarState = "active"/);
+-  assert.match(runtime, /await b\.activatePresentation\?\.\(\{ source, avatar: nextAvatar \}\)/);
+-  assert.match(runtime, /avatar_presentation_not_activated/);
+-  assert.match(runtime, /traceState\('profile_ready'/);
+-  assert.match(runtime, /traceState\('mounted'/);
+-  assert.match(runtime, /retargetState: 'ARMED'/);
+-  assert.match(runtime, /presentation === 'ACTIVE'/);
+-  assert.match(runtime, /avatar-runtime:presentation-state/);
+-
+-  const mounted = runtime.indexOf("b.setActiveAvatarAsset?.({ ...nextAvatar, runtimeStatus })");
+-  const presented = runtime.indexOf("await b.activatePresentation?.({ source, avatar: nextAvatar })");
+-  const success = runtime.indexOf("b.setAssetStatus?.(`Avatar asset found");
+-  assert.ok(mounted < presented, "the asset must mount before presentation is selected");
+-  assert.ok(presented < success, "the runtime must not report success before the public UI is selected");
+-});
+-
+-test("auth completion does not misreport a valid signed-out state as propagation failure", () => {
+-  const orchestrator = read("public/runtime-orchestrator.js");
+-  assert.doesNotMatch(orchestrator, /CRITICAL: AUTH NOT PROPAGATED/);
+-  assert.match(orchestrator, /authenticatedAtReady/);
+-});
+-
+-test("Motion Lab readiness handshake survives the new-window listener race without weakening origin checks", () => {
+-  const launch = read("motion-lab/motion-lab-launch.js");
+-  assert.match(launch, /setInterval\(announceReady, 250\)/);
+-  assert.match(launch, /readyAttempts >= 20/);
+-  assert.match(launch, /event\.origin !== FRONTEND_ORIGIN/);
+-  assert.match(launch, /event\.source !== window\.opener/);
+-  assert.doesNotMatch(launch, /postMessage\([^;]+, "\*"\)/);
+-});
++"use strict";
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const os = require("node:os");
++const path = require("node:path");
++const { createApp } = require("../server");
++
++const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
++
++test("direct workout shell receives the enabled avatar flag and exposes provisioning modes", async (t) => {
++  const app = createApp({ env: { ...process.env, NODE_ENV: "test", ENABLE_AVATAR_FEATURE: "true" }, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), "pt-avatar-recovery-")) });
++  const server = app.listen(0);
++  t.after(() => server.close());
++  await new Promise((resolve) => server.once("listening", resolve));
++  const response = await fetch(`http://127.0.0.1:${server.address().port}/workout.html`);
++  const html = await response.text();
++  assert.equal(response.status, 200);
++  assert.match(html, /window\.ENABLE_AVATAR_FEATURE = true/);
++  assert.doesNotMatch(html, /__ENABLE_AVATAR_FEATURE__/);
++  assert.match(html, /id="avatarCreateBtn"[^>]*>[^<]*Create Avatar/);
++  assert.match(html, /value="avatar_overlay"[^>]*>Avatar Overlay/);
++  assert.match(html, /value="avatar_only"[^>]*>Avatar Only/);
++  const chooser = html.match(/<input\b[^>]*\bid="avatarFileInput"[^>]*>/g) || [];
++  assert.equal(chooser.length, 1);
++  assert.equal(chooser[0], '<input id="avatarFileInput" type="file" />');
++});
++
++test("canonical saved avatar activation reaches the visible workout presentation on every device", () => {
++  const shell = read("public/workout.html");
++  const runtime = read("public/avatar-runtime.js");
++
++  assert.match(shell, /function activateSavedAvatarPresentation/);
++  assert.match(shell, /targetMode = currentMode === "avatar_only" \? "avatar_only" : "avatar_overlay"/);
++  assert.match(shell, /activatePresentation: activateSavedAvatarPresentation/);
++  assert.match(shell, /id="workoutPresentation"[^>]+data-avatar-state="none"[^>]+data-avatar-presentation="camera"/);
++  assert.match(shell, /setPresentationState: setSavedAvatarPresentationState/);
++  assert.match(shell, /mounted = Boolean\(runtime\?\.avatarRoot/);
++  assert.match(shell, /presentation\.dataset\.avatarState = "active"/);
++  assert.match(runtime, /await b\.activatePresentation\?\.\(\{ source, avatar: nextAvatar \}\)/);
++  assert.match(runtime, /avatar_presentation_not_activated/);
++  assert.match(runtime, /traceState\('profile_ready'/);
++  assert.match(runtime, /traceState\('mounted'/);
++  assert.match(runtime, /retargetState: 'ARMED'/);
++  assert.match(runtime, /presentation === 'ACTIVE'/);
++  assert.match(runtime, /avatar-runtime:presentation-state/);
++
++  const mounted = runtime.indexOf("b.setActiveAvatarAsset?.({ ...nextAvatar, runtimeStatus })");
++  const presented = runtime.indexOf("await b.activatePresentation?.({ source, avatar: nextAvatar })");
++  const success = runtime.indexOf("b.setAssetStatus?.(`Avatar asset found");
++  assert.ok(mounted < presented, "the asset must mount before presentation is selected");
++  assert.ok(presented < success, "the runtime must not report success before the public UI is selected");
++});
++
++test("auth completion does not misreport a valid signed-out state as propagation failure", () => {
++  const orchestrator = read("public/runtime-orchestrator.js");
++  assert.doesNotMatch(orchestrator, /CRITICAL: AUTH NOT PROPAGATED/);
++  assert.match(orchestrator, /authenticatedAtReady/);
++});
++
++test("Motion Lab readiness handshake survives the new-window listener race without weakening origin checks", async () => {
++  const vm=require("node:vm"), messages=[], requests=[], navigations=[];
++  let listener, tick, cleared=0;
++  const opener={postMessage:(data,origin)=>messages.push({data,origin})};
++  const location={origin:"https://backend.example",pathname:"/dev/motion-lab-launch",search:"",hash:"",replace:value=>navigations.push(value)};
++  const window={opener,location,PocketPTMotionLabLaunchConfig:{allowedOrigins:["https://preview.example"]},addEventListener:(type,fn)=>{if(type==="message")listener=fn;},setInterval:(fn,ms)=>{assert.equal(ms,250);tick=fn;return 1;},clearInterval:()=>{cleared++;}};
++  const elements={status:{textContent:""},launchRecovery:{hidden:true}};
++  vm.runInNewContext(read("motion-lab/motion-lab-launch.js"),{window,document:{getElementById:id=>elements[id]},URL,URLSearchParams,console:{log(){},error(){}},fetch:async(url,options)=>{requests.push({url,options});return {ok:true,json:async()=>({data:{navigateTo:"/dev/motion-lab"}})};}});
++  const ready=()=>messages.filter(m=>m.data.type==="pocketpt:motion-lab-ready");
++  const initial=ready().length;assert.ok(initial>0);tick();assert.equal(ready().length,initial*2);
++  for(let i=0;i<18;i++)tick();assert.equal(cleared,1,"readiness retry is bounded");
++  const auth={type:"pocketpt:motion-lab-auth",token:"fixture-only"};
++  await listener({source:{},origin:"https://milelefit.com",data:auth});
++  await listener({source:opener,origin:"https://milelefit.com.evil.example",data:auth});
++  assert.equal(requests.length,0);assert.equal(navigations.length,0);
++  await listener({source:opener,origin:"https://preview.example",data:auth});
++  assert.deepEqual(requests.map(x=>x.url),["/api/dev/motion-lab/session","/api/dev/motion-lab/readiness"]);
++  assert.equal(requests[0].options.headers.Authorization,"Bearer fixture-only");assert.equal(requests[0].options.credentials,"include");
++  assert.deepEqual(navigations,["/dev/motion-lab"]);
++  await listener({source:opener,origin:"https://preview.example",data:auth});assert.equal(requests.length,2);
++  assert.ok(messages.every(m=>m.origin!=="*"));assert.equal(messages.at(-1).origin,"https://preview.example");
++});
+diff --git a/test/avatar-body-follow-root-motion.test.js b/test/avatar-body-follow-root-motion.test.js
+--- a/test/avatar-body-follow-root-motion.test.js
++++ b/test/avatar-body-follow-root-motion.test.js
+@@ -1,111 +1,105 @@
+-const test = require("node:test");
+-const assert = require("node:assert/strict");
+-const THREE = require("three");
+-const { AvatarBodyFollower, AvatarMirrorCalibration, BODY_FOLLOW_DEFAULTS, LIVE_SOLVER_DEFAULTS } = require("../public/motion/live-avatar-mirror");
+-
+-function frame({ x = 0.5, y = 0.55, bodyHeight = 0.7, confidence = 0.95, fullBody = true, timestamp = Date.now() } = {}) {
+-  const joint = (px, py, c = confidence) => ({ x: px, y: py, confidence: c });
+-  const joints = fullBody ? {
+-    left_shoulder: joint(.35,.25), right_shoulder: joint(.65,.25),
+-    left_hip: joint(.42,y), right_hip: joint(.58,y),
+-    left_ankle: joint(.4,.95), right_ankle: joint(.6,.95)
+-  } : {};
+-  return {
+-    timestamp,
+-    confidence: { overall: confidence, bodyDetected: fullBody },
+-    joints,
+-    landmarks: { hipCenter: { x, y, confidence }, bodyHeightNormalized: bodyHeight }
+-  };
+-}
+-
+-test("body follower calibrates neutral stance before applying lateral translation", () => {
+-  const avatar = new THREE.Group();
+-  const follower = new AvatarBodyFollower({ avatar, calibrationFrames: 2, smoothingLambda: 1000 });
+-  follower.observe(frame());
+-  assert.equal(follower.calibrated, false);
+-  follower.observe(frame());
+-  assert.equal(follower.calibrated, true);
+-  follower.apply(1);
+-  assert.ok(Math.abs(avatar.position.x) < 1e-9);
+-});
+-
+-test("mirrored lateral hip travel moves the avatar root in mirror direction for lunges", () => {
+-  const avatar = new THREE.Group();
+-  const follower = new AvatarBodyFollower({ avatar, calibrationFrames: 1, smoothingLambda: 1000, lateralScale: 0.8 });
+-  follower.observe(frame());
+-  follower.observe(frame({ x: 0.65 }));
+-  follower.apply(1);
+-  assert.ok(avatar.position.x < 0, "mirrored-image input should drive mirror-direction root travel");
+-});
+-
+-test("low-confidence frames do not rewrite the lateral body-follow target", () => {
+-  const avatar = new THREE.Group();
+-  const follower = new AvatarBodyFollower({ avatar, calibrationFrames: 1, smoothingLambda: 1000 });
+-  follower.observe(frame());
+-  follower.observe(frame({ x: 0.6 }));
+-  const before = follower.targetLateral;
+-  follower.observe(frame({ x: 0.1, y: 0.95, confidence: 0.1 }));
+-  assert.equal(follower.targetLateral, before);
+-});
+-
+-test("tracking loss returns lateral body follow toward neutral", () => {
+-  let now = 1000;
+-  const avatar = new THREE.Group();
+-  const follower = new AvatarBodyFollower({ avatar, now: () => now, calibrationFrames: 1, smoothingLambda: 1000, missingFrameReturnMs: 100 });
+-  follower.observe(frame({ timestamp: now }));
+-  follower.observe(frame({ x: 0.65, timestamp: now }));
+-  assert.notEqual(follower.targetLateral, 0);
+-  now = 1200;
+-  follower.markMissing(now);
+-  follower.apply(1);
+-  assert.ok(Math.abs(avatar.position.x) < 1e-6);
+-});
+-
+-test("guided calibration waits for full-body framing and speaks framing prompts", () => {
+-  let now = 0;
+-  const cues = [];
+-  const calibration = new AvatarMirrorCalibration({ now: () => now, speak: text => cues.push(text), stableFrames: 2, promptIntervalMs: 1000, settleMs: 100, countdownStepMs: 100, baseHoldMs: 100 });
+-  calibration.observe(frame({ fullBody: false, timestamp: now }), now);
+-  assert.equal(calibration.state, "FRAMING");
+-  assert.match(cues[0], /Step back/);
+-  now = 1000; calibration.observe(frame({ fullBody: false, timestamp: now }), now);
+-  assert.equal(cues.filter(cue => /Step back/.test(cue)).length, 2);
+-  now = 2000; calibration.observe(frame({ fullBody: false, timestamp: now }), now);
+-  assert.match(cues.at(-1), /resume when you're in position/);
+-});
+-
+-test("guided calibration performs settle, 3-2-1-hold, capture, then ready", () => {
+-  let now = 0;
+-  const cues = [];
+-  const calibration = new AvatarMirrorCalibration({ now: () => now, speak: text => cues.push(text), stableFrames: 1, settleMs: 100, countdownStepMs: 100, baseHoldMs: 100 });
+-  calibration.observe(frame({ timestamp: now }), now);
+-  assert.equal(calibration.state, "SETTLING");
+-  now = 100; calibration.observe(frame({ timestamp: now }), now);
+-  assert.equal(calibration.state, "COUNTDOWN");
+-  now = 200; calibration.observe(frame({ timestamp: now }), now);
+-  now = 300; calibration.observe(frame({ timestamp: now }), now);
+-  now = 400; assert.equal(calibration.observe(frame({ timestamp: now }), now), true);
+-  assert.equal(calibration.state, "CAPTURING");
+-  assert.equal(calibration.captureEnabled(), true);
+-  now = 500; calibration.observe(frame({ timestamp: now }), now);
+-  assert.equal(calibration.state, "READY");
+-  assert.equal(calibration.ready(), true);
+-  assert.ok(cues.some(cue => /Taking your base position in 3/.test(cue)));
+-  assert.ok(cues.includes("2."));
+-  assert.ok(cues.includes("1."));
+-  assert.ok(cues.includes("Hold."));
+-  assert.ok(cues.some(cue => /Base position set/.test(cue)));
+-});
+-
+-test("live mirror strengthens canonical vertical root travel for squat and floor transitions", () => {
+-  assert.equal(LIVE_SOLVER_DEFAULTS.rootTranslationScale, 0.9);
+-  assert.equal(LIVE_SOLVER_DEFAULTS.rootTranslationClamp, 0.75);
+-  assert.ok(LIVE_SOLVER_DEFAULTS.rootTranslationScale > 0.45);
+-  assert.ok(LIVE_SOLVER_DEFAULTS.rootTranslationClamp > 0.38);
+-});
+-
+-test("defaults keep lateral body following bounded for live camera mirroring", () => {
+-  assert.ok(BODY_FOLLOW_DEFAULTS.lateralClamp > 0 && BODY_FOLLOW_DEFAULTS.lateralClamp <= 1);
+-  assert.equal(BODY_FOLLOW_DEFAULTS.lateralDirection, -1);
+-  assert.ok(BODY_FOLLOW_DEFAULTS.minimumConfidence >= 0.3);
+-});
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const THREE = require("three");
++const { AvatarBodyFollower, AvatarMirrorCalibration, BODY_FOLLOW_DEFAULTS, LIVE_SOLVER_DEFAULTS } = require("../public/motion/live-avatar-mirror");
++
++function frame({ x = 0.5, y = 0.55, bodyHeight = 0.7, confidence = 0.95, fullBody = true, timestamp = Date.now() } = {}) {
++  const joint = (px, py, c = confidence) => ({ x: px, y: py, confidence: c });
++  const joints = fullBody ? {
++    left_shoulder: joint(.35,.25), right_shoulder: joint(.65,.25),
++    left_hip: joint(.42,y), right_hip: joint(.58,y),
++    left_ankle: joint(.4,.95), right_ankle: joint(.6,.95)
++  } : {};
++  return {
++    timestamp,
++    confidence: { overall: confidence, bodyDetected: fullBody },
++    joints,
++    landmarks: { hipCenter: { x, y, confidence }, bodyHeightNormalized: bodyHeight }
++  };
++}
++
++test("body follower calibrates neutral stance before applying lateral translation", () => {
++  const avatar = new THREE.Group();
++  const follower = new AvatarBodyFollower({ avatar, calibrationFrames: 2, smoothingLambda: 1000 });
++  follower.observe(frame());
++  assert.equal(follower.calibrated, false);
++  follower.observe(frame());
++  assert.equal(follower.calibrated, true);
++  follower.apply(1);
++  assert.ok(Math.abs(avatar.position.x) < 1e-9);
++});
++
++test("mirrored lateral hip travel moves the avatar root in mirror direction for lunges", () => {
++  const avatar = new THREE.Group();
++  const follower = new AvatarBodyFollower({ avatar, calibrationFrames: 1, smoothingLambda: 1000, lateralScale: 0.8 });
++  follower.observe(frame());
++  follower.observe(frame({ x: 0.65 }));
++  follower.apply(1);
++  assert.ok(avatar.position.x < 0, "mirrored-image input should drive mirror-direction root travel");
++});
++
++test("low-confidence frames do not rewrite the lateral body-follow target", () => {
++  const avatar = new THREE.Group();
++  const follower = new AvatarBodyFollower({ avatar, calibrationFrames: 1, smoothingLambda: 1000 });
++  follower.observe(frame());
++  follower.observe(frame({ x: 0.6 }));
++  const before = follower.targetLateral;
++  follower.observe(frame({ x: 0.1, y: 0.95, confidence: 0.1 }));
++  assert.equal(follower.targetLateral, before);
++});
++
++test("tracking loss returns lateral body follow toward neutral", () => {
++  let now = 1000;
++  const avatar = new THREE.Group();
++  const follower = new AvatarBodyFollower({ avatar, now: () => now, calibrationFrames: 1, smoothingLambda: 1000, missingFrameReturnMs: 100 });
++  follower.observe(frame({ timestamp: now }));
++  follower.observe(frame({ x: 0.65, timestamp: now }));
++  assert.notEqual(follower.targetLateral, 0);
++  now = 1200;
++  follower.markMissing(now);
++  follower.apply(1);
++  assert.ok(Math.abs(avatar.position.x) < 1e-6);
++});
++
++test("guided calibration waits for full-body framing and speaks framing prompts", () => {
++  let now = 0;
++  const cues = [];
++  const calibration = new AvatarMirrorCalibration({ now: () => now, speak: text => cues.push(text), stableFrames: 2, promptIntervalMs: 1000, settleMs: 100, countdownStepMs: 100, baseHoldMs: 100 });
++  calibration.observe(frame({ fullBody: false, timestamp: now }), now);
++  assert.equal(calibration.state, "FRAMING");
++  assert.match(cues[0], /Step back/);
++  now = 1000; calibration.observe(frame({ fullBody: false, timestamp: now }), now);
++  assert.equal(cues.filter(cue => /Step back/.test(cue)).length, 2);
++  now = 2000; calibration.observe(frame({ fullBody: false, timestamp: now }), now);
++  assert.match(cues.at(-1), /resume when you're in position/);
++});
++
++test("guided calibration performs settle, 3-2-1-hold, capture, then ready", async () => {
++  const flush=()=>new Promise(resolve=>setImmediate(resolve));
++  let now=0;
++  const cues=[];
++  const calibration=new AvatarMirrorCalibration({now:()=>now,speak:async text=>{cues.push(text);return {ok:true};},stableFrames:1,settleMs:100,baseHoldMs:100});
++  calibration.observe(frame({timestamp:now}),now);
++  assert.equal(calibration.state,"BODY_FOUND");assert.equal(calibration.captureEnabled(),false);
++  await flush();assert.equal(calibration.state,"SETTLING");
++  now=100;calibration.observe(frame({timestamp:now}),now);
++  assert.equal(calibration.state,"COUNTDOWN_SPEAKING");assert.equal(calibration.captureEnabled(),false);
++  await flush();assert.equal(calibration.state,"CAPTURING_BASE");assert.equal(calibration.captureEnabled(),true);
++  now=200;assert.equal(calibration.observe(frame({timestamp:now}),now),true);
++  assert.equal(calibration.state,"BASE_READY_SPEAKING");assert.equal(calibration.ready(),false);
++  await flush();assert.equal(calibration.state,"READY");assert.equal(calibration.ready(),true);
++  assert.deepEqual(cues,["I can see you. Get into your base position and hold still.","Taking your base position in 3... 2... 1... Hold.","Base position set. Start moving."]);
++});
++
++test("live mirror strengthens canonical vertical root travel for squat and floor transitions", () => {
++  assert.equal(LIVE_SOLVER_DEFAULTS.rootTranslationScale, 0.9);
++  assert.equal(LIVE_SOLVER_DEFAULTS.rootTranslationClamp, 0.75);
++  assert.ok(LIVE_SOLVER_DEFAULTS.rootTranslationScale > 0.45);
++  assert.ok(LIVE_SOLVER_DEFAULTS.rootTranslationClamp > 0.38);
++});
++
++test("defaults keep lateral body following bounded for live camera mirroring", () => {
++  assert.ok(BODY_FOLLOW_DEFAULTS.lateralClamp > 0 && BODY_FOLLOW_DEFAULTS.lateralClamp <= 1);
++  assert.equal(BODY_FOLLOW_DEFAULTS.lateralDirection, -1);
++  assert.ok(BODY_FOLLOW_DEFAULTS.minimumConfidence >= 0.3);
++});
+diff --git a/test/avatar-calibration-speech-arbitration.test.js b/test/avatar-calibration-speech-arbitration.test.js
+--- a/test/avatar-calibration-speech-arbitration.test.js
++++ b/test/avatar-calibration-speech-arbitration.test.js
+@@ -1,28 +1,38 @@
+-const test = require('node:test');
+-const assert = require('node:assert/strict');
+-const fs = require('node:fs');
+-const path = require('node:path');
+-
+-const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'motion', 'live-avatar-mirror.js'), 'utf8');
+-
+-test('avatar calibration uses a serialized speech arbiter', () => {
+-  assert.match(source, /class AvatarCalibrationSpeechArbiter/);
+-  assert.match(source, /queue\(text/);
+-  assert.match(source, /this\.tail = this\.tail\.then/);
+-});
+-
+-test('calibration countdown is one utterance', () => {
+-  assert.match(source, /Taking your base position in 3\.\.\. 2\.\.\. 1\.\.\. Hold\./);
+-  assert.doesNotMatch(source, /this\.cue\("2\."\)/);
+-  assert.doesNotMatch(source, /this\.cue\("1\."\)/);
+-});
+-
+-test('explicit mute prevents calibration auto-reactivation', () => {
+-  assert.match(source, /coach_runtime_muted/);
+-  assert.match(source, /runtime\.getState\?\.\(\)\.muted/);
+-});
+-
+-test('429 or rate-limit response enters cooldown', () => {
+-  assert.match(source, /rate_limited/i);
+-  assert.match(source, /cooldownUntil/);
+-});
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++
++const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'motion', 'live-avatar-mirror.js'), 'utf8');
++
++test('avatar calibration uses a serialized speech arbiter', async () => {
++  const {AvatarCalibrationSpeechArbiter}=require('../public/motion/live-avatar-mirror');
++  const flush=()=>new Promise(resolve=>setImmediate(resolve));
++  const prior=global.CoachRuntime,priorLock=global.__POCKETPT_CALIBRATION_SPEECH_LOCK__;
++  const started=[],resolvers=[];
++  global.CoachRuntime={getState:()=>({muted:false}),speak:text=>{started.push(text);return new Promise(resolve=>resolvers.push(resolve));}};
++  try {
++    const arbiter=new AvatarCalibrationSpeechArbiter({duplicateWindowMs:0});
++    const first=arbiter.queue('First cue'),second=arbiter.queue('Second cue');
++    await flush();assert.deepEqual(started,['First cue']);
++    resolvers.shift()({ok:true});await first;await flush();
++    assert.deepEqual(started,['First cue','Second cue']);
++    resolvers.shift()({ok:true});await second;assert.equal(arbiter.diagnostics().speechQueueSpoken,2);
++  } finally {if(prior===undefined)delete global.CoachRuntime;else global.CoachRuntime=prior;if(priorLock===undefined)delete global.__POCKETPT_CALIBRATION_SPEECH_LOCK__;else global.__POCKETPT_CALIBRATION_SPEECH_LOCK__=priorLock;}
++});
++
++test('calibration countdown is one utterance', () => {
++  assert.match(source, /Taking your base position in 3\.\.\. 2\.\.\. 1\.\.\. Hold\./);
++  assert.doesNotMatch(source, /this\.cue\("2\."\)/);
++  assert.doesNotMatch(source, /this\.cue\("1\."\)/);
++});
++
++test('explicit mute prevents calibration auto-reactivation', () => {
++  assert.match(source, /coach_runtime_muted/);
++  assert.match(source, /runtime\.getState\?\.\(\)\.muted/);
++});
++
++test('429 or rate-limit response enters cooldown', () => {
++  assert.match(source, /rate_limited/i);
++  assert.match(source, /cooldownUntil/);
++});

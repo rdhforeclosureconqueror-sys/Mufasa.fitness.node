@@ -1,0 +1,46 @@
+name: MI SEC-20 behavioral contract qualification
+on:
+  push:
+    branches: [ci/mi-sec20-contracts-3f972894]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare exact-head candidate
+        run: |
+          cp docs/motion/validation/SEC-20-contracts.patch "$RUNNER_TEMP/contracts.patch"
+          git checkout --detach 3f9728948f99ac5402f570bc53680318f065274c
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec20-ops.json"
+          npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-20 behavioral contract tests"
+          npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-20 behavioral contract tests"
+          git apply --check "$RUNNER_TEMP/contracts.patch"
+          git apply --index "$RUNNER_TEMP/contracts.patch"
+          git diff --cached --check
+      - name: Test behavioral contracts and existing guards
+        run: node --test --test-timeout=30000 test/avatar-integration-recovery.test.js test/avatar-body-follow-root-motion.test.js test/avatar-calibration-speech-arbitration.test.js test/avatar-calibration-exclusive-speech-lock.test.js test/avatar-calibration-exclusive-voice.test.js test/avatar-calibration-canonical-voice.test.js test/mirror-motion-phase2.test.js
+      - name: Record machine evidence
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec20-ops.json"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result PASS --files test/avatar-integration-recovery.test.js,test/avatar-body-follow-root-motion.test.js,test/avatar-calibration-speech-arbitration.test.js --note "SEC-20 launch and calibration behavioral contracts PASS; deployment and owner acceptance pending"
+          npm run readiness:validate -- --base f308a0dbe584cad3323163d5f023e1cb268ac49f
+          mkdir -p "$RUNNER_TEMP/sec20-evidence"
+          git diff HEAD --binary > "$RUNNER_TEMP/sec20-evidence/candidate.diff"
+          cp data/readiness/development-evidence.json "$RUNNER_TEMP/sec20-evidence/development-evidence.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec20-contract-evidence
+          path: ${{ runner.temp }}/sec20-evidence
+          retention-days: 7
