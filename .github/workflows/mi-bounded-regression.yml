@@ -2,7 +2,7 @@ name: Movement Intelligence bounded regression
 on:
   push:
     branches: [feat/mi-02a-recorded-analysis]
-    paths: ['.github/workflows/mi-bounded-regression.yml']
+    paths: ['.github/workflows/mi-bounded-regression.yml', 'public/motion/**', 'test/movement-*.test.js']
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: ['dc80fd499165f999a6cb282b8fd75cf2e56d9f5a', '11e1a20f0c92180f2492037e8322f0a78f29d9be']
+        ref: ['e211617e75fe075f182542340ef9fab5bf62ca3b', '${{ github.sha }}']
         group: [motion, sequence]
     steps:
       - uses: actions/checkout@v4
