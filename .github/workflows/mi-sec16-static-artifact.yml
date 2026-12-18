@@ -60,5 +60,43 @@ jobs:
         with:
           node-version: '22'
       - run: npm run security:validate-routes
-      - run: npm run readiness:validate
+      - run: npm run readiness:validate -- --base f308a0dbe584cad3323163d5f023e1cb268ac49f
       - run: node --test test/sec12d-reviewed-sinks.test.js test/sec12c-safe-dom.test.js test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js test/arena-debug-consolidation.test.js test/workout-live-avatar-mirror-wiring.test.js test/avatar-calibration-exclusive-speech-lock.test.js test/avatar-calibration-exclusive-voice.test.js test/avatar-calibration-canonical-voice.test.js
+  inherited-contract-repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Stage exact-head candidate repairs
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/mi-sec17-readiness.json"
+          npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-17 isolated contract repair"
+          npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-17 isolated contract repair"
+          git apply --check docs/motion/validation/SEC-17-contract-repair.patch
+          git apply --index docs/motion/validation/SEC-17-contract-repair.patch
+          git diff --cached --check
+      - name: Verify route inventory and camera predicate fixture
+        run: node --test test/route-authorization-launch.test.js test/route-authorization-inventory.test.js test/phase13-pilot-gating.test.js
+      - name: Record machine evidence
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/mi-sec17-readiness.json"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result PASS --files test/route-authorization-launch.test.js,test/phase13-pilot-gating.test.js --note "SEC-17 targeted route/camera fixture contract tests PASS; physical camera and deployment pending"
+          npm run readiness:validate -- --base f308a0dbe584cad3323163d5f023e1cb268ac49f
+      - name: Export source and CLI evidence
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/sec17-evidence"
+          git diff HEAD --binary > "$RUNNER_TEMP/sec17-evidence/candidate.diff"
+          cp data/readiness/development-evidence.json "$RUNNER_TEMP/sec17-evidence/development-evidence.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec17-contract-evidence
+          path: ${{ runner.temp }}/sec17-evidence
+          retention-days: 7
