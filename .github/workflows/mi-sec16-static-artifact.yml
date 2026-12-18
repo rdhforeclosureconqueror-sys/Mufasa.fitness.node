@@ -133,3 +133,57 @@ jobs:
           name: sec18-full-log
           path: ${{ runner.temp }}/sec18-full.log
           retention-days: 7
+  timer-integration-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare patches then check out exact current PR head
+        run: |
+          cp docs/motion/validation/SEC-18-timer-lifecycle.patch "$RUNNER_TEMP/timer.patch"
+          cp docs/motion/validation/SEC-19-bounded-workflow.patch "$RUNNER_TEMP/workflow.patch"
+          git checkout --detach 7d018018dba5e39687d7f6f413c52061a93bcc3f
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec19-ops.json"
+          npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-19 timer and full regression workflow"
+          npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-19 timer and full regression workflow"
+          git apply --check "$RUNNER_TEMP/timer.patch"
+          git apply --index "$RUNNER_TEMP/timer.patch"
+          git apply --check "$RUNNER_TEMP/workflow.patch"
+          git apply --index "$RUNNER_TEMP/workflow.patch"
+          git diff --cached --check
+      - name: Verify natural test exit and mounted browser panel lifecycle
+        run: |
+          timeout 20s node --test test/mirror-motion-phase2.test.js
+          node <<'NODE'
+          const assert=require('node:assert/strict');
+          let calls=0,refresh;
+          global.document={body:{},readyState:'complete',getElementById:id=>id==='mirrorMotionPhase2Debug'?{querySelector:()=>null}:null};
+          global.setInterval=(fn,ms)=>{assert.equal(ms,500);calls++;refresh=fn;return 1;};
+          global.PocketPTPoseStability={createPoseStabilizer:()=>({process:x=>x,reset(){}})};
+          const api=require('./public/mirror-motion-phase2.js');
+          api.install();api.install();
+          assert.equal(calls,1);
+          assert.equal(typeof refresh,'function');
+          refresh();
+          console.log('PASS mounted panel schedules one refresh timer; repeat install does not duplicate');
+          NODE
+      - name: Record exact-head machine evidence
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec19-ops.json"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result PASS --files public/mirror-motion-phase2.js,test/mirror-motion-phase2.test.js,.github/workflows/mi-full-regression.yml --note "SEC-19 timer tests and mounted-panel fixture PASS; full bounded suite still has inherited failures; deployment and owner acceptance pending"
+          npm run readiness:validate -- --base f308a0dbe584cad3323163d5f023e1cb268ac49f
+          mkdir -p "$RUNNER_TEMP/sec19-evidence"
+          git diff HEAD --binary > "$RUNNER_TEMP/sec19-evidence/candidate.diff"
+          cp data/readiness/development-evidence.json "$RUNNER_TEMP/sec19-evidence/development-evidence.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec19-timer-integration-evidence
+          path: ${{ runner.temp }}/sec19-evidence
+          retention-days: 7
