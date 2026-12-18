@@ -1,0 +1,64 @@
+name: MI SEC-16 exact-head static artifact and release checks
+on:
+  push:
+    branches:
+      - ci/mi-sec16-static-build-fc9a1f47
+permissions:
+  contents: read
+jobs:
+  static-artifact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fc9a1f47a1278ecd0f65bde8bda6f03b3f26a66f
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build production static artifact with dummy browser key
+        env:
+          VITE_GOOGLE_MAPS_BROWSER_API_KEY: isolated-ci-not-a-real-key
+          RENDER_GIT_COMMIT: fc9a1f47a1278ecd0f65bde8bda6f03b3f26a66f
+        run: npm run build:frontend
+      - name: Verify private exclusion and public dependency preservation
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+          const {MI_PRIVATE_MOTION_FILES}=require('./src/config/miPrivateAssets');
+          const {PAC_PROTECTED_ASSETS}=require('./src/config/pacProtectedAssets');
+          const version=JSON.parse(fs.readFileSync('dist/__frontend-version.json','utf8'));
+          assert.equal(version.commit,'fc9a1f47a1278ecd0f65bde8bda6f03b3f26a66f');
+          for(const name of MI_PRIVATE_MOTION_FILES){
+            assert.ok(fs.existsSync(path.join('public/motion',name)));
+            assert.equal(fs.existsSync(path.join('dist/motion',name)),false,name);
+          }
+          for(const name of PAC_PROTECTED_ASSETS)assert.equal(fs.existsSync(path.join('dist',name)),false,name);
+          for(const name of ['motion/pose-observation-v2.js','motion/movement-recorder.js','workout.html','login.html','community-entrance.html','quick-connect.html'])assert.ok(fs.statSync(path.join('dist',name)).isFile(),name);
+          assert.equal(fs.readFileSync('dist/motion/pose-observation-v2.js').equals(fs.readFileSync('public/motion/pose-observation-v2.js')),true);
+          assert.equal(fs.existsSync('dist/movement-intelligence'),false);
+          const references=[];
+          function walk(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,e.name);if(e.isDirectory())walk(file);else if(/\.(html|js)$/.test(e.name)){const source=fs.readFileSync(file,'utf8');for(const name of MI_PRIVATE_MOTION_FILES)if(source.includes('/motion/'+name))references.push(file+': '+name);}}}
+          walk('dist');
+          assert.deepEqual(references,[],'Public runtime must not request excluded MI aliases');
+          console.log('PASS actual frontend artifact, commit provenance, three private exclusions, PAC exclusions, shared runtime and public dependency references');
+          NODE
+  exact-head-readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fc9a1f47a1278ecd0f65bde8bda6f03b3f26a66f
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run security:validate-routes
+      - run: npm run readiness:validate
+      - run: node --test test/sec12d-reviewed-sinks.test.js test/sec12c-safe-dom.test.js test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js test/arena-debug-consolidation.test.js test/workout-live-avatar-mirror-wiring.test.js test/avatar-calibration-exclusive-speech-lock.test.js test/avatar-calibration-exclusive-voice.test.js test/avatar-calibration-canonical-voice.test.js
