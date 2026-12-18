@@ -1,0 +1,46 @@
+name: MI SEC-22 camera and Run Club contracts
+on:
+  push:
+    branches: [ci/mi-sec22-contracts-926b30e9]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Prepare exact-head candidate
+        run: |
+          cp docs/motion/validation/SEC-22-contracts.patch "$RUNNER_TEMP/contracts.patch"
+          git checkout --detach 926b30e9cd31315404e20490ab097ce146de7406
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec22-ops.json"
+          npm run readiness:update -- --board avatar --action start --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-22 camera and Run Club regression contracts"
+          npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "SEC-22 camera and Run Club regression contracts"
+          git apply --check "$RUNNER_TEMP/contracts.patch"
+          git apply --index "$RUNNER_TEMP/contracts.patch"
+          git diff --cached --check
+      - name: Verify camera and Run Club contracts
+        run: node --test --test-timeout=30000 test/performance-lazyload.test.js test/runtime-url-cleanup.test.js test/phase13-pilot-gating.test.js test/free-run-club-community-phase3.test.js test/stepping-into-greatness-static-build.test.js test/mi-private-assets.test.js
+      - name: Record machine evidence
+        run: |
+          export READINESS_OPS_FILE="$RUNNER_TEMP/sec22-ops.json"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result PASS --files test/performance-lazyload.test.js,test/runtime-url-cleanup.test.js,test/phase13-pilot-gating.test.js,test/free-run-club-community-phase3.test.js,test/stepping-into-greatness-static-build.test.js --note "SEC-22 camera and Run Club regression contracts PASS; production and owner acceptance pending"
+          npm run readiness:validate -- --base f308a0dbe584cad3323163d5f023e1cb268ac49f
+          mkdir -p "$RUNNER_TEMP/sec22-evidence"
+          git diff HEAD --binary > "$RUNNER_TEMP/sec22-evidence/candidate.diff"
+          cp data/readiness/development-evidence.json "$RUNNER_TEMP/sec22-evidence/development-evidence.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sec22-contract-evidence
+          path: ${{ runner.temp }}/sec22-evidence
+          retention-days: 7

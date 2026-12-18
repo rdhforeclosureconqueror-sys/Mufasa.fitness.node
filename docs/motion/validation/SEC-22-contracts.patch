@@ -1,0 +1,991 @@
+diff --git a/test/performance-lazyload.test.js b/test/performance-lazyload.test.js
+--- a/test/performance-lazyload.test.js
++++ b/test/performance-lazyload.test.js
+@@ -1,137 +1,145 @@
+-const test = require("node:test");
+-const assert = require("node:assert/strict");
+-const fs = require("node:fs");
+-const path = require("node:path");
+-
+-const repoRoot = path.resolve(__dirname, "..");
+-
+-function read(relPath) {
+-  return fs.readFileSync(path.join(repoRoot, relPath), "utf8");
+-}
+-
+-test("login shell loads without TensorFlow/Three script tags", () => {
+-  const html = read("public/workout.html");
+-  assert.doesNotMatch(html, /<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/@tensorflow\/tfjs/i, "TensorFlow CDN script should not be eager-loaded");
+-  assert.doesNotMatch(html, /<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/@tensorflow-models\/pose-detection/i, "MoveNet script should not be eager-loaded");
+-  assert.doesNotMatch(html, /<script type="module">[\s\S]*Three ESM import started/, "Three bootstrap module should not run eagerly");
+-});
+-
+-test("retention/avatar loading does not block auth flow", () => {
+-  const html = read("public/workout.html");
+-  assert.doesNotMatch(html, /await\s+loadAvatarAssetForCurrentUser\("login_profile"\)/);
+-  assert.doesNotMatch(html, /await\s+loadAvatarAssetForCurrentUser\("backend_profile"\)/);
+-  assert.doesNotMatch(html, /await\s+loadAvatarAssetForCurrentUser\("local_cache"\)/);
+-});
+-
+-test("camera start triggers lazy pose runtime load", () => {
+-  const html = read("public/workout.html");
+-  assert.match(html, /async function initDetector\([\s\S]*await window\.__ensurePoseRuntime\(\)/, "initDetector should lazy-load pose runtime");
+-});
+-
+-test("avatar mode path triggers lazy three runtime", () => {
+-  const html = read("public/workout.html");
+-  assert.match(html, /initializeAvatarRuntimeBootstrap\("render_mode_selection"\)/, "Avatar render mode should trigger lazy runtime init");
+-});
+-
+-test("progress scan boot metric is tracked from OHSA start", () => {
+-  const html = read("public/workout.html");
+-  assert.match(html, /function startOhsa\([\s\S]*markPerfMetric\("progressScanBootMs"/, "OHSA start should track progress scan boot metric");
+-});
+-
+-
+-test("workout runtime preserves video-playing milestone after downstream detector failures", () => {
+-  const runtime = read("public/workout-runtime.js");
+-  assert.match(runtime, /let videoPlayingMarked = false;/, "workout runtime should track when video playback already passed");
+-  assert.match(runtime, /markLiveBreakpoint\('video-playing', 'pass',[\s\S]*videoPlayingMarked = true;[\s\S]*await getFn\('afterConnectCamera'\)/, "video-playing should be finalized before downstream camera handoff hooks run");
+-  assert.match(runtime, /if \(!videoPlayingMarked\) \{[\s\S]*markLiveBreakpoint\(cameraFailName, 'fail'/, "downstream detector errors should not overwrite a passed video-playing milestone");
+-});
+-
+-
+-test("coach voice controls call coach runtime directly", () => {
+-  const html = read("public/workout.html");
+-  assert.doesNotMatch(html, /async function speak\(|async function unlockAudioOnce\(|function stopAllSpeech\(/, "inline coach voice compatibility delegators should be removed");
+-  assert.match(html, /const runtime = requireCoachRuntime\(\);[\s\S]{0,180}else await runtime\.activateVoice\(\)/, "listen button should delegate the ordered voice activation lifecycle to coach runtime");
+-  assert.match(html, /if \(runtime\.getState\(\)\.listening\) runtime\.stopListening\(\)/, "Voice Off should stop listening immediately");
+-  assert.doesNotMatch(html, /requireCoachRuntime\(\)\.speak\("Voice is on\.", "rep"\)/, "the shell must not create a second voice prime");
+-  assert.doesNotMatch(html, /new\s+(?:window\.)?(?:SpeechRecognition|webkitSpeechRecognition)\(/, "inline shell must not construct browser speech recognition");
+-});
+-
+-
+-test("coach runtime owns browser speech recognition lifecycle", () => {
+-  const runtime = read("public/coach-runtime.js");
+-  assert.match(runtime, /\[VOICE_RECOGNITION\]/, "voice recognition instrumentation tag should live in coach runtime");
+-  assert.match(runtime, /\[MIC_RUNTIME\]/, "mic runtime instrumentation tag should live in coach runtime");
+-  assert.match(runtime, /\[COACH_COMMAND\]/, "coach command instrumentation tag should live in coach runtime");
+-  assert.match(runtime, /function startListening\(/, "coach runtime should expose mic start lifecycle");
+-  assert.match(runtime, /function stopListening\(/, "coach runtime should expose mic stop lifecycle");
+-  assert.match(runtime, /function toggleListening\([\s\S]*state\.listening \? stopListening\(\) : startListening\(\)/, "coach runtime should expose the mic toggle lifecycle");
+-  assert.match(runtime, /global\.SpeechRecognition \|\| global\.webkitSpeechRecognition/, "coach runtime should own browser speech recognition setup");
+-  assert.match(runtime, /recognition\.onresult = handleRecognitionResult/, "coach runtime should own transcript handling");
+-  assert.match(runtime, /recognition\.onerror =/, "coach runtime should own mic error handling");
+-  for (const event of ["onstart", "onaudiostart", "onsoundstart", "onspeechstart", "onresult", "onnomatch", "onerror", "onspeechend", "onsoundend", "onaudioend", "onend"]) {
+-    assert.match(runtime, new RegExp(`recognition\\.${event}\\s*=`), `coach runtime should trace ${event.slice(2)}`);
+-  }
+-  assert.match(runtime, /\[SPEECH_LIFECYCLE\]/, "speech investigation should emit one structured lifecycle channel");
+-  assert.match(runtime, /timestamp: new Date\(\)\.toISOString\(\)/, "speech lifecycle entries should be timestamped");
+-  assert.match(runtime, /getSpeechTrace/, "bounded speech evidence should be available to browser diagnostics");
+-});
+-
+-
+-test("coach runtime exposes ready/speaking/listening/unavailable Ma’at status transitions", () => {
+-  const runtime = read("public/coach-runtime.js");
+-  assert.match(runtime, /function setReady[\s\S]*Ma’at 2\.0: ready/, "ready state should update Ma’at chip text");
+-  assert.match(runtime, /function setSpeaking[\s\S]*Ma’at 2\.0: speaking/, "speaking state should update Ma’at chip text");
+-  assert.match(runtime, /function startListening[\s\S]*setCoachStatus\("Listening", \{ mode: "ok", chipText: "Ma’at 2\.0: listening", source: "speech-recognition" \}\)/, "listening state should update the visible Ma’at status");
+-  assert.match(runtime, /function stopListening[\s\S]*setReady\("speech-recognition-stopped"\)/, "stopping mic should return Ma’at to ready");
+-  assert.match(runtime, /function setVoiceUnavailable[\s\S]*Ma’at 2\.0: voice unavailable/, "voice unavailable/error state should update Ma’at chip text");
+-  assert.match(runtime, /function setMicFailure[\s\S]*Ma’at 2\.0: mic error/, "mic error state should update Ma’at chip text");
+-});
+-
+-
+-test("remaining inline dangerous sections are explicitly marked", () => {
+-  const html = read("public/workout.html");
+-  for (const marker of [
+-    "[INLINE_REMAINING] auth/profile shell",
+-    "[INLINE_REMAINING] boot diagnostics",
+-    "[INLINE_REMAINING] hydration ordering",
+-    "[INLINE_REMAINING] workout/OHSA glue",
+-    "[INLINE_REMAINING] pose/camera loop",
+-    "[INLINE_REMAINING] avatar render pipeline"
+-  ]) {
+-    assert.match(html, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${marker} should remain visible in the inline shell`);
+-  }
+-});
+-
+-test("workout start auto-selects a live default when no workout is selected", () => {
+-  const runtime = read("public/workout-progression-runtime.js");
+-  assert.match(runtime, /function createDefaultLiveWorkoutSelection\(\)[\s\S]*exerciseId: 'bodyweight_squat'/, "workout runtime should provide a safe live default exercise");
+-  assert.match(runtime, /function prepareWorkoutStart\(\) \{\n\s*const plan = hydrateActiveWorkoutPlan\(\{ allowDefault: true \}\);/, "start should hydrate a default plan instead of blocking session creation when no selection exists");
+-});
+-test("missing profile save button cannot crash activation handler checks", () => {
+-  const html = read("public/workout.html");
+-  assert.match(html, /function getProfileSaveButton\(\)[\s\S]*document\.getElementById\("saveProfileFormBtn"\)/, "profile save button lookup should be DOM-safe");
+-  assert.match(html, /function isProfileSaveHandlerReady\(\)[\s\S]*ProfileWriteRuntime\?\.saveProfileToNode/, "profile handler readiness should fall back to ProfileWriteRuntime");
+-  assert.match(html, /saveProfileFormBtn:\s*getProfileSaveButton\(\)/, "post-login refs should pass a safe profile save lookup result");
+-  assert.doesNotMatch(html, /typeof\s+saveProfileFormBtn\b/, "bare saveProfileFormBtn typeof checks can throw with optional chaining and must not return");
+-  assert.doesNotMatch(html, /[,{]\s*saveProfileFormBtn\s*[,}]/, "saveProfileFormBtn must not be used as an object shorthand/bare variable");
+-});
+-
+-test("coach backend tracing omits speech text and provider validation bodies", () => {
+-  const runtime = read("public/coach-runtime.js");
+-  const server = read("server.js");
+-  assert.match(runtime, /\[COACH_BACKEND_TRACE\] \/ask request[\s\S]*body: requestBody/, "coach chat should log the exact /ask request body");
+-  assert.match(runtime, /\[COACH_BACKEND_TRACE\] \/ask validation error[\s\S]*response: payload/, "coach chat should log /ask validation response payloads");
+-  assert.doesNotMatch(runtime, /\/api\/speak request[\s\S]{0,160}body: requestBody/, "coach voice must not log spoken text");
+-  assert.doesNotMatch(runtime, /\/api\/speak validation error[\s\S]{0,200}response: errTxt/, "coach voice must not log provider bodies");
+-  assert.doesNotMatch(server, /\[tts\] incoming request[\s\S]{0,200}body: incomingSpeakBody/, "server must not log spoken text");
+-  assert.doesNotMatch(server, /\[tts\] upstream validation error[\s\S]{0,240}body: upstreamSpeakBody/, "server must not log speech provider bodies");
+-});
+-
+-test("avatar create button binding is clickable and reports missing DOM", () => {
+-  const controls = read("public/workout-control-activation.js");
+-  const runtime = read("public/avatar-runtime.js");
+-  assert.match(controls, /button\.onclick = function openAvatarSetupImmediately/, "early control owner should bind Create Avatar directly");
+-  assert.match(controls, /if \(!modal\).*Avatar setup is currently unavailable/, "missing modal should produce a visible error");
+-  assert.doesNotMatch(runtime.slice(runtime.indexOf("function bindControls"), runtime.indexOf("function handlePosePacket")), /\.onclick\s*=/, "optional rendering runtime must not overwrite modal controls");
+-  assert.match(runtime, /avatar_create_button_missing/, "runtime configuration should still diagnose a missing create button reference");
+-});
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++
++const repoRoot = path.resolve(__dirname, "..");
++
++function read(relPath) {
++  return fs.readFileSync(path.join(repoRoot, relPath), "utf8");
++}
++
++test("login shell loads without TensorFlow/Three script tags", () => {
++  const html = read("public/workout.html");
++  assert.doesNotMatch(html, /<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/@tensorflow\/tfjs/i, "TensorFlow CDN script should not be eager-loaded");
++  assert.doesNotMatch(html, /<script[^>]+src="https:\/\/cdn\.jsdelivr\.net\/npm\/@tensorflow-models\/pose-detection/i, "MoveNet script should not be eager-loaded");
++  assert.doesNotMatch(html, /<script type="module">[\s\S]*Three ESM import started/, "Three bootstrap module should not run eagerly");
++});
++
++test("retention/avatar loading does not block auth flow", () => {
++  const html = read("public/workout.html");
++  assert.doesNotMatch(html, /await\s+loadAvatarAssetForCurrentUser\("login_profile"\)/);
++  assert.doesNotMatch(html, /await\s+loadAvatarAssetForCurrentUser\("backend_profile"\)/);
++  assert.doesNotMatch(html, /await\s+loadAvatarAssetForCurrentUser\("local_cache"\)/);
++});
++
++test("camera start triggers lazy pose runtime load", () => {
++  const workout = read("public/workout-runtime.js");
++  const pose = read("public/pose-runtime.js");
++  const connect = workout.slice(workout.indexOf("async function connectCameraOnce"), workout.indexOf("function setWorkoutFocusMode"));
++  const playback = connect.indexOf("await video.play()");
++  const predicate = connect.indexOf("if (!cameraActive)");
++  const bootstrap = connect.indexOf("await global.PoseRuntime.bootstrapCamera");
++  assert.ok(playback >= 0 && predicate > playback && bootstrap > predicate, "pose bootstrap follows verified live video");
++  assert.match(connect, /if \(!cameraActive\) \{[\s\S]*?throw new Error/);
++  assert.match(pose, /function bootstrapCamera\([\s\S]*?await initMoveNetDetector\(\{ ensurePoseRuntime: global\.__ensurePoseRuntime/);
++  assert.match(pose, /async function initMoveNetDetector\([\s\S]*?await ensurePoseRuntime\(\)/);
++});
++
++test("avatar mode path triggers lazy three runtime", () => {
++  const html = read("public/workout.html");
++  assert.match(html, /initializeAvatarRuntimeBootstrap\("render_mode_selection"\)/, "Avatar render mode should trigger lazy runtime init");
++});
++
++test("progress scan boot metric is tracked from OHSA start", () => {
++  const html = read("public/workout.html");
++  assert.match(html, /function startOhsa\([\s\S]*markPerfMetric\("progressScanBootMs"/, "OHSA start should track progress scan boot metric");
++});
++
++
++test("workout runtime preserves video-playing milestone after downstream detector failures", () => {
++  const runtime = read("public/workout-runtime.js");
++  assert.match(runtime, /let videoPlayingMarked = false;/, "workout runtime should track when video playback already passed");
++  assert.match(runtime, /markLiveBreakpoint\('video-playing', 'pass',[\s\S]*videoPlayingMarked = true;[\s\S]*await getFn\('afterConnectCamera'\)/, "video-playing should be finalized before downstream camera handoff hooks run");
++  assert.match(runtime, /if \(!videoPlayingMarked\) \{[\s\S]*markLiveBreakpoint\(cameraFailName, 'fail'/, "downstream detector errors should not overwrite a passed video-playing milestone");
++});
++
++
++test("coach voice controls call coach runtime directly", () => {
++  const html = read("public/workout.html");
++  assert.doesNotMatch(html, /async function speak\(|async function unlockAudioOnce\(|function stopAllSpeech\(/, "inline coach voice compatibility delegators should be removed");
++  assert.match(html, /const runtime = requireCoachRuntime\(\);[\s\S]{0,180}else await runtime\.activateVoice\(\)/, "listen button should delegate the ordered voice activation lifecycle to coach runtime");
++  assert.match(html, /if \(runtime\.getState\(\)\.listening\) runtime\.stopListening\(\)/, "Voice Off should stop listening immediately");
++  assert.doesNotMatch(html, /requireCoachRuntime\(\)\.speak\("Voice is on\.", "rep"\)/, "the shell must not create a second voice prime");
++  assert.doesNotMatch(html, /new\s+(?:window\.)?(?:SpeechRecognition|webkitSpeechRecognition)\(/, "inline shell must not construct browser speech recognition");
++});
++
++
++test("coach runtime owns browser speech recognition lifecycle", () => {
++  const runtime = read("public/coach-runtime.js");
++  assert.match(runtime, /\[VOICE_RECOGNITION\]/, "voice recognition instrumentation tag should live in coach runtime");
++  assert.match(runtime, /\[MIC_RUNTIME\]/, "mic runtime instrumentation tag should live in coach runtime");
++  assert.match(runtime, /\[COACH_COMMAND\]/, "coach command instrumentation tag should live in coach runtime");
++  assert.match(runtime, /function startListening\(/, "coach runtime should expose mic start lifecycle");
++  assert.match(runtime, /function stopListening\(/, "coach runtime should expose mic stop lifecycle");
++  assert.match(runtime, /function toggleListening\([\s\S]*state\.listening \? stopListening\(\) : startListening\(\)/, "coach runtime should expose the mic toggle lifecycle");
++  assert.match(runtime, /global\.SpeechRecognition \|\| global\.webkitSpeechRecognition/, "coach runtime should own browser speech recognition setup");
++  assert.match(runtime, /recognition\.onresult = handleRecognitionResult/, "coach runtime should own transcript handling");
++  assert.match(runtime, /recognition\.onerror =/, "coach runtime should own mic error handling");
++  for (const event of ["onstart", "onaudiostart", "onsoundstart", "onspeechstart", "onresult", "onnomatch", "onerror", "onspeechend", "onsoundend", "onaudioend", "onend"]) {
++    assert.match(runtime, new RegExp(`recognition\\.${event}\\s*=`), `coach runtime should trace ${event.slice(2)}`);
++  }
++  assert.match(runtime, /\[SPEECH_LIFECYCLE\]/, "speech investigation should emit one structured lifecycle channel");
++  assert.match(runtime, /timestamp: new Date\(\)\.toISOString\(\)/, "speech lifecycle entries should be timestamped");
++  assert.match(runtime, /getSpeechTrace/, "bounded speech evidence should be available to browser diagnostics");
++});
++
++
++test("coach runtime exposes ready/speaking/listening/unavailable Ma’at status transitions", () => {
++  const runtime = read("public/coach-runtime.js");
++  assert.match(runtime, /function setReady[\s\S]*Ma’at 2\.0: ready/, "ready state should update Ma’at chip text");
++  assert.match(runtime, /function setSpeaking[\s\S]*Ma’at 2\.0: speaking/, "speaking state should update Ma’at chip text");
++  assert.match(runtime, /function startListening[\s\S]*setCoachStatus\("Listening", \{ mode: "ok", chipText: "Ma’at 2\.0: listening", source: "speech-recognition" \}\)/, "listening state should update the visible Ma’at status");
++  assert.match(runtime, /function stopListening[\s\S]*setReady\("speech-recognition-stopped"\)/, "stopping mic should return Ma’at to ready");
++  assert.match(runtime, /function setVoiceUnavailable[\s\S]*Ma’at 2\.0: voice unavailable/, "voice unavailable/error state should update Ma’at chip text");
++  assert.match(runtime, /function setMicFailure[\s\S]*Ma’at 2\.0: mic error/, "mic error state should update Ma’at chip text");
++});
++
++
++test("remaining inline dangerous sections are explicitly marked", () => {
++  const html = read("public/workout.html");
++  for (const marker of [
++    "[INLINE_REMAINING] auth/profile shell",
++    "[INLINE_REMAINING] boot diagnostics",
++    "[INLINE_REMAINING] hydration ordering",
++    "[INLINE_REMAINING] workout/OHSA glue",
++    "[INLINE_REMAINING] pose/camera loop",
++    "[INLINE_REMAINING] avatar render pipeline"
++  ]) {
++    assert.match(html, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${marker} should remain visible in the inline shell`);
++  }
++});
++
++test("workout start auto-selects a live default when no workout is selected", () => {
++  const runtime = read("public/workout-progression-runtime.js");
++  assert.match(runtime, /function createDefaultLiveWorkoutSelection\(\)[\s\S]*exerciseId: 'bodyweight_squat'/, "workout runtime should provide a safe live default exercise");
++  assert.match(runtime, /function prepareWorkoutStart\(\) \{\n\s*const plan = hydrateActiveWorkoutPlan\(\{ allowDefault: true \}\);/, "start should hydrate a default plan instead of blocking session creation when no selection exists");
++});
++test("missing profile save button cannot crash activation handler checks", () => {
++  const html = read("public/workout.html");
++  assert.match(html, /function getProfileSaveButton\(\)[\s\S]*document\.getElementById\("saveProfileFormBtn"\)/, "profile save button lookup should be DOM-safe");
++  assert.match(html, /function isProfileSaveHandlerReady\(\)[\s\S]*ProfileWriteRuntime\?\.saveProfileToNode/, "profile handler readiness should fall back to ProfileWriteRuntime");
++  assert.match(html, /saveProfileFormBtn:\s*getProfileSaveButton\(\)/, "post-login refs should pass a safe profile save lookup result");
++  assert.doesNotMatch(html, /typeof\s+saveProfileFormBtn\b/, "bare saveProfileFormBtn typeof checks can throw with optional chaining and must not return");
++  assert.doesNotMatch(html, /[,{]\s*saveProfileFormBtn\s*[,}]/, "saveProfileFormBtn must not be used as an object shorthand/bare variable");
++});
++
++test("coach backend tracing omits speech text and provider validation bodies", () => {
++  const runtime = read("public/coach-runtime.js");
++  const server = read("server.js");
++  assert.match(runtime, /\[COACH_BACKEND_TRACE\] \/ask request[\s\S]*body: requestBody/, "coach chat should log the exact /ask request body");
++  assert.match(runtime, /\[COACH_BACKEND_TRACE\] \/ask validation error[\s\S]*response: payload/, "coach chat should log /ask validation response payloads");
++  assert.doesNotMatch(runtime, /\/api\/speak request[\s\S]{0,160}body: requestBody/, "coach voice must not log spoken text");
++  assert.doesNotMatch(runtime, /\/api\/speak validation error[\s\S]{0,200}response: errTxt/, "coach voice must not log provider bodies");
++  assert.doesNotMatch(server, /\[tts\] incoming request[\s\S]{0,200}body: incomingSpeakBody/, "server must not log spoken text");
++  assert.doesNotMatch(server, /\[tts\] upstream validation error[\s\S]{0,240}body: upstreamSpeakBody/, "server must not log speech provider bodies");
++});
++
++test("avatar create button binding is clickable and reports missing DOM", () => {
++  const controls = read("public/workout-control-activation.js");
++  const runtime = read("public/avatar-runtime.js");
++  assert.match(controls, /button\.onclick = function openAvatarSetupImmediately/, "early control owner should bind Create Avatar directly");
++  assert.match(controls, /if \(!modal\).*Avatar setup is currently unavailable/, "missing modal should produce a visible error");
++  assert.doesNotMatch(runtime.slice(runtime.indexOf("function bindControls"), runtime.indexOf("function handlePosePacket")), /\.onclick\s*=/, "optional rendering runtime must not overwrite modal controls");
++  assert.match(runtime, /avatar_create_button_missing/, "runtime configuration should still diagnose a missing create button reference");
++});
+diff --git a/test/runtime-url-cleanup.test.js b/test/runtime-url-cleanup.test.js
+--- a/test/runtime-url-cleanup.test.js
++++ b/test/runtime-url-cleanup.test.js
+@@ -1,107 +1,107 @@
+-const test = require("node:test");
+-const assert = require("node:assert/strict");
+-const fs = require("node:fs");
+-const path = require("node:path");
+-
+-const repoRoot = path.resolve(__dirname, "..");
+-const activeFrontendFiles = [
+-  "public/runtime-state.js",
+-  "public/workout.html",
+-  "public/diagnostics-client.js",
+-  "public/dashboard.js",
+-  "public/backend-read.js",
+-  "public/session-write.js",
+-  "public/app-runtime.js",
+-  "public/dashboard-runtime.js",
+-  "public/auth-navigation.js",
+-  "public/auth-state-runtime.js",
+-  "public/boot-core.js",
+-  "public/landing-diagnostics.js",
+-  "public/profile-write-runtime.js",
+-  "public/retention-flow.js",
+-  "public/exercise-library.js",
+-  "public/fitness.js"
+-];
+-
+-test("Phase 5B/5C active frontend files do not pin app-owned Render backend origins outside static runtime config", () => {
+-  for (const rel of activeFrontendFiles.filter((file) => file !== "public/workout.html")) {
+-    const source = fs.readFileSync(path.join(repoRoot, rel), "utf8");
+-    assert.doesNotMatch(source, /https:\/\/mufasa-fitness-node\.onrender\.com/, `${rel} must use the runtime backend resolver instead of the Render backend origin`);
+-  }
+-});
+-
+-test("static frontend config sets backend origin before runtime auth scripts load", () => {
+-  const source = fs.readFileSync(path.join(repoRoot, "public/workout.html"), "utf8");
+-  const configIndex = source.indexOf('backendOrigin: "https://mufasa-fitness-node.onrender.com"');
+-  const runtimeStateIndex = source.indexOf('<script src="/runtime-state.js');
+-  const authNavigationIndex = source.indexOf('<script src="/auth-navigation.js');
+-
+-  assert.notEqual(configIndex, -1, "public/workout.html must configure the split-deployment backend origin");
+-  assert.notEqual(runtimeStateIndex, -1, "public/workout.html must load runtime-state.js");
+-  assert.notEqual(authNavigationIndex, -1, "public/workout.html must load auth-navigation.js");
+-  assert.ok(configIndex < runtimeStateIndex, "backend origin config must run before runtime-state.js");
+-  assert.ok(configIndex < authNavigationIndex, "backend origin config must run before auth-navigation.js");
+-});
+-
+-test("runtime-state exposes a same-origin default backend resolver", () => {
+-  const source = fs.readFileSync(path.join(repoRoot, "public/runtime-state.js"), "utf8");
+-  assert.match(source, /function getBackendOrigin\(\)/, "RuntimeState should expose getBackendOrigin()");
+-  assert.match(source, /global\.location\?\.origin/, "getBackendOrigin() should fall back to window.location.origin");
+-  assert.match(source, /nodeBaseUrl = configuredOrigin \|\| locationOrigin/, "configured origins may override the same-origin default");
+-});
+-
+-test("runtime-state recognizes the canonical runtime config object used by workout", () => {
+-  const source = fs.readFileSync(path.join(repoRoot, "public/runtime-state.js"), "utf8");
+-  assert.match(source, /global\.__MAAT_RUNTIME_CONFIG__\?\.backendOrigin/, "runtime-state must read the same runtime config key that workout.html publishes");
+-});
+-
+-
+-test("dashboard page receives split-deployment backend runtime config before dashboard scripts", () => {
+-  const source = fs.readFileSync(path.join(repoRoot, "public/dashboard.html"), "utf8");
+-  const configIndex = source.indexOf('backendOrigin: "https://mufasa-fitness-node.onrender.com"');
+-  const runtimeStateIndex = source.indexOf('<script src="/runtime-state.js');
+-  const backendReadIndex = source.indexOf('<script src="/backend-read.js"');
+-  const dashboardRuntimeIndex = source.indexOf('<script src="/dashboard-runtime.js');
+-  const dashboardJsIndex = source.indexOf('<script src="/dashboard.js');
+-
+-  assert.notEqual(configIndex, -1, "public/dashboard.html must configure the split-deployment backend origin");
+-  assert.notEqual(runtimeStateIndex, -1, "public/dashboard.html must load runtime-state.js");
+-  assert.notEqual(backendReadIndex, -1, "public/dashboard.html must load backend-read.js");
+-  assert.notEqual(dashboardRuntimeIndex, -1, "public/dashboard.html must load dashboard-runtime.js");
+-  assert.notEqual(dashboardJsIndex, -1, "public/dashboard.html must load dashboard.js");
+-  assert.ok(configIndex < runtimeStateIndex, "dashboard backend origin config must run before runtime-state.js");
+-  assert.ok(runtimeStateIndex < backendReadIndex, "runtime-state.js must load before backend-read.js on dashboard");
+-  assert.ok(backendReadIndex < dashboardRuntimeIndex, "backend-read.js must load before dashboard-runtime.js");
+-  assert.ok(dashboardRuntimeIndex < dashboardJsIndex, "dashboard-runtime.js must load before dashboard.js");
+-});
+-
+-test("dashboard history and diagnostics routes are built from backend origin", () => {
+-  const dashboard = fs.readFileSync(path.join(repoRoot, "public/dashboard.js"), "utf8");
+-  const dashboardRuntime = fs.readFileSync(path.join(repoRoot, "public/dashboard-runtime.js"), "utf8");
+-
+-  assert.match(dashboard, /const nodeBaseUrl = \(window\.RuntimeState\?\.getBackendOrigin\?\.\(\)/, "dashboard.js must prefer RuntimeState backend origin");
+-  assert.match(dashboard, /fetch\(backendUrl\("\/__version"\)/, "dashboard __version check must use backendUrl()");
+-  assert.match(dashboard, /fetch\(backendUrl\("\/__diagnostic-smoke"\)/, "dashboard smoke check must use backendUrl()");
+-  assert.match(dashboard, /fetch\(backendUrl\("\/api\/admin\/diagnostics\/report"\)/, "dashboard diagnostics report must use backendUrl()");
+-  assert.match(dashboardRuntime, /fetch\(`\$\{getBaseUrl\(\)\}\$\{path\}`/, "dashboard runtime requests must use getBaseUrl()");
+-  assert.match(dashboardRuntime, /`\/api\/me\/history\?limit=\$\{encodeURIComponent\(limit\)\}`/, "dashboard history must request /api/me/history with the requested limit");
+-});
+-
+-test("index page guards missing calendarApplyBtn references", () => {
+-  const source = fs.readFileSync(path.join(repoRoot, "public/workout.html"), "utf8");
+-  assert.match(source, /function getCalendarApplyButton\(\) \{[\s\S]*return document\.getElementById\("calendarApplyBtn"\);[\s\S]*\}/, "index should resolve the optional calendar button through document.getElementById");
+-  assert.match(source, /const calendarApplyBtn = getCalendarApplyButton\(\);/, "index should define calendarApplyBtn before optional handler checks use it");
+-  assert.match(source, /calendar: typeof calendarApplyBtn\?\.onclick === "function"/, "calendar handler checks should remain optional");
+-});
+-
+-test("camera activation path delegates click handling to connectCamera and getUserMedia", () => {
+-  const buttonRuntime = fs.readFileSync(path.join(repoRoot, "public/button-runtime.js"), "utf8");
+-  const workoutRuntime = fs.readFileSync(path.join(repoRoot, "public/workout-runtime.js"), "utf8");
+-  const index = fs.readFileSync(path.join(repoRoot, "public/workout.html"), "utf8");
+-
+-  assert.match(buttonRuntime, /refs\.connectBtn\) refs\.connectBtn\.onclick = async \(\) => \{[\s\S]*return globalScope\.connectCamera\(\);[\s\S]*\};/, "camera button should invoke global connectCamera from a user click");
+-  assert.match(index, /if \(typeof connectCamera === "function"\) window\.connectCamera = connectCamera;/, "index should expose connectCamera after activation wiring");
+-  assert.match(workoutRuntime, /global\.navigator\?\.mediaDevices\?\.getUserMedia/, "WorkoutRuntime should check getUserMedia support");
+-  assert.match(workoutRuntime, /global\.navigator\.mediaDevices\.getUserMedia\(\{ video: true, audio: false \}\)/, "WorkoutRuntime should request the camera stream");
+-  assert.match(workoutRuntime, /const video = getVideoElement\(\);[\s\S]*video\.srcObject = stream;[\s\S]*await video\.play\(\);/, "WorkoutRuntime should attach the stream to a video element and play it");
+-});
++const test = require("node:test");
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++
++const repoRoot = path.resolve(__dirname, "..");
++const activeFrontendFiles = [
++  "public/runtime-state.js",
++  "public/workout.html",
++  "public/diagnostics-client.js",
++  "public/dashboard.js",
++  "public/backend-read.js",
++  "public/session-write.js",
++  "public/app-runtime.js",
++  "public/dashboard-runtime.js",
++  "public/auth-navigation.js",
++  "public/auth-state-runtime.js",
++  "public/boot-core.js",
++  "public/landing-diagnostics.js",
++  "public/profile-write-runtime.js",
++  "public/retention-flow.js",
++  "public/exercise-library.js",
++  "public/fitness.js"
++];
++
++test("Phase 5B/5C active frontend files do not pin app-owned Render backend origins outside static runtime config", () => {
++  for (const rel of activeFrontendFiles.filter((file) => file !== "public/workout.html")) {
++    const source = fs.readFileSync(path.join(repoRoot, rel), "utf8");
++    assert.doesNotMatch(source, /https:\/\/mufasa-fitness-node\.onrender\.com/, `${rel} must use the runtime backend resolver instead of the Render backend origin`);
++  }
++});
++
++test("static frontend config sets backend origin before runtime auth scripts load", () => {
++  const source = fs.readFileSync(path.join(repoRoot, "public/workout.html"), "utf8");
++  const configIndex = source.indexOf('backendOrigin: "https://mufasa-fitness-node.onrender.com"');
++  const runtimeStateIndex = source.indexOf('<script src="/runtime-state.js');
++  const authNavigationIndex = source.indexOf('<script src="/auth-navigation.js');
++
++  assert.notEqual(configIndex, -1, "public/workout.html must configure the split-deployment backend origin");
++  assert.notEqual(runtimeStateIndex, -1, "public/workout.html must load runtime-state.js");
++  assert.notEqual(authNavigationIndex, -1, "public/workout.html must load auth-navigation.js");
++  assert.ok(configIndex < runtimeStateIndex, "backend origin config must run before runtime-state.js");
++  assert.ok(configIndex < authNavigationIndex, "backend origin config must run before auth-navigation.js");
++});
++
++test("runtime-state exposes a same-origin default backend resolver", () => {
++  const source = fs.readFileSync(path.join(repoRoot, "public/runtime-state.js"), "utf8");
++  assert.match(source, /function getBackendOrigin\(\)/, "RuntimeState should expose getBackendOrigin()");
++  assert.match(source, /global\.location\?\.origin/, "getBackendOrigin() should fall back to window.location.origin");
++  assert.match(source, /nodeBaseUrl = configuredOrigin \|\| locationOrigin/, "configured origins may override the same-origin default");
++});
++
++test("runtime-state recognizes the canonical runtime config object used by workout", () => {
++  const source = fs.readFileSync(path.join(repoRoot, "public/runtime-state.js"), "utf8");
++  assert.match(source, /global\.__MAAT_RUNTIME_CONFIG__\?\.backendOrigin/, "runtime-state must read the same runtime config key that workout.html publishes");
++});
++
++
++test("dashboard page receives split-deployment backend runtime config before dashboard scripts", () => {
++  const source = fs.readFileSync(path.join(repoRoot, "public/dashboard.html"), "utf8");
++  const configIndex = source.indexOf('backendOrigin: "https://mufasa-fitness-node.onrender.com"');
++  const runtimeStateIndex = source.indexOf('<script src="/runtime-state.js');
++  const backendReadIndex = source.indexOf('<script src="/backend-read.js"');
++  const dashboardRuntimeIndex = source.indexOf('<script src="/dashboard-runtime.js');
++  const dashboardJsIndex = source.indexOf('<script src="/dashboard.js');
++
++  assert.notEqual(configIndex, -1, "public/dashboard.html must configure the split-deployment backend origin");
++  assert.notEqual(runtimeStateIndex, -1, "public/dashboard.html must load runtime-state.js");
++  assert.notEqual(backendReadIndex, -1, "public/dashboard.html must load backend-read.js");
++  assert.notEqual(dashboardRuntimeIndex, -1, "public/dashboard.html must load dashboard-runtime.js");
++  assert.notEqual(dashboardJsIndex, -1, "public/dashboard.html must load dashboard.js");
++  assert.ok(configIndex < runtimeStateIndex, "dashboard backend origin config must run before runtime-state.js");
++  assert.ok(runtimeStateIndex < backendReadIndex, "runtime-state.js must load before backend-read.js on dashboard");
++  assert.ok(backendReadIndex < dashboardRuntimeIndex, "backend-read.js must load before dashboard-runtime.js");
++  assert.ok(dashboardRuntimeIndex < dashboardJsIndex, "dashboard-runtime.js must load before dashboard.js");
++});
++
++test("dashboard history and diagnostics routes are built from backend origin", () => {
++  const dashboard = fs.readFileSync(path.join(repoRoot, "public/dashboard.js"), "utf8");
++  const dashboardRuntime = fs.readFileSync(path.join(repoRoot, "public/dashboard-runtime.js"), "utf8");
++
++  assert.match(dashboard, /const nodeBaseUrl = \(window\.RuntimeState\?\.getBackendOrigin\?\.\(\)/, "dashboard.js must prefer RuntimeState backend origin");
++  assert.match(dashboard, /fetch\(backendUrl\("\/__version"\)/, "dashboard __version check must use backendUrl()");
++  assert.match(dashboard, /fetch\(backendUrl\("\/__diagnostic-smoke"\)/, "dashboard smoke check must use backendUrl()");
++  assert.match(dashboard, /fetch\(backendUrl\("\/api\/admin\/diagnostics\/report"\)/, "dashboard diagnostics report must use backendUrl()");
++  assert.match(dashboardRuntime, /fetch\(`\$\{getBaseUrl\(\)\}\$\{path\}`/, "dashboard runtime requests must use getBaseUrl()");
++  assert.match(dashboardRuntime, /`\/api\/me\/history\?limit=\$\{encodeURIComponent\(limit\)\}`/, "dashboard history must request /api/me/history with the requested limit");
++});
++
++test("index page guards missing calendarApplyBtn references", () => {
++  const source = fs.readFileSync(path.join(repoRoot, "public/workout.html"), "utf8");
++  assert.match(source, /function getCalendarApplyButton\(\) \{[\s\S]*return document\.getElementById\("calendarApplyBtn"\);[\s\S]*\}/, "index should resolve the optional calendar button through document.getElementById");
++  assert.match(source, /const calendarApplyBtn = getCalendarApplyButton\(\);/, "index should define calendarApplyBtn before optional handler checks use it");
++  assert.match(source, /calendar: typeof calendarApplyBtn\?\.onclick === "function"/, "calendar handler checks should remain optional");
++});
++
++test("camera activation path delegates click handling to connectCamera and getUserMedia", () => {
++  const buttonRuntime = fs.readFileSync(path.join(repoRoot, "public/button-runtime.js"), "utf8");
++  const workoutRuntime = fs.readFileSync(path.join(repoRoot, "public/workout-runtime.js"), "utf8");
++  const index = fs.readFileSync(path.join(repoRoot, "public/workout.html"), "utf8");
++
++  assert.match(buttonRuntime, /refs\.connectBtn\) refs\.connectBtn\.onclick = async \(\) => \{[\s\S]*return globalScope\.connectCamera\(\);[\s\S]*\};/, "camera button should invoke global connectCamera from a user click");
++  assert.match(index, /if \(typeof connectCamera === "function"\) window\.connectCamera = connectCamera;/, "index should expose connectCamera after activation wiring");
++  assert.match(workoutRuntime, /global\.navigator\?\.mediaDevices\?\.getUserMedia/, "WorkoutRuntime should check getUserMedia support");
++  assert.match(workoutRuntime, /global\.navigator\.mediaDevices\.getUserMedia\(\{ video: \{ facingMode: 'user' \}, audio: false \}\)/, "WorkoutRuntime should request the camera stream");
++  assert.match(workoutRuntime, /const video = getVideoElement\(\);[\s\S]*video\.srcObject = stream;[\s\S]*await video\.play\(\);/, "WorkoutRuntime should attach the stream to a video element and play it");
++});
+diff --git a/test/phase13-pilot-gating.test.js b/test/phase13-pilot-gating.test.js
+--- a/test/phase13-pilot-gating.test.js
++++ b/test/phase13-pilot-gating.test.js
+@@ -1,163 +1,167 @@
+-const assert = require('node:assert/strict');
+-const fs = require('node:fs');
+-const path = require('node:path');
+-const test = require('node:test');
+-const vm = require('node:vm');
+-
+-const repoRoot = path.resolve(__dirname, '..');
+-
+-function createButton(id, disabled = false) {
+-  return {
+-    id,
+-    disabled,
+-    hidden: false,
+-    textContent: '',
+-    title: '',
+-    attributes: {},
+-    style: {},
+-    classList: { remove() {}, add() {} },
+-    setAttribute(name, value) { this.attributes[name] = String(value); },
+-    removeAttribute(name) { delete this.attributes[name]; if (name === 'disabled') this.disabled = false; },
+-    getAttribute(name) { return this.attributes[name] || null; },
+-    addEventListener() {},
+-    getBoundingClientRect() { return { width: 100, height: 40 }; }
+-  };
+-}
+-
+-function createRuntimeHarness({ live = true, connected = true } = {}) {
+-  const track = { readyState: live ? 'live' : 'ended', enabled: true, muted: false, stop() { this.readyState = 'ended'; } };
+-  const stream = { id: 'fixture-camera-stream', getTracks: () => [track], getVideoTracks: () => [track] };
+-  const elements = {
+-    connectBtn: createButton('connectBtn', true),
+-    startBtn: createButton('startBtn', true),
+-    fullscreenCameraBtn: createButton('fullscreenCameraBtn', true),
+-    ohsaBtn: createButton('ohsaBtn', true),
+-    dashboardBtn: createButton('dashboardBtn', true),
+-    exerciseLibraryBtn: createButton('exerciseLibraryBtn', true),
+-    runSystemDiagnosticBtn: createButton('runSystemDiagnosticBtn', true),
+-    retentionFlowStatus: { textContent: 'Retention Motivation Status: NOT_READY' },
+-    profileSummary: { textContent: 'Signed in as pilot@example.com' },
+-    poseStatus: { textContent: '', classList: { add() {}, remove() {} } },
+-    brainStatus: { textContent: '', classList: { add() {}, remove() {} } },
+-    featureActivationStatus: { textContent: '', classList: { add() {}, remove() {} } },
+-    video: {
+-      id: 'video', isConnected: connected, autoplay: false, playsInline: false, muted: false, srcObject: null,
+-      style: {}, readyState: 1, videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480,
+-      play: async () => undefined,
+-      addEventListener() {}, removeEventListener() {},
+-      getBoundingClientRect() { return { width: 640, height: 480 }; }
+-    },
+-    workoutHud: {},
+-    appActivationStatus: { textContent: '', classList: { add() {}, remove() {} } },
+-    appShell: { style: {}, hidden: false },
+-    authOverlay: { style: {}, hidden: false }
+-  };
+-  const listeners = {};
+-  let getUserMediaCalls = 0;
+-  const context = {
+-    console,
+-    setTimeout,
+-    clearTimeout,
+-    Date,
+-    Promise,
+-    Error,
+-    CustomEvent: function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; },
+-    location: { origin: 'https://app.example', href: 'https://app.example/' },
+-    localStorage: { getItem: () => null },
+-    APP_AUTH: { isAuthenticated: true },
+-    document: { getElementById: (id) => elements[id] || null, body: { classList: { toggle() {}, remove() {} } } },
+-    navigator: { mediaDevices: { getUserMedia: async (constraints) => { getUserMediaCalls += 1; return stream; } } },
+-    PoseRuntime: { bootstrapCamera: async ({ video }) => { assert.equal(video.srcObject, stream); return { ok: true }; } },
+-    fetch: async () => ({ ok: true, json: async () => ({}) }),
+-    addEventListener(type, handler) { (listeners[type] ||= []).push(handler); },
+-    dispatchEvent(event) { (listeners[event.type] || []).forEach((handler) => handler(event)); },
+-    updateActivationStatusPanel() {},
+-    setCanonicalAuthState() {},
+-    __collectDiagnosticReport: async () => ({ ok: true })
+-  };
+-  context.window = context;
+-  vm.createContext(context);
+-  for (const file of ['public/button-runtime.js', 'public/workout-runtime.js', 'public/app-runtime.js']) {
+-    vm.runInContext(fs.readFileSync(path.join(repoRoot, file), 'utf8'), context, { filename: file });
+-  }
+-  context.WorkoutRuntime.configureWorkoutRuntime({
+-    beforeConnectCamera() {},
+-    afterConnectCamera: async () => undefined,
+-    onCameraError() {}
+-  });
+-  context.ButtonRuntime.configurePrimaryButtonsAfterLogin({
+-    refs: {
+-      dashboardBtn: elements.dashboardBtn,
+-      exerciseLibraryBtn: elements.exerciseLibraryBtn,
+-      connectBtn: elements.connectBtn,
+-      runSystemDiagnosticBtn: elements.runSystemDiagnosticBtn
+-    },
+-    deps: { connectCamera: context.connectCamera, bootStatus: { lastBootError: 'none' } }
+-  });
+-  return { context, elements, getUserMediaCalls: () => getUserMediaCalls };
+-}
+-
+-test('Connect Camera is enabled when authenticated even if retention is NOT_READY and calls getUserMedia on click', async () => {
+-  const { context, elements, getUserMediaCalls } = createRuntimeHarness();
+-  await context.__appRuntime.forceActivate('phase13-test');
+-  assert.equal(elements.connectBtn.disabled, false);
+-  assert.equal(elements.connectBtn.style.pointerEvents, 'auto');
+-  assert.equal(elements.connectBtn.getAttribute('aria-disabled'), 'false');
+-  await elements.connectBtn.onclick();
+-  assert.equal(getUserMediaCalls(), 1);
+-  assert.match(elements.featureActivationStatus.textContent, /camera getUserMedia called: yes/);
+-});
+-
+-test('Dashboard, Exercise Library, and System Diagnostic are enabled for authenticated users', async () => {
+-  const { context, elements } = createRuntimeHarness();
+-  await context.__appRuntime.forceActivate('phase13-test');
+-  for (const id of ['dashboardBtn', 'exerciseLibraryBtn', 'runSystemDiagnosticBtn']) {
+-    assert.equal(elements[id].disabled, false, `${id} should be enabled`);
+-    assert.equal(elements[id].style.pointerEvents, 'auto', `${id} should accept pointer events`);
+-  }
+-  elements.dashboardBtn.onclick();
+-  assert.equal(context.location.href, '/dashboard.html');
+-  elements.exerciseLibraryBtn.onclick();
+-  assert.equal(context.location.href, '/exercise-library.html');
+-});
+-
+-test('Start Workout is not blocked by missing setup after pilot defaults', async () => {
+-  const { context, elements } = createRuntimeHarness();
+-  await context.__appRuntime.forceActivate('phase13-test');
+-  assert.equal(elements.startBtn.getAttribute('data-blocked-reason'), null);
+-  context.__appRuntime.updateFeaturePanel('phase13-test');
+-  assert.match(elements.featureActivationStatus.textContent, /start workout blocked reason: none/);
+-});
+-
+-test('Overhead Squat Assessment and Expand Camera become enabled after camera connects', async () => {
+-  const { context, elements } = createRuntimeHarness();
+-  await context.__appRuntime.forceActivate('phase13-test');
+-  await elements.connectBtn.onclick();
+-  context.__appRuntime.applyAuthenticatedPilotButtonGates('after-camera');
+-  assert.equal(elements.fullscreenCameraBtn.disabled, false);
+-  assert.equal(elements.fullscreenCameraBtn.style.pointerEvents, 'auto');
+-  assert.equal(elements.ohsaBtn.disabled, false);
+-  assert.equal(elements.ohsaBtn.style.pointerEvents, 'auto');
+-});
+-
+-test('stale toSafeUserId error is cleared after authenticated activation', async () => {
+-  const { context } = createRuntimeHarness();
+-  context.__lastAppError = "Can't find variable: toSafeUserId";
+-  await context.__appRuntime.forceActivate('phase13-test');
+-  assert.equal(context.__lastAppError, null);
+-});
+-
+-test('camera error copy distinguishes unsupported, denied, and browser-blocked failures', () => {
+-  const index = fs.readFileSync(path.join(repoRoot, 'public/workout.html'), 'utf8');
+-  assert.match(index, /Camera unsupported in this browser or no camera device was found\./);
+-  assert.match(index, /Camera permission denied\. Allow camera access in the browser and try again\./);
+-  assert.match(index, /Browser blocked camera or another app is using it\./);
+-});
+-
+-for (const options of [{live:false},{connected:false}]) test('camera fails closed for '+JSON.stringify(options), async () => {
+-  const {context,elements}=createRuntimeHarness(options);
+-  await context.__appRuntime.forceActivate('phase13-negative-test');
+-  await assert.rejects(context.WorkoutRuntime.connectCamera(), /production video failed camera-active predicate/);
+-  assert.equal(context.WorkoutRuntime.getState().cameraActive,false);
+-  assert.equal(elements.video.srcObject,null);
+-});
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const path = require('node:path');
++const test = require('node:test');
++const vm = require('node:vm');
++
++const repoRoot = path.resolve(__dirname, '..');
++
++function createButton(id, disabled = false) {
++  return {
++    id,
++    disabled,
++    hidden: false,
++    textContent: '',
++    title: '',
++    attributes: {},
++    style: {},
++    classList: { remove() {}, add() {} },
++    setAttribute(name, value) { this.attributes[name] = String(value); },
++    removeAttribute(name) { delete this.attributes[name]; if (name === 'disabled') this.disabled = false; },
++    getAttribute(name) { return this.attributes[name] || null; },
++    addEventListener() {},
++    getBoundingClientRect() { return { width: 100, height: 40 }; }
++  };
++}
++
++function createRuntimeHarness({ live = true, connected = true } = {}) {
++  const track = { readyState: live ? 'live' : 'ended', enabled: true, muted: false, stop() { this.readyState = 'ended'; } };
++  const stream = { id: 'fixture-camera-stream', getTracks: () => [track], getVideoTracks: () => [track] };
++  const elements = {
++    connectBtn: createButton('connectBtn', true),
++    startBtn: createButton('startBtn', true),
++    fullscreenCameraBtn: createButton('fullscreenCameraBtn', true),
++    ohsaBtn: createButton('ohsaBtn', true),
++    dashboardBtn: createButton('dashboardBtn', true),
++    exerciseLibraryBtn: createButton('exerciseLibraryBtn', true),
++    runSystemDiagnosticBtn: createButton('runSystemDiagnosticBtn', true),
++    retentionFlowStatus: { textContent: 'Retention Motivation Status: NOT_READY' },
++    profileSummary: { textContent: 'Signed in as pilot@example.com' },
++    poseStatus: { textContent: '', classList: { add() {}, remove() {} } },
++    brainStatus: { textContent: '', classList: { add() {}, remove() {} } },
++    featureActivationStatus: { textContent: '', classList: { add() {}, remove() {} } },
++    video: {
++      id: 'video', isConnected: connected, autoplay: false, playsInline: false, muted: false, srcObject: null,
++      style: {}, readyState: 1, videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480,
++      play: async () => { lifecycle.push('play'); },
++      addEventListener() {}, removeEventListener() {},
++      getBoundingClientRect() { return { width: 640, height: 480 }; }
++    },
++    workoutHud: {},
++    appActivationStatus: { textContent: '', classList: { add() {}, remove() {} } },
++    appShell: { style: {}, hidden: false },
++    authOverlay: { style: {}, hidden: false }
++  };
++  const listeners = {};
++  let getUserMediaCalls = 0;
++  const lifecycle = [];
++  const context = {
++    console,
++    setTimeout,
++    clearTimeout,
++    Date,
++    Promise,
++    Error,
++    CustomEvent: function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; },
++    location: { origin: 'https://app.example', href: 'https://app.example/' },
++    localStorage: { getItem: () => null },
++    APP_AUTH: { isAuthenticated: true },
++    document: { getElementById: (id) => elements[id] || null, body: { classList: { toggle() {}, remove() {} } } },
++    navigator: { mediaDevices: { getUserMedia: async (constraints) => { getUserMediaCalls += 1; lifecycle.push('camera'); assert.equal(constraints.video.facingMode,'user'); assert.equal(constraints.audio,false); return stream; } } },
++    PoseRuntime: { bootstrapCamera: async ({ video }) => { assert.equal(video.srcObject, stream); lifecycle.push('pose'); return { ok: true }; } },
++    fetch: async () => ({ ok: true, json: async () => ({}) }),
++    addEventListener(type, handler) { (listeners[type] ||= []).push(handler); },
++    dispatchEvent(event) { (listeners[event.type] || []).forEach((handler) => handler(event)); },
++    updateActivationStatusPanel() {},
++    setCanonicalAuthState() {},
++    __collectDiagnosticReport: async () => ({ ok: true })
++  };
++  context.window = context;
++  vm.createContext(context);
++  for (const file of ['public/button-runtime.js', 'public/workout-runtime.js', 'public/app-runtime.js']) {
++    vm.runInContext(fs.readFileSync(path.join(repoRoot, file), 'utf8'), context, { filename: file });
++  }
++  context.WorkoutRuntime.configureWorkoutRuntime({
++    beforeConnectCamera() {},
++    afterConnectCamera: async () => undefined,
++    onCameraError() {}
++  });
++  context.ButtonRuntime.configurePrimaryButtonsAfterLogin({
++    refs: {
++      dashboardBtn: elements.dashboardBtn,
++      exerciseLibraryBtn: elements.exerciseLibraryBtn,
++      connectBtn: elements.connectBtn,
++      runSystemDiagnosticBtn: elements.runSystemDiagnosticBtn
++    },
++    deps: { connectCamera: context.connectCamera, bootStatus: { lastBootError: 'none' } }
++  });
++  return { context, elements, lifecycle, getUserMediaCalls: () => getUserMediaCalls };
++}
++
++test('Connect Camera is enabled when authenticated even if retention is NOT_READY and calls getUserMedia on click', async () => {
++  const { context, elements, getUserMediaCalls, lifecycle } = createRuntimeHarness();
++  await context.__appRuntime.forceActivate('phase13-test');
++  assert.equal(elements.connectBtn.disabled, false);
++  assert.equal(elements.connectBtn.style.pointerEvents, 'auto');
++  assert.equal(elements.connectBtn.getAttribute('aria-disabled'), 'false');
++  assert.deepEqual(lifecycle, [], 'no camera or pose initialization before explicit click');
++  await elements.connectBtn.onclick();
++  assert.equal(getUserMediaCalls(), 1);
++  assert.deepEqual(lifecycle,['camera','play','pose']);
++  assert.match(elements.featureActivationStatus.textContent, /camera getUserMedia called: yes/);
++});
++
++test('Dashboard, Exercise Library, and System Diagnostic are enabled for authenticated users', async () => {
++  const { context, elements } = createRuntimeHarness();
++  await context.__appRuntime.forceActivate('phase13-test');
++  for (const id of ['dashboardBtn', 'exerciseLibraryBtn', 'runSystemDiagnosticBtn']) {
++    assert.equal(elements[id].disabled, false, `${id} should be enabled`);
++    assert.equal(elements[id].style.pointerEvents, 'auto', `${id} should accept pointer events`);
++  }
++  elements.dashboardBtn.onclick();
++  assert.equal(context.location.href, '/dashboard.html');
++  elements.exerciseLibraryBtn.onclick();
++  assert.equal(context.location.href, '/exercise-library.html');
++});
++
++test('Start Workout is not blocked by missing setup after pilot defaults', async () => {
++  const { context, elements } = createRuntimeHarness();
++  await context.__appRuntime.forceActivate('phase13-test');
++  assert.equal(elements.startBtn.getAttribute('data-blocked-reason'), null);
++  context.__appRuntime.updateFeaturePanel('phase13-test');
++  assert.match(elements.featureActivationStatus.textContent, /start workout blocked reason: none/);
++});
++
++test('Overhead Squat Assessment and Expand Camera become enabled after camera connects', async () => {
++  const { context, elements } = createRuntimeHarness();
++  await context.__appRuntime.forceActivate('phase13-test');
++  await elements.connectBtn.onclick();
++  context.__appRuntime.applyAuthenticatedPilotButtonGates('after-camera');
++  assert.equal(elements.fullscreenCameraBtn.disabled, false);
++  assert.equal(elements.fullscreenCameraBtn.style.pointerEvents, 'auto');
++  assert.equal(elements.ohsaBtn.disabled, false);
++  assert.equal(elements.ohsaBtn.style.pointerEvents, 'auto');
++});
++
++test('stale toSafeUserId error is cleared after authenticated activation', async () => {
++  const { context } = createRuntimeHarness();
++  context.__lastAppError = "Can't find variable: toSafeUserId";
++  await context.__appRuntime.forceActivate('phase13-test');
++  assert.equal(context.__lastAppError, null);
++});
++
++test('camera error copy distinguishes unsupported, denied, and browser-blocked failures', () => {
++  const index = fs.readFileSync(path.join(repoRoot, 'public/workout.html'), 'utf8');
++  assert.match(index, /Camera unsupported in this browser or no camera device was found\./);
++  assert.match(index, /Camera permission denied\. Allow camera access in the browser and try again\./);
++  assert.match(index, /Browser blocked camera or another app is using it\./);
++});
++
++for (const options of [{live:false},{connected:false}]) test('camera fails closed for '+JSON.stringify(options), async () => {
++  const {context,elements,lifecycle}=createRuntimeHarness(options);
++  await context.__appRuntime.forceActivate('phase13-negative-test');
++  await assert.rejects(context.WorkoutRuntime.connectCamera(), /production video failed camera-active predicate/);
++  assert.equal(context.WorkoutRuntime.getState().cameraActive,false);
++  assert.equal(elements.video.srcObject,null);
++  assert.deepEqual(lifecycle,['camera','play'],'invalid camera never starts pose bootstrap');
++});
+diff --git a/test/free-run-club-community-phase3.test.js b/test/free-run-club-community-phase3.test.js
+--- a/test/free-run-club-community-phase3.test.js
++++ b/test/free-run-club-community-phase3.test.js
+@@ -1,6 +1,6 @@
+-"use strict";
+-const test=require("node:test");const assert=require("node:assert/strict");const fs=require("fs");const path=require("path");const root=path.resolve(__dirname,"..");
+-const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+-test("Free Run Club UI uses a real image file picker and explicit post status",()=>{const html=read("public/free-run-club.html");assert.match(html,/type="file"/);assert.match(html,/accept="image\/jpeg,image\/png,image\/webp"/);assert.match(html,/id="postStatus"/);assert.doesNotMatch(html,/Optional image URL/);});
+-test("browser resizes photos locally and sends bounded imageData",()=>{const js=read("public/free-run-club.js");assert.match(js,/resizePhoto/);assert.match(js,/canvas\.toDataURL\("image\/jpeg",\.8\)/);assert.match(js,/imageData/);assert.match(js,/Posted ✓/);assert.match(js,/Not posted:/);});
+-test("service validates image data and preserves 24-hour expiry",()=>{const service=read("src/services/freeRunClubCommunityService.js");assert.match(service,/MAX_IMAGE_DATA_LENGTH/);assert.match(service,/data:image\\\/\(jpeg\|png\|webp\);base64/);assert.match(service,/expiresAt:iso\(clock\(\)\+DAY_MS\)/);assert.match(service,/board_media_bounds/);});
++"use strict";
++const test=require("node:test");const assert=require("node:assert/strict");const fs=require("fs");const path=require("path");const root=path.resolve(__dirname,"..");
++const read=p=>fs.readFileSync(path.join(root,p),"utf8");
++test("Free Run Club UI uses a real image file picker and explicit post status",()=>{const html=read("public/free-run-club.html");assert.match(html,/type="file"/);assert.match(html,/<input\b[^>]*\bid="photoInput"[^>]*\btype="file"[^>]*\baccept="image\/\*"/);const js=read("public/free-run-club.js");assert.match(js,/startsWith\("image\/"\)/);assert.match(js,/canvas\.toDataURL\("image\/jpeg",\.8\)/);assert.match(js,/data\.length>1900000/);assert.match(html,/id="postStatus"/);assert.doesNotMatch(html,/Optional image URL/);});
++test("browser resizes photos locally and sends bounded imageData",()=>{const js=read("public/free-run-club.js");assert.match(js,/resizePhoto/);assert.match(js,/canvas\.toDataURL\("image\/jpeg",\.8\)/);assert.match(js,/imageData/);assert.match(js,/Posted ✓/);assert.match(js,/Not posted:/);});
++test("service validates image data and preserves 24-hour expiry",()=>{const service=read("src/services/freeRunClubCommunityService.js");assert.match(service,/MAX_IMAGE_DATA_LENGTH/);assert.match(service,/data:image\\\/\(jpeg\|png\|webp\);base64/);assert.match(service,/expiresAt:iso\(clock\(\)\+DAY_MS\)/);assert.match(service,/board_media_bounds/);});
+diff --git a/test/stepping-into-greatness-static-build.test.js b/test/stepping-into-greatness-static-build.test.js
+--- a/test/stepping-into-greatness-static-build.test.js
++++ b/test/stepping-into-greatness-static-build.test.js
+@@ -1,60 +1,73 @@
+-const test = require('node:test');
+-const assert = require('node:assert/strict');
+-const fs = require('node:fs');
+-const os = require('node:os');
+-const path = require('node:path');
+-const { spawnSync } = require('node:child_process');
+-
+-const root = path.resolve(__dirname, '..');
+-
+-test('production static artifact contains the public Stepping Into Greatness experience', () => {
+-  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'greatness-static-'));
+-  const result = spawnSync(process.execPath, ['scripts/build-frontend.js'], {
+-    cwd: root,
+-    encoding: 'utf8',
+-    env: { ...process.env, FRONTEND_BUILD_OUTPUT: output, VITE_GOOGLE_MAPS_BROWSER_API_KEY: 'static-build-test-key' }
+-  });
+-  assert.equal(result.status, 0, result.stderr);
+-
+-  const required = [
+-    'stepping-into-greatness.html',
+-    'stepping-into-greatness.css',
+-    'stepping-into-greatness.js',
+-    'new/stepintograteness1.jpg',
+-    'new/stepintograteness2.jpg',
+-    'new/stepintograteness3.jpg',
+-    'greatness.html',
+-    'run-club-login.html',
+-    'run-club-login.css',
+-    'run-club-login.js',
+-    'workout.html'
+-  ];
+-  required.forEach(file => assert.ok(fs.statSync(path.join(output, file)).isFile(), `${file} missing from static artifact`));
+-
+-  const html = fs.readFileSync(path.join(output, 'stepping-into-greatness.html'), 'utf8');
+-  const css = fs.readFileSync(path.join(output, 'stepping-into-greatness.css'), 'utf8');
+-  const js = fs.readFileSync(path.join(output, 'stepping-into-greatness.js'), 'utf8');
+-  assert.match(html, /Free digital run club/i);
+-  assert.match(html, /Start where you are/i);
+-  assert.match(html, /href="\/login\.html\?returnTo=%2Fgreatness\.html"/);
+-  assert.match(html, /data-start-greatness/);
+-  assert.match(js, /setAttribute\('href', '\/greatness\.html'\)/);
+-  assert.doesNotMatch(html, /workout\.html\?returnTo/);
+-  ['stepintograteness1.jpg', 'stepintograteness2.jpg', 'stepintograteness3.jpg'].forEach(image => assert.match(css + html, new RegExp(image)));
+-  assert.doesNotMatch(html + css + js, /server\.js|\/stepping-into-greatness(?:["'#?])/);
+-});
+-
+-test('Run Club legacy login is a redirect-only alias of the canonical auth surface', () => {
+-  const html = fs.readFileSync(path.join(root, 'public', 'run-club-login.html'), 'utf8');
+-  assert.match(html, /location\.replace/);
+-  assert.match(html, /\/login\.html/);
+-  assert.doesNotMatch(html, /<form|type="password"/);
+-});
+-
+-test('free account flow accepts only same-origin return paths', () => {
+-  const auth = fs.readFileSync(path.join(root, 'public', 'auth-navigation.js'), 'utf8');
+-  assert.match(auth, /candidate\.startsWith\("\/"\)/);
+-  assert.match(auth, /candidate\.startsWith\("\/\/"\)/);
+-  assert.match(auth, /target\.origin !== global\.location\.origin/);
+-  assert.match(auth, /global\.location\.replace/);
+-});
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const fs = require('node:fs');
++const os = require('node:os');
++const path = require('node:path');
++const { spawnSync } = require('node:child_process');
++
++const root = path.resolve(__dirname, '..');
++
++test('production static artifact contains the public Stepping Into Greatness experience', async (t) => {
++  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'greatness-static-'));
++  t.after(() => fs.rmSync(output, {recursive:true,force:true}));
++  const result = spawnSync(process.execPath, ['scripts/build-frontend.js'], {
++    cwd: root,
++    encoding: 'utf8',
++    env: { ...process.env, FRONTEND_BUILD_OUTPUT: output, VITE_GOOGLE_MAPS_BROWSER_API_KEY: 'static-build-test-key' }
++  });
++  assert.equal(result.status, 0, result.stderr);
++
++  const required = [
++    'stepping-into-greatness.html',
++    'stepping-into-greatness.css',
++    'stepping-into-greatness.js',
++    'new/stepintograteness1.jpg',
++    'new/stepintograteness2.jpg',
++    'new/stepintograteness3.jpg',
++    'greatness.html',
++    'run-club-login.html',
++    'run-club-login.css',
++    'run-club-login.js',
++    'workout.html'
++  ];
++  required.forEach(file => assert.ok(fs.statSync(path.join(output, file)).isFile(), `${file} missing from static artifact`));
++
++  const html = fs.readFileSync(path.join(output, 'stepping-into-greatness.html'), 'utf8');
++  const css = fs.readFileSync(path.join(output, 'stepping-into-greatness.css'), 'utf8');
++  const js = fs.readFileSync(path.join(output, 'stepping-into-greatness.js'), 'utf8');
++  assert.match(html, /Free digital run club/i);
++  assert.match(html, /Start where you are/i);
++  assert.match(html, /href="\/login\.html\?returnTo=%2Fgreatness\.html"/);
++  assert.match(html, /data-start-greatness/);
++  const vm = require('node:vm');
++  for (const signedIn of [true,false]) {
++    const links = Array.from({length: 6},()=>({href:null,setAttribute(name,value){assert.equal(name,'href');this.href=value;}}));
++    const calls=[];
++    const target='/login.html?returnTo='+encodeURIComponent('/greatness.html?mode=run-club');
++    const window={location:{origin:'https://mufasafitsite.onrender.com'},AuthStateRuntime:{restoreCanonicalAuthState:async options=>{calls.push(['restore',options.force]);}},AuthNavigation:{requireUser:async options=>{calls.push(['require',options.returnTo,options.redirect]);return signedIn?{ok:true}:{ok:false,target};}}};
++    const document={querySelectorAll:selector=>selector==='[data-start-greatness]'?links:[],querySelector:()=>null,getElementById:()=>null};
++    vm.runInNewContext(js,{window,document});
++    await new Promise(resolve=>setImmediate(resolve));
++    assert.deepEqual(calls,[['restore',true],['require','/greatness.html?mode=run-club',false]]);
++    assert.equal(window.MAAT_BACKEND_ORIGIN,'https://mufasa-fitness-node.onrender.com');
++    assert.ok(links.every(link=>link.href===(signedIn?'/greatness.html?mode=run-club':target)));
++  }
++  assert.doesNotMatch(html, /workout\.html\?returnTo/);
++  ['stepintograteness1.jpg', 'stepintograteness2.jpg', 'stepintograteness3.jpg'].forEach(image => assert.match(css + html, new RegExp(image)));
++  assert.doesNotMatch(html + css + js, /server\.js|\/stepping-into-greatness(?:["'#?])/);
++});
++
++test('Run Club legacy login is a redirect-only alias of the canonical auth surface', () => {
++  const html = fs.readFileSync(path.join(root, 'public', 'run-club-login.html'), 'utf8');
++  assert.match(html, /location\.replace/);
++  assert.match(html, /\/login\.html/);
++  assert.doesNotMatch(html, /<form|type="password"/);
++});
++
++test('free account flow accepts only same-origin return paths', () => {
++  const auth = fs.readFileSync(path.join(root, 'public', 'auth-navigation.js'), 'utf8');
++  assert.match(auth, /candidate\.startsWith\("\/"\)/);
++  assert.match(auth, /candidate\.startsWith\("\/\/"\)/);
++  assert.match(auth, /target\.origin !== global\.location\.origin/);
++  assert.match(auth, /global\.location\.replace/);
++});
