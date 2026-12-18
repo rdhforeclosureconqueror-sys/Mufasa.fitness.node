@@ -1,0 +1,800 @@
+diff --git a/public/community-hub.js b/public/community-hub.js
+--- a/public/community-hub.js
++++ b/public/community-hub.js
+@@ -1,15 +1,16 @@
+-(()=>{"use strict";const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));let state=null;
+-const api=async(path,opt={})=>{const origin=window.MAAT_BACKEND_ORIGIN||"https://mufasa-fitness-node.onrender.com",token=window.AuthStateRuntime?.getAuthToken?.();if(!token){location.replace("/login.html?returnTo="+encodeURIComponent(location.pathname));throw Object.assign(Error("Sign in required"),{status:401})}const r=await fetch(origin+path,{credentials:"include",headers:{"content-type":"application/json",authorization:`Bearer ${token}`,...(opt.headers||{})},...opt}),b=await r.json().catch(()=>({}));if(r.status===401){location.replace("/login.html?returnTo="+encodeURIComponent(location.pathname));throw Object.assign(Error("Sign in required"),{status:401})}if(!r.ok)throw Object.assign(Error(b?.error?.message||b?.message||"Request failed"),{status:r.status});return b.data||b};
+-const labels={yoga:"Yoga",sound_bath:"Sound Bath",meditation_breathwork:"Meditation & Breathwork",general_wellness:"Community Wellness"};
+-const fmt=d=>new Date(d).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+-function renderNext(){const e=state.nextEvent;if(!e){$("#nextEvent").innerHTML="<p>No upcoming events yet.</p>";return}const confirmed=e.status==="confirmed";$("#nextEvent").innerHTML="<p class=\"eyebrow\">"+(confirmed?"CONFIRMED EVENT":"PROPOSED · PENDING CONFIRMATION")+"</p><h2>"+esc(e.title)+"</h2><p>"+esc(fmt(e.startAt))+" · "+esc(e.location)+"</p><p>"+esc(e.description)+"</p>"+(confirmed?"<p>RSVP available for confirmed events.</p>":"<p class=\"muted\">RSVP will open after the event is confirmed.</p>");}
+-function renderCalendar(){const events=state.events||[],base=events[0]?new Date(events[0].startAt):new Date(),y=base.getFullYear(),m=base.getMonth();$("#monthTitle").textContent=base.toLocaleString([],{month:"long",year:"numeric"});const cal=$("#calendar"),names=["S","M","T","W","T","F","S"];let out=names.map(x=>"<div class=\"dow\">"+x+"</div>").join(""),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();for(let i=0;i<first;i++)out+="<div></div>";for(let d=1;d<=days;d++){const es=events.filter(e=>{const x=new Date(e.startAt);return x.getFullYear()===y&&x.getMonth()===m&&x.getDate()===d});out+="<div class=\"day "+(es.length?"eventday":"")+"\" "+(es.length?"data-event=\""+esc(es[0].eventId)+"\"":"")+">"+d+(es.length?"<div class=\"dot\">●</div>":"")+"</div>"}cal.innerHTML=out;$("#eventList").innerHTML=events.map(e=>"<article class=\"eventrow\" id=\""+esc(e.eventId)+"\"><span class=\"eyebrow\">"+(e.status==="confirmed"?"CONFIRMED":"PROPOSED · PENDING")+"</span><br><strong>"+esc(e.title)+"</strong><br><span class=\"muted\">"+esc(fmt(e.startAt))+" · "+esc(e.location)+"</span><p>"+esc(e.description)+"</p>"+(e.status==="confirmed"?"<button class=\"btn secondary\" data-rsvp=\""+esc(e.eventId)+"\" data-going=\""+(state.rsvps||[]).some(r=>r.eventId===e.eventId&&r.status==="going")+"\">"+((state.rsvps||[]).some(r=>r.eventId===e.eventId&&r.status==="going")?"Cancel RSVP":"Reserve My Spot")+"</button>":"<span class=\"muted\">RSVP opens when confirmed.</span>")+"</article>").join("")}
+-function render(){const w=state.wednesdayReset;if(w){$("#wednesdayCount").textContent=`${w.interestedCount} of ${w.minInterested} interested · ${w.remainingCapacity} of ${w.capacity} spaces left (interest only, not confirmed)`;if(w.myVote){$("#attendChoice").value=w.myVote.attending;const focus=document.querySelector(`input[name="focus"][value="${w.myVote.focus}"]`);if(focus)focus.checked=true;}}renderNext();renderCalendar();$("#members").textContent=state.stats.members;$("#rsvps").textContent=state.stats.totalRsvps;$("#upcoming").textContent=state.stats.upcomingEvents;$("#interests").innerHTML=(state.profile.interests||[]).filter(i=>Object.prototype.hasOwnProperty.call(labels,i)).map(i=>`<span class="interest">✓ ${esc(labels[i]||i)}</span>`).join("")}
+-async function load(){try{state=await api("/api/me/residential-community");render();await loadChat()}catch(e){if(e.status!==401){if(/Join Community Wellness/.test(e.message))location.replace("/residential-wellness.html");else $("#nextEvent").textContent=e.message}}}
+-async function rsvp(id,going){try{await api("/api/me/residential-community/rsvp/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({attending:!going})});await load()}catch(e){alert(e.message)}}
+-document.addEventListener("click",e=>{const b=e.target.closest("[data-rsvp]");if(b)rsvp(b.dataset.rsvp,b.dataset.going==="true");const d=e.target.closest("[data-event]");if(d)document.getElementById(d.dataset.event)?.scrollIntoView({behavior:"smooth"})});
+-async function loadChat(){const d=await api("/api/me/residential-community/chat"),messages=d.messages||[];$("#chat").innerHTML=messages.map(m=>`<div class="message"><strong>${esc(m.displayName)}</strong> <small class="muted">${esc(new Date(m.createdAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}</small><div>${esc(m.text)}</div></div>`).join("")||'<p class="muted">No messages in the last 24 hours. Start the conversation.</p>';$("#chat").scrollTop=$("#chat").scrollHeight}
+-$("#wednesdayForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;$("#wednesdayStatus").textContent="Saving…";try{const f=new FormData(form);await api("/api/me/residential-community/wednesday-interest",{method:"PUT",body:JSON.stringify({attending:f.get("attending"),focus:f.get("focus")})});$("#wednesdayStatus").textContent="Interest saved. This is not a booking; wait for confirmation.";await load()}catch(err){$("#wednesdayStatus").textContent=err.message}finally{button.disabled=false}});
+-$("#chatForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,submit=form.querySelector('button[type="submit"]');if(submit.disabled)return;const text=String(new FormData(form).get("text")||"").trim();if(!text)return;submit.disabled=true;$("#chatStatus").textContent=" Posting…";try{await api("/api/me/residential-community/chat",{method:"POST",body:JSON.stringify({text})});form.reset();$("#chatStatus").textContent=" Posted ✓";await loadChat()}catch(err){$("#chatStatus").textContent=" "+err.message}finally{submit.disabled=false}});
+-$("#signOutBtn").addEventListener("click",()=>{if(!confirm("Sign out of Milele Fit on this device?"))return;window.AuthStateRuntime?.clearCanonicalAuthState?.({reason:"community-user-signout",clearLastUser:true});location.assign("/login.html?returnTo="+encodeURIComponent("/community-hub.html"))});
+-$("#debugBtn").addEventListener("click",async()=>{try{$("#debug").textContent=JSON.stringify(await api("/api/me/residential-community/diagnostic"),null,2)}catch(e){$("#debug").textContent=e.message}});load();})();
++(()=>{"use strict";const $=s=>document.querySelector(s),esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));let state=null;
++const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;};
++const api=async(path,opt={})=>{const origin=window.MAAT_BACKEND_ORIGIN||"https://mufasa-fitness-node.onrender.com",token=window.AuthStateRuntime?.getAuthToken?.();if(!token){location.replace("/login.html?returnTo="+encodeURIComponent(location.pathname));throw Object.assign(Error("Sign in required"),{status:401})}const r=await fetch(origin+path,{credentials:"include",headers:{"content-type":"application/json",authorization:`Bearer ${token}`,...(opt.headers||{})},...opt}),b=await r.json().catch(()=>({}));if(r.status===401){location.replace("/login.html?returnTo="+encodeURIComponent(location.pathname));throw Object.assign(Error("Sign in required"),{status:401})}if(!r.ok)throw Object.assign(Error(b?.error?.message||b?.message||"Request failed"),{status:r.status});return b.data||b};
++const labels={yoga:"Yoga",sound_bath:"Sound Bath",meditation_breathwork:"Meditation & Breathwork",general_wellness:"Community Wellness"};
++const fmt=d=>new Date(d).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
++function renderNext(){const e=state.nextEvent,target=$("#nextEvent");if(!e){target.replaceChildren(node("p","","No upcoming events yet."));return;}const confirmed=e.status==="confirmed";target.replaceChildren(node("p","eyebrow",confirmed?"CONFIRMED EVENT":"PROPOSED · PENDING CONFIRMATION"),node("h2","",e.title),node("p","",fmt(e.startAt)+" · "+e.location),node("p","",e.description),node("p",confirmed?"":"muted",confirmed?"RSVP available for confirmed events.":"RSVP will open after the event is confirmed."));}
++function renderCalendar(){const events=state.events||[],base=events[0]?new Date(events[0].startAt):new Date(),y=base.getFullYear(),m=base.getMonth();$("#monthTitle").textContent=base.toLocaleString([],{month:"long",year:"numeric"});const cal=$("#calendar"),out=["S","M","T","W","T","F","S"].map(x=>node("div","dow",x)),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();for(let i=0;i<first;i++)out.push(node("div"));for(let d=1;d<=days;d++){const es=events.filter(e=>{const x=new Date(e.startAt);return x.getFullYear()===y&&x.getMonth()===m&&x.getDate()===d});const cell=node("div",es.length?"day eventday":"day",d);if(es.length){cell.dataset.event=es[0].eventId;cell.append(node("div","dot","●"));}out.push(cell);}cal.replaceChildren(...out);$("#eventList").replaceChildren(...events.map(e=>{const card=node("article","eventrow");card.id=e.eventId;card.append(node("span","eyebrow",e.status==="confirmed"?"CONFIRMED":"PROPOSED · PENDING"),node("br"),node("strong","",e.title),node("br"),node("span","muted",fmt(e.startAt)+" · "+e.location),node("p","",e.description));if(e.status==="confirmed"){const going=(state.rsvps||[]).some(r=>r.eventId===e.eventId&&r.status==="going"),b=node("button","btn secondary",going?"Cancel RSVP":"Reserve My Spot");b.dataset.rsvp=e.eventId;b.dataset.going=String(going);card.append(b);}else card.append(node("span","muted","RSVP opens when confirmed."));return card;}));}
++function render(){const w=state.wednesdayReset;if(w){$("#wednesdayCount").textContent=`${w.interestedCount} of ${w.minInterested} interested · ${w.remainingCapacity} of ${w.capacity} spaces left (interest only, not confirmed)`;if(w.myVote){$("#attendChoice").value=w.myVote.attending;const focus=[...document.querySelectorAll('input[name="focus"]')].find(x=>x.value===w.myVote.focus);if(focus)focus.checked=true;}}renderNext();renderCalendar();$("#members").textContent=state.stats.members;$("#rsvps").textContent=state.stats.totalRsvps;$("#upcoming").textContent=state.stats.upcomingEvents;$("#interests").replaceChildren(...(state.profile.interests||[]).filter(i=>Object.prototype.hasOwnProperty.call(labels,i)).map(i=>node("span","interest","✓ "+(labels[i]||i))))}
++async function load(){try{state=await api("/api/me/residential-community");render();await loadChat()}catch(e){if(e.status!==401){if(/Join Community Wellness/.test(e.message))location.replace("/residential-wellness.html");else $("#nextEvent").textContent=e.message}}}
++async function rsvp(id,going){try{await api("/api/me/residential-community/rsvp/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({attending:!going})});await load()}catch(e){alert(e.message)}}
++document.addEventListener("click",e=>{const b=e.target.closest("[data-rsvp]");if(b)rsvp(b.dataset.rsvp,b.dataset.going==="true");const d=e.target.closest("[data-event]");if(d)document.getElementById(d.dataset.event)?.scrollIntoView({behavior:"smooth"})});
++async function loadChat(){const d=await api("/api/me/residential-community/chat"),messages=d.messages||[],chat=$("#chat");chat.replaceChildren(...(messages.length?messages.map(m=>{const el=node("div","message");el.append(node("strong","",m.displayName),document.createTextNode(" "),node("small","muted",new Date(m.createdAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})),node("div","",m.text));return el;}):[node("p","muted","No messages in the last 24 hours. Start the conversation.")]));chat.scrollTop=chat.scrollHeight;}
++$("#wednesdayForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;$("#wednesdayStatus").textContent="Saving…";try{const f=new FormData(form);await api("/api/me/residential-community/wednesday-interest",{method:"PUT",body:JSON.stringify({attending:f.get("attending"),focus:f.get("focus")})});$("#wednesdayStatus").textContent="Interest saved. This is not a booking; wait for confirmation.";await load()}catch(err){$("#wednesdayStatus").textContent=err.message}finally{button.disabled=false}});
++$("#chatForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,submit=form.querySelector('button[type="submit"]');if(submit.disabled)return;const text=String(new FormData(form).get("text")||"").trim();if(!text)return;submit.disabled=true;$("#chatStatus").textContent=" Posting…";try{await api("/api/me/residential-community/chat",{method:"POST",body:JSON.stringify({text})});form.reset();$("#chatStatus").textContent=" Posted ✓";await loadChat()}catch(err){$("#chatStatus").textContent=" "+err.message}finally{submit.disabled=false}});
++$("#signOutBtn").addEventListener("click",()=>{if(!confirm("Sign out of Milele Fit on this device?"))return;window.AuthStateRuntime?.clearCanonicalAuthState?.({reason:"community-user-signout",clearLastUser:true});location.assign("/login.html?returnTo="+encodeURIComponent("/community-hub.html"))});
++$("#debugBtn").addEventListener("click",async()=>{try{$("#debug").textContent=JSON.stringify(await api("/api/me/residential-community/diagnostic"),null,2)}catch(e){$("#debug").textContent=e.message}});load();})();
+diff --git a/public/community-presence-hub.js b/public/community-presence-hub.js
+--- a/public/community-presence-hub.js
++++ b/public/community-presence-hub.js
+@@ -1,60 +1,60 @@
+-(() => {
+-  "use strict";
+-  const origin = () => window.MaatApiClient?.origin?.() || window.MAAT_BACKEND_ORIGIN || "https://mufasa-fitness-node.onrender.com";
+-  const request = async (path, options = {}) => {
+-    await window.AuthStateRuntime?.whenReady?.();
+-    const token = window.AuthStateRuntime?.getAuthToken?.();
+-    if (!token) throw Error("Sign in required");
+-    const response = await fetch(origin() + path, { method: options.method || "GET", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, cache: "no-store", credentials: "omit" });
+-    const payload = await response.json().catch(() => ({}));
+-    if (!response.ok) throw Error(payload?.error?.message || "Community presence is unavailable.");
+-    return payload.data || payload;
+-  };
+-  const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+-  const palette = theme => ({ kente: "linear-gradient(145deg,#1c6048,#0d3028,#8a382b)", indigo: "linear-gradient(145deg,#273b76,#142351,#9e4d36)", sunset: "linear-gradient(145deg,#8e392e,#5d221d,#173d35)", earth: "linear-gradient(145deg,#65432d,#3f281d,#244b40)", royal: "linear-gradient(145deg,#542a68,#331b4b,#124842)" }[theme] || "linear-gradient(145deg,#1c6048,#0d3028)");
+-  const avatarStage = theme => ({emerald:"radial-gradient(circle at 50% 24%,#1b6651,#061914 72%)",midnight:"radial-gradient(circle at 50% 24%,#243452,#070c18 72%)",indigo:"radial-gradient(circle at 50% 24%,#483d83,#12102b 72%)",sunset:"radial-gradient(circle at 50% 24%,#914c36,#25120e 72%)",royal:"radial-gradient(circle at 50% 24%,#683f78,#1d1029 72%)"}[theme]||"radial-gradient(circle at 50% 24%,#1b6651,#061914 72%)");
+-  async function mountAvatar(card, dialog) {
+-    const target = dialog.querySelector("#memberAvatarSpace"), status = dialog.querySelector("#memberAvatarStatus");
+-    if (!target || !card.avatarModelUrl || !window.MileleCommunityAvatar?.create) { if (status) status.textContent = "No shared avatar yet."; return; }
+-    try {
+-      await window.AuthStateRuntime?.whenReady?.();
+-      const token = window.AuthStateRuntime?.getAuthToken?.();
+-      if (!token) throw Error("Sign in required");
+-      const viewer = window.MileleCommunityAvatar.create({ container: target, token, backend: origin(), preferredClip: card.animationClip || "", transparentBackground: true, reducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true, onStatus: code => { if (!status) return; const ready = ["playing", "static-avatar", "reduced-motion"].includes(code); status.hidden = ready; status.textContent = ready ? "" : "Avatar unavailable"; } });
+-      dialog.addEventListener("close", () => viewer.dispose(), { once: true });
+-      await viewer.start(card.avatarModelUrl);
+-    } catch (_) { if (status) status.textContent = "Avatar unavailable right now."; }
+-  }
+-  function openCard(card) {
+-    let dialog = document.getElementById("memberIdDialog");
+-    if (!dialog) { dialog = document.createElement("dialog"); dialog.id = "memberIdDialog"; document.body.append(dialog); }
+-    const background = card.backgroundImage ? `url("${card.backgroundImage}")` : palette(card.colorTheme);
+-    const highlights = (card.assessmentHighlights || []).map(value => { const label=typeof value === "string" ? value : value.label; const source=typeof value === "string" ? "" : value.source; return `<span class="member-highlight" data-highlight-source="${esc(source)}">${esc(label)}</span>`; }).join("");
+-    dialog.innerHTML = `<button class="btn secondary" type="button" id="closeMemberId">Close</button><p class="eyebrow">MILELE FIT · COMMUNITY ID</p><section class="member-id-view"><p class="eyebrow">COMMUNITY MEMBER</p><div class="member-avatar" id="memberAvatarSpace" aria-label="${esc(card.displayName)}'s avatar"><span id="memberAvatarStatus">Loading avatar…</span></div><h2>${esc(card.displayName)}</h2><p>${esc(card.bioShort || "Here for the wellness journey.")}</p><p class="muted">${(card.interests || []).map(esc).join(" · ")}</p><p class="muted">${(card.goals || []).map(esc).join(" · ")}</p>${highlights ? `<div class="member-highlights"><p class="eyebrow">LOVE &amp; LOYALTY · TOP CARDS</p>${highlights}</div>` : ""}</section>`;
+-    dialog.querySelector(".member-id-view").style.backgroundImage = `linear-gradient(180deg,rgba(3,19,14,.20),rgba(3,19,14,.70)),${background}`;
+-    dialog.querySelector("#memberAvatarSpace").style.background = avatarStage(card.avatarAreaTheme);
+-    dialog.querySelector("#closeMemberId").addEventListener("click", () => dialog.close());
+-    dialog.showModal();
+-    mountAvatar(card, dialog);
+-  }
+-  function render(members) {
+-    const target = document.getElementById("onlineMembers"); if (!target) return;
+-    if (!members.length) { target.innerHTML = '<p class="muted">No shared Community IDs are active right now. When members arrive, their names will light up here.</p>'; return; }
+-    target.replaceChildren(...members.map(member => { const button = document.createElement("button"); button.className = "member-online"; button.type = "button"; button.style.backgroundImage = `linear-gradient(160deg,rgba(5,20,15,.18),rgba(5,20,15,.85)),${member.backgroundImage ? `url("${member.backgroundImage}")` : palette(member.colorTheme)}`; button.innerHTML = `<span class="online-dot" aria-hidden="true"></span><span class="member-online-label"><strong>${esc(member.displayName)}</strong><small>${esc((member.interests || ["Community"])[0])}</small></span><span class="member-online-open">View ID</span>`; button.addEventListener("click", async () => { try { openCard((await request(`/api/community/members/${encodeURIComponent(member.userId)}/card`)).card); } catch (error) { alert(error.message); } }); return button; }));
+-  }
+-  async function refresh() {
+-    try { await request("/api/me/community/presence", { method: "POST" }); const data = await request("/api/me/community/presence"); render(data.members || []); }
+-    catch (error) { const target = document.getElementById("onlineMembers"); if (target) target.innerHTML = `<p class="muted">${esc(error.message)}</p>`; }
+-  }
+-  async function applyPersonalHubLook() {
+-    try {
+-      const data = await request("/api/me/community-card"), card = data.card;
+-      if (card?.useHubBackground !== true) return;
+-      const base = card.backgroundImage ? `url("${card.backgroundImage}")` : palette(card.colorTheme);
+-      document.body.classList.add("personal-hub-look");
+-      document.body.style.backgroundImage = `linear-gradient(rgba(6,19,13,.74),rgba(6,19,13,.82)),${base}`;
+-    } catch (_) {}
+-  }
+-  window.addEventListener("pagehide", () => clearInterval(window.__communityPresenceTimer), { once: true });
+-  window.addEventListener("DOMContentLoaded", () => { applyPersonalHubLook(); refresh(); window.__communityPresenceTimer = setInterval(refresh, 45_000); });
+-})();
++(() => {
++  "use strict";
++  const origin = () => window.MaatApiClient?.origin?.() || window.MAAT_BACKEND_ORIGIN || "https://mufasa-fitness-node.onrender.com";
++  const request = async (path, options = {}) => {
++    await window.AuthStateRuntime?.whenReady?.();
++    const token = window.AuthStateRuntime?.getAuthToken?.();
++    if (!token) throw Error("Sign in required");
++    const response = await fetch(origin() + path, { method: options.method || "GET", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, cache: "no-store", credentials: "omit" });
++    const payload = await response.json().catch(() => ({}));
++    if (!response.ok) throw Error(payload?.error?.message || "Community presence is unavailable.");
++    return payload.data || payload;
++  };
++  const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
++  const palette = theme => ({ kente: "linear-gradient(145deg,#1c6048,#0d3028,#8a382b)", indigo: "linear-gradient(145deg,#273b76,#142351,#9e4d36)", sunset: "linear-gradient(145deg,#8e392e,#5d221d,#173d35)", earth: "linear-gradient(145deg,#65432d,#3f281d,#244b40)", royal: "linear-gradient(145deg,#542a68,#331b4b,#124842)" }[theme] || "linear-gradient(145deg,#1c6048,#0d3028)");
++  const avatarStage = theme => ({emerald:"radial-gradient(circle at 50% 24%,#1b6651,#061914 72%)",midnight:"radial-gradient(circle at 50% 24%,#243452,#070c18 72%)",indigo:"radial-gradient(circle at 50% 24%,#483d83,#12102b 72%)",sunset:"radial-gradient(circle at 50% 24%,#914c36,#25120e 72%)",royal:"radial-gradient(circle at 50% 24%,#683f78,#1d1029 72%)"}[theme]||"radial-gradient(circle at 50% 24%,#1b6651,#061914 72%)");
++  const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;};
++  const safeBackground=card=>typeof card.backgroundImage==="string"&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(card.backgroundImage)&&card.backgroundImage.length<=600000?'url("'+card.backgroundImage+'")':palette(card.colorTheme);
++  async function mountAvatar(card, dialog) {
++    const target = dialog.querySelector("#memberAvatarSpace"), status = dialog.querySelector("#memberAvatarStatus");
++    if (!target || !card.avatarModelUrl || !window.MileleCommunityAvatar?.create) { if (status) status.textContent = "No shared avatar yet."; return; }
++    try {
++      await window.AuthStateRuntime?.whenReady?.();
++      const token = window.AuthStateRuntime?.getAuthToken?.();
++      if (!token) throw Error("Sign in required");
++      const viewer = window.MileleCommunityAvatar.create({ container: target, token, backend: origin(), preferredClip: card.animationClip || "", transparentBackground: true, reducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true, onStatus: code => { if (!status) return; const ready = ["playing", "static-avatar", "reduced-motion"].includes(code); status.hidden = ready; status.textContent = ready ? "" : "Avatar unavailable"; } });
++      dialog.addEventListener("close", () => viewer.dispose(), { once: true });
++      await viewer.start(card.avatarModelUrl);
++    } catch (_) { if (status) status.textContent = "Avatar unavailable right now."; }
++  }
++  function openCard(card) {
++    let dialog = document.getElementById("memberIdDialog");
++    if (!dialog) { dialog = document.createElement("dialog"); dialog.id = "memberIdDialog"; document.body.append(dialog); }
++    const background=safeBackground(card),close=node("button","btn secondary","Close");close.type="button";close.id="closeMemberId";const section=node("section","member-id-view"),avatar=node("div","member-avatar"),status=node("span","","Loading avatar…");avatar.id="memberAvatarSpace";avatar.setAttribute("aria-label",String(card.displayName??"")+"'s avatar");status.id="memberAvatarStatus";avatar.append(status);section.append(node("p","eyebrow","COMMUNITY MEMBER"),avatar,node("h2","",card.displayName),node("p","",card.bioShort||"Here for the wellness journey."),node("p","muted",(card.interests||[]).join(" · ")),node("p","muted",(card.goals||[]).join(" · ")));const highlights=card.assessmentHighlights||[];if(highlights.length){const group=node("div","member-highlights");group.append(node("p","eyebrow","LOVE & LOYALTY · TOP CARDS"));for(const value of highlights){const item=node("span","member-highlight",typeof value==="string"?value:value.label);item.dataset.highlightSource=typeof value==="string"?"":String(value.source??"");group.append(item);}section.append(group);}dialog.replaceChildren(close,node("p","eyebrow","MILELE FIT · COMMUNITY ID"),section);
++    dialog.querySelector(".member-id-view").style.backgroundImage = `linear-gradient(180deg,rgba(3,19,14,.20),rgba(3,19,14,.70)),${background}`;
++    dialog.querySelector("#memberAvatarSpace").style.background = avatarStage(card.avatarAreaTheme);
++    dialog.querySelector("#closeMemberId").addEventListener("click", () => dialog.close());
++    dialog.showModal();
++    mountAvatar(card, dialog);
++  }
++  function render(members) {
++    const target = document.getElementById("onlineMembers"); if (!target) return;
++    if (!members.length) { target.replaceChildren(node("p","muted","No shared Community IDs are active right now. When members arrive, their names will light up here.")); return; }
++    target.replaceChildren(...members.map(member=>{const button=node("button","member-online"),dot=node("span","online-dot"),label=node("span","member-online-label");button.type="button";button.style.backgroundImage="linear-gradient(160deg,rgba(5,20,15,.18),rgba(5,20,15,.85)),"+safeBackground(member);dot.setAttribute("aria-hidden","true");label.append(node("strong","",member.displayName),node("small","",(member.interests||["Community"])[0]));button.append(dot,label,node("span","member-online-open","View ID"));button.addEventListener("click",async()=>{try{openCard((await request("/api/community/members/"+encodeURIComponent(member.userId)+"/card")).card);}catch(error){alert(error.message);}});return button;}));
++  }
++  async function refresh() {
++    try { await request("/api/me/community/presence", { method: "POST" }); const data = await request("/api/me/community/presence"); render(data.members || []); }
++    catch (error) { const target = document.getElementById("onlineMembers"); if (target) target.replaceChildren(node("p","muted",error.message)); }
++  }
++  async function applyPersonalHubLook() {
++    try {
++      const data = await request("/api/me/community-card"), card = data.card;
++      if (card?.useHubBackground !== true) return;
++      const base = safeBackground(card);
++      document.body.classList.add("personal-hub-look");
++      document.body.style.backgroundImage = `linear-gradient(rgba(6,19,13,.74),rgba(6,19,13,.82)),${base}`;
++    } catch (_) {}
++  }
++  window.addEventListener("pagehide", () => clearInterval(window.__communityPresenceTimer), { once: true });
++  window.addEventListener("DOMContentLoaded", () => { applyPersonalHubLook(); refresh(); window.__communityPresenceTimer = setInterval(refresh, 45_000); });
++})();
+diff --git a/public/event-studio.js b/public/event-studio.js
+--- a/public/event-studio.js
++++ b/public/event-studio.js
+@@ -1,25 +1,26 @@
+-(()=>{"use strict";
+-const $=id=>document.getElementById(id);
+-const origin=window.MAAT_BACKEND_ORIGIN||"https://mufasa-fitness-node.onrender.com";
+-let selected=null,items=[];
+-const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+-function token(){return window.AuthStateRuntime?.getAuthToken?.();}
+-async function api(path,options={}){
+- const t=token();if(!t)throw Object.assign(Error("Sign in required"),{status:401});
+- const res=await fetch(origin+path,{...options,credentials:"include",headers:{"content-type":"application/json",authorization:"Bearer "+t,...options.headers}});
+- const body=await res.json().catch(()=>({}));
+- if(!res.ok)throw Object.assign(Error(body.error?.message||"Request failed"),{status:res.status});
+- return body.data||body;
+-}
+-const localTime=value=>{const d=new Date(value);const pad=n=>String(n).padStart(2,"0");return Number.isFinite(d.getTime())?d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()):"";};
+-function clear(){selected=null;HTMLFormElement.prototype.reset.call($("eventForm"));$("formTitle").textContent="Create an event";$("save").textContent="Save Draft";$("formStatus").textContent="";}
+-function edit(event){selected=event.eventId;$("formTitle").textContent="Edit "+event.title;$("save").textContent="Save Changes";for(const key of ["title","type","location","capacity"])$(key).value=event[key];$("startAt").value=localTime(event.startAt);$("endAt").value=localTime(event.endAt);$("formStatus").textContent="Editing "+event.status+" event";window.scrollTo({top:0,behavior:"smooth"});}
+-function render(){const target=$("events");if(!items.length){target.textContent="No events created yet. Your first event begins as a private draft.";return;}target.innerHTML=items.map(e=>'<article class="event"><strong>'+safe(e.title)+'</strong> · '+safe(e.status)+'<p class="muted">'+safe(new Date(e.startAt).toLocaleString())+' · '+safe(e.location)+' · Capacity '+safe(e.capacity)+'</p><button type="button" class="secondary" data-edit="'+safe(e.eventId)+'">Edit</button><button type="button" class="secondary" data-attendance="'+safe(e.eventId)+'">Attendance</button><button type="button" class="secondary" data-conversions="'+safe(e.eventId)+'">Conversions</button><button type="button" class="secondary" data-guest-link="'+safe(e.eventId)+'">Copy Guest NFC Link</button>'+(e.status==="draft"?'<button type="button" data-publish="'+safe(e.eventId)+'">Confirm & Publish</button>':"")+(e.status!=="cancelled"?'<button type="button" class="secondary" data-cancel="'+safe(e.eventId)+'">Cancel Event</button>':"")+'</article>').join("");}
+-async function load(){const data=await api("/api/admin/community/events");items=data.events||[];items.sort((a,b)=>Date.parse(a.startAt)-Date.parse(b.startAt));render();}
+-async function init(){try{await window.AuthStateRuntime?.whenReady?.();await load();$("gate").hidden=true;$("workspace").hidden=false;}catch(error){$("gateStatus").textContent=error.status===403?"This workspace is for admins and super admins only.":error.status===401?"Sign in to access Event Studio.":error.message;if(error.status===401){const a=document.createElement("a");a.href="/login.html?returnTo="+encodeURIComponent(location.pathname);a.textContent="Sign in →";$("gate").append(a);}}}
+-$("eventForm").addEventListener("submit",async event=>{event.preventDefault();const button=$("save");button.disabled=true;$("formStatus").textContent="Saving…";try{const input={title:$("title").value.trim(),type:$("type").value,location:$("location").value.trim(),capacity:Number($("capacity").value),startAt:new Date($("startAt").value).toISOString(),endAt:new Date($("endAt").value).toISOString()};if(Date.parse(input.endAt)<=Date.parse(input.startAt))throw Error("End time must be after start time.");const endpoint=selected?"/api/admin/community/events/"+encodeURIComponent(selected):"/api/admin/community/events";await api(endpoint,{method:selected?"PATCH":"POST",body:JSON.stringify(input)});$("formStatus").textContent=selected?"Changes saved.":"Draft saved privately. Publish it from the event library when confirmed.";await load();if(!selected){clear();$("formStatus").textContent="Draft saved privately. Publish it from the event library when confirmed.";}}catch(error){$("formStatus").textContent=error.message;}finally{button.disabled=false;}});
+-$("newEventBtn").addEventListener("click",clear);
+-$("refresh").addEventListener("click",()=>load().catch(e=>$("formStatus").textContent=e.message));
+-$("events").addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;const id=button.dataset.edit||button.dataset.attendance||button.dataset.conversions||button.dataset.guestLink||button.dataset.publish||button.dataset.cancel;const entry=items.find(e=>e.eventId===id);if(!entry)return;if(button.dataset.edit){edit(entry);return;}if(button.dataset.guestLink){const url=location.origin+"/wellness-check-in.html?eventId="+encodeURIComponent(id);try{await navigator.clipboard.writeText(url);$("formStatus").textContent="Guest check-in link copied. Program this URL into the event NFC card.";}catch(error){prompt("Copy this guest check-in URL:",url);}return;}if(button.dataset.conversions){try{const report=await api("/api/admin/community/events/"+encodeURIComponent(id)+"/conversions");const article=button.closest(".event");let output=article.querySelector("[data-conversions-report]");if(!output){output=document.createElement("div");output.setAttribute("data-conversions-report","");output.setAttribute("role","status");output.className="muted";article.append(output);}output.textContent="Guest check-ins: "+report.checkedIn+" · Linked accounts: "+report.linkedAccounts+" · Trial activations: "+report.trialActivations+" · Trial conversion: "+report.conversionRate+"% of linked accounts · Paid memberships: "+(report.membershipConversions===null?"Not integrated":report.membershipConversions);}catch(error){$("formStatus").textContent="Conversion report unavailable: "+error.message;}return;}if(button.dataset.attendance){try{const report=await api("/api/admin/community/events/"+encodeURIComponent(id)+"/attendance");const guestReport=await api("/api/admin/community/events/"+encodeURIComponent(id)+"/guest-attendance").catch(error=>{if(error.status===404)return {checkedIn:0,guests:[]};throw error;});const guestUrl=location.origin+"/wellness-check-in.html?eventId="+encodeURIComponent(id);const names=report.attendees.map((a,i)=>(i+1)+". "+a.displayName+(a.checkedInAt?" ✓ Checked in":" · Registered")).join("\n");const eligible=report.attendees.filter(a=>!a.checkedInAt);const choice=prompt(report.registered+" member reservations · "+report.remaining+" spaces left\n"+report.attendees.filter(a=>a.checkedInAt).length+" members checked in · "+guestReport.checkedIn+" guest check-ins\n"+guestReport.guests.map(g=>"Guest: "+g.name+(g.after?" · Reflection complete":" · Awaiting reflection")).join("\n")+"\nGuest NFC URL: "+guestUrl+"\n\n"+names+"\n\nEnter a member number to check in, or Cancel to close.");if(choice===null||choice.trim()==="")return;const index=Number(choice)-1;if(!Number.isInteger(index)||index<0||index>=report.attendees.length)throw Error("Choose a valid attendee number.");const attendee=report.attendees[index];if(attendee.checkedInAt){alert("Already checked in.");return;}if(!confirm("Check in "+attendee.displayName+"?"))return;await api("/api/admin/community/events/"+encodeURIComponent(id)+"/attendance/"+encodeURIComponent(attendee.userId)+"/check-in",{method:"POST"});alert(attendee.displayName+" checked in successfully.");}catch(error){$("formStatus").textContent=error.message;}return;}const publish=Boolean(button.dataset.publish);if(!confirm(publish?"Confirm this event is real, scheduled, and ready to appear publicly?":"Cancel this event? It will disappear from the public calendar."))return;button.disabled=true;try{await api("/api/admin/community/events/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:publish?"confirmed":"cancelled"})});await load();$("formStatus").textContent=publish?"Event published.":"Event cancelled.";}catch(e){$("formStatus").textContent=e.message;}finally{button.disabled=false;}});
+-init();
+-})();
+\ No newline at end of file
++(()=>{"use strict";
++const $=id=>document.getElementById(id);
++const origin=window.MAAT_BACKEND_ORIGIN||"https://mufasa-fitness-node.onrender.com";
++let selected=null,items=[];
++const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;};
++const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
++function token(){return window.AuthStateRuntime?.getAuthToken?.();}
++async function api(path,options={}){
++ const t=token();if(!t)throw Object.assign(Error("Sign in required"),{status:401});
++ const res=await fetch(origin+path,{...options,credentials:"include",headers:{"content-type":"application/json",authorization:"Bearer "+t,...options.headers}});
++ const body=await res.json().catch(()=>({}));
++ if(!res.ok)throw Object.assign(Error(body.error?.message||"Request failed"),{status:res.status});
++ return body.data||body;
++}
++const localTime=value=>{const d=new Date(value);const pad=n=>String(n).padStart(2,"0");return Number.isFinite(d.getTime())?d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes()):"";};
++function clear(){selected=null;HTMLFormElement.prototype.reset.call($("eventForm"));$("formTitle").textContent="Create an event";$("save").textContent="Save Draft";$("formStatus").textContent="";}
++function edit(event){selected=event.eventId;$("formTitle").textContent="Edit "+event.title;$("save").textContent="Save Changes";for(const key of ["title","type","location","capacity"])$(key).value=event[key];$("startAt").value=localTime(event.startAt);$("endAt").value=localTime(event.endAt);$("formStatus").textContent="Editing "+event.status+" event";window.scrollTo({top:0,behavior:"smooth"});}
++function render(){const target=$("events");if(!items.length){target.textContent="No events created yet. Your first event begins as a private draft.";return;}target.replaceChildren(...items.map(e=>{const article=node("article","event");article.append(node("strong","",e.title),document.createTextNode(" · "+e.status),node("p","muted",new Date(e.startAt).toLocaleString()+" · "+e.location+" · Capacity "+e.capacity));const add=(key,label,secondary=true)=>{const b=node("button",secondary?"secondary":"",label);b.type="button";b.dataset[key]=e.eventId;article.append(b);};add("edit","Edit");add("attendance","Attendance");add("conversions","Conversions");add("guestLink","Copy Guest NFC Link");if(e.status==="draft")add("publish","Confirm & Publish",false);if(e.status!=="cancelled")add("cancel","Cancel Event");return article;}));}
++async function load(){const data=await api("/api/admin/community/events");items=data.events||[];items.sort((a,b)=>Date.parse(a.startAt)-Date.parse(b.startAt));render();}
++async function init(){try{await window.AuthStateRuntime?.whenReady?.();await load();$("gate").hidden=true;$("workspace").hidden=false;}catch(error){$("gateStatus").textContent=error.status===403?"This workspace is for admins and super admins only.":error.status===401?"Sign in to access Event Studio.":error.message;if(error.status===401){const a=document.createElement("a");a.href="/login.html?returnTo="+encodeURIComponent(location.pathname);a.textContent="Sign in →";$("gate").append(a);}}}
++$("eventForm").addEventListener("submit",async event=>{event.preventDefault();const button=$("save");button.disabled=true;$("formStatus").textContent="Saving…";try{const input={title:$("title").value.trim(),type:$("type").value,location:$("location").value.trim(),capacity:Number($("capacity").value),startAt:new Date($("startAt").value).toISOString(),endAt:new Date($("endAt").value).toISOString()};if(Date.parse(input.endAt)<=Date.parse(input.startAt))throw Error("End time must be after start time.");const endpoint=selected?"/api/admin/community/events/"+encodeURIComponent(selected):"/api/admin/community/events";await api(endpoint,{method:selected?"PATCH":"POST",body:JSON.stringify(input)});$("formStatus").textContent=selected?"Changes saved.":"Draft saved privately. Publish it from the event library when confirmed.";await load();if(!selected){clear();$("formStatus").textContent="Draft saved privately. Publish it from the event library when confirmed.";}}catch(error){$("formStatus").textContent=error.message;}finally{button.disabled=false;}});
++$("newEventBtn").addEventListener("click",clear);
++$("refresh").addEventListener("click",()=>load().catch(e=>$("formStatus").textContent=e.message));
++$("events").addEventListener("click",async event=>{const button=event.target.closest("button");if(!button)return;const id=button.dataset.edit||button.dataset.attendance||button.dataset.conversions||button.dataset.guestLink||button.dataset.publish||button.dataset.cancel;const entry=items.find(e=>e.eventId===id);if(!entry)return;if(button.dataset.edit){edit(entry);return;}if(button.dataset.guestLink){const url=location.origin+"/wellness-check-in.html?eventId="+encodeURIComponent(id);try{await navigator.clipboard.writeText(url);$("formStatus").textContent="Guest check-in link copied. Program this URL into the event NFC card.";}catch(error){prompt("Copy this guest check-in URL:",url);}return;}if(button.dataset.conversions){try{const report=await api("/api/admin/community/events/"+encodeURIComponent(id)+"/conversions");const article=button.closest(".event");let output=article.querySelector("[data-conversions-report]");if(!output){output=document.createElement("div");output.setAttribute("data-conversions-report","");output.setAttribute("role","status");output.className="muted";article.append(output);}output.textContent="Guest check-ins: "+report.checkedIn+" · Linked accounts: "+report.linkedAccounts+" · Trial activations: "+report.trialActivations+" · Trial conversion: "+report.conversionRate+"% of linked accounts · Paid memberships: "+(report.membershipConversions===null?"Not integrated":report.membershipConversions);}catch(error){$("formStatus").textContent="Conversion report unavailable: "+error.message;}return;}if(button.dataset.attendance){try{const report=await api("/api/admin/community/events/"+encodeURIComponent(id)+"/attendance");const guestReport=await api("/api/admin/community/events/"+encodeURIComponent(id)+"/guest-attendance").catch(error=>{if(error.status===404)return {checkedIn:0,guests:[]};throw error;});const guestUrl=location.origin+"/wellness-check-in.html?eventId="+encodeURIComponent(id);const names=report.attendees.map((a,i)=>(i+1)+". "+a.displayName+(a.checkedInAt?" ✓ Checked in":" · Registered")).join("\n");const eligible=report.attendees.filter(a=>!a.checkedInAt);const choice=prompt(report.registered+" member reservations · "+report.remaining+" spaces left\n"+report.attendees.filter(a=>a.checkedInAt).length+" members checked in · "+guestReport.checkedIn+" guest check-ins\n"+guestReport.guests.map(g=>"Guest: "+g.name+(g.after?" · Reflection complete":" · Awaiting reflection")).join("\n")+"\nGuest NFC URL: "+guestUrl+"\n\n"+names+"\n\nEnter a member number to check in, or Cancel to close.");if(choice===null||choice.trim()==="")return;const index=Number(choice)-1;if(!Number.isInteger(index)||index<0||index>=report.attendees.length)throw Error("Choose a valid attendee number.");const attendee=report.attendees[index];if(attendee.checkedInAt){alert("Already checked in.");return;}if(!confirm("Check in "+attendee.displayName+"?"))return;await api("/api/admin/community/events/"+encodeURIComponent(id)+"/attendance/"+encodeURIComponent(attendee.userId)+"/check-in",{method:"POST"});alert(attendee.displayName+" checked in successfully.");}catch(error){$("formStatus").textContent=error.message;}return;}const publish=Boolean(button.dataset.publish);if(!confirm(publish?"Confirm this event is real, scheduled, and ready to appear publicly?":"Cancel this event? It will disappear from the public calendar."))return;button.disabled=true;try{await api("/api/admin/community/events/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:publish?"confirmed":"cancelled"})});await load();$("formStatus").textContent=publish?"Event published.":"Event cancelled.";}catch(e){$("formStatus").textContent=e.message;}finally{button.disabled=false;}});
++init();
++})();
+\ No newline at end of file
+diff --git a/public/command-center.js b/public/command-center.js
+--- a/public/command-center.js
++++ b/public/command-center.js
+@@ -1,36 +1,38 @@
+-"use strict";
+-(()=>{const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],safe=value=>String(value??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));let state=null,current="command",mode="EXECUTIVE",selected=null,conversationId=globalThis.crypto?.randomUUID?.()||`command-${Date.now()}`;
+- const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null,voiceEnabled=true,listening=false,voiceRuntime=null;
+- function setVoiceStatus(value){const el=$('#voiceStatus');if(el)el.textContent=value}
+- function speak(text){if(!voiceEnabled||!('speechSynthesis' in window)||!text)return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(String(text));utterance.rate=.96;utterance.pitch=1;utterance.onstart=()=>setVoiceStatus('SPEAKING');utterance.onend=()=>setVoiceStatus('VOICE READY');utterance.onerror=()=>setVoiceStatus('VOICE OUTPUT UNAVAILABLE');window.speechSynthesis.speak(utterance)}
+- function initVoice(){const mic=$('#voiceInput'),toggle=$('#voiceOutput'),q=$('#question');if(!mic||!toggle||!q)return;voiceRuntime=window.CommandVoiceRuntime?.create({audio:$('#commandVoicePlayer'),request:window.MaatApiClient?.request,onStatus:report=>{setVoiceStatus(report.state+(report.firstFailure?` · FIRST FAILURE ${report.firstFailure.code}`:''));const active=$('.response-voice[data-active=\"true\"]');if(active){active.dataset.state=report.state;active.querySelector('[data-voice-state]').textContent=report.state}}});
+-  const startListening=()=>{if(!recognition)return;try{if(listening)recognition.stop();else recognition.start()}catch(_error){setVoiceStatus('VOICE INPUT ERROR')}};
+-  if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang=navigator.language||'en-US';recognition.interimResults=true;recognition.continuous=false;let committed='';
+-   recognition.onstart=()=>{listening=true;committed=q.value.trim();mic.setAttribute('aria-pressed','true');setVoiceStatus('LISTENING')};
+-   recognition.onresult=e=>{let finalText='',interim='';for(let i=e.resultIndex;i<e.results.length;i++){const value=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=value;else interim+=value}const spoken=(finalText||interim).trim();q.value=[committed,spoken].filter(Boolean).join(committed&&spoken?' ':'')};
+-   recognition.onerror=e=>setVoiceStatus(e.error==='not-allowed'?'MICROPHONE PERMISSION REQUIRED':'VOICE INPUT ERROR');
+-   recognition.onend=()=>{listening=false;mic.setAttribute('aria-pressed','false');if($('#voiceStatus')?.textContent==='LISTENING')setVoiceStatus('VOICE READY')};
+-   mic.onclick=startListening;
+-  }else if(navigator.mediaDevices?.getUserMedia){
+-   mic.onclick=async()=>{try{setVoiceStatus('MICROPHONE CONNECTED · LIVE TRANSCRIPTION REQUIRES SUPPORTED SPEECH SERVICE');const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop());q.focus()}catch(_error){setVoiceStatus('MICROPHONE PERMISSION REQUIRED')}};
+-   setVoiceStatus('TAP MIC TO CONNECT');
+-  }else{mic.disabled=true;mic.title='Voice input is not supported by this browser';setVoiceStatus('VOICE INPUT UNAVAILABLE')}
+-  toggle.onclick=()=>{voiceEnabled=!voiceEnabled;toggle.textContent=voiceEnabled?'VOICE ON':'VOICE OFF';toggle.setAttribute('aria-pressed',String(voiceEnabled));if(!voiceEnabled&&'speechSynthesis' in window)window.speechSynthesis.cancel();setVoiceStatus(voiceEnabled?'VOICE READY':'VOICE MUTED')}
+- } async function json(url,options={}){if(!window.MaatApiClient?.request)throw Error("Command API client unavailable");const result=await window.MaatApiClient.request(url,{method:options.method||"GET",body:options.body?JSON.parse(options.body):undefined,cache:"no-store"});if(!result.ok){const status=result.response?.status;const detail=result.payload?.error?.message||result.error?.message||"backend unavailable";throw Error(`Command state unavailable (${status??"NETWORK"}): ${detail}`)}const body=result.payload||{};return body.data||body}
+- const money=v=>v===null||v===undefined?"UNKNOWN":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v);
+- function view(name){current=name;$$('[data-panel]').forEach(x=>x.classList.toggle('active',x.dataset.panel===name));$$('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));$('#screenContext').textContent=`Viewing: ${name.toUpperCase()}${selected?` · ${selected}`:""}`;window.scrollTo({top:0,behavior:'smooth'})}
+- function render(s){state=s;$('#humanAction').textContent=s.humanActionRequired;$('#attentionWhy').textContent=s.why;$('#where').textContent=s.whereWeAre;$('#happened').textContent=s.whatHappened;$('#next').textContent=s.whatHappensNext;$('#why').textContent=s.why;$('#syncText').textContent=`OBSERVED ${new Date(s.generatedAt).toLocaleTimeString()}`;
+-  $('#organism').innerHTML=s.organism.map(x=>`<button class="node" data-subsystem="${safe(x.id)}"><span class="label">${safe(x.id)}</span><strong class="${/UNKNOWN|BLOCKED|DORMANT/.test(x.status)?'warn':''}">${safe(x.status)}</strong></button>`).join('');
+-  $('#missionPreview').innerHTML=s.missions.length?s.missions.slice(0,3).map(x=>`<article class="work-card"><b>${safe(x.title)}</b><small>${safe(x.stage)} · ${safe(x.priority)}</small></article>`).join(''):'No missions observed in the canonical organization source.';
+-  $('#activity').innerHTML=s.activity.length?s.activity.slice(0,6).map(x=>`<article><b>${safe(x.summary)}</b><br><time>${safe(x.at||'UNKNOWN')}</time></article>`).join(''):'<div class="empty">No activity observed.</div>';
+-  const f=s.firstFailure;$('#failurePanel').classList.toggle('has-failure',!!f);$('#failureTitle').textContent=f?`${f.stage} · ${f.classification}`:'No failure observed';$('#failureBody').innerHTML=f?`<p>${safe(f.recommendedNextStep)}</p><p><b>Human verification:</b> ${f.humanVerificationRequired?'REQUIRED':'UNKNOWN'}</p>`:'<p class="empty">The authoritative sources report no FIRST FAILURE.</p>';
+-  const columns=['BACKLOG','READY','ACTIVE','BLOCKED','QA / VERIFY','HUMAN REVIEW','COMPLETE'];$('#kanban').innerHTML=columns.map(c=>{const items=s.work.filter(x=>x.column===c.replace('QA / VERIFY','QA').replace('HUMAN REVIEW','HUMAN_REVIEW'));return `<section class="lane"><h3>${c} · ${items.length}</h3>${items.map(x=>`<button class="work-card" data-work="${safe(x.id)}"><b>${safe(x.type)}</b><small>${safe(x.role)} · ${safe(x.state)}</small></button>`).join('')}</section>`}).join('');
+-  $('#insights').innerHTML=s.intelligence.length?s.intelligence.map(x=>`<article class="card"><span class="label">${safe(x.classification)}</span><strong>${safe(x.artifactType)}</strong><p>${safe((x.sourceEvidenceRefs||[]).join(', ')||'No evidence references')}</p></article>`).join(''):'<article class="card"><strong>No findings observed</strong><p>The cockpit will not generate insights for visual effect.</p></article>';
+-  const l=s.controlledLive;$('#operations').innerHTML=[["TEST A",l.testAState],["AUTHORITY",l.authorizationState],["PARTICIPANT",l.participantClassification],["TRIAL",l.trialState],["CHALLENGE",l.challengeProvisioning],["PAYMENT",l.paymentState],["DELIVERY QA",l.deliveryState],["COMPLETION",l.testCompletionState]].map(([a,b])=>`<article class="card"><span class="label">${a}</span><strong>${safe(b??'UNKNOWN')}</strong></article>`).join('');
+-  $('#economics').innerHTML=Object.entries(s.economics).filter(([k])=>!['currency','classificationNote'].includes(k)).map(([k,v])=>`<div class="metric"><small>${safe(k.replaceAll(/([A-Z])/g,' $1').toUpperCase())}</small><b>${money(v)}</b></div>`).join('');
+-  $('#systemCards').innerHTML=[['BRAIN',s.commandIntelligence.brainStatus],['RESPONSE MODE',s.commandIntelligence.mode],['EVIDENCE',s.commandIntelligence.evidenceSources],['UNKNOWN',s.commandIntelligence.materialUnknowns?'MATERIAL GAPS':'NO MATERIAL GAPS'],['AUTHORITY',s.commandIntelligence.authority],['FIRST FAILURE',s.firstFailure?.classification||'NONE OBSERVED'],['GLOBAL EXTERNAL ACTIONS',l.killSwitches?.all?'STOPPED':'ENABLED'],['READINESS',s.readiness?.source||'CANONICAL STORE']].map(([a,b])=>`<article class="card"><span class="label">${safe(a)}</span><strong>${safe(b)}</strong></article>`).join('');$('#raw').textContent=JSON.stringify(s,null,2);bindDynamic()}
+- async function load(){try{render(await json('/api/admin/business-os/command'))}catch(error){$('#humanAction').textContent='COMMAND STATE UNAVAILABLE';$('#attentionWhy').textContent=error.message;$('#syncText').textContent='DEGRADED'}}
+- async function loadDiagnostics(){const d=await json('/api/admin/business-os/command/diagnostics');$('#diagnostics').innerHTML=`<div class="diag">${d.stages.map(x=>`<span class="${(d.outcomes[x]?.status||'').toLowerCase()}">${safe(x)}<br><b>${safe(d.outcomes[x]?.status||'UNKNOWN')}</b></span>`).join('')}</div>`;$('#raw').textContent=JSON.stringify(d,null,2)}
+- function bindDynamic(){$$('[data-subsystem]').forEach(b=>b.onclick=()=>{selected=b.dataset.subsystem;view('system');loadDiagnostics()});$$('[data-work]').forEach(b=>b.onclick=()=>{selected=b.dataset.work;$('#screenContext').textContent=`Viewing: MISSION · ${selected}`})}
+- $$('[data-view]').forEach(b=>b.onclick=()=>{view(b.dataset.view);if(b.dataset.view==='system')loadDiagnostics()});$$('[data-view-jump]').forEach(b=>b.onclick=()=>view(b.dataset.viewJump));$$('[data-open-intel]').forEach(b=>b.onclick=()=>$('#intelligencePanel').classList.add('open'));$('[data-close-intel]').onclick=()=>$('#intelligencePanel').classList.remove('open');$$('.modes button').forEach(b=>b.onclick=()=>{$$('.modes button').forEach(x=>x.classList.remove('active'));b.classList.add('active');mode=b.textContent});
+- $('#commandForm').onsubmit=async event=>{event.preventDefault();const q=$('#question'),question=q.value.trim();if(!question)return;$('#messages').insertAdjacentHTML('beforeend',`<article class="user"><b>OWNER</b><p>${safe(question)}</p></article>`);q.value='';try{const result=await json('/api/admin/business-os/command/intelligence',{method:'POST',body:JSON.stringify({question,mode,conversationId,screenContext:{type:selected?'diagnostic':current,reference:selected}})});conversationId=result.conversationId||conversationId;const unknown=(result.unknowns||[]).length?'MATERIAL GAPS':'NO MATERIAL GAPS',authority=(result.authorityRequirements||[]).length?'HUMAN ACTION REQUIRED':'NO ACTION REQUIRED';voiceRuntime?.stop('new_response');const responseId=`response-${safe(result.requestId)}`;$('#messages').insertAdjacentHTML('beforeend',`<article class="assistant ${result.classification==='DETERMINISTIC_FALLBACK'?'action-card':''}" id="${responseId}"><b>COMMAND INTELLIGENCE · ${safe(result.classification)}</b><p>${safe(result.answer)}</p><div class="response-voice" data-response-voice data-state="IDLE"><button type="button" data-voice="play">🔊 Read Aloud</button><button type="button" data-voice="pause">Pause</button><button type="button" data-voice="resume">Resume</button><button type="button" data-voice="stop">Stop</button><span data-voice-state aria-live="polite">READY</span></div><small>BRAIN ${result.telemetry.fallback?'UNAVAILABLE':'CONNECTED'} · ${result.telemetry.fallback?'DETERMINISTIC_FALLBACK':'MODEL_GATEWAY'} · EVIDENCE ${(result.evidenceReferences||[]).length} · ${safe(unknown)} · ${safe(authority)} · ${(result.toolCalls||[]).map(safe).join(', ')} · ${result.telemetry.latencyMs}ms</small></article>`);const controls=$(`#${responseId} [data-response-voice]`);controls.onclick=event=>{const action=event.target?.dataset?.voice;if(!action||!voiceRuntime)return;$$('[data-response-voice]').forEach(node=>node.dataset.active='false');controls.dataset.active='true';if(action==='play')voiceRuntime.play(result.answer);else voiceRuntime[action]()};}catch(error){$('#messages').insertAdjacentHTML('beforeend',`<article class="assistant"><b>FIRST FAILURE</b><p>${safe(error.message)}</p></article>`)}$('#messages').scrollTop=$('#messages').scrollHeight};initVoice();load();setInterval(load,15000)})();
++"use strict";
++(()=>{const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],safe=value=>String(value??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));let state=null,current="command",mode="EXECUTIVE",selected=null,conversationId=globalThis.crypto?.randomUUID?.()||`command-${Date.now()}`;
++ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null,voiceEnabled=true,listening=false,voiceRuntime=null;
++ function setVoiceStatus(value){const el=$('#voiceStatus');if(el)el.textContent=value}
++ function speak(text){if(!voiceEnabled||!('speechSynthesis' in window)||!text)return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(String(text));utterance.rate=.96;utterance.pitch=1;utterance.onstart=()=>setVoiceStatus('SPEAKING');utterance.onend=()=>setVoiceStatus('VOICE READY');utterance.onerror=()=>setVoiceStatus('VOICE OUTPUT UNAVAILABLE');window.speechSynthesis.speak(utterance)}
++ function initVoice(){const mic=$('#voiceInput'),toggle=$('#voiceOutput'),q=$('#question');if(!mic||!toggle||!q)return;voiceRuntime=window.CommandVoiceRuntime?.create({audio:$('#commandVoicePlayer'),request:window.MaatApiClient?.request,onStatus:report=>{setVoiceStatus(report.state+(report.firstFailure?` · FIRST FAILURE ${report.firstFailure.code}`:''));const active=$('.response-voice[data-active=\"true\"]');if(active){active.dataset.state=report.state;active.querySelector('[data-voice-state]').textContent=report.state}}});
++  const startListening=()=>{if(!recognition)return;try{if(listening)recognition.stop();else recognition.start()}catch(_error){setVoiceStatus('VOICE INPUT ERROR')}};
++  if(SpeechRecognition){recognition=new SpeechRecognition();recognition.lang=navigator.language||'en-US';recognition.interimResults=true;recognition.continuous=false;let committed='';
++   recognition.onstart=()=>{listening=true;committed=q.value.trim();mic.setAttribute('aria-pressed','true');setVoiceStatus('LISTENING')};
++   recognition.onresult=e=>{let finalText='',interim='';for(let i=e.resultIndex;i<e.results.length;i++){const value=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=value;else interim+=value}const spoken=(finalText||interim).trim();q.value=[committed,spoken].filter(Boolean).join(committed&&spoken?' ':'')};
++   recognition.onerror=e=>setVoiceStatus(e.error==='not-allowed'?'MICROPHONE PERMISSION REQUIRED':'VOICE INPUT ERROR');
++   recognition.onend=()=>{listening=false;mic.setAttribute('aria-pressed','false');if($('#voiceStatus')?.textContent==='LISTENING')setVoiceStatus('VOICE READY')};
++   mic.onclick=startListening;
++  }else if(navigator.mediaDevices?.getUserMedia){
++   mic.onclick=async()=>{try{setVoiceStatus('MICROPHONE CONNECTED · LIVE TRANSCRIPTION REQUIRES SUPPORTED SPEECH SERVICE');const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(track=>track.stop());q.focus()}catch(_error){setVoiceStatus('MICROPHONE PERMISSION REQUIRED')}};
++   setVoiceStatus('TAP MIC TO CONNECT');
++  }else{mic.disabled=true;mic.title='Voice input is not supported by this browser';setVoiceStatus('VOICE INPUT UNAVAILABLE')}
++  toggle.onclick=()=>{voiceEnabled=!voiceEnabled;toggle.textContent=voiceEnabled?'VOICE ON':'VOICE OFF';toggle.setAttribute('aria-pressed',String(voiceEnabled));if(!voiceEnabled&&'speechSynthesis' in window)window.speechSynthesis.cancel();setVoiceStatus(voiceEnabled?'VOICE READY':'VOICE MUTED')}
++ } async function json(url,options={}){if(!window.MaatApiClient?.request)throw Error("Command API client unavailable");const result=await window.MaatApiClient.request(url,{method:options.method||"GET",body:options.body?JSON.parse(options.body):undefined,cache:"no-store"});if(!result.ok){const status=result.response?.status;const detail=result.payload?.error?.message||result.error?.message||"backend unavailable";throw Error(`Command state unavailable (${status??"NETWORK"}): ${detail}`)}const body=result.payload||{};return body.data||body}
++ const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e;};
++ const card=(cls,...children)=>{const e=node("article",cls);e.append(...children);return e;};
++ const money=v=>v===null||v===undefined?"UNKNOWN":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v);
++ function view(name){current=name;$$('[data-panel]').forEach(x=>x.classList.toggle('active',x.dataset.panel===name));$$('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===name));$('#screenContext').textContent=`Viewing: ${name.toUpperCase()}${selected?` · ${selected}`:""}`;window.scrollTo({top:0,behavior:'smooth'})}
++ function render(s){state=s;$('#humanAction').textContent=s.humanActionRequired;$('#attentionWhy').textContent=s.why;$('#where').textContent=s.whereWeAre;$('#happened').textContent=s.whatHappened;$('#next').textContent=s.whatHappensNext;$('#why').textContent=s.why;$('#syncText').textContent=`OBSERVED ${new Date(s.generatedAt).toLocaleTimeString()}`;
++  $('#organism').replaceChildren(...s.organism.map(x=>{const b=node("button","node");b.dataset.subsystem=x.id;b.append(node("span","label",x.id),node("strong",/UNKNOWN|BLOCKED|DORMANT/.test(x.status)?"warn":"",x.status));return b;}));
++  $('#missionPreview').replaceChildren(...(s.missions.length?s.missions.slice(0,3).map(x=>card("work-card",node("b","",x.title),node("small","",x.stage+" · "+x.priority))):[document.createTextNode("No missions observed in the canonical organization source.")]));
++  $('#activity').replaceChildren(...(s.activity.length?s.activity.slice(0,6).map(x=>card("",node("b","",x.summary),node("br"),node("time","",x.at||"UNKNOWN"))):[node("div","empty","No activity observed.")]));
++  const f=s.firstFailure;$('#failurePanel').classList.toggle('has-failure',!!f);$('#failureTitle').textContent=f?f.stage+" · "+f.classification:"No failure observed";if(f){const p=node("p");p.append(node("b","","Human verification:"),document.createTextNode(f.humanVerificationRequired?" REQUIRED":" UNKNOWN"));$('#failureBody').replaceChildren(node("p","",f.recommendedNextStep),p);}else $('#failureBody').replaceChildren(node("p","empty","The authoritative sources report no FIRST FAILURE."));
++  const columns=['BACKLOG','READY','ACTIVE','BLOCKED','QA / VERIFY','HUMAN REVIEW','COMPLETE'];$('#kanban').replaceChildren(...columns.map(c=>{const items=s.work.filter(x=>x.column===c.replace('QA / VERIFY','QA').replace('HUMAN REVIEW','HUMAN_REVIEW')),lane=node("section","lane");lane.append(node("h3","",c+" · "+items.length),...items.map(x=>{const b=node("button","work-card");b.dataset.work=x.id;b.append(node("b","",x.type),node("small","",x.role+" · "+x.state));return b;}));return lane;}));
++  $('#insights').replaceChildren(...(s.intelligence.length?s.intelligence.map(x=>card("card",node("span","label",x.classification),node("strong","",x.artifactType),node("p","",(x.sourceEvidenceRefs||[]).join(", ")||"No evidence references"))):[card("card",node("strong","","No findings observed"),node("p","","The cockpit will not generate insights for visual effect."))]));
++  const l=s.controlledLive;$('#operations').replaceChildren(...[["TEST A",l.testAState],["AUTHORITY",l.authorizationState],["PARTICIPANT",l.participantClassification],["TRIAL",l.trialState],["CHALLENGE",l.challengeProvisioning],["PAYMENT",l.paymentState],["DELIVERY QA",l.deliveryState],["COMPLETION",l.testCompletionState]].map(([a,b])=>card("card",node("span","label",a),node("strong","",b??"UNKNOWN"))));
++  $('#economics').replaceChildren(...Object.entries(s.economics).filter(([k])=>!['currency','classificationNote'].includes(k)).map(([k,v])=>{const e=node("div","metric");e.append(node("small","",k.replaceAll(/([A-Z])/g," $1").toUpperCase()),node("b","",money(v)));return e;}));
++  $('#systemCards').replaceChildren(...[['BRAIN',s.commandIntelligence.brainStatus],['RESPONSE MODE',s.commandIntelligence.mode],['EVIDENCE',s.commandIntelligence.evidenceSources],['UNKNOWN',s.commandIntelligence.materialUnknowns?'MATERIAL GAPS':'NO MATERIAL GAPS'],['AUTHORITY',s.commandIntelligence.authority],['FIRST FAILURE',s.firstFailure?.classification||'NONE OBSERVED'],['GLOBAL EXTERNAL ACTIONS',l.killSwitches?.all?'STOPPED':'ENABLED'],['READINESS',s.readiness?.source||'CANONICAL STORE']].map(([a,b])=>card("card",node("span","label",a),node("strong","",b))));$('#raw').textContent=JSON.stringify(s,null,2);bindDynamic()}
++ async function load(){try{render(await json('/api/admin/business-os/command'))}catch(error){$('#humanAction').textContent='COMMAND STATE UNAVAILABLE';$('#attentionWhy').textContent=error.message;$('#syncText').textContent='DEGRADED'}}
++ async function loadDiagnostics(){const d=await json('/api/admin/business-os/command/diagnostics'),wrap=node("div","diag");for(const x of d.stages){const status=String(d.outcomes[x]?.status||"UNKNOWN"),e=node("span");if(/^[a-zA-Z_-]+$/.test(status))e.className=status.toLowerCase();e.append(document.createTextNode(x),node("br"),node("b","",status));wrap.append(e);}$('#diagnostics').replaceChildren(wrap);$('#raw').textContent=JSON.stringify(d,null,2)}
++ function bindDynamic(){$$('[data-subsystem]').forEach(b=>b.onclick=()=>{selected=b.dataset.subsystem;view('system');loadDiagnostics()});$$('[data-work]').forEach(b=>b.onclick=()=>{selected=b.dataset.work;$('#screenContext').textContent=`Viewing: MISSION · ${selected}`})}
++ $$('[data-view]').forEach(b=>b.onclick=()=>{view(b.dataset.view);if(b.dataset.view==='system')loadDiagnostics()});$$('[data-view-jump]').forEach(b=>b.onclick=()=>view(b.dataset.viewJump));$$('[data-open-intel]').forEach(b=>b.onclick=()=>$('#intelligencePanel').classList.add('open'));$('[data-close-intel]').onclick=()=>$('#intelligencePanel').classList.remove('open');$$('.modes button').forEach(b=>b.onclick=()=>{$$('.modes button').forEach(x=>x.classList.remove('active'));b.classList.add('active');mode=b.textContent});
++ $('#commandForm').onsubmit=async event=>{event.preventDefault();const q=$('#question'),question=q.value.trim();if(!question)return;$('#messages').append(card("user",node("b","","OWNER"),node("p","",question)));q.value='';try{const result=await json('/api/admin/business-os/command/intelligence',{method:'POST',body:JSON.stringify({question,mode,conversationId,screenContext:{type:selected?'diagnostic':current,reference:selected}})});conversationId=result.conversationId||conversationId;const unknown=(result.unknowns||[]).length?'MATERIAL GAPS':'NO MATERIAL GAPS',authority=(result.authorityRequirements||[]).length?'HUMAN ACTION REQUIRED':'NO ACTION REQUIRED';voiceRuntime?.stop('new_response');const controls=node("div","response-voice");controls.dataset.responseVoice="";controls.dataset.state="IDLE";for(const [action,label] of [["play","🔊 Read Aloud"],["pause","Pause"],["resume","Resume"],["stop","Stop"]]){const b=node("button","",label);b.type="button";b.dataset.voice=action;controls.append(b);}const status=node("span","","READY");status.dataset.voiceState="";status.setAttribute("aria-live","polite");controls.append(status);const telemetry=result.telemetry;const response=card(result.classification==='DETERMINISTIC_FALLBACK'?"assistant action-card":"assistant",node("b","","COMMAND INTELLIGENCE · "+result.classification),node("p","",result.answer),controls,node("small","","BRAIN "+(telemetry.fallback?"UNAVAILABLE":"CONNECTED")+" · "+(telemetry.fallback?"DETERMINISTIC_FALLBACK":"MODEL_GATEWAY")+" · EVIDENCE "+(result.evidenceReferences||[]).length+" · "+unknown+" · "+authority+" · "+(result.toolCalls||[]).join(", ")+" · "+telemetry.latencyMs+"ms"));response.id="response-"+String(result.requestId??"");$('#messages').append(response);controls.onclick=event=>{const action=event.target?.dataset?.voice;if(!["play","pause","resume","stop"].includes(action)||!voiceRuntime)return;$$('[data-response-voice]').forEach(n=>n.dataset.active='false');controls.dataset.active='true';if(action==='play')voiceRuntime.play(result.answer);else voiceRuntime[action]()};}catch(error){$('#messages').append(card("assistant",node("b","","FIRST FAILURE"),node("p","",error.message)));}$('#messages').scrollTop=$('#messages').scrollHeight};initVoice();load();setInterval(load,15000)})();
+diff --git a/public/world-bridge-launch.js b/public/world-bridge-launch.js
+--- a/public/world-bridge-launch.js
++++ b/public/world-bridge-launch.js
+@@ -1,236 +1,236 @@
+-(function initPocketPTWorldLaunch(global) {
+-  "use strict";
+-
+-  const DEBUG_STAGES = [
+-    ["PUSHUP_PAGE", "Push-Up page loaded"],
+-    ["AUTH_READY", "PocketPT auth ready"],
+-    ["BACKEND_RESOLVED", "Backend origin resolved"],
+-    ["SESSION_CREATE", "Arena session created"],
+-    ["ARENA_NAVIGATION", "Navigate to arena"]
+-  ];
+-  const DEFINITIVE_AUTH_FAILURES = new Set(["missing_token", "invalid_token", "expired_token", "invalid_session"]);
+-  const debugState = new Map(DEBUG_STAGES.map(([id, label]) => [id, { id, label, status: "WAITING", detail: "", at: null }]));
+-
+-  function clean(value) {
+-    return String(value == null ? "" : value)
+-      .replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, "Bearer [REDACTED]")
+-      .replace(/ticket=[A-Za-z0-9_-]+/gi, "ticket=[REDACTED]")
+-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+-      .slice(0, 240);
+-  }
+-
+-  function mark(stage, status, detail = "") {
+-    const current = debugState.get(stage);
+-    if (!current) return;
+-    current.status = status;
+-    current.detail = clean(detail);
+-    current.at = new Date().toISOString();
+-    renderDebug();
+-  }
+-
+-  function firstFailure() {
+-    return [...debugState.values()].find((step) => step.status === "FAIL") || null;
+-  }
+-
+-  function snapshotText() {
+-    const failure = firstFailure();
+-    const lines = [
+-      "PocketPT ↔ Godot World Bridge Debug",
+-      `Page: ${global.location?.pathname || ""}`,
+-      `First failure: ${failure ? `${failure.id} — ${failure.detail || failure.label}` : "none"}`,
+-      ""
+-    ];
+-    for (const step of debugState.values()) lines.push(`${step.status.padEnd(7)} ${step.id} — ${step.label}${step.detail ? ` — ${step.detail}` : ""}${step.at ? ` — ${step.at}` : ""}`);
+-    return lines.join("\n");
+-  }
+-
+-  function installDebugBoard() {
+-    // The bridge trace is a developer aid, not member-facing Community ID UI.
+-    // It remains available only through an explicit ?bridgeDebug=1 request.
+-    if (new URLSearchParams(global.location?.search || "").get("bridgeDebug") !== "1") return;
+-    if (!global.document || global.document.getElementById("worldBridgeDebugToggle")) return;
+-    const style = global.document.createElement("style");
+-    style.textContent = "#worldBridgeDebugToggle{position:fixed;z-index:99998;right:14px;bottom:14px;border:1px solid #75611f;background:#17130a;color:#ffd35a;border-radius:999px;padding:10px 14px;box-shadow:0 10px 30px #0008;font:700 13px system-ui}#worldBridgeDebugBoard{position:fixed;z-index:99999;right:12px;bottom:60px;width:min(430px,calc(100vw - 24px));max-height:min(72vh,620px);overflow:auto;background:#090b10f5;color:#f5f7fb;border:1px solid #3b4659;border-radius:16px;box-shadow:0 24px 70px #000c;padding:14px;font:13px system-ui;backdrop-filter:blur(12px)}#worldBridgeDebugBoard[hidden]{display:none}#worldBridgeDebugBoard h3{margin:0 0 4px;color:#ffd35a;font-size:17px}#worldBridgeDebugBoard .wb-sub{color:#9aa7bb;margin:0 0 10px}#worldBridgeDebugBoard .wb-first{border:1px solid #445067;background:#111722;border-radius:10px;padding:9px;margin:8px 0 12px}#worldBridgeDebugBoard .wb-first.fail{border-color:#8e3242;background:#2b1117;color:#ffb6c1}#worldBridgeDebugBoard ol{list-style:none;margin:0;padding:0;display:grid;gap:7px}#worldBridgeDebugBoard li{display:grid;grid-template-columns:72px 1fr;gap:8px;border:1px solid #293244;border-radius:9px;padding:8px;background:#0d1119}#worldBridgeDebugBoard .wb-status{font-weight:800;font-size:11px;letter-spacing:.04em}.wb-WAITING{color:#8994a7}.wb-RUNNING{color:#ffd35a}.wb-PASS{color:#4ee19a}.wb-FAIL{color:#ff718b}.wb-SKIP{color:#87b8ff}#worldBridgeDebugBoard small{display:block;color:#96a2b5;margin-top:2px;overflow-wrap:anywhere}#worldBridgeDebugBoard .wb-actions{display:flex;gap:8px;margin-top:12px}#worldBridgeDebugBoard .wb-actions button{min-height:36px;padding:7px 10px;font-size:12px;background:#20283a;border:1px solid #3b4659;color:#fff;border-radius:8px}@media(max-width:600px){#worldBridgeDebugBoard{right:8px;bottom:58px;width:calc(100vw - 16px)}}";
+-    global.document.head.appendChild(style);
+-    const toggle = global.document.createElement("button");
+-    toggle.id = "worldBridgeDebugToggle";
+-    toggle.type = "button";
+-    toggle.textContent = "Bridge Debug";
+-    toggle.setAttribute("aria-controls", "worldBridgeDebugBoard");
+-    toggle.setAttribute("aria-expanded", "false");
+-    const board = global.document.createElement("aside");
+-    board.id = "worldBridgeDebugBoard";
+-    board.hidden = true;
+-    board.setAttribute("aria-label", "PocketPT Godot bridge debug command board");
+-    global.document.body.append(toggle, board);
+-    toggle.addEventListener("click", () => {
+-      board.hidden = !board.hidden;
+-      toggle.setAttribute("aria-expanded", String(!board.hidden));
+-      renderDebug();
+-    });
+-    renderDebug();
+-  }
+-
+-  function renderDebug() {
+-    const board = global.document?.getElementById("worldBridgeDebugBoard");
+-    if (!board) return;
+-    const failure = firstFailure();
+-    board.innerHTML = `<h3>World Bridge Command Board</h3><p class="wb-sub">Launch-side diagnostic trace · credentials are never displayed.</p><div class="wb-first ${failure ? "fail" : ""}">${failure ? `<strong>FIRST FAILURE:</strong> ${escapeHtml(failure.id)} — ${escapeHtml(failure.detail || failure.label)}` : "No failure detected yet."}</div><ol>${[...debugState.values()].map((step) => `<li><span class="wb-status wb-${step.status}">${step.status}</span><div><strong>${escapeHtml(step.label)}</strong><small>${escapeHtml(step.detail || step.id)}${step.at ? ` · ${escapeHtml(step.at.split("T")[1].replace("Z", ""))}` : ""}</small></div></li>`).join("")}</ol><div class="wb-actions"><button type="button" id="copyWorldBridgeDebug">Copy Debug Report</button></div>`;
+-    board.querySelector("#copyWorldBridgeDebug")?.addEventListener("click", async () => {
+-      try { await global.navigator?.clipboard?.writeText(snapshotText()); } catch (_) {}
+-    });
+-  }
+-
+-  function escapeHtml(value) {
+-    return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+-  }
+-
+-  function currentReturnTo() {
+-    return `${global.location?.pathname || "/push-up-challenge.html"}${global.location?.search || ""}${global.location?.hash || ""}`;
+-  }
+-
+-  function redirectToPocketPTSignIn(reason = "missing_token") {
+-    const returnTo = currentReturnTo();
+-    let target;
+-    if (global.AuthNavigation?.loginUrl) {
+-      target = global.AuthNavigation.loginUrl(returnTo);
+-    } else {
+-      const login = new URL("/login.html", global.location.origin);
+-      login.searchParams.set("returnTo", returnTo);
+-      target = `${login.pathname}${login.search}`;
+-    }
+-    mark("AUTH_READY", "WAITING", `PocketPT sign-in required on this device (${reason})`);
+-    global.location.replace(target);
+-    const error = new Error("Redirecting to PocketPT sign-in.");
+-    error.code = "AUTH_REDIRECT";
+-    throw error;
+-  }
+-
+-  async function ensureCanonicalBackendConfig() {
+-    const configured = global.MAAT_BACKEND_ORIGIN || global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
+-    if (configured) return configured;
+-    if (!global.document) return null;
+-    const existing = global.document.querySelector('script[data-pocketpt-runtime-config="1"]');
+-    if (existing?.dataset.loaded === "1") return global.MAAT_BACKEND_ORIGIN || global.__MAAT_RUNTIME_CONFIG__?.backendOrigin || null;
+-    await new Promise((resolve) => {
+-      const script = existing || global.document.createElement("script");
+-      if (!existing) {
+-        script.src = "/runtime-config.js?v=20260831-world-bridge-backend-origin-v1";
+-        script.dataset.pocketptRuntimeConfig = "1";
+-        global.document.head.appendChild(script);
+-      }
+-      script.addEventListener("load", () => { script.dataset.loaded = "1"; resolve(); }, { once: true });
+-      script.addEventListener("error", () => resolve(), { once: true });
+-      if (existing && global.MAAT_BACKEND_ORIGIN) resolve();
+-    });
+-    return global.MAAT_BACKEND_ORIGIN || global.__MAAT_RUNTIME_CONFIG__?.backendOrigin || null;
+-  }
+-
+-  async function resolveArenaAuth() {
+-    await ensureCanonicalBackendConfig();
+-    if (global.AuthNavigation?.requireUser) {
+-      const result = await global.AuthNavigation.requireUser({ returnTo: currentReturnTo() });
+-      if (result?.redirected) {
+-        mark("AUTH_READY", "WAITING", "No session on this device; redirecting to PocketPT sign-in");
+-        const error = new Error("Redirecting to PocketPT sign-in.");
+-        error.code = "AUTH_REDIRECT";
+-        throw error;
+-      }
+-      if (result?.ok && result?.auth?.token) return result.auth;
+-      if (DEFINITIVE_AUTH_FAILURES.has(result?.reason)) redirectToPocketPTSignIn(result.reason);
+-      if (result?.reason && result?.retryable) {
+-        const refreshed = await global.AuthStateRuntime?.refreshAuthStatus?.({ reason: "world-bridge-launch-retry" });
+-        const auth = refreshed?.auth || global.AuthStateRuntime?.getCanonicalAuthState?.();
+-        if (refreshed?.ok && auth?.token) return auth;
+-        if (DEFINITIVE_AUTH_FAILURES.has(refreshed?.reason)) redirectToPocketPTSignIn(refreshed.reason);
+-      }
+-    }
+-
+-    const readiness = await global.AuthStateRuntime?.whenReady?.();
+-    const auth = readiness?.auth || global.AuthStateRuntime?.getCanonicalAuthState?.();
+-    const token = auth?.token || global.AuthStateRuntime?.getAuthToken?.();
+-    if (readiness?.ok && token) return { ...(auth || {}), token };
+-    if (DEFINITIVE_AUTH_FAILURES.has(readiness?.reason)) redirectToPocketPTSignIn(readiness.reason);
+-    return null;
+-  }
+-
+-  async function createArenaSession(options = {}) {
+-    mark("AUTH_READY", "RUNNING", "Waiting for canonical PocketPT authentication");
+-    const auth = await resolveArenaAuth();
+-    const token = auth?.token;
+-    if (!token) {
+-      const safeReason = global.AuthStateRuntime?.getSafeDiagnostics?.()?.lastAuthReason || "auth_unavailable";
+-      mark("AUTH_READY", "FAIL", `Canonical PocketPT authentication is temporarily unavailable (${safeReason})`);
+-      throw new Error("PocketPT authentication could not be verified. Try again in a moment.");
+-    }
+-    mark("AUTH_READY", "PASS", "Canonical PocketPT session restored");
+-    const backendOrigin = global.MaatApiClient?.origin?.()
+-      || global.RuntimeState?.getEndpoints?.().nodeBaseUrl
+-      || global.RuntimeState?.getBackendOrigin?.()
+-      || global.MAAT_BACKEND_ORIGIN
+-      || global.MAAT_NODE_BASE_URL
+-      || global.location.origin;
+-    mark("BACKEND_RESOLVED", backendOrigin ? "PASS" : "FAIL", backendOrigin ? new URL(String(backendOrigin), global.location.href).origin : "No backend origin resolved");
+-    mark("SESSION_CREATE", "RUNNING", "POST /api/game/sessions");
+-    let response;
+-    try {
+-      response = await global.fetch(`${String(backendOrigin).replace(/\/$/, "")}/api/game/sessions`, {
+-        method: "POST",
+-        cache: "no-store",
+-        headers: { "Content-Type": "application/json", authorization: `Bearer ${token}` },
+-        body: JSON.stringify({ experienceType: "PUSH_UP_ARENA", challengeId: "push_up", ...(options.roomId ? {roomId: options.roomId} : {}) })
+-      });
+-    } catch (error) {
+-      mark("SESSION_CREATE", "FAIL", `Network error: ${error?.message || "request failed"}`);
+-      throw error;
+-    }
+-    const payload = await response.json().catch(() => ({}));
+-    if (!response.ok || payload?.ok !== true || !payload?.data?.launchUrl) {
+-      mark("SESSION_CREATE", "FAIL", `HTTP ${response.status}: ${payload?.error?.message || "launch URL missing"}`);
+-      throw new Error(payload?.error?.message || `Arena launch failed (${response.status}).`);
+-    }
+-    mark("SESSION_CREATE", "PASS", `HTTP ${response.status}; one-time arena launch created`);
+-    return payload.data;
+-  }
+-
+-  function installButton() {
+-    installDebugBoard();
+-    mark("PUSHUP_PAGE", "PASS", "World bridge launcher loaded");
+-    const controls = global.document?.querySelector?.(".controls");
+-    if (!controls || global.document.getElementById("enterBeastArenaBtn")) return false;
+-    const button = global.document.createElement("button");
+-    button.id = "enterBeastArenaBtn";
+-    button.type = "button";
+-    button.textContent = "Enter Unleash the Beast";
+-    button.setAttribute("aria-describedby", "cameraStatus");
+-    button.addEventListener("click", async () => {
+-      const original = button.textContent;
+-      button.disabled = true;
+-      button.textContent = "Connecting to arena…";
+-      try {
+-        const session = await createArenaSession();
+-        mark("ARENA_NAVIGATION", "PASS", "Opening first-party arena shell");
+-        global.location.assign(session.launchUrl);
+-      } catch (error) {
+-        if (error?.code === "AUTH_REDIRECT") return;
+-        if (!firstFailure()) mark("ARENA_NAVIGATION", "FAIL", error?.message || "Arena launch failed");
+-        const target = global.document.getElementById("cameraStatus");
+-        if (target) {
+-          target.textContent = error?.message || "Arena launch failed.";
+-          target.className = "bad";
+-        }
+-        button.disabled = false;
+-        button.textContent = original;
+-        const board = global.document.getElementById("worldBridgeDebugBoard");
+-        const toggle = global.document.getElementById("worldBridgeDebugToggle");
+-        if (board && toggle) { board.hidden = false; toggle.setAttribute("aria-expanded", "true"); renderDebug(); }
+-      }
+-    });
+-    controls.appendChild(button);
+-    return true;
+-  }
+-
+-  global.PocketPTWorldLaunch = { createArenaSession, installButton, debug: { mark, snapshotText } };
+-  if (global.document?.readyState === "loading") global.document.addEventListener("DOMContentLoaded", installButton, { once: true });
+-  else installButton();
+-})(typeof window !== "undefined" ? window : globalThis);
++(function initPocketPTWorldLaunch(global) {
++  "use strict";
++
++  const DEBUG_STAGES = [
++    ["PUSHUP_PAGE", "Push-Up page loaded"],
++    ["AUTH_READY", "PocketPT auth ready"],
++    ["BACKEND_RESOLVED", "Backend origin resolved"],
++    ["SESSION_CREATE", "Arena session created"],
++    ["ARENA_NAVIGATION", "Navigate to arena"]
++  ];
++  const DEFINITIVE_AUTH_FAILURES = new Set(["missing_token", "invalid_token", "expired_token", "invalid_session"]);
++  const debugState = new Map(DEBUG_STAGES.map(([id, label]) => [id, { id, label, status: "WAITING", detail: "", at: null }]));
++
++  function clean(value) {
++    return String(value == null ? "" : value)
++      .replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, "Bearer [REDACTED]")
++      .replace(/ticket=[A-Za-z0-9_-]+/gi, "ticket=[REDACTED]")
++      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
++      .slice(0, 240);
++  }
++
++  function mark(stage, status, detail = "") {
++    const current = debugState.get(stage);
++    if (!current) return;
++    current.status = status;
++    current.detail = clean(detail);
++    current.at = new Date().toISOString();
++    renderDebug();
++  }
++
++  function firstFailure() {
++    return [...debugState.values()].find((step) => step.status === "FAIL") || null;
++  }
++
++  function snapshotText() {
++    const failure = firstFailure();
++    const lines = [
++      "PocketPT ↔ Godot World Bridge Debug",
++      `Page: ${global.location?.pathname || ""}`,
++      `First failure: ${failure ? `${failure.id} — ${failure.detail || failure.label}` : "none"}`,
++      ""
++    ];
++    for (const step of debugState.values()) lines.push(`${step.status.padEnd(7)} ${step.id} — ${step.label}${step.detail ? ` — ${step.detail}` : ""}${step.at ? ` — ${step.at}` : ""}`);
++    return lines.join("\n");
++  }
++
++  function installDebugBoard() {
++    // The bridge trace is a developer aid, not member-facing Community ID UI.
++    // It remains available only through an explicit ?bridgeDebug=1 request.
++    if (new URLSearchParams(global.location?.search || "").get("bridgeDebug") !== "1") return;
++    if (!global.document || global.document.getElementById("worldBridgeDebugToggle")) return;
++    const style = global.document.createElement("style");
++    style.textContent = "#worldBridgeDebugToggle{position:fixed;z-index:99998;right:14px;bottom:14px;border:1px solid #75611f;background:#17130a;color:#ffd35a;border-radius:999px;padding:10px 14px;box-shadow:0 10px 30px #0008;font:700 13px system-ui}#worldBridgeDebugBoard{position:fixed;z-index:99999;right:12px;bottom:60px;width:min(430px,calc(100vw - 24px));max-height:min(72vh,620px);overflow:auto;background:#090b10f5;color:#f5f7fb;border:1px solid #3b4659;border-radius:16px;box-shadow:0 24px 70px #000c;padding:14px;font:13px system-ui;backdrop-filter:blur(12px)}#worldBridgeDebugBoard[hidden]{display:none}#worldBridgeDebugBoard h3{margin:0 0 4px;color:#ffd35a;font-size:17px}#worldBridgeDebugBoard .wb-sub{color:#9aa7bb;margin:0 0 10px}#worldBridgeDebugBoard .wb-first{border:1px solid #445067;background:#111722;border-radius:10px;padding:9px;margin:8px 0 12px}#worldBridgeDebugBoard .wb-first.fail{border-color:#8e3242;background:#2b1117;color:#ffb6c1}#worldBridgeDebugBoard ol{list-style:none;margin:0;padding:0;display:grid;gap:7px}#worldBridgeDebugBoard li{display:grid;grid-template-columns:72px 1fr;gap:8px;border:1px solid #293244;border-radius:9px;padding:8px;background:#0d1119}#worldBridgeDebugBoard .wb-status{font-weight:800;font-size:11px;letter-spacing:.04em}.wb-WAITING{color:#8994a7}.wb-RUNNING{color:#ffd35a}.wb-PASS{color:#4ee19a}.wb-FAIL{color:#ff718b}.wb-SKIP{color:#87b8ff}#worldBridgeDebugBoard small{display:block;color:#96a2b5;margin-top:2px;overflow-wrap:anywhere}#worldBridgeDebugBoard .wb-actions{display:flex;gap:8px;margin-top:12px}#worldBridgeDebugBoard .wb-actions button{min-height:36px;padding:7px 10px;font-size:12px;background:#20283a;border:1px solid #3b4659;color:#fff;border-radius:8px}@media(max-width:600px){#worldBridgeDebugBoard{right:8px;bottom:58px;width:calc(100vw - 16px)}}";
++    global.document.head.appendChild(style);
++    const toggle = global.document.createElement("button");
++    toggle.id = "worldBridgeDebugToggle";
++    toggle.type = "button";
++    toggle.textContent = "Bridge Debug";
++    toggle.setAttribute("aria-controls", "worldBridgeDebugBoard");
++    toggle.setAttribute("aria-expanded", "false");
++    const board = global.document.createElement("aside");
++    board.id = "worldBridgeDebugBoard";
++    board.hidden = true;
++    board.setAttribute("aria-label", "PocketPT Godot bridge debug command board");
++    global.document.body.append(toggle, board);
++    toggle.addEventListener("click", () => {
++      board.hidden = !board.hidden;
++      toggle.setAttribute("aria-expanded", String(!board.hidden));
++      renderDebug();
++    });
++    renderDebug();
++  }
++
++  function renderDebug() {
++    const board = global.document?.getElementById("worldBridgeDebugBoard");
++    if (!board) return;
++    const failure = firstFailure();
++    const make=(tag,cls,text)=>{const el=global.document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=String(text);return el;};const first=make("div",failure?"wb-first fail":"wb-first");if(failure)first.append(make("strong","","FIRST FAILURE:"),global.document.createTextNode(" "+failure.id+" — "+(failure.detail||failure.label)));else first.textContent="No failure detected yet.";const list=make("ol");for(const step of debugState.values()){const status=String(step.status),li=make("li"),details=make("div");details.append(make("strong","",step.label),make("small","",(step.detail||step.id)+(step.at?" · "+(step.at.split("T")[1]||"").replace("Z",""):"")));li.append(make("span","wb-status"+(/^(WAITING|RUNNING|PASS|FAIL|SKIP)$/.test(status)?" wb-"+status:""),status),details);list.append(li);}const actions=make("div","wb-actions"),copy=make("button","","Copy Debug Report");copy.type="button";copy.id="copyWorldBridgeDebug";actions.append(copy);board.replaceChildren(make("h3","","World Bridge Command Board"),make("p","wb-sub","Launch-side diagnostic trace · credentials are never displayed."),first,list,actions);
++    board.querySelector("#copyWorldBridgeDebug")?.addEventListener("click", async () => {
++      try { await global.navigator?.clipboard?.writeText(snapshotText()); } catch (_) {}
++    });
++  }
++
++  function escapeHtml(value) {
++    return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
++  }
++
++  function currentReturnTo() {
++    return `${global.location?.pathname || "/push-up-challenge.html"}${global.location?.search || ""}${global.location?.hash || ""}`;
++  }
++
++  function redirectToPocketPTSignIn(reason = "missing_token") {
++    const returnTo = currentReturnTo();
++    let target;
++    if (global.AuthNavigation?.loginUrl) {
++      target = global.AuthNavigation.loginUrl(returnTo);
++    } else {
++      const login = new URL("/login.html", global.location.origin);
++      login.searchParams.set("returnTo", returnTo);
++      target = `${login.pathname}${login.search}`;
++    }
++    mark("AUTH_READY", "WAITING", `PocketPT sign-in required on this device (${reason})`);
++    global.location.replace(target);
++    const error = new Error("Redirecting to PocketPT sign-in.");
++    error.code = "AUTH_REDIRECT";
++    throw error;
++  }
++
++  async function ensureCanonicalBackendConfig() {
++    const configured = global.MAAT_BACKEND_ORIGIN || global.__MAAT_RUNTIME_CONFIG__?.backendOrigin;
++    if (configured) return configured;
++    if (!global.document) return null;
++    const existing = global.document.querySelector('script[data-pocketpt-runtime-config="1"]');
++    if (existing?.dataset.loaded === "1") return global.MAAT_BACKEND_ORIGIN || global.__MAAT_RUNTIME_CONFIG__?.backendOrigin || null;
++    await new Promise((resolve) => {
++      const script = existing || global.document.createElement("script");
++      if (!existing) {
++        script.src = "/runtime-config.js?v=20260831-world-bridge-backend-origin-v1";
++        script.dataset.pocketptRuntimeConfig = "1";
++        global.document.head.appendChild(script);
++      }
++      script.addEventListener("load", () => { script.dataset.loaded = "1"; resolve(); }, { once: true });
++      script.addEventListener("error", () => resolve(), { once: true });
++      if (existing && global.MAAT_BACKEND_ORIGIN) resolve();
++    });
++    return global.MAAT_BACKEND_ORIGIN || global.__MAAT_RUNTIME_CONFIG__?.backendOrigin || null;
++  }
++
++  async function resolveArenaAuth() {
++    await ensureCanonicalBackendConfig();
++    if (global.AuthNavigation?.requireUser) {
++      const result = await global.AuthNavigation.requireUser({ returnTo: currentReturnTo() });
++      if (result?.redirected) {
++        mark("AUTH_READY", "WAITING", "No session on this device; redirecting to PocketPT sign-in");
++        const error = new Error("Redirecting to PocketPT sign-in.");
++        error.code = "AUTH_REDIRECT";
++        throw error;
++      }
++      if (result?.ok && result?.auth?.token) return result.auth;
++      if (DEFINITIVE_AUTH_FAILURES.has(result?.reason)) redirectToPocketPTSignIn(result.reason);
++      if (result?.reason && result?.retryable) {
++        const refreshed = await global.AuthStateRuntime?.refreshAuthStatus?.({ reason: "world-bridge-launch-retry" });
++        const auth = refreshed?.auth || global.AuthStateRuntime?.getCanonicalAuthState?.();
++        if (refreshed?.ok && auth?.token) return auth;
++        if (DEFINITIVE_AUTH_FAILURES.has(refreshed?.reason)) redirectToPocketPTSignIn(refreshed.reason);
++      }
++    }
++
++    const readiness = await global.AuthStateRuntime?.whenReady?.();
++    const auth = readiness?.auth || global.AuthStateRuntime?.getCanonicalAuthState?.();
++    const token = auth?.token || global.AuthStateRuntime?.getAuthToken?.();
++    if (readiness?.ok && token) return { ...(auth || {}), token };
++    if (DEFINITIVE_AUTH_FAILURES.has(readiness?.reason)) redirectToPocketPTSignIn(readiness.reason);
++    return null;
++  }
++
++  async function createArenaSession(options = {}) {
++    mark("AUTH_READY", "RUNNING", "Waiting for canonical PocketPT authentication");
++    const auth = await resolveArenaAuth();
++    const token = auth?.token;
++    if (!token) {
++      const safeReason = global.AuthStateRuntime?.getSafeDiagnostics?.()?.lastAuthReason || "auth_unavailable";
++      mark("AUTH_READY", "FAIL", `Canonical PocketPT authentication is temporarily unavailable (${safeReason})`);
++      throw new Error("PocketPT authentication could not be verified. Try again in a moment.");
++    }
++    mark("AUTH_READY", "PASS", "Canonical PocketPT session restored");
++    const backendOrigin = global.MaatApiClient?.origin?.()
++      || global.RuntimeState?.getEndpoints?.().nodeBaseUrl
++      || global.RuntimeState?.getBackendOrigin?.()
++      || global.MAAT_BACKEND_ORIGIN
++      || global.MAAT_NODE_BASE_URL
++      || global.location.origin;
++    mark("BACKEND_RESOLVED", backendOrigin ? "PASS" : "FAIL", backendOrigin ? new URL(String(backendOrigin), global.location.href).origin : "No backend origin resolved");
++    mark("SESSION_CREATE", "RUNNING", "POST /api/game/sessions");
++    let response;
++    try {
++      response = await global.fetch(`${String(backendOrigin).replace(/\/$/, "")}/api/game/sessions`, {
++        method: "POST",
++        cache: "no-store",
++        headers: { "Content-Type": "application/json", authorization: `Bearer ${token}` },
++        body: JSON.stringify({ experienceType: "PUSH_UP_ARENA", challengeId: "push_up", ...(options.roomId ? {roomId: options.roomId} : {}) })
++      });
++    } catch (error) {
++      mark("SESSION_CREATE", "FAIL", `Network error: ${error?.message || "request failed"}`);
++      throw error;
++    }
++    const payload = await response.json().catch(() => ({}));
++    if (!response.ok || payload?.ok !== true || !payload?.data?.launchUrl) {
++      mark("SESSION_CREATE", "FAIL", `HTTP ${response.status}: ${payload?.error?.message || "launch URL missing"}`);
++      throw new Error(payload?.error?.message || `Arena launch failed (${response.status}).`);
++    }
++    mark("SESSION_CREATE", "PASS", `HTTP ${response.status}; one-time arena launch created`);
++    return payload.data;
++  }
++
++  function installButton() {
++    installDebugBoard();
++    mark("PUSHUP_PAGE", "PASS", "World bridge launcher loaded");
++    const controls = global.document?.querySelector?.(".controls");
++    if (!controls || global.document.getElementById("enterBeastArenaBtn")) return false;
++    const button = global.document.createElement("button");
++    button.id = "enterBeastArenaBtn";
++    button.type = "button";
++    button.textContent = "Enter Unleash the Beast";
++    button.setAttribute("aria-describedby", "cameraStatus");
++    button.addEventListener("click", async () => {
++      const original = button.textContent;
++      button.disabled = true;
++      button.textContent = "Connecting to arena…";
++      try {
++        const session = await createArenaSession();
++        mark("ARENA_NAVIGATION", "PASS", "Opening first-party arena shell");
++        global.location.assign(session.launchUrl);
++      } catch (error) {
++        if (error?.code === "AUTH_REDIRECT") return;
++        if (!firstFailure()) mark("ARENA_NAVIGATION", "FAIL", error?.message || "Arena launch failed");
++        const target = global.document.getElementById("cameraStatus");
++        if (target) {
++          target.textContent = error?.message || "Arena launch failed.";
++          target.className = "bad";
++        }
++        button.disabled = false;
++        button.textContent = original;
++        const board = global.document.getElementById("worldBridgeDebugBoard");
++        const toggle = global.document.getElementById("worldBridgeDebugToggle");
++        if (board && toggle) { board.hidden = false; toggle.setAttribute("aria-expanded", "true"); renderDebug(); }
++      }
++    });
++    controls.appendChild(button);
++    return true;
++  }
++
++  global.PocketPTWorldLaunch = { createArenaSession, installButton, debug: { mark, snapshotText } };
++  if (global.document?.readyState === "loading") global.document.addEventListener("DOMContentLoaded", installButton, { once: true });
++  else installButton();
++})(typeof window !== "undefined" ? window : globalThis);
+diff --git a/public/residential-wellness.js b/public/residential-wellness.js
+--- a/public/residential-wellness.js
++++ b/public/residential-wellness.js
+@@ -1,9 +1,9 @@
+-(()=>{"use strict";
+-const q=new URLSearchParams(location.search),campaign=(q.get("ref")||"").trim().toUpperCase(),form=document.querySelector("#wellnessForm"),status=document.querySelector("#status"),button=document.querySelector("#submit");
+-const api=async(path,options={})=>{const origin=window.MAAT_BACKEND_ORIGIN||"https://mufasa-fitness-node.onrender.com";const token=window.AuthStateRuntime?.getAuthToken?.();if(!token){const returnTo=location.pathname+location.search;location.replace("/login.html?mode=register&returnTo="+encodeURIComponent(returnTo));throw Object.assign(Error("Sign in required"),{status:401})}const r=await fetch(origin+path,{credentials:"include",headers:{"content-type":"application/json",authorization:`Bearer ${token}`,...(options.headers||{})},...options});const b=await r.json().catch(()=>({}));if(r.status===401){const returnTo=location.pathname+location.search;location.replace("/login.html?mode=register&returnTo="+encodeURIComponent(returnTo));throw Object.assign(Error("Sign in required"),{status:401})}if(!r.ok)throw Object.assign(Error(b?.error?.message||b?.message||"Unable to save wellness preferences"),{status:r.status});return b.data||b};
+-const labels={yoga:"Yoga",sound_bath:"Sound Bath",meditation_breathwork:"Meditation & Breathwork",pac_community:"PAC Community · Eight Limbs + Adinkra",general_wellness:"Community Wellness"};
+-const allowedInterests=new Set(["yoga","sound_bath","meditation_breathwork","pac_community","general_wellness"]);const requestedInterest=(q.get("interest")||"").trim();if(requestedInterest){const pre=form.querySelector('[value="'+CSS.escape(requestedInterest)+'"]');if(pre&&allowedInterests.has(requestedInterest))pre.checked=true}async function load(){try{const d=await api("/api/me/residential-wellness"),p=d.profile;if(!p)return;for(const v of p.interests||[]){const el=form.querySelector('[value="'+CSS.escape(v)+'"]');if(el&&allowedInterests.has(v))el.checked=true}document.querySelector("#communicationConsent").checked=p.communicationConsent===true;document.querySelector("#communityInviteConsent").checked=p.communityInviteConsent===true}catch(e){if(e.status!==401)status.textContent=e.message}}
+-form.addEventListener("submit",async e=>{e.preventDefault();const interests=[...form.querySelectorAll('[name="interest"]:checked')].map(x=>x.value).filter(v=>allowedInterests.has(v));if(!interests.length){status.textContent="Choose at least one wellness interest.";return}button.disabled=true;status.textContent="Saving…";try{const d=await api("/api/me/residential-wellness",{method:"PUT",body:JSON.stringify({interests,communicationConsent:document.querySelector("#communicationConsent").checked,communityInviteConsent:document.querySelector("#communityInviteConsent").checked,campaign})});document.querySelector("#intake").hidden=true;document.querySelector("#success").hidden=false;document.querySelector("#summary").textContent="We'll keep you updated about: "+d.profile.interests.filter(v=>allowedInterests.has(v)).map(v=>labels[v]||v).join(", ")+".";
+-const next=document.querySelector("#wellnessNext");const chosen=d.profile.interests;const links=[];if(chosen.includes("pac_community"))links.push('<a class="welcome-option" href="/pan-african-entry.html"><strong>Enter PAC Community →</strong><span>Verify membership to open your Pan-African learning journey.</span></a>');if(chosen.includes("yoga")||chosen.includes("meditation_breathwork"))links.push('<a class="welcome-option" href="/mindfulness.html"><strong>Yoga, Meditation & Awareness →</strong><span>Explore guided reflection, affirmations, and your daily return.</span></a>');if(chosen.includes("sound_bath"))links.push('<a class="welcome-option" href="/sound-assessment.html"><strong>Discover Your Sound Profile →</strong><span>Take a short assessment and explore sound wellness.</span></a>');next.innerHTML=links.join("");next.hidden=!links.length;history.replaceState(null,"",location.pathname)}catch(err){if(err.status!==401)status.textContent=err.message;button.disabled=false}});
+-load();
+-})();
++(()=>{"use strict";
++const q=new URLSearchParams(location.search),campaign=(q.get("ref")||"").trim().toUpperCase(),form=document.querySelector("#wellnessForm"),status=document.querySelector("#status"),button=document.querySelector("#submit");
++const api=async(path,options={})=>{const origin=window.MAAT_BACKEND_ORIGIN||"https://mufasa-fitness-node.onrender.com";const token=window.AuthStateRuntime?.getAuthToken?.();if(!token){const returnTo=location.pathname+location.search;location.replace("/login.html?mode=register&returnTo="+encodeURIComponent(returnTo));throw Object.assign(Error("Sign in required"),{status:401})}const r=await fetch(origin+path,{credentials:"include",headers:{"content-type":"application/json",authorization:`Bearer ${token}`,...(options.headers||{})},...options});const b=await r.json().catch(()=>({}));if(r.status===401){const returnTo=location.pathname+location.search;location.replace("/login.html?mode=register&returnTo="+encodeURIComponent(returnTo));throw Object.assign(Error("Sign in required"),{status:401})}if(!r.ok)throw Object.assign(Error(b?.error?.message||b?.message||"Unable to save wellness preferences"),{status:r.status});return b.data||b};
++const labels={yoga:"Yoga",sound_bath:"Sound Bath",meditation_breathwork:"Meditation & Breathwork",pac_community:"PAC Community · Eight Limbs + Adinkra",general_wellness:"Community Wellness"};
++const allowedInterests=new Set(["yoga","sound_bath","meditation_breathwork","pac_community","general_wellness"]);const requestedInterest=(q.get("interest")||"").trim();if(requestedInterest){const pre=form.querySelector('[value="'+CSS.escape(requestedInterest)+'"]');if(pre&&allowedInterests.has(requestedInterest))pre.checked=true}async function load(){try{const d=await api("/api/me/residential-wellness"),p=d.profile;if(!p)return;for(const v of p.interests||[]){const el=form.querySelector('[value="'+CSS.escape(v)+'"]');if(el&&allowedInterests.has(v))el.checked=true}document.querySelector("#communicationConsent").checked=p.communicationConsent===true;document.querySelector("#communityInviteConsent").checked=p.communityInviteConsent===true}catch(e){if(e.status!==401)status.textContent=e.message}}
++form.addEventListener("submit",async e=>{e.preventDefault();const interests=[...form.querySelectorAll('[name="interest"]:checked')].map(x=>x.value).filter(v=>allowedInterests.has(v));if(!interests.length){status.textContent="Choose at least one wellness interest.";return}button.disabled=true;status.textContent="Saving…";try{const d=await api("/api/me/residential-wellness",{method:"PUT",body:JSON.stringify({interests,communicationConsent:document.querySelector("#communicationConsent").checked,communityInviteConsent:document.querySelector("#communityInviteConsent").checked,campaign})});document.querySelector("#intake").hidden=true;document.querySelector("#success").hidden=false;document.querySelector("#summary").textContent="We'll keep you updated about: "+d.profile.interests.filter(v=>allowedInterests.has(v)).map(v=>labels[v]||v).join(", ")+".";
++const next=document.querySelector("#wellnessNext");const chosen=d.profile.interests;const links=[];const link=(href,title,description)=>{const a=document.createElement("a"),strong=document.createElement("strong"),span=document.createElement("span");a.className="welcome-option";a.href=href;strong.textContent=title;span.textContent=description;a.append(strong,span);return a;};if(chosen.includes("pac_community"))links.push(link("/pan-african-entry.html","Enter PAC Community →","Verify membership to open your Pan-African learning journey."));if(chosen.includes("yoga")||chosen.includes("meditation_breathwork"))links.push(link("/mindfulness.html","Yoga, Meditation & Awareness →","Explore guided reflection, affirmations, and your daily return."));if(chosen.includes("sound_bath"))links.push(link("/sound-assessment.html","Discover Your Sound Profile →","Take a short assessment and explore sound wellness."));next.replaceChildren(...links);next.hidden=!links.length;history.replaceState(null,"",location.pathname)}catch(err){if(err.status!==401)status.textContent=err.message;button.disabled=false}});
++load();
++})();
+diff --git a/test/sec12c-safe-dom.test.js b/test/sec12c-safe-dom.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/sec12c-safe-dom.test.js
+@@ -0,0 +1,3 @@
++"use strict";
++const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
++for(const file of ["public/community-hub.js","public/community-presence-hub.js","public/event-studio.js","public/command-center.js","public/world-bridge-launch.js","public/residential-wellness.js"])test(file+" has no inventoried HTML sink",()=>assert.doesNotMatch(fs.readFileSync(path.join(__dirname,"..",file),"utf8"),/\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(/));
