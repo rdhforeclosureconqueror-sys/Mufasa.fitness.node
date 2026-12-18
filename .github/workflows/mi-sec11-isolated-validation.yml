@@ -27,7 +27,10 @@ jobs:
           npm run readiness:update -- --board avatar --action select --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --note "Isolated SEC-11 validation only"
           git apply --check docs/motion/validation/SEC-10E-candidate.patch
           git apply --index docs/motion/validation/SEC-10E-candidate.patch
+          git apply --check docs/motion/validation/SEC-12-rendering.patch
+          git apply --index docs/motion/validation/SEC-12-rendering.patch
           git diff --cached --check
+          for f in public/guide-center.js public/intake-start.js public/retention-journey-start.js public/free-run-club.js; do node --check "$f"; done
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Authorization inventory
@@ -63,7 +66,7 @@ jobs:
           files="$(git diff --cached --name-only | paste -sd, -)"
           result=FAIL
           if [ "$INVENTORY/$SECURITY/$FOCUSED" = success/success/success ]; then result=PASS; fi
-          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-11 candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-12 candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
           npm run readiness:validate
       - name: Save candidate diff and CLI evidence
         if: always()
@@ -87,3 +90,33 @@ jobs:
         run: |
           echo "inventory=$INVENTORY security=$SECURITY focused=$FOCUSED readiness=$READINESS"
           test "$INVENTORY/$SECURITY/$FOCUSED/$READINESS" = success/success/success/success
+  main-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f308a0dbe584cad3323163d5f023e1cb268ac49f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Baseline security
+        continue-on-error: true
+        run: npm run test:security
+      - name: Bounded full repository baseline
+        run: |
+          set +e
+          timeout 12m node --test --test-timeout=30000 > "$RUNNER_TEMP/mi-baseline.log" 2>&1
+          status=$?
+          grep -E '^(not ok [0-9]+ - |# (tests|pass|fail|cancelled|duration_ms) )' "$RUNNER_TEMP/mi-baseline.log" || true
+          echo "baseline_exit=$status"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mi-main-baseline-log
+          path: ${{ runner.temp }}/mi-baseline.log
+          retention-days: 7
