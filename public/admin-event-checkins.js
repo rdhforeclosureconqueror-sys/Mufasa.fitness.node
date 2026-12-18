@@ -1,5 +1,4 @@
 "use strict";
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const status=document.getElementById("status"),rows=document.getElementById("rows");
 async function load(){
  try{
@@ -12,7 +11,17 @@ async function load(){
   if(!result.ok){const reason=(typeof result.payload?.error==="string"?result.payload.error:result.payload?.error?.message)||result.error?.message||result.error?.code||"Access denied or unavailable";throw Error(reason==="missing_token"?"No authentication token reached the backend.":reason+" (browser roles: "+(roles.join(", ")||"unknown")+")")}
   const data=result.payload?.data||[];
   status.textContent=data.length+" event check-in(s)";
-  rows.innerHTML=data.map(x=>"<tr><td>"+esc(x.event)+"</td><td>"+esc(x.name)+"<p>"+esc(x.email)+"</p></td><td>"+esc(new Date(x.createdAt).toLocaleString())+"</td><td>"+esc(x.before)+"</td><td>"+esc(x.after?.response||"—")+"</td><td>"+(x.after?"Complete":"Awaiting reflection")+"</td></tr>").join("");
+  rows.replaceChildren(...data.map(x=>{
+   const row=document.createElement("tr");
+   const cell=value=>{const td=document.createElement("td");td.textContent=String(value??"");row.append(td);return td;};
+   cell(x.event);
+   const guest=cell(x.name),email=document.createElement("p");
+   email.textContent=String(x.email??"");guest.append(email);
+   cell(new Date(x.createdAt).toLocaleString());
+   cell(x.before);cell(x.after?.response||"—");
+   cell(x.after?"Complete":"Awaiting reflection");
+   return row;
+  }));
  }catch(e){status.textContent=e.message;rows.replaceChildren()}
 }
 load();
