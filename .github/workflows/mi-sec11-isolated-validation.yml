@@ -37,6 +37,8 @@ jobs:
           git apply --index docs/motion/validation/SEC-12D-rendering.patch
           git apply --check docs/motion/validation/SEC-13-regression.patch
           git apply --index docs/motion/validation/SEC-13-regression.patch
+          git apply --check docs/motion/validation/SEC-14-speech-contract.patch
+          git apply --index docs/motion/validation/SEC-14-speech-contract.patch
           git diff --cached --check
           for f in public/community-hub.js public/community-presence-hub.js public/event-studio.js public/command-center.js public/world-bridge-launch.js public/residential-wellness.js; do node --check "$f"; done
           for f in public/stepping-into-greatness.js public/trainer-navigation.js public/transformation-profile.js; do node --check "$f"; done
@@ -64,7 +66,7 @@ jobs:
       - name: Candidate and MI focused tests
         id: focused
         continue-on-error: true
-        run: node --test test/arena-debug-consolidation.test.js test/workout-live-avatar-mirror-wiring.test.js test/avatar-calibration-exclusive-speech-lock.test.js test/sec12d-reviewed-sinks.test.js test/sec12c-safe-dom.test.js test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
+        run: node --test test/arena-debug-consolidation.test.js test/workout-live-avatar-mirror-wiring.test.js test/avatar-calibration-exclusive-speech-lock.test.js test/avatar-calibration-exclusive-voice.test.js test/avatar-calibration-canonical-voice.test.js test/sec12d-reviewed-sinks.test.js test/sec12c-safe-dom.test.js test/sec12-reviewed-rendering.test.js test/route-authorization-inventory.test.js test/mi-private-assets.test.js test/movement-intelligence-diagnostics.test.js test/movement-analysis-report.test.js test/recorded-movement-analysis.test.js
       - name: Record machine evidence and validate readiness
         id: readiness
         continue-on-error: true
@@ -76,7 +78,7 @@ jobs:
           files="$(git diff --cached --name-only | paste -sd, -)"
           result=FAIL
           if [ "$INVENTORY/$SECURITY/$FOCUSED" = success/success/success ]; then result=PASS; fi
-          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-13 candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
+          npm run readiness:update -- --board avatar --action evidence --card avatar-development-mi-owner-lab --task MI-14E --pr 1662 --result "$result" --files "$files" --note "Isolated SEC-14 candidate: inventory=$INVENTORY security=$SECURITY focused=$FOCUSED; not deployed; human acceptance pending"
           npm run readiness:validate
       - name: Save candidate diff and CLI evidence
         if: always()
@@ -172,7 +174,7 @@ jobs:
           cache: npm
       - name: Apply full candidate
         run: |
-          for patch in SEC-10E-candidate SEC-12-rendering SEC-12B-rendering SEC-12C-rendering SEC-12D-rendering SEC-13-regression; do
+          for patch in SEC-10E-candidate SEC-12-rendering SEC-12B-rendering SEC-12C-rendering SEC-12D-rendering SEC-13-regression SEC-14-speech-contract; do
             git apply --check "docs/motion/validation/$patch.patch"
             git apply "docs/motion/validation/$patch.patch"
           done
