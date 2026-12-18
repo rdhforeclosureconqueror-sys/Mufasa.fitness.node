@@ -24,4 +24,4 @@ jobs:
           node --test test/movement-lego-recorder-v1.test.js test/movement-capture-studio-v1.test.js test/pose-observation-v2.test.js test/movement-capture-integration.test.js test/pushup-video-entry-preview.test.js test/pushup-video-branding.test.js test/pushup-video-arena.test.js test/arena-phone-ui.test.js
 
       - name: Verify offline movement report
-        run: timeout 180s node --test --test-timeout=30000 test/movement-analysis-report.test.js
+        run: timeout 180s node --test --test-timeout=30000 test/movement-analysis-report.test.js test/motion-lab-movement-import.test.js
