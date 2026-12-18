@@ -14279,6 +14279,21 @@
       "prNumber": 1662,
       "commitSha": "faa96710896b9d78b056add3bd3dc18045173c98",
       "timestamp": "2026-12-18T07:12:11.608Z"
+    },
+    {
+      "operationId": "bc27b945-94c0-4f93-8f3a-890a3d5f1662",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-recording-integrity",
+      "sourceType": "implementation",
+      "taskId": "MI-14D",
+      "files": [
+        "public/motion/motion-lab-gym-compatibility-entry.js"
+      ],
+      "automated": null,
+      "evidence": "Correlates existing fail-closed runtime assignment guard change in PR 1662 at a682d45. Reviewed main versus candidate source: rejected or unprotected runtime is cleared and initialization disabled. Workflow jobs 154970298342, 154970298691, 154970298669 passed 163, 4, 74 functional tests respectively but failed readiness correlation for this path. This record does not certify guard-specific tests, full regression, physical acceptance or production.",
+      "prNumber": 1662,
+      "commitSha": "a682d453e0ae2d771d2baa87347984fb9e8a3541",
+      "timestamp": "2026-12-18T07:25:00.000Z"
     }
   ]
 }
