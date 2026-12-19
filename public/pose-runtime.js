@@ -525,14 +525,16 @@
       } catch (error) { trace.tfReadyRejected = true; global.__recordPoseBootstrapFailure?.('TF_READY_REJECTED', error); throw error; }
       state.tfReady = true;
 
-      if (!['lightning','thunder'].includes(miVideoModel)) throw new TypeError('unsupported_mi_video_model');
-      const modelType=poseRuntime.movenet.modelType[miVideoModel==='thunder'?'SINGLEPOSE_THUNDER':'SINGLEPOSE_LIGHTNING'];
-      if(!modelType)throw new Error('missing detector dependency: MoveNet '+miVideoModel);
-      const detectorConfig = { modelType, enableSmoothing: true };
-      trace.detectorCreateEntered = true; trace.detectorModelConfig = 'MoveNet SinglePose '+miVideoModel+'; enableSmoothing=true';
+      if (!['lightning','thunder','blazepose'].includes(miVideoModel)) throw new TypeError('unsupported_mi_video_model');
+      const blaze=miVideoModel==='blazepose';
+      const modelType=blaze?'full':poseRuntime.movenet.modelType[miVideoModel==='thunder'?'SINGLEPOSE_THUNDER':'SINGLEPOSE_LIGHTNING'];
+      const supportedModel=blaze?poseRuntime.SupportedModels.BlazePose:poseRuntime.SupportedModels.MoveNet;
+      if(!modelType||!supportedModel)throw new Error('missing detector dependency: '+miVideoModel);
+      const detectorConfig = blaze?{runtime:'tfjs',modelType,enableSmoothing:true}:{modelType,enableSmoothing:true};
+      trace.detectorCreateEntered = true; trace.detectorModelConfig = blaze?'BlazePose Full (tfjs); enableSmoothing=true':'MoveNet SinglePose '+miVideoModel+'; enableSmoothing=true';
       trace.backendActiveAtDetectorCreation = tfRuntime.getBackend?.() || 'unknown';
       const detector = await poseRuntime.createDetector(
-        poseRuntime.SupportedModels.MoveNet,
+        supportedModel,
         detectorConfig
       );
       trace.detectorCreateResolved = true;
