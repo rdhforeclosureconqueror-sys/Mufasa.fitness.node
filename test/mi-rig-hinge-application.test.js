@@ -330,6 +330,11 @@ test("shared root correction restores planted offset anchor on both real referen
   near(out.rootSolveDiagnostics.correctionWorldUnits,.025);
   assert.ok(rootWorld(T,avatar,session).distanceTo(start)<1e-6);
   assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+  const measured=out.coordinatedValidation.contactMeasurements.find(c=>c.id===f.anchor.id);
+  const diagnostic=out.rootSolveDiagnostics.residuals.find(c=>c.id===f.anchor.id);
+  assert.equal(diagnostic.afterWorldUnits,measured.residualWorldUnits);
+  assert.equal(diagnostic.maxDriftWorldUnits,measured.maxDriftWorldUnits);
+  assert.ok(diagnostic.afterWorldUnits<=diagnostic.maxDriftWorldUnits);
   assert.equal(out.rootSolveDiagnostics.limbCorrectionApplied,false);
   assert.equal(out.supportPlaneValidated,true);assert.equal(out.fullBodyPoseVerified,false);
   console.log("COUPLED_ROOT_FIXTURE",rel,JSON.stringify(out.rootSolveDiagnostics));
