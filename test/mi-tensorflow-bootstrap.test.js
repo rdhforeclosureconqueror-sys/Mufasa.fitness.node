@@ -7,7 +7,7 @@ function runtime({partial=false,fail=false}={}){
  const tf={ready:async()=>{},setBackend:async name=>{active=name;return true;},getBackend:()=>active,findBackendFactory:()=>true,scalar:()=>({data:async()=>[3],dispose(){}})};
  const detector={estimatePoses:async()=>[]};
  const poseDetection={SupportedModels:{MoveNet:"MoveNet"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning"}},createDetector:async()=>{created++;return detector;}};
- const context=vm.createContext({console:{log(){},warn(){},error(){}},performance:{now:()=>0},document:{createElement:()=>({}),head:{appendChild(script){loads.push(script.src);if(script.src===scripts[0])context.tf=fail?{}:tf;else context.poseDetection=poseDetection;script.onload();}}}});
+ const context=vm.createContext({console:{log(){},warn(){},error(){}},performance:{now:()=>0},document:{getElementById:()=>null,createElement:()=>({}),head:{appendChild(script){loads.push(script.src);if(script.src===scripts[0])context.tf=fail?{}:tf;else context.poseDetection=poseDetection;script.onload();}}}});
  context.window=context;
  if(partial){context.tf={version:{tfjs:"partial"}};context.poseDetection={};}
  vm.runInContext(source("runtime-state.js"),context);
