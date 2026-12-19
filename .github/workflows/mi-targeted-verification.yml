@@ -10,6 +10,7 @@ on:
       - feat/mi-15d-admin-entry
       - fix/mi-15d-owner-directory
       - fix/mi-15d-visible-diagnostics
+      - fix/mi-15e-tensorflow-bootstrap
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
@@ -25,7 +26,7 @@ jobs:
           node-version: '22'
       - name: Run targeted movement tests
         run: |
-          node --test test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js
+          node --test test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
       - name: Existing capture and competition regressions
         run: |
           node --test test/movement-lego-recorder-v1.test.js test/movement-capture-studio-v1.test.js test/pose-observation-v2.test.js test/normalized-pose.test.js test/avatar-mobile-stability-cache-coherence.test.js test/movement-capture-integration.test.js test/pushup-video-entry-preview.test.js test/pushup-video-branding.test.js test/pushup-video-arena.test.js test/arena-phone-ui.test.js
