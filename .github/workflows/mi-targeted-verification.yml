@@ -9,6 +9,7 @@ on:
       - feat/mi-15e-video-ingestion
       - feat/mi-15d-admin-entry
       - fix/mi-15d-owner-directory
+      - fix/mi-15d-visible-diagnostics
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
