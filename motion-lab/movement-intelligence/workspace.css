@@ -22,3 +22,6 @@
 
 #miVideoPreview{display:block;width:100%;max-height:360px;background:#030807;border-radius:10px;object-fit:contain}
 #miVideoProgress{width:100%;accent-color:#43c98d}
+
+/* Keep the active decoding surface in view on mobile browsers. */
+#miVideoPreview.mi-decoding{position:sticky;top:8px;z-index:2;max-height:160px}
