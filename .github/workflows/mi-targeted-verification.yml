@@ -19,6 +19,7 @@ on:
       - feat/mi-15f3-blazepose-video
       - feat/mi-15f4-position-stamps
       - feat/mi-15f5-position-diagnostics
+      - feat/mi-15f6-countdown-reference
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
@@ -63,6 +64,7 @@ jobs:
           "$RUNNER_TEMP/mi-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/mi-browser/node_modules" node scripts/acceptance-mi-recording.js
           NODE_PATH="$RUNNER_TEMP/mi-browser/node_modules" node scripts/acceptance-mi-blazepose-video.js
+          NODE_PATH="$RUNNER_TEMP/mi-browser/node_modules" node scripts/acceptance-mi-reference.js
   release-security:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
