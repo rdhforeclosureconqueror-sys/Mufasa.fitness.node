@@ -6,10 +6,90 @@
   const calibrate=document.getElementById('miCalibrate'),calibrationOutput=document.getElementById('miCalibrationResult'),calibrationExport=document.getElementById('miCalibrationExport');
   const stampButton=document.getElementById('miStamp'),stampOutput=document.getElementById('miStampResult'),stampExport=document.getElementById('miStampExport');
   const refTop=document.getElementById('miManualTop'),refBottom=document.getElementById('miManualBottom'),refRun=document.getElementById('miManualCompare'),refOutput=document.getElementById('miManualResult'),refExport=document.getElementById('miManualExport'),refPreviewTop=document.getElementById('miManualPreviewTop'),refPreviewBottom=document.getElementById('miManualPreviewBottom');
+  const replaySelect=document.getElementById('miReplayCycle'),replayBuild=document.getElementById('miReplayBuild'),replayPlay=document.getElementById('miReplayPlay'),replayScrub=document.getElementById('miReplayScrub'),replayOutput=document.getElementById('miReplayStatus'),replayGraph=document.getElementById('miReplayGraph'),replayExport=document.getElementById('miReplayExport');
+  const replayEnabled=!!(replaySelect&&replayBuild&&replayPlay&&replayScrub&&replayOutput&&replayGraph&&replayExport);
+  let replay=null,replayAnimation=null,replayGeneration=0;
+  function pauseReplay(){
+    if(replayAnimation!==null)window.cancelAnimationFrame(replayAnimation);
+    replayAnimation=null;if(replayEnabled)replayPlay.textContent='Play observed cycle';
+  }
+  function clearReplay(){
+    replayGeneration++;pauseReplay();replay=null;
+    if(!replayEnabled)return;
+    replaySelect.replaceChildren(new Option('Select candidate cycle',''));
+    for(const el of [replaySelect,replayBuild,replayPlay,replayScrub,replayExport])el.disabled=true;
+    replayScrub.value='0';replayGraph.replaceChildren();
+    replayOutput.textContent='Run personalized reference comparison first.';
+  }
+  function loadReplayCycles(p){
+    clearReplay();if(!replayEnabled)return;
+    for(const [i,rep] of p.repetitions.entries())replaySelect.add(new Option('Cycle '+(i+1)+' · '+rep.startMs+'–'+rep.endMs+' ms',String(i)));
+    replaySelect.disabled=!p.repetitions.length;
+    replayOutput.textContent=p.repetitions.length?'Choose a candidate cycle to reconstruct.':'No complete candidate cycle available.';
+  }
+  function drawReplay(elapsed){
+    if(!replay)return;
+    elapsed=Math.max(0,Math.min(replay.durationMs,elapsed));
+    const f=replay.frames.findLast(p=>p.elapsedMs<=elapsed)||replay.frames[0];
+    replayScrub.value=String(Math.round(elapsed));replayGraph.replaceChildren();
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+    // Fixed image coordinates, including original aspect ratio; never infer depth.
+    const width=360,height=width*replay.height/replay.width;
+    svg.setAttribute('viewBox','0 0 '+width+' '+height);
+    svg.setAttribute('role','img');svg.setAttribute('aria-label','Observed '+replay.selectedSide+' side skeleton at '+f.timestampMs+' milliseconds');
+    const add=(tag,attrs)=>{
+      const el=document.createElementNS(ns,tag);
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+      svg.appendChild(el);
+    };
+    for(const [a,b] of [['shoulder','elbow'],['elbow','wrist'],['shoulder','hip'],['hip','knee'],['knee','ankle']]){
+      const u=f.joints[a],v=f.joints[b];if(!u||!v)continue;
+      add('line',{x1:u.x*width,y1:u.y*height,x2:v.x*width,y2:v.y*height,stroke:'#36b781','stroke-width':3,'stroke-linecap':'round'});
+    }
+    for(const p of Object.values(f.joints))if(p)add('circle',{cx:p.x*width,cy:p.y*height,r:3,fill:'#d7b65e'});
+    replayGraph.appendChild(svg);
+    replayOutput.textContent='Observed 2D only · '+replay.selectedSide.toUpperCase()+' · '+f.timestampMs+' ms source-relative · '+f.elapsedMs+'/'+replay.durationMs+' ms · elbow '+f.elbowAngleDegrees.toFixed(1)+'° · '+replay.frameCount+' measured frames. '+(!f.joints.knee?'Knee unavailable at this sample. ':'')+'No inferred depth or avatar approval.';
+  }
+  if(replayEnabled){
+    replaySelect.addEventListener('change',()=>{
+      replayGeneration++;pauseReplay();replay=null;replayGraph.replaceChildren();replayPlay.disabled=true;replayScrub.disabled=true;replayExport.disabled=true;
+      replayBuild.disabled=replaySelect.value==='';
+    });
+    replayBuild.addEventListener('click',async()=>{
+      if(replayBuild.disabled||!referenceReport)return;
+      const token=++replayGeneration,source=referenceReport.personalized,cycleIndex=Number(replaySelect.value),selected=file.files?.[0];
+      pauseReplay();replay=null;replayGraph.replaceChildren();replayPlay.disabled=true;replayScrub.disabled=true;replayExport.disabled=true;replayBuild.disabled=true;
+      try{
+        const text=await selected.text();
+        if(token!==replayGeneration)return;
+        replay=api.reconstructReport(text,{side:source.selectedSide,cycleIndex,referenceTimestamps:{topMs:source.references.top.timestampMs,bottomMs:source.references.bottom.timestampMs}});
+        replayScrub.max=String(replay.durationMs);replayScrub.disabled=false;replayPlay.disabled=false;replayExport.disabled=false;drawReplay(0);
+      }catch(error){if(token===replayGeneration)replayOutput.textContent='Reconstruction rejected: '+(error?.message||'invalid_cycle');}
+      finally{if(token===replayGeneration)replayBuild.disabled=false;}
+    });
+    replayPlay.addEventListener('click',()=>{
+      if(!replay)return;
+      if(replayAnimation!==null){pauseReplay();return;}
+      const start=Number(replayScrub.value)>=replay.durationMs?0:Number(replayScrub.value),began=window.performance.now();
+      replayPlay.textContent='Pause';
+      const tick=now=>{
+        const elapsed=Math.min(replay.durationMs,start+now-began);drawReplay(elapsed);
+        if(elapsed>=replay.durationMs)pauseReplay();else replayAnimation=window.requestAnimationFrame(tick);
+      };
+      replayAnimation=window.requestAnimationFrame(tick);
+    });
+    replayScrub.addEventListener('input',()=>{pauseReplay();drawReplay(Number(replayScrub.value));});
+    replayExport.addEventListener('click',()=>{
+      if(!replay)return;
+      const url=window.URL.createObjectURL(new Blob([JSON.stringify(replay,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='movement-observed-cycle.json';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
+    });
+    window.addEventListener('pagehide',pauseReplay);
+  }
   const refsEnabled=!!(refTop&&refBottom&&refRun&&refOutput&&refExport&&refPreviewTop&&refPreviewBottom);
   let generation=0,referenceGeneration=0,report=null,calibration=null,stampReport=null,referenceReport=null;
   function resetReferences(){
-    referenceGeneration++;referenceReport=null;
+    referenceGeneration++;referenceReport=null;clearReplay();
     if(!refsEnabled)return;
     for(const el of [refTop,refBottom]){el.replaceChildren(new Option('Select qualified frame',''));el.disabled=true;}
     for(const el of [refRun,refExport,refPreviewTop,refPreviewBottom])el.disabled=true;
@@ -33,7 +113,7 @@
   }
   if(refsEnabled){
     for(const el of [refTop,refBottom])el.addEventListener('change',()=>{
-      referenceGeneration++;referenceReport=null;refOutput.textContent='Reference selection changed. Compare to evaluate the new windows.';referenceControls();
+      referenceGeneration++;referenceReport=null;clearReplay();refOutput.textContent='Reference selection changed. Compare to evaluate the new windows.';referenceControls();
     });
     for(const [btn,select] of [[refPreviewTop,refTop],[refPreviewBottom,refBottom]])btn.addEventListener('click',()=>{
       if(!window.PocketPTMIVideoPreview?.seek(stampReport?.recordingId,Number(select.value)))refOutput.textContent='Matching source video is not loaded in this session. Use the relative timestamps to review the original separately; no video is stored.';
@@ -41,12 +121,13 @@
     refRun.addEventListener('click',async()=>{
       if(refRun.disabled)return;
       const token=generation,refToken=++referenceGeneration,selected=file.files?.[0],topMs=Number(refTop.value),bottomMs=Number(refBottom.value),lockedSide=stampReport.selectedSide;
-      referenceReport=null;refExport.disabled=true;refRun.disabled=true;
+      referenceReport=null;clearReplay();refExport.disabled=true;refRun.disabled=true;
       try{
         const text=await selected.text();
         if(token!==generation||refToken!==referenceGeneration||topMs!==Number(refTop.value)||bottomMs!==Number(refBottom.value)||stampReport?.selectedSide!==lockedSide)return;
         referenceReport=api.compareReferenceReport(text,{side:lockedSide,topMs,bottomMs});
         const {baseline,personalized:p}=referenceReport;
+        loadReplayCycles(p);
         const fmt=r=>r.elbowAngleDegrees.toFixed(1)+'° at '+r.timestampMs+' ms';
         refOutput.textContent=['EXPERIMENTAL ONLY · '+p.selectedSide.toUpperCase()+' side locked',
           'Top reference: '+fmt(p.references.top),'Bottom reference: '+fmt(p.references.bottom),
