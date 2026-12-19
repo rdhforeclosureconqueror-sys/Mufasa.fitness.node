@@ -87,6 +87,45 @@ async function main(){
     assert.equal(new URL(launchPage.url()).hash,"");
     await launchContext.close();
     console.log("PASS Chromium one-time ticket handoff to owner Movement Intelligence");
+    // Real distribution bundles, no synthetic tf or poseDetection globals.
+    // Serve pinned npm bytes at the exact production CDN URLs to exercise the
+    // production document CSP deterministically without external CDN outages.
+    const bundleContext=await browser.newContext({serviceWorkers:"block"});
+    const bundlePage=await bundleContext.newPage();
+    const tfUrl="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.es2017.min.js";
+    const poseUrl="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js";
+    const bundlePaths=new Map([
+      [tfUrl,path.join(path.dirname(require.resolve("@tensorflow/tfjs/package.json")),"dist","tf.es2017.min.js")],
+      [poseUrl,path.join(path.dirname(require.resolve("@tensorflow-models/pose-detection/package.json")),"dist","pose-detection.min.js")]
+    ]);
+    const loadedBundles=new Set(),pageErrors=[];
+    bundlePage.on("pageerror",error=>pageErrors.push(error.message));
+    await bundleContext.route("**/*",route=>{
+      const url=route.request().url();
+      if(bundlePaths.has(url)){loadedBundles.add(url);return route.fulfill({path:bundlePaths.get(url),contentType:"application/javascript",headers:{"access-control-allow-origin":"*"}});}
+      return new URL(url).origin===base?route.continue():route.abort();
+    });
+    assert.equal((await bundleContext.request.post(base+"/api/dev/motion-lab/session",{headers})).status(),201);
+    const bundleResponse=await bundlePage.goto(base+ui);
+    assert.ok(bundleResponse.ok());
+    const csp=bundleResponse.headers()["content-security-policy"];
+    assert.ok(csp.includes(tfUrl));
+    assert.doesNotMatch(csp,/'unsafe-eval'/);
+    const actual=await bundlePage.evaluate(async()=>{
+      await window.__ensurePoseRuntime();
+      const tf=window.tf;
+      if(!await tf.setBackend("cpu"))throw Error("CPU backend unavailable");
+      await tf.ready();
+      const scalar=tf.scalar(3);
+      try{return {version:tf.version.tfjs,scalar:(await scalar.data())[0],detector:typeof window.poseDetection.createDetector,backend:tf.getBackend()};}
+      finally{scalar.dispose();}
+    });
+    assert.deepEqual(actual,{version:"4.14.0",scalar:3,detector:"function",backend:"cpu"});
+    assert.deepEqual([...loadedBundles].sort(),[tfUrl,poseUrl].sort());
+    assert.deepEqual(pageErrors,[]);
+    await bundleContext.close();
+    console.log("PASS real pinned TensorFlow and pose-detection bundles execute under production MI CSP; CPU tensor probe");
+
     // Test the real directory rendering against controlled, verified-admin API responses.
     const directoryContext=await browser.newContext({serviceWorkers:"block"});
     const directoryPage=await directoryContext.newPage();
