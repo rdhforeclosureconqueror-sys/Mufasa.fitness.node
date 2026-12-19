@@ -8,6 +8,7 @@ on:
       - feat/mi-15c-recording-library
       - feat/mi-15e-video-ingestion
       - feat/mi-15d-admin-entry
+      - fix/mi-15d-owner-directory
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
