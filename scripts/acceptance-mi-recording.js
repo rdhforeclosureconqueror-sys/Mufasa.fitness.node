@@ -87,6 +87,28 @@ async function main(){
     assert.equal(new URL(launchPage.url()).hash,"");
     await launchContext.close();
     console.log("PASS Chromium one-time ticket handoff to owner Movement Intelligence");
+    // Test the real directory rendering against controlled, verified-admin API responses.
+    const directoryContext=await browser.newContext({serviceWorkers:"block"});
+    const directoryPage=await directoryContext.newPage();
+    const directoryMarkup='<body data-workspace-page="admin"><p id="workspace-status"></p><button id="workspace-retry"></button><div id="admin-directory"><select id="admin-category"></select><input id="admin-search"><div id="admin-count"></div><div id="admin-tools"></div></div><script src="/workspace-navigation.js"></script></body>';
+    let directoryState="owner_mismatch";
+    await directoryPage.addInitScript(()=>{
+      window.AuthStateRuntime={getCanonicalAuthState:()=>({isAuthenticated:true,token:"fixture",user:{id:"fixture-owner-id",role:"admin"}}),whenReady:async()=>{}};
+      window.MaatApiClient={origin:()=>location.origin};
+    });
+    await directoryContext.route(base+"/mi-directory-test",route=>route.fulfill({contentType:"text/html",body:directoryMarkup}));
+    await directoryContext.route(base+"/api/admin/workspace",route=>route.fulfill({json:{ok:true,data:{userId:"fixture-owner-id",role:"admin",movementIntelligenceStatus:directoryState,tools:directoryState==="available"?[{id:"movement-intelligence",label:"Movement Intelligence",href:"/dev/movement-intelligence",action:"launch-movement-intelligence",category:"Diagnostics and labs",description:"Private workspace"}]:[]}}}));
+    for(const [value,expected] of [["owner_mismatch","does not match"],["disabled","disabled"],["owner_not_configured","missing or invalid"],["available","authorization verified"],[undefined,"diagnostic unavailable"]]){
+      directoryState=value;
+      await directoryPage.goto(base+"/mi-directory-test");
+      await directoryPage.locator("#mi-access-status").waitFor();
+      assert.ok((await directoryPage.locator("#mi-access-status").textContent()).includes(expected));
+      assert.ok((await directoryPage.locator("#mi-access-status").textContent()).includes("fixture-owner-id"));
+      assert.equal(await directoryPage.locator("[data-movement-intelligence]").count(),value==="available"?1:0);
+    }
+    await directoryContext.close();
+    console.log("PASS Chromium admin directory diagnostic rendering with controlled API responses");
+
     await checkStaticAliases(context.request,base);
     for(const name of MI_PRIVATE_MOTION_FILES){
       assert.equal((await context.request.get(base+ui+"/assets/"+name)).status(),200,name);
