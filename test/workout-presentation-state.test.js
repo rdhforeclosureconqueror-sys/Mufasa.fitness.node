@@ -6,12 +6,14 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../public/workout-presentation-state.js'), 'utf8');
 
-function fixture({ profile = null, runtime = null } = {}) {
-  const elements = new Map();
+function fixture({ profile = null, runtime = null, savedMode = null } = {}) {
+  const presentation = { dataset: {} };
+  const elements = new Map([['workoutPresentation', presentation]]);
   const listeners = new Map();
   const window = {
     document: { getElementById(id) { return elements.get(id) || null; } },
     __avatarRuntimeStatus: runtime,
+    localStorage: { getItem: () => savedMode },
     addEventListener(name, listener) {
       const group = listeners.get(name) || [];
       group.push(listener);
@@ -31,7 +33,7 @@ function fixture({ profile = null, runtime = null } = {}) {
     applyRenderMode(mode) { modes.push(mode); return mode; },
     setAvatarLabel(label) { labels.push(label); }
   });
-  return { window, modes, labels, setProfile(next) { profile = next; } };
+  return { window, presentation, labels };
 }
 
 const savedProfile = { avatar: { avatarModelUrl: '/api/me/avatar/assets/member-glb' } };
@@ -40,13 +42,13 @@ test('canonical saved avatar drives label and active presentation promotes camer
   const f = fixture({ profile: savedProfile });
   assert.equal(f.labels.at(-1), 'Avatar saved.');
   f.window.WorkoutPresentationState.consumePresentation({ savedAvatarState: 'active', presentationMode: 'avatar_overlay' });
-  assert.equal(f.modes.at(-1), 'avatar_overlay');
+  assert.equal(f.presentation.dataset.avatarPresentation, 'avatar_overlay');
   assert.equal(f.window.WorkoutPresentationState.getState().visibleAvatarLabelState, 'saved');
 });
 
 test('profile without avatar stays on camera and reports no saved avatar', () => {
   const f = fixture({ profile: {} });
-  assert.equal(f.modes.at(-1), 'camera');
+  assert.equal(f.presentation.dataset.avatarPresentation, 'camera');
   assert.equal(f.labels.at(-1), 'No avatar saved.');
 });
 
@@ -83,4 +85,15 @@ test('refresh restores saved active avatar and later initializer cannot overwrit
   assert.equal(state.appliedRenderMode, 'avatar_overlay');
   assert.equal(state.profilePanelState, 'ready');
   assert.notEqual(f.labels.at(-1), 'No avatar saved.');
+});
+
+test('an explicitly saved camera view survives activation and reconfiguration', () => {
+  const f = fixture({
+    profile: savedProfile,
+    savedMode: 'camera',
+    runtime: { savedAvatarState: 'active', presentationMode: 'avatar_overlay' }
+  });
+  f.window.WorkoutPresentationState.configure({ getRenderMode: () => 'avatar_overlay' });
+  assert.equal(f.presentation.dataset.avatarPresentation, 'camera');
+  assert.equal(f.window.WorkoutPresentationState.getState().visibleAvatarLabelState, 'saved');
 });

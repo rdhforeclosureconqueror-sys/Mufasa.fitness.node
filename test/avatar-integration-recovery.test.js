@@ -58,11 +58,25 @@ test("auth completion does not misreport a valid signed-out state as propagation
   assert.match(orchestrator, /authenticatedAtReady/);
 });
 
-test("Motion Lab readiness handshake survives the new-window listener race without weakening origin checks", () => {
-  const launch = read("motion-lab/motion-lab-launch.js");
-  assert.match(launch, /setInterval\(announceReady, 250\)/);
-  assert.match(launch, /readyAttempts >= 20/);
-  assert.match(launch, /event\.origin !== FRONTEND_ORIGIN/);
-  assert.match(launch, /event\.source !== window\.opener/);
-  assert.doesNotMatch(launch, /postMessage\([^;]+, "\*"\)/);
+test("Motion Lab readiness handshake survives the new-window listener race without weakening origin checks", async () => {
+  const vm=require("node:vm"), messages=[], requests=[], navigations=[];
+  let listener, tick, cleared=0;
+  const opener={postMessage:(data,origin)=>messages.push({data,origin})};
+  const location={origin:"https://backend.example",pathname:"/dev/motion-lab-launch",search:"",hash:"",replace:value=>navigations.push(value)};
+  const window={opener,location,PocketPTMotionLabLaunchConfig:{allowedOrigins:["https://preview.example"]},addEventListener:(type,fn)=>{if(type==="message")listener=fn;},setInterval:(fn,ms)=>{assert.equal(ms,250);tick=fn;return 1;},clearInterval:()=>{cleared++;}};
+  const elements={status:{textContent:""},launchRecovery:{hidden:true}};
+  vm.runInNewContext(read("motion-lab/motion-lab-launch.js"),{window,document:{getElementById:id=>elements[id]},URL,URLSearchParams,console:{log(){},error(){}},fetch:async(url,options)=>{requests.push({url,options});return {ok:true,json:async()=>({data:{navigateTo:"/dev/motion-lab"}})};}});
+  const ready=()=>messages.filter(m=>m.data.type==="pocketpt:motion-lab-ready");
+  const initial=ready().length;assert.ok(initial>0);tick();assert.equal(ready().length,initial*2);
+  for(let i=0;i<18;i++)tick();assert.equal(cleared,1,"readiness retry is bounded");
+  const auth={type:"pocketpt:motion-lab-auth",token:"fixture-only"};
+  await listener({source:{},origin:"https://milelefit.com",data:auth});
+  await listener({source:opener,origin:"https://milelefit.com.evil.example",data:auth});
+  assert.equal(requests.length,0);assert.equal(navigations.length,0);
+  await listener({source:opener,origin:"https://preview.example",data:auth});
+  assert.deepEqual(requests.map(x=>x.url),["/api/dev/motion-lab/session","/api/dev/motion-lab/readiness"]);
+  assert.equal(requests[0].options.headers.Authorization,"Bearer fixture-only");assert.equal(requests[0].options.credentials,"include");
+  assert.deepEqual(navigations,["/dev/motion-lab"]);
+  await listener({source:opener,origin:"https://preview.example",data:auth});assert.equal(requests.length,2);
+  assert.ok(messages.every(m=>m.origin!=="*"));assert.equal(messages.at(-1).origin,"https://preview.example");
 });

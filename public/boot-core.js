@@ -103,7 +103,19 @@
       denied = document.createElement('section');
       denied.id = 'movementCaptureAccessDenied';
       denied.style.cssText = 'max-width:760px;margin:40px auto;padding:20px;border:1px solid #ef4444;border-radius:14px;background:#020617;color:#fff';
-      denied.innerHTML = '<h1>Movement Capture Studio</h1><p>Admin access is required.</p><p><a href="/dashboard.html" style="color:#fde68a">Return to Dashboard</a></p>';
+      const title = document.createElement('h1');
+      title.textContent = 'Movement Capture Studio';
+      const message = document.createElement('p');
+      message.textContent = 'Admin access is required.';
+      const navigation = document.createElement('p');
+      const link = document.createElement('a');
+      link.href = '/dashboard.html';
+      link.style.color = '#fde68a';
+      link.textContent = 'Return to Dashboard';
+      navigation.appendChild(link);
+      denied.appendChild(title);
+      denied.appendChild(message);
+      denied.appendChild(navigation);
       document.body.prepend(denied);
     }
     const app = document.getElementById('appShell');
@@ -131,7 +143,21 @@
     if (!heading) {
       heading = document.createElement('section');
       heading.id = 'movementCaptureStudioHeading';
-      heading.innerHTML = '<h1>Movement Capture Studio</h1><p>Admin motion-intelligence workspace: collect FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.</p><p>Use the canonical camera and pose runtime below. No raw video is stored by the Movement Lego Recorder.</p><a href="/dashboard.html">← Back to Dashboard</a>';
+      const title = document.createElement('h1');
+      title.textContent = 'Movement Capture Studio';
+      heading.appendChild(title);
+      for (const copy of [
+        'Admin motion-intelligence workspace: collect FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.',
+        'Use the canonical camera and pose runtime below. No raw video is stored by the Movement Lego Recorder.'
+      ]) {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = copy;
+        heading.appendChild(paragraph);
+      }
+      const link = document.createElement('a');
+      link.href = '/dashboard.html';
+      link.textContent = '← Back to Dashboard';
+      heading.appendChild(link);
       stage.prepend(heading);
     }
     if (panel.parentElement !== stage) stage.appendChild(panel);
@@ -235,7 +261,7 @@
     state.movementRecorderRequested = true;
     const script = document.createElement('script');
     script.id = 'movementRecorderRuntimeScript';
-    script.src = '/motion/movement-recorder.js?v=2026-09-01-movement-lego-recorder-v1';
+    script.src = '/motion/movement-recorder.js?v=2026-12-17-mi14d';
     script.async = true;
     script.onload = async () => {
       try {

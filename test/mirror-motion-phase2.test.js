@@ -169,3 +169,11 @@ test('debug text includes the first failing boundary and pipeline counters', () 
   assert.match(text, /Critical joint issue:/);
   assert.match(text, /Tracker resets:/);
 });
+
+test('headless installation does not schedule an orphan debug panel timer', () => {
+  const original = global.setInterval;
+  let calls = 0;
+  global.setInterval = () => { calls += 1; throw new Error('headless panel timer'); };
+  try { loadWithFakeStabilizer(packet => packet); assert.equal(calls, 0); }
+  finally { global.setInterval = original; clearGlobals(); }
+});

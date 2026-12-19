@@ -103,10 +103,11 @@ test('single noisy transition frame does not release established push-up contact
   engine.process(horizontalPacket(),'pushup');
   const active = engine.process(horizontalPacket(),'pushup');
   assert.equal(active.exerciseContext.frameStats.anchoredContacts,4);
-  const oneBad = engine.process(packet(),'pushup');
+  const noisyTorso = horizontalPacket({ left_shoulder: [100, 25], right_shoulder: [102, 25] });
+  const oneBad = engine.process(noisyTorso,'pushup');
   assert.equal(oneBad.exerciseContext.phase,'PUSHUP_HORIZONTAL');
   assert.equal(oneBad.exerciseContext.frameStats.anchoredContacts,4);
-  const confirmedExit = engine.process(packet(),'pushup');
+  const confirmedExit = engine.process(noisyTorso,'pushup');
   assert.equal(confirmedExit.exerciseContext.phase,'PUSHUP_TRANSITION');
   assert.equal(confirmedExit.exerciseContext.frameStats.anchoredContacts,0);
 });

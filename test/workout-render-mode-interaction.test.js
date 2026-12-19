@@ -17,21 +17,23 @@ class FakeSelect {
   }
 }
 
-function fixture() {
+function fixture(elements = {}) {
   const listeners = new Map();
   const window = {
     window: null, console, __avatarRuntimeStatus: {},
     addEventListener(type, fn) { (listeners.get(type) || listeners.set(type, []).get(type)).push(fn); },
     dispatchEvent(event) { for (const fn of listeners.get(event.type) || []) fn(event); },
-    document: { getElementById() { return null; } }
+    document: { getElementById(id) { return elements[id] || null; } }
   };
   window.window = window;
-  vm.runInNewContext(publicAsset("workout-presentation-state.js"), { window, console });
+  class CustomEvent {
+    constructor(type, { detail }) { this.type = type; this.detail = detail; }
+  }
+  vm.runInNewContext(publicAsset("workout-presentation-state.js"), { window, console, CustomEvent });
   return window;
 }
 
 test("mobile and desktop changes execute the canonical presentation path without touching capture", () => {
-  const window = fixture();
   const desktop = new FakeSelect("renderModeSelect");
   const mobile = new FakeSelect("renderModeMobileSelect");
   const stream = { active: true, getTracks: () => [{ stop() { throw new Error("camera track stopped"); } }] };
@@ -43,14 +45,15 @@ test("mobile and desktop changes execute the canonical presentation path without
     visibility: element.style.visibility
   });
   const presentation = { dataset: { avatarPresentation: "camera" } };
+  const elements = { workoutPresentation: presentation, video, overlay, avatar3d: avatar };
+  for (const element of Object.values(elements)) {
+    element.style ||= {};
+    element.style.setProperty = function (name, value) { this[name] = value; };
+  }
+  const window = fixture(elements);
   let canonical = "camera";
   const applyRenderMode = mode => {
     canonical = mode;
-    desktop.value = mobile.value = mode;
-    presentation.dataset.avatarPresentation = mode;
-    video.style.visibility = overlay.style.visibility = mode === "avatar_only" ? "hidden" : "visible";
-    avatar.style.display = mode === "camera" ? "none" : "block";
-    avatar.style.visibility = mode === "camera" ? "hidden" : "visible";
     return mode;
   };
   window.WorkoutPresentationState.bindRenderModeSelectors({ desktopSelector: desktop, mobileSelector: mobile, applyRenderMode });

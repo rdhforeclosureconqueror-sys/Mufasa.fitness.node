@@ -9,20 +9,6 @@
   const SCHEMA_VERSION = 1;
   const MIN_SEGMENT_LENGTH = 1e-4;
 
-  function pointByName(posePacket, name) {
-    return (posePacket?.keypoints || []).find(point => (point?.name || point?.part) === name) || null;
-  }
-
-  function normalizedPoint(point, width, height) {
-    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !(width > 0) || !(height > 0)) return null;
-    return Object.freeze({
-      x: Math.max(0, Math.min(1, point.x / width)),
-      y: Math.max(0, Math.min(1, point.y / height)),
-      z: null,
-      confidence: Math.max(0, Math.min(1, Number(point.score) || 0))
-    });
-  }
-
   const JOINT_NAMES = Object.freeze(["nose", "left_eye", "right_eye", "left_ear", "right_ear", "left_shoulder", "right_shoulder", "left_elbow", "right_elbow", "left_wrist", "right_wrist", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"]);
   const SEGMENTS = Object.freeze({
     leftUpperArm: ["left_shoulder", "left_elbow"], rightUpperArm: ["right_shoulder", "right_elbow"],
@@ -76,17 +62,17 @@
     const resolvedHeight = observation?.frame?.height || height;
     const joints = Object.fromEntries(JOINT_NAMES.map(name => {
       const point = observation?.landmarks?.[name];
-      return [name, point && point.provenance !== 'LOST' ? Object.freeze({ x: point.x, y: point.y, z: point.z, confidence: point.detectorConfidence }) : normalizedPoint(pointByName(posePacket, name), width, height)];
+      return [name, point && point.provenance !== 'LOST' && Number.isFinite(point.x) && Number.isFinite(point.y) ? Object.freeze({ x: point.x, y: point.y, z: point.z, confidence: point.detectorConfidence }) : null];
     }));
     const jointEvidence = Object.freeze(Object.fromEntries(JOINT_NAMES.map(name => [name, observation?.landmarks?.[name] || null])));
     const confidences = Object.values(joints).filter(Boolean).map(joint => joint.confidence);
     const overall = Number.isFinite(observation?.confidence?.detector) ? observation.confidence.detector : Number.isFinite(posePacket?.pose?.score) ? Math.max(0, Math.min(1, Number(posePacket.pose.score))) : confidences.length ? Math.min(...confidences) : 0;
     return Object.freeze({
-      schemaVersion: SCHEMA_VERSION, poseObservationSchemaVersion: observation?.schema?.version || null, videoWidth: resolvedWidth, videoHeight: resolvedHeight, timestamp: Number(observation?.frame?.timestamp || posePacket?.at || options.timestamp || Date.now()),
+      schemaVersion: SCHEMA_VERSION, presentationOnly: observation ? !contract.isObserved(observation) || !contract.isObserved(observation.frame) : true, poseObservationSchemaVersion: observation?.schema?.version || null, videoWidth: resolvedWidth, videoHeight: resolvedHeight, timestamp: observation?.frame?.timestamp ?? null,
       confidence: Object.freeze({ overall, bodyDetected: confidences.some(value => value >= 0.3) }),
       joints: Object.freeze(joints), jointEvidence, ...jointGeometry(joints, resolvedWidth, resolvedHeight),
       coordinates: Object.freeze({ space: "mirrored-image-normalized", origin: "top-left", xAxis: "image-right", yAxis: "anatomical-up", zAxis: "unsupported", depth: "2d-only" }),
-      source: Object.freeze({ detector: observation?.model?.id || "MoveNet.SinglePose.Lightning", packageVersion: observation?.model?.version || "2.1.3", engine: observation?.engine || null, schema: observation?.schema || null, ruleset: observation?.ruleset || null, flipHorizontal: true, cameraFacing: options.cameraFacing || "unknown", previewMirrored: Boolean(options.previewMirrored) })
+      source: Object.freeze({ detector: observation?.model?.id || "MoveNet.SinglePose.Lightning", packageVersion: observation?.model?.version ?? null, engine: observation?.engine || null, schema: observation?.schema || null, ruleset: observation?.ruleset || null, flipHorizontal: true, cameraFacing: options.cameraFacing || "unknown", previewMirrored: options.previewMirrored ?? null, imageCoordinates: observation?.coordinates, detectorName: observation?.model?.detector })
     });
   }
 

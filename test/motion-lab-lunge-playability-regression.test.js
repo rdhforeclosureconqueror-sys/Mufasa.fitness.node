@@ -36,13 +36,24 @@ test('Motion Lab Play remains gated on a successfully loaded runtime motion', ()
 
 test('reference loader labels phase-first lunge v3 after wiring', () => {
   const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+  const button = {dataset:{},disabled:true,addEventListener(){}};
+  const window = {PocketPTLungeMotionSpec:Lunge};
+  const document = {getElementById:id=>id==='loadSynthesizedLunge'?button:null,createElement:()=>({}),head:{appendChild(){}}};
+  require('node:vm').runInNewContext(preview,{window,document});
+  window.PocketPTMotionLabLungePreview.wire();
+  assert.equal(button.textContent, 'Load Stationary Lunge Left v'+Lunge.spec.version+' (Coach Avatar)');
+  assert.equal(button.disabled,false);
+  const retargeted=window.PocketPTMotionLabLungePreview.buildCoachSpec(Lunge);
+  assert.equal(retargeted.status,'ready');
+  assert.equal(retargeted.spec.motionId,Lunge.spec.motionId);
+  assert.equal(retargeted.spec.version,Lunge.spec.version);
+  assert.equal(retargeted.spec.coachRetarget.targetAvatarProfileId,'avaturn-personalized-candidate');
 });
 
 test('runtime compiler remains final playability authority for generated IK', () => {
   const compiler = fs.readFileSync(path.join(ROOT, 'public/motion/motion-spec-clip.js'), 'utf8');
   const adapter = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-intelligence-adapter.js'), 'utf8');
-  assert.match(compiler, /if \(constrained\.status !== "ready"\)/);
+  assert.match(compiler, /if\s*\(\s*constrained\.status\s*!==\s*"ready"\s*\)\s*\{\s*restoreRestPose\(\);\s*return\s+Object\.freeze\(\{\s*status\s*:\s*"failed"\s*,\s*code\s*:\s*constrained\.code\s*\|\|\s*"motion_kinematic_validation_failed"/);
   assert.match(adapter, /motion_generated_chain_ik_failed/);
   assert.match(adapter, /solveTwoBoneChain/);
 });

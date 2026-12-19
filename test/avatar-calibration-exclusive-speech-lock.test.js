@@ -92,22 +92,31 @@ describe('avatar calibration exclusive speech lock', () => {
     assert.equal(calibration.captureEnabled(), true);
   });
 
-  it('activates coach audio/listening without the competing activateVoice announcement', async () => {
+  it('acquires exclusive calibration audio and resumes recognition only on explicit handoff', async () => {
     const calls = [];
+    let listening = true;
     global.CoachRuntime = {
-      getState: () => ({ muted: true }),
+      getState: () => ({ muted: true, listening }),
+      stopAllSpeech: reason => calls.push(['stopSpeech', reason]),
+      stopListening: () => { calls.push(['stopListening']); listening = false; },
       setMuted: (value) => calls.push(['setMuted', value]),
       unlockAudioOnce: async () => { calls.push(['unlock']); return true; },
-      startListening: () => { calls.push(['startListening']); return { ok: true }; },
+      startListening: () => { calls.push(['startListening']); listening = true; return { ok: true }; },
       activateVoice: () => { throw new Error('activateVoice must not be used during calibration'); }
     };
-    const { activateCanonicalCoachVoice } = require(mirrorPath);
+    const { activateCanonicalCoachVoice, resumeCanonicalCoachVoice } = require(mirrorPath);
     const result = await activateCanonicalCoachVoice();
     assert.equal(result.ok, true);
-    assert.deepEqual(calls, [['setMuted', false], ['unlock'], ['startListening']]);
+    assert.equal(result.calibrationExclusive, true);
+    assert.equal(result.listening.reason, 'calibration_exclusive');
+    assert.equal(listening, false);
+    assert.deepEqual(calls, [['stopSpeech', 'avatar_calibration_acquire'], ['stopListening'], ['setMuted', false], ['unlock']]);
+    assert.equal((await resumeCanonicalCoachVoice()).ok, true);
+    assert.equal((await resumeCanonicalCoachVoice()).alreadyListening, true);
+    assert.equal(calls.filter(call => call[0] === 'startListening').length, 1);
   });
 
-  it('uses conversation-owned calibration speech so existing Mufasa stop recognition can interrupt it', async () => {
+  it('uses calibration-owned, interruptible, timer-neutral canonical speech', async () => {
     const calls = [];
     global.CoachRuntime = {
       getState: () => ({ muted: false }),
@@ -120,9 +129,10 @@ describe('avatar calibration exclusive speech lock', () => {
     const arbiter = new AvatarCalibrationSpeechArbiter();
     const result = await arbiter.queue('Hold still.');
     assert.equal(result.ok, true);
-    assert.equal(calls[0].source, 'conversation-avatar-calibration');
+    assert.equal(calls[0].source, 'avatar-calibration');
     assert.equal(calls[0].options.owner, 'avatar_calibration');
     assert.equal(calls[0].options.interruptible, true);
+    assert.equal(calls[0].options.timerNeutral, true);
   });
 
   it('treats a cancelled coach response as Mufasa stop and prevents queued speech from continuing', async () => {

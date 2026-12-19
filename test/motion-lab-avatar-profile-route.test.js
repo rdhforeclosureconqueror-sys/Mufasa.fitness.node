@@ -29,6 +29,10 @@ test('server protects Motion Lab avatar delivery with motionLabGate and maps it 
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
   assert.match(server, /app\.get\("\/dev\/motion-lab-avatar-assets\/:filename", motionLabGate/);
   assert.match(server, /"avaturn-push-up-source\.glb"/);
-  assert.match(server, /path\.join\(rootDir, "exercise-generation", "source-assets", "avaturn", req\.params\.filename\)/);
+  const route = server.slice(server.indexOf('app.get("/dev/motion-lab-avatar-assets/:filename"'), server.indexOf('const requireLabIssuer'));
+  assert.match(route, /"avaturn-push-up-source\.glb":\s*path\.join\(rootDir, "exercise-generation\/source-assets\/avaturn\/avaturn-push-up-source\.glb"\)/);
+  assert.match(route, /if \(!Object\.hasOwn\(files, req\.params\.filename\)\) return next\(\)/);
+  assert.match(route, /const file = files\[req\.params\.filename\];\s*return res\.sendFile\(file\)/);
+  assert.doesNotMatch(route, /path\.join\([^;\n]*req\.params\.filename/);
   assert.match(server, /app\.get\("\/motion\/assets\/exercises\/push-up\/avaturn-push-up-avatar\.glb", requireAuth/);
 });

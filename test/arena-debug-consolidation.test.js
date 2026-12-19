@@ -38,7 +38,7 @@ test('one debug authority owns launcher, Copy All, Close and FIRST FAILURE while
   const source = read('public/arena-debug-consolidation.js');
   new vm.Script(source);
   assert.match(source, /arenaDebugAuthorityLauncher/);
-  assert.match(source, /Copy All/); assert.match(source, />Close</); assert.match(source, /FIRST FAILURE:/);
+  assert.match(source, /Copy All/); assert.match(source, /closeButton\.textContent\s*=\s*'Close'/); assert.match(source, /closeButton\.setAttribute\('data-close', ''\)/); assert.match(source, /button\.hasAttribute\('data-close'\)\) \{ open = false; render\(\); launcher\.focus\?\.\(\);/); assert.match(source, /FIRST FAILURE:/);
   assert.match(source, /bridgeDebugBoard/); assert.match(source, /MANAGED_ATTRIBUTE/);
   assert.doesNotMatch(source, /\.remove\(.*bridgeDebugBoard/);
 });

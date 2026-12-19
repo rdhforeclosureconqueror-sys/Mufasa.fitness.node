@@ -1,0 +1,17 @@
+# MI-03 — Exercise recognition v1 (proposed)
+Dependency: MI-02A/B verified. One camera, offline recording. No new inference model or competition changes.
+## Registry contract
+Each signature: schemaVersion, exerciseId, signatureVersion, movementFamily, supportedViews, requiredLandmarks, orientationFeatures, jointActionFeatures, temporalFeatures, sequenceDefinitionId/version/fingerprint, exclusionFeatures, calibrationStatus (draft/reviewed/validated), evidence references. Reuse canonical exercise IDs and definitions; inspect registry before adding. Draft signatures cannot produce production matches.
+## Candidate selection
+Validate recording and aspect ratio; select one consistent authoritative side where appropriate. Derive observable 2D features using shared body intelligence. Orientation is relative to calibrated image vertical, not inferred world gravity. Reject unsupported view, insufficient coverage, degenerate geometry and excessive gaps. Evaluate reviewed candidate signatures and canonical phase sequence. Do not count missing observations as negative evidence. Return matched only for one qualifying candidate with adequate distinguishing evidence; multiple qualifying candidates => ambiguous; none => unknown or insufficient_evidence. No fabricated probabilities; report rule evidence and reasons. Explicit exercise selection is candidate analysis, not automatic recognition.
+## Initial signatures (design only)
+Push-up: near-horizontal shoulder–hip–ankle axis, repeated elbow flexion/extension, shoulder descent/ascent, coherent torso; wrist/ankle image stability supportive but not proof of contact. Existing push_up_standard_v1 draft sequence. Exclude obvious upright curls; distinguish plank, kneeling push-up and burpee via reviewed features or abstain.
+Biceps curl: upright torso, elbow flexion/extension, comparatively stable upper arm, wrist trajectory toward shoulder and away. Side view; distinguish row/shoulder press via shoulder and torso actions. Verify canonical exercise ID and create reviewed sequence if absent.
+Squat: upright-to-inclined torso, coordinated hip/knee flexion and extension, pelvis descent/ascent, feet comparatively stable. Existing squat fixture is not production authority; reviewed sequence required. Distinguish hinge/lunge or abstain.
+No fixed numeric thresholds until calibration against labeled clips; reuse canonical thresholds where appropriate.
+## Output
+schemaVersion, recordingId, status (matched/ambiguous/unknown/insufficient_evidence/invalid_input), exerciseId nullable, candidates [{exerciseId,signatureVersion,sequenceFingerprint,decision,observedEvidence,missingEvidence,reasonCodes}], selectedAnalysisReport nullable. No official competition count. No automatic animation eligibility.
+## Tests and acceptance
+Synthetic fixtures for each supported candidate, static plank, incomplete rep, unrelated motion, ambiguous variants, poor visibility, wrong view, gaps, mirrored side and malformed inputs. Deterministic results and no forced match. Collect consented labeled real clips across participants and views; separate calibration and held-out evaluation by participant. Report per-class precision/recall, confusion matrix, abstention and coverage; approve numerical release targets before production. Start with push-up and one reviewed contrasting exercise. No production claim until physical acceptance. No changes to recorder, competition or public sharing.
+## Rollback
+Isolated registry/classifier and developer UI flag; remove integration without affecting explicit candidate analysis.

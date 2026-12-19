@@ -11,8 +11,10 @@ test('private sessions uses canonical auth before exposing the form', () => {
   assert.match(html, /id="quoteForm" hidden/);
   assert.match(html, /auth-state-runtime\.js/);
   assert.match(js, /AuthStateRuntime/);
-  assert.match(js, /Authorization:`Bearer \$\{t\}`/);
-  assert.match(js, /credentials:"omit"/);
+  assert.match(js, /await runtime\.whenReady\(\)/);
+  assert.match(js, /!ready\?\.ok\|\|!state\?\.isAuthenticated\|\|!token\(\)/);
+  assert.match(js, /MaatApiClient\.request\("\/api\/me\/private-coaching\/quote",\{method:"PUT",body\}\)/);
+  assert.doesNotMatch(js, /\bfetch\(|Authorization:/i);
 });
 
 test('successful private coaching request goes to dashboard and queues dashboard walkthrough', () => {
@@ -30,7 +32,8 @@ test('global navigation has a permanent Guide Center destination', () => {
   assert.match(nav, /label:"Help \/ Guide Center",href:"\/guide-center\.html"/);
   assert.match(html, /How to use the Guide Center/);
   assert.match(js, /PocketPTGuide\?\.start\(id,\{manual:true\}\)/);
-  assert.match(js, /guide to the guides/i);
+  assert.match(html, /id="guideTheGuides" type="button"/);
+  assert.match(js, /querySelector\("#guideTheGuides"\)\.addEventListener\("click",teachGuideCenter\)/);
 });
 
 test('global navigation presents MileleFit while preserving PocketPT internal guide contract', () => {

@@ -8,6 +8,7 @@ const token="__MUFASA_VITE_GOOGLE_MAPS_BROWSER_API_KEY__";
 const browserKey=String(process.env.VITE_GOOGLE_MAPS_BROWSER_API_KEY||"").trim();
 const {execFileSync}=require("node:child_process");
 const {PAC_PROTECTED_ASSETS}=require("../src/config/pacProtectedAssets");
+const {excludePrivateMotionAssets}=require("../src/config/miPrivateAssets");
 
 function safeCommit(value){return /^[a-f0-9]{7,40}$/i.test(String(value||""))?String(value):null;}
 function repositoryCommit(){
@@ -25,6 +26,7 @@ function injectRuntimeConfig(html,cacheToken){
 if(!browserKey)throw new Error("VITE_GOOGLE_MAPS_BROWSER_API_KEY is required for the frontend production build");
 fs.rmSync(output,{recursive:true,force:true});
 fs.cpSync(source,output,{recursive:true});
+excludePrivateMotionAssets(output);
 // Embed only the browser key in the existing membership shell.
 const publishable=String(process.env.VITE_STRIPE_PUBLISHABLE_KEY||"").trim();
 if(/^pk_(test|live)_[A-Za-z0-9]+$/.test(publishable)){
@@ -66,4 +68,6 @@ const mapPath=path.join(output,"trail-map.js");
 const sourceText=fs.readFileSync(mapPath,"utf8");
 if(!sourceText.includes(token))throw new Error("Frontend browser-key build token is missing");
 fs.writeFileSync(mapPath,sourceText.replaceAll(token,()=>browserKey));
+// Recheck after all publishing transforms, not only after the initial copy.
+excludePrivateMotionAssets(output);
 console.log(`Frontend static artifact built at ${output} from public (build ${build}; runtime config ${commit||build}; browser Maps key present; value redacted)`);

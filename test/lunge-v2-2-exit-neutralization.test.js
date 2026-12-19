@@ -28,7 +28,20 @@ test('validator rejects reintroducing old intermediate step phases', () => {
   assert.ok(result.errors.some(error => /LUNGE_PHASE_ORDER/.test(error)));
 });
 
-test('Motion Lab preview exposes phase-first v3 label dynamically', () => {
+test('Motion Lab preview exposes canonical version label dynamically', () => {
   const preview = fs.readFileSync(path.join(ROOT, 'public/motion/motion-lab-lunge-preview.js'), 'utf8');
-  assert.match(preview, /Load Stationary Lunge Left v3\.0 Phase-First/);
+  const vm = require('node:vm');
+  for(const version of [Lunge.spec.version, 42, null]){
+    const button={dataset:{},disabled:true,handlers:[],addEventListener(type,fn){this.handlers.push({type,fn});}};
+    const compiler={compile(){},__semanticDirectionPolicyInstalled:true};
+    const window={PocketPTLungeMotionSpec:{spec:{version}},PocketPTMotionSpecSemanticDirectionPolicy:{install:()=>compiler},PocketPTMotionSpecClip:compiler,PocketPTOverheadSquatAssessmentMotionSpec:{},PocketPTMotionLabOverheadSquatAssessmentPreview:{wire(){}}};
+    const document={getElementById:id=>id==='loadSynthesizedLunge'?button:null};
+    vm.runInNewContext(preview,{window,document,console});
+    window.PocketPTMotionLabLungePreview.wire();
+    window.PocketPTMotionLabLungePreview.wire();
+    assert.equal(button.textContent,'Load Stationary Lunge Left '+(version==null?'current':'v'+version)+' (Coach Avatar)');
+    assert.equal(button.disabled,false);
+    assert.equal(button.handlers.length,1);
+    assert.equal(button.handlers[0].type,'click');
+  }
 });

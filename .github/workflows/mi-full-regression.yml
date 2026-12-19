@@ -1,0 +1,37 @@
+name: Movement Intelligence full regression
+on:
+  push:
+    branches:
+      - feat/mi-02a-recorded-analysis
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Full repository tests
+        shell: bash
+        run: |
+          set +e
+          timeout 12m npm test -- --test-timeout=30000 > "$RUNNER_TEMP/mi-full-regression.log" 2>&1
+          status=$?
+          grep -E '^(not ok [0-9]+ - |# (tests|pass|fail|cancelled|skipped|todo|duration_ms) )' "$RUNNER_TEMP/mi-full-regression.log" || true
+          echo "full_exit=$status"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mi-full-regression-log
+          path: ${{ runner.temp }}/mi-full-regression.log
+          retention-days: 7

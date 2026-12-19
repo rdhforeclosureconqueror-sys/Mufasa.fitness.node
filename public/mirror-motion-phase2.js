@@ -366,7 +366,8 @@
     interceptAvatarRuntimeAssignment();
     ensureStabilizer();
     const mountPanel = () => {
-      ensureDebugPanel();
+      // A diagnostic refresh interval belongs to an actual mounted browser panel.
+      if (!ensureDebugPanel()) return;
       refreshDebugPanel();
       if (!panelTimer && globalScope.setInterval) panelTimer = globalScope.setInterval(refreshDebugPanel, 500);
     };

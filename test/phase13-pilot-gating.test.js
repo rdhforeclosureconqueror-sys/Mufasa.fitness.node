@@ -24,7 +24,9 @@ function createButton(id, disabled = false) {
   };
 }
 
-function createRuntimeHarness() {
+function createRuntimeHarness({ live = true, connected = true } = {}) {
+  const track = { readyState: live ? 'live' : 'ended', enabled: true, muted: false, stop() { this.readyState = 'ended'; } };
+  const stream = { id: 'fixture-camera-stream', getTracks: () => [track], getVideoTracks: () => [track] };
   const elements = {
     connectBtn: createButton('connectBtn', true),
     startBtn: createButton('startBtn', true),
@@ -39,9 +41,9 @@ function createRuntimeHarness() {
     brainStatus: { textContent: '', classList: { add() {}, remove() {} } },
     featureActivationStatus: { textContent: '', classList: { add() {}, remove() {} } },
     video: {
-      id: 'video', autoplay: false, playsInline: false, muted: false, srcObject: null,
+      id: 'video', isConnected: connected, autoplay: false, playsInline: false, muted: false, srcObject: null,
       style: {}, readyState: 1, videoWidth: 640, videoHeight: 480, clientWidth: 640, clientHeight: 480,
-      play: async () => undefined,
+      play: async () => { lifecycle.push('play'); },
       addEventListener() {}, removeEventListener() {},
       getBoundingClientRect() { return { width: 640, height: 480 }; }
     },
@@ -52,6 +54,7 @@ function createRuntimeHarness() {
   };
   const listeners = {};
   let getUserMediaCalls = 0;
+  const lifecycle = [];
   const context = {
     console,
     setTimeout,
@@ -64,7 +67,8 @@ function createRuntimeHarness() {
     localStorage: { getItem: () => null },
     APP_AUTH: { isAuthenticated: true },
     document: { getElementById: (id) => elements[id] || null, body: { classList: { toggle() {}, remove() {} } } },
-    navigator: { mediaDevices: { getUserMedia: async (constraints) => { getUserMediaCalls += 1; return { constraints, getTracks: () => [] }; } } },
+    navigator: { mediaDevices: { getUserMedia: async (constraints) => { getUserMediaCalls += 1; lifecycle.push('camera'); assert.equal(constraints.video.facingMode,'user'); assert.equal(constraints.audio,false); return stream; } } },
+    PoseRuntime: { bootstrapCamera: async ({ video }) => { assert.equal(video.srcObject, stream); lifecycle.push('pose'); return { ok: true }; } },
     fetch: async () => ({ ok: true, json: async () => ({}) }),
     addEventListener(type, handler) { (listeners[type] ||= []).push(handler); },
     dispatchEvent(event) { (listeners[event.type] || []).forEach((handler) => handler(event)); },
@@ -91,17 +95,19 @@ function createRuntimeHarness() {
     },
     deps: { connectCamera: context.connectCamera, bootStatus: { lastBootError: 'none' } }
   });
-  return { context, elements, getUserMediaCalls: () => getUserMediaCalls };
+  return { context, elements, lifecycle, getUserMediaCalls: () => getUserMediaCalls };
 }
 
 test('Connect Camera is enabled when authenticated even if retention is NOT_READY and calls getUserMedia on click', async () => {
-  const { context, elements, getUserMediaCalls } = createRuntimeHarness();
+  const { context, elements, getUserMediaCalls, lifecycle } = createRuntimeHarness();
   await context.__appRuntime.forceActivate('phase13-test');
   assert.equal(elements.connectBtn.disabled, false);
   assert.equal(elements.connectBtn.style.pointerEvents, 'auto');
   assert.equal(elements.connectBtn.getAttribute('aria-disabled'), 'false');
+  assert.deepEqual(lifecycle, [], 'no camera or pose initialization before explicit click');
   await elements.connectBtn.onclick();
   assert.equal(getUserMediaCalls(), 1);
+  assert.deepEqual(lifecycle,['camera','play','pose']);
   assert.match(elements.featureActivationStatus.textContent, /camera getUserMedia called: yes/);
 });
 
@@ -149,4 +155,13 @@ test('camera error copy distinguishes unsupported, denied, and browser-blocked f
   assert.match(index, /Camera unsupported in this browser or no camera device was found\./);
   assert.match(index, /Camera permission denied\. Allow camera access in the browser and try again\./);
   assert.match(index, /Browser blocked camera or another app is using it\./);
+});
+
+for (const options of [{live:false},{connected:false}]) test('camera fails closed for '+JSON.stringify(options), async () => {
+  const {context,elements,lifecycle}=createRuntimeHarness(options);
+  await context.__appRuntime.forceActivate('phase13-negative-test');
+  await assert.rejects(context.WorkoutRuntime.connectCamera(), /production video failed camera-active predicate/);
+  assert.equal(context.WorkoutRuntime.getState().cameraActive,false);
+  assert.equal(elements.video.srcObject,null);
+  assert.deepEqual(lifecycle,['camera','play'],'invalid camera never starts pose bootstrap');
 });

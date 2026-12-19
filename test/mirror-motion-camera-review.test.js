@@ -11,7 +11,33 @@ test('pose-only rigid translation remains ambiguous and never becomes authoritat
 
 test('pose-only side step is preserved as residual because camera cause cannot be proven',()=>{const p=fresh(),e=p.createCameraMotionReview();e.observe(packet(0));const out=e.observe(packet(-12));assert.equal(out.cameraMotionIntent.detected,false);assert.equal(out.cameraMotionIntent.ambiguous,true);assert.ok(out.cameraMotionIntent.residualSubjectDxNormalized<0);});
 
-test('unreliable geometry does not invent camera motion',()=>{const p=fresh(),e=p.createCameraMotionReview();e.observe(packet(0));const distorted=packet(10);distorted.keypoints.find(x=>x.name==='left_ankle').x+=80;const out=e.observe(distorted);assert.equal(out.cameraMotionIntent.detected,false);assert.equal(out.cameraMotionIntent.source,'unavailable');});
+test('a single landmark outlier cannot turn pose-only translation into authoritative camera motion', () => {
+  const engine = fresh().createCameraMotionReview();
+  engine.observe(packet(0));
+  const distorted = packet(10);
+  distorted.keypoints.find(point => point.name === 'left_ankle').x += 80;
+  const intent = engine.observe(distorted).cameraMotionIntent;
+  assert.equal(intent.detected, false);
+  assert.equal(intent.ambiguous, true);
+  assert.equal(intent.source, 'pose_coherence');
+  assert.equal(intent.residualSubjectDxNormalized, intent.subjectDxNormalized);
+});
+
+test('translation with inconsistent body geometry has no camera motion evidence', () => {
+  const review = fresh();
+  const engine = review.createCameraMotionReview();
+  engine.observe(packet(0));
+  const distorted = packet(10);
+  for (const point of distorted.keypoints) {
+    point.x *= 2;
+    point.y *= 2;
+  }
+  const intent = engine.observe(distorted).cameraMotionIntent;
+  assert.ok(intent.geometryDrift > review.DEFAULTS.maxGeometryDrift);
+  assert.equal(intent.detected, false);
+  assert.equal(intent.source, 'unavailable');
+  assert.equal(intent.confidence, 0);
+});
 
 test('Closure B diagnostics remain review-first with no avatar-root or depth authority',()=>{const p=fresh(),d=p.diagnostics();assert.equal(d.reviewFirst,true);assert.equal(d.avatarRootAuthority,false);assert.equal(d.measuredDepthAuthority,false);assert.match(p.diagnosticsText(),/Avatar root authority: NO/);});
 

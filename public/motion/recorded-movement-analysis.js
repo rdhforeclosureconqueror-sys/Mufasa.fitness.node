@@ -1,0 +1,127 @@
+(function(root,factory){
+  'use strict';
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('../generic-exercise-sequence-engine'),require('../exercise-sequence-definitions'),require('./pose-observation-v2'));
+  else if(root.GenericExerciseSequenceEngine&&root.ExerciseSequenceDefinitions&&root.PocketPTPoseObservationV2)root.PocketPTRecordedMovementAnalysis=factory(root.GenericExerciseSequenceEngine,root.ExerciseSequenceDefinitions,root.PocketPTPoseObservationV2);
+})(typeof window!=='undefined'?window:globalThis,function(engineApi,definitions,observation){
+'use strict';
+const {ExerciseSequenceEngine}=engineApi;
+const {pushUp}=definitions;
+const unit = value => Number.isFinite(value) && value >= 0 && value <= 1;
+const version = value => typeof value === 'string' && /^\d+\.\d+\.\d+$/.test(value);
+
+function verifySource(recording, geometry) {
+  const {engine,model,schema,ruleset,camera,coordinates,width,height} = recording.contract || {};
+  if (!geometry || width !== geometry.width || height !== geometry.height ||
+      coordinates?.space !== 'image-normalized' || coordinates.origin !== 'top-left' ||
+      coordinates.xAxis !== 'image-right' || coordinates.yAxis !== 'image-down' || coordinates.depth !== 'unsupported')
+    return 'image_geometry_unverified';
+  if (recording.source !== 'PocketPT MoveNet / pose-runtime:frame' ||
+      recording.meta?.source !== 'movenet_pose_runtime' || recording.meta.schemaVersion !== 1 ||
+      recording.rawVideoStored !== false || recording.threeDimensionalBoneRotations !== false ||
+      !['duration_complete','manual'].includes(recording.stopReason) ||
+      typeof recording.recordingId !== 'string' || !/^mvr-[a-z0-9-]{1,120}$/.test(recording.recordingId))
+    return 'invalid_recording_source';
+  if (schema?.id !== observation.SCHEMA_ID || schema.version !== observation.SCHEMA_VERSION ||
+      ruleset?.id !== observation.RULESET_VERSION || ruleset.version !== 1 ||
+      engine?.id !== 'tensorflow-js' || !version(engine.version) || model?.id !== 'MoveNet.SinglePose.Lightning' ||
+      model.detector !== 'MoveNet' || !version(model.version)) return 'invalid_observation_contract';
+  if (recording.meta.captureView !== pushUp.challenge.camera.requiredView ||
+      !['user','environment','unknown'].includes(camera?.facingMode) || camera.flipHorizontal !== true ||
+      typeof camera.previewMirrored !== 'boolean') return 'camera_unverified';
+  const start = Date.parse(recording.startedAt), end = Date.parse(recording.endedAt);
+  const duration = recording.meta.requestedDurationMs;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || !Number.isSafeInteger(duration) ||
+      duration < 1000 || duration > 15000 || recording.frames.at(-1).t > Math.min(duration,end-start))
+    return 'invalid_capture_window';
+  let previous = null;
+  for (const {t,sourceTimestamp} of recording.frames) {
+    if (!Number.isSafeInteger(sourceTimestamp) || sourceTimestamp < start || sourceTimestamp > start+t ||
+        start+t-sourceTimestamp > 500 || (previous !== null && sourceTimestamp <= previous)) return 'invalid_source_timestamp';
+    previous = sourceTimestamp;
+  }
+  return null;
+}
+
+function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
+  if (recording?.schemaVersion !== 1 || !Array.isArray(recording.frames) || !recording.frames.length) throw new TypeError('invalid_recording');
+  if (side !== undefined && !['left','right'].includes(side)) throw new TypeError('invalid_side');
+  if (imageAspectRatio !== undefined && (!Number.isFinite(imageAspectRatio) || imageAspectRatio <= 0 || imageAspectRatio > 100 || imageAspectRatio < .01)) throw new TypeError('invalid_aspect_ratio');
+  const frames = recording.frames;
+  const metadata = frames.map(f => f?.imageGeometry ?? null);
+  const known = metadata.filter(m => m !== null);
+  if (known.some(m => m.coordinateSpace !== 'mirrored-image-normalized' || !Number.isSafeInteger(m.width) || !Number.isSafeInteger(m.height) || m.width <= 0 || m.height <= 0)) throw new TypeError('invalid_image_geometry');
+  const first = known[0];
+  if (first && (known.length !== frames.length || known.some(m => m.width !== first.width || m.height !== first.height))) throw new TypeError('inconsistent_image_geometry');
+  const recordedAspect = first ? first.width / first.height : undefined;
+  if (recordedAspect !== undefined && (recordedAspect < .01 || recordedAspect > 100)) throw new TypeError('invalid_aspect_ratio');
+  if (recordedAspect !== undefined && imageAspectRatio !== undefined && Math.abs(recordedAspect-imageAspectRatio)>1e-8) throw new TypeError('conflicting_aspect_ratio');
+  const aspect = recordedAspect ?? imageAspectRatio ?? 1;
+  let previous = -1;
+  for (const frame of frames) {
+    if (!Number.isSafeInteger(frame?.t) || frame.t < 0 || frame.t <= previous) throw new TypeError('invalid_timestamp');
+    previous = frame.t;
+  }
+  const sourceFailure = verifySource(recording, first);
+  const names = pushUp.requiredLandmarks;
+  const minimum = pushUp.confidence.minimumLandmark;
+  const usable = (frame, side) => {
+    const quality = frame.quality;
+    if (sourceFailure || !observation.isObserved(frame) || !observation.isObserved(quality) ||
+        quality.usable !== true || quality.bodyDetected !== true || !unit(quality.overallConfidence) ||
+        quality.overallConfidence < .35 || typeof frame.interruptedBefore !== 'boolean' ||
+        !frame.intervalMinimum || typeof frame.intervalMinimum !== 'object' || Array.isArray(frame.intervalMinimum)) return false;
+    if (!names.every(name => {
+      const p = frame.joints?.[side+'_'+name];
+      return p?.authoritative === true && p.provenance === 'OBSERVED_MODEL' && observation.isObserved(p) &&
+        unit(p.x) && unit(p.y) && unit(p.confidence) && p.confidence >= minimum &&
+        p.confidence === p.detectorConfidence && unit(p.trackingConfidence) && p.trackingConfidence >= minimum;
+    })) return false;
+    const joint = n => frame.joints[side+'_'+n];
+    if (Math.hypot(joint('shoulder').x-joint('ankle').x, joint('shoulder').y-joint('ankle').y) < .1) return false;
+    return [['shoulder','elbow'],['elbow','wrist'],['shoulder','hip'],['hip','ankle']].every(([a,b]) => {
+      const u=joint(a),v=joint(b);
+      const distance=Math.hypot((u.x-v.x)*aspect,u.y-v.y);
+      return Number.isFinite(distance) && distance > 1e-8;
+    });
+  };
+  const counts = Object.fromEntries(['left','right'].map(s => [s, frames.filter(f => usable(f,s)).length]));
+  const selectedSide = side || (counts.left >= counts.right ? 'left' : 'right');
+  // Conservative offline policy: never join evidence across an unusable frame or long gap.
+  const maxGapMs = 500; // provisional; calibrate against real recordings before release
+  let engine = new ExerciseSequenceEngine(pushUp);
+  const segments = [];
+  const observationQuality = [];
+  let lastUsable = null, lastSource = null, maxObservedGapMs = 0;
+  const closeSegment = () => {
+    if (lastUsable !== null) segments.push(engine.diagnostics());
+    engine = new ExerciseSequenceEngine(pushUp);
+    lastUsable = null;
+  };
+  for (const frame of frames) {
+    const valid = usable(frame,selectedSide);
+    const quality = {
+      timestampMs:frame.t, usable:valid,
+      confidence:unit(frame.quality?.overallConfidence) ? frame.quality.overallConfidence : null,
+      interrupted:!valid
+    };
+    observationQuality.push(quality);
+    if (!valid) { if (lastUsable !== null) closeSegment(); continue; }
+    const gap = lastSource === null ? 0 : Math.max(frame.t-lastSource.t,frame.sourceTimestamp-lastSource.sourceTimestamp);
+    maxObservedGapMs = Math.max(maxObservedGapMs,gap);
+    const missed = names.some(name => {
+      const confidence = frame.intervalMinimum[selectedSide+'_'+name];
+      return confidence !== undefined && (!unit(confidence) || confidence < minimum);
+    });
+    quality.interrupted = gap > maxGapMs || frame.interruptedBefore || missed;
+    if (lastUsable !== null && quality.interrupted) closeSegment();
+    lastSource = frame;
+    engine.observe({ timestamp:frame.t, analysisUsable:true, landmarks:Object.fromEntries(names.map(n => [n, {...frame.joints[selectedSide+'_'+n], x:frame.joints[selectedSide+'_'+n].x*aspect}])) });
+    lastUsable = frame.t;
+  }
+  if (lastUsable !== null) closeSegment();
+  const diagnostics = segments.reduce((best, current) => current.completedSequenceRepetitions > best.completedSequenceRepetitions ? current : best, segments[0] || engine.diagnostics());
+  // Report the strongest contiguous segment, not a stitched repetition count.
+  return {sourceFailure,maxObservedGapMs,observationQuality,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
+}
+return Object.freeze({ analyzeRecording, measurementDefinitions:pushUp.measurements });
+});

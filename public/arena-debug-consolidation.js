@@ -112,7 +112,7 @@
     let launcher = doc.getElementById(LAUNCHER_ID);
     if (!launcher) { launcher = doc.createElement('button'); launcher.id = LAUNCHER_ID; launcher.type = 'button'; launcher.textContent = 'Arena Diagnostics'; launcher.addEventListener('click', () => { open = true; render(); }); doc.body.appendChild(launcher); }
     let panel = doc.getElementById(AUTHORITY_ID);
-    if (!panel) { panel = doc.createElement('aside'); panel.id = AUTHORITY_ID; panel.setAttribute('aria-label', 'PocketPT Arena debug authority'); panel.innerHTML = '<div class="ada-head"><div class="ada-title">Arena Debug</div><button type="button" data-copy>Copy All</button><button type="button" data-close>Close</button></div><div class="ada-body"><div class="ada-first"></div><div data-sources></div></div>'; panel.addEventListener('click', event => { const button = event.target?.closest?.('button'); if (!button) return; if (button.hasAttribute('data-close')) { open = false; render(); launcher.focus?.(); } else if (button.hasAttribute('data-copy')) copy(panel.dataset.copyText || '', button, panel); }); doc.body.appendChild(panel); }
+    if (!panel) { panel = doc.createElement('aside'); panel.id = AUTHORITY_ID; panel.setAttribute('aria-label', 'PocketPT Arena debug authority'); const head = doc.createElement('div'), title = doc.createElement('div'), copyButton = doc.createElement('button'), closeButton = doc.createElement('button'), body = doc.createElement('div'), first = doc.createElement('div'), holder = doc.createElement('div'); head.className = 'ada-head'; title.className = 'ada-title'; title.textContent = 'Arena Debug'; copyButton.type = closeButton.type = 'button'; copyButton.setAttribute('data-copy', ''); closeButton.setAttribute('data-close', ''); copyButton.textContent = 'Copy All'; closeButton.textContent = 'Close'; body.className = 'ada-body'; first.className = 'ada-first'; holder.setAttribute('data-sources', ''); head.append(title, copyButton, closeButton); body.append(first, holder); panel.append(head, body); panel.addEventListener('click', event => { const button = event.target?.closest?.('button'); if (!button) return; if (button.hasAttribute('data-close')) { open = false; render(); launcher.focus?.(); } else if (button.hasAttribute('data-copy')) copy(panel.dataset.copyText || '', button, panel); }); doc.body.appendChild(panel); }
     return {launcher, panel};
   }
   function render() {
@@ -120,7 +120,7 @@
     ensureStyle(doc); discover(doc).forEach(suppress);
     const {launcher, panel} = ensureElements(doc), allSources = sources();
     panel.hidden = !open; launcher.hidden = open; panel.querySelector('.ada-first').textContent = `FIRST FAILURE: ${firstFailure(allSources)}`;
-    const holder = panel.querySelector('[data-sources]'); holder.innerHTML = '';
+    const holder = panel.querySelector('[data-sources]'); holder.replaceChildren();
     for (const source of allSources) { const details = doc.createElement('details'), summary = doc.createElement('summary'), pre = doc.createElement('pre'); summary.textContent = source.label; pre.textContent = source.text; details.append(summary, pre); holder.appendChild(details); }
     if (!allSources.length) holder.textContent = 'Waiting for diagnostic producers…'; panel.dataset.copyText = report(allSources);
   }

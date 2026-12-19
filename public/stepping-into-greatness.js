@@ -9,12 +9,12 @@
   function configureRunClubPresentation() {
     document.title = "PocketPT Run Club | Free Digital Run Club";
     document.querySelectorAll(".brand span:last-child").forEach((node) => {
-      node.innerHTML = "PocketPT <b>Run Club</b>";
+      const label = document.createElement("b"); label.textContent = "Run Club"; node.replaceChildren(document.createTextNode("PocketPT "), label);
     });
     const eyebrow = document.querySelector(".hero .eyebrow");
-    if (eyebrow) eyebrow.innerHTML = "<span></span> PocketPT free digital run club";
+    if (eyebrow) eyebrow.replaceChildren(document.createElement("span"), document.createTextNode(" PocketPT free digital run club"));
     const heroTitle = document.getElementById("hero-title");
-    if (heroTitle) heroTitle.innerHTML = "Run your city. <em>Build your greatness.</em>";
+    if (heroTitle) { const emphasis = document.createElement("em"); emphasis.textContent = "Build your greatness."; heroTitle.replaceChildren(document.createTextNode("Run your city. "), emphasis); }
     links.forEach((link) => link.setAttribute("href", RUN_CLUB_ROUTE));
   }
 

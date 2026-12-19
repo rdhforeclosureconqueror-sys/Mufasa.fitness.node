@@ -26,10 +26,12 @@ test('classified arm intent changes reusable operator without exercise-name bran
   const description={movementClassification:{movementFamily:'standing-split-stance',supportPattern:'dual-foot-grounded',lowerBodyPattern:'front-knee-bent-rear-leg-straight',trunkPattern:'upright-side-open',armPathPattern:'opposed-lateral-reach-from-shoulders',headPattern:'rotate-toward-front-hand'},directionalRules:{prohibitedTrajectories:['arm behind torso']}};
   const plan={movementClassification:{...description.movementClassification}};
   const lateral=Generator.translateDescriptionToOperators(description,plan,[{id:'start'},{id:'target'},{id:'hold'},{id:'finish'}]);
-  assert.ok(lateral.selectedMovementOperators.some(x=>x.id==='arm:opposed-lateral-shoulder-axis'));
+  assert.equal(lateral.status,'ready');
+  assert.ok(lateral.selectedOperators.some(x=>x.id==='arm:opposed-lateral-shoulder-axis'));
   const changedDescription={...description,movementClassification:{...description.movementClassification,armPathPattern:'forward-support-line-from-shoulders'}};
   const changedPlan={movementClassification:{...plan.movementClassification,armPathPattern:'forward-support-line-from-shoulders'}};
   const forward=Generator.translateDescriptionToOperators(changedDescription,changedPlan,[{id:'start'},{id:'target'},{id:'hold'},{id:'finish'}]);
-  assert.ok(forward.selectedMovementOperators.some(x=>x.id==='arm:forward-support-ear-line'));
-  assert.ok(!forward.selectedMovementOperators.some(x=>x.id==='arm:opposed-lateral-shoulder-axis'));
+  assert.equal(forward.status,'ready');
+  assert.ok(forward.selectedOperators.some(x=>x.id==='arm:forward-support-ear-line'));
+  assert.ok(!forward.selectedOperators.some(x=>x.id==='arm:opposed-lateral-shoulder-axis'));
 });

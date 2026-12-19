@@ -20,7 +20,9 @@
     link.className = "btn";
     link.href = href;
     if (motionLab) link.dataset.motionLabLaunch = "";
-    link.innerHTML = `<strong>${title}</strong><br><small>${description}</small>`;
+    const strong = document.createElement("strong"); strong.textContent = title;
+    const small = document.createElement("small"); small.textContent = description;
+    link.append(strong, document.createElement("br"), small);
     row.append(link);
     return true;
   }
@@ -39,7 +41,9 @@
       link.id = "movementCaptureStudioDashboardLink";
       link.className = "btn";
       link.href = "/workout.html?movementCaptureStudio=1";
-      link.innerHTML = "<strong>Movement Capture Studio</strong><br><small>Record FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.</small>";
+      const strong = document.createElement("strong"); strong.textContent = "Movement Capture Studio";
+      const small = document.createElement("small"); small.textContent = "Record FRONT + SIDE MoveNet evidence, custom movements, pose checkpoints, Motion Lego coverage, and first-failure diagnostics.";
+      link.append(strong, document.createElement("br"), small);
       row.prepend(link);
     }
 

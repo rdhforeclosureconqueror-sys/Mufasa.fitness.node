@@ -29,23 +29,38 @@
   ]);
 
   const clamp = value => Math.max(0, Math.min(1, Number(value) || 0));
-  const finiteOrNull = value => Number.isFinite(Number(value)) ? Number(value) : null;
+  const finiteOrNull = value => Number.isFinite(value) ? value : null;
+  const unit = value => Number.isFinite(value) && value >= 0 && value <= 1;
+  function isObserved(point) {
+    return Boolean(point &&
+      (point.provenance === undefined || point.provenance === PROVENANCE.OBSERVED_MODEL) &&
+      (point.authoritative === undefined || point.authoritative === true) &&
+      (point.mode === undefined || ['TRACKED','LOCKED','OBSERVED'].includes(point.mode)) &&
+      (point.trackingState === undefined || point.trackingState === 'LOCKED') &&
+      (point.source === undefined || ['OBSERVED_MODEL','MoveNet','movenet'].includes(point.source)) &&
+      !(point.displayOnly || point.presentationOnly || point.predicted || point.cached ||
+        point.extrapolated || point.inferred || point.interpolated || point.reconstructed ||
+        point.estimated || point.derived || point.predictionAge > 0 || point.observed === false));
+  }
   function provenanceFor(point) {
-    if (!point) return PROVENANCE.LOST;
-    if (Object.values(PROVENANCE).includes(point.provenance)) return point.provenance;
-    if (point.mode === 'LOST') return PROVENANCE.LOST;
-    if (point.displayOnly || point.mode === 'COASTING') return PROVENANCE.TEMPORAL_PREDICTION;
-    return PROVENANCE.OBSERVED_MODEL;
+    if (!point || point.mode === 'LOST' || point.trackingState === 'LOST') return PROVENANCE.LOST;
+    if (NON_AUTHORITATIVE.has(point.provenance)) return point.provenance;
+    if (isObserved(point)) return PROVENANCE.OBSERVED_MODEL;
+    return point.displayOnly || point.predicted || point.mode === 'COASTING'
+      ? PROVENANCE.TEMPORAL_PREDICTION : PROVENANCE.LOST;
   }
   function landmark(point, width, height) {
-    const provenance = provenanceFor(point);
     const x = finiteOrNull(point?.x), y = finiteOrNull(point?.y);
-    const detectorConfidence = clamp(point?.rawScore ?? point?.score);
+    const score = point?.rawScore === undefined ? point?.score : point.rawScore;
+    const valid = x !== null && y !== null && unit(x / width) && unit(y / height) &&
+      unit(score) && (point.score === undefined || unit(point.score));
+    const provenance = valid ? provenanceFor(point) : PROVENANCE.LOST;
+    const detectorConfidence = valid ? score : 0;
     const trackingConfidence = provenance === PROVENANCE.OBSERVED_MODEL ? detectorConfidence
       : provenance === PROVENANCE.TEMPORAL_PREDICTION ? clamp(point?.trackingConfidence ?? point?.opacity) : 0;
     return Object.freeze({
-      x: x == null || !(width > 0) ? null : x / width,
-      y: y == null || !(height > 0) ? null : y / height,
+      x: provenance === PROVENANCE.LOST || x == null || !(width > 0) ? null : x / width,
+      y: provenance === PROVENANCE.LOST || y == null || !(height > 0) ? null : y / height,
       z: finiteOrNull(point?.z),
       visibility: finiteOrNull(point?.visibility),
       presence: finiteOrNull(point?.presence),
@@ -56,16 +71,16 @@
     });
   }
   function fromMoveNet(posePacket, options = {}) {
-    const width = Number(posePacket?.video?.width || options.width || 0);
-    const height = Number(posePacket?.video?.height || options.height || 0);
+    const width = posePacket?.video?.width ?? options.width;
+    const height = posePacket?.video?.height ?? options.height;
     const points = Array.isArray(posePacket?.keypoints) ? posePacket.keypoints : Array.isArray(posePacket?.pose?.keypoints) ? posePacket.pose.keypoints : [];
-    const byName = Object.fromEntries(points.map((point, index) => [point?.name || point?.part || `keypoint_${index}`, landmark(point, width, height)]));
+    const byName = Object.fromEntries(points.map((point, index) => [point?.name || point?.part || `keypoint_${index}`, landmark(isObserved(posePacket) && (!posePacket.pose || isObserved(posePacket.pose)) ? point : null, width, height)]));
     for (const name of LEGACY_17) if (!byName[name]) byName[name] = landmark(null, width, height);
     const observedConfidences = Object.values(byName).filter(point => point.provenance === PROVENANCE.OBSERVED_MODEL).map(point => point.detectorConfidence);
     const detectorConfidence = Number.isFinite(Number(posePacket?.pose?.score ?? posePacket?.score)) ? clamp(posePacket?.pose?.score ?? posePacket?.score) : observedConfidences.length ? Math.min(...observedConfidences) : 0;
     return Object.freeze({
       schema: Object.freeze({ id: SCHEMA_ID, version: SCHEMA_VERSION }),
-      frame: Object.freeze({ timestamp: Number(posePacket?.at || options.timestamp || Date.now()), width, height }),
+      frame: Object.freeze({ timestamp: finiteOrNull(posePacket?.at === undefined ? options.timestamp : posePacket.at), width, height }),
       engine: Object.freeze({ id: 'tensorflow-js', version: String(options.engineVersion || '4.22.0') }),
       model: Object.freeze({ id: 'MoveNet.SinglePose.Lightning', version: String(options.modelVersion || '2.1.3'), detector: 'MoveNet' }),
       ruleset: Object.freeze({ id: RULESET_VERSION, version: 1 }),
@@ -76,7 +91,7 @@
     });
   }
   function mediaPipeLandmark(point) {
-    if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.y))) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !isObserved(point)) {
       return Object.freeze({ x:null, y:null, z:null, visibility:null, presence:null, detectorConfidence:0, trackingConfidence:0, provenance:PROVENANCE.LOST, authoritative:false });
     }
     const visibility = finiteOrNull(point.visibility);
@@ -89,7 +104,7 @@
     });
   }
   function mediaPipeWorldLandmark(point) {
-    if (!point || !Number.isFinite(Number(point.x)) || !Number.isFinite(Number(point.y)) || !Number.isFinite(Number(point.z))) return null;
+    if (!point || ![point.x,point.y,point.z].every(Number.isFinite)) return null;
     return Object.freeze({
       x:Number(point.x), y:Number(point.y), z:Number(point.z),
       visibility:finiteOrNull(point.visibility), presence:finiteOrNull(point.presence),
@@ -123,7 +138,7 @@
     if (!observation || typeof observation !== 'object') return fail('POSE_OBSERVATION_MISSING', 'PoseObservationV2 object is required.');
     if (observation.schema?.id !== SCHEMA_ID) return fail('POSE_SCHEMA_ID_INVALID', `Expected ${SCHEMA_ID}.`);
     if (observation.schema?.version !== SCHEMA_VERSION) return fail('POSE_SCHEMA_VERSION_UNSUPPORTED', `Expected schema version ${SCHEMA_VERSION}.`);
-    if (!(observation.frame?.width > 0) || !(observation.frame?.height > 0)) return fail('POSE_FRAME_DIMENSIONS_INVALID', 'Positive frame width and height are required.');
+    if (![observation.frame?.width,observation.frame?.height].every(Number.isSafeInteger) || !(observation.frame?.width > 0) || !(observation.frame?.height > 0)) return fail('POSE_FRAME_DIMENSIONS_INVALID', 'Positive frame width and height are required.');
     if (!observation.engine?.id) return fail('POSE_ENGINE_METADATA_MISSING', 'engine.id is required.');
     if (!observation.model?.id) return fail('POSE_MODEL_METADATA_MISSING', 'model.id is required.');
     if (!observation.ruleset?.id) return fail('POSE_RULESET_METADATA_MISSING', 'ruleset.id is required.');
@@ -138,13 +153,13 @@
     const allowPresentationEvidence = options.purpose === 'presentation' || options.includeDerived === true;
     return Object.freeze(LEGACY_17.map(name => {
       const point = observation?.landmarks?.[name];
-      const allowed = point && point.provenance !== PROVENANCE.LOST && (allowPresentationEvidence || point.provenance === PROVENANCE.OBSERVED_MODEL);
-      return Object.freeze({ name, x: allowed && point.x != null ? point.x * observation.frame.width : null, y: allowed && point.y != null ? point.y * observation.frame.height : null, score: allowed ? point.detectorConfidence : 0, provenance: point?.provenance || PROVENANCE.LOST, authoritative: Boolean(allowed && point.provenance === PROVENANCE.OBSERVED_MODEL) });
+      const allowed = point && point.provenance !== PROVENANCE.LOST && (allowPresentationEvidence || (point.authoritative === true && isObserved(point) && unit(point.x) && unit(point.y)));
+      return Object.freeze({ name, x: allowed && point.x != null ? point.x * observation.frame.width : null, y: allowed && point.y != null ? point.y * observation.frame.height : null, score: allowed ? point.detectorConfidence : 0, provenance: point?.provenance || PROVENANCE.LOST, authoritative: Boolean(allowed && point.authoritative === true && isObserved(point) && unit(point.x) && unit(point.y)) });
     }));
   }
   function assertAuthoritativeProjection(points) {
     const leak = (points || []).find(point => point?.authoritative && NON_AUTHORITATIVE.has(point.provenance));
     return leak ? Object.freeze({ ok:false, firstFailure:'AUTHORITY_LEAKAGE', detail:`${leak.name || 'landmark'} uses ${leak.provenance}.` }) : Object.freeze({ ok:true, firstFailure:'NONE' });
   }
-  return Object.freeze({ SCHEMA_ID, SCHEMA_VERSION, RULESET_VERSION, PROVENANCE, LEGACY_17, MEDIAPIPE_33, fromMoveNet, fromMediaPipe, validate, projectLegacy17, assertAuthoritativeProjection });
+  return Object.freeze({ SCHEMA_ID, SCHEMA_VERSION, RULESET_VERSION, PROVENANCE, LEGACY_17, MEDIAPIPE_33, isObserved, fromMoveNet, fromMediaPipe, validate, projectLegacy17, assertAuthoritativeProjection });
 });

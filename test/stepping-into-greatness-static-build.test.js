@@ -7,8 +7,9 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 
-test('production static artifact contains the public Stepping Into Greatness experience', () => {
+test('production static artifact contains the public Stepping Into Greatness experience', async (t) => {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), 'greatness-static-'));
+  t.after(() => fs.rmSync(output, {recursive:true,force:true}));
   const result = spawnSync(process.execPath, ['scripts/build-frontend.js'], {
     cwd: root,
     encoding: 'utf8',
@@ -38,7 +39,19 @@ test('production static artifact contains the public Stepping Into Greatness exp
   assert.match(html, /Start where you are/i);
   assert.match(html, /href="\/login\.html\?returnTo=%2Fgreatness\.html"/);
   assert.match(html, /data-start-greatness/);
-  assert.match(js, /setAttribute\('href', '\/greatness\.html'\)/);
+  const vm = require('node:vm');
+  for (const signedIn of [true,false]) {
+    const links = Array.from({length: 6},()=>({href:null,setAttribute(name,value){assert.equal(name,'href');this.href=value;}}));
+    const calls=[];
+    const target='/login.html?returnTo='+encodeURIComponent('/greatness.html?mode=run-club');
+    const window={location:{origin:'https://mufasafitsite.onrender.com'},AuthStateRuntime:{restoreCanonicalAuthState:async options=>{calls.push(['restore',options.force]);}},AuthNavigation:{requireUser:async options=>{calls.push(['require',options.returnTo,options.redirect]);return signedIn?{ok:true}:{ok:false,target};}}};
+    const document={querySelectorAll:selector=>selector==='[data-start-greatness]'?links:[],querySelector:()=>null,getElementById:()=>null};
+    vm.runInNewContext(js,{window,document});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(calls,[['restore',true],['require','/greatness.html?mode=run-club',false]]);
+    assert.equal(window.MAAT_BACKEND_ORIGIN,'https://mufasa-fitness-node.onrender.com');
+    assert.ok(links.every(link=>link.href===(signedIn?'/greatness.html?mode=run-club':target)));
+  }
   assert.doesNotMatch(html, /workout\.html\?returnTo/);
   ['stepintograteness1.jpg', 'stepintograteness2.jpg', 'stepintograteness3.jpg'].forEach(image => assert.match(css + html, new RegExp(image)));
   assert.doesNotMatch(html + css + js, /server\.js|\/stepping-into-greatness(?:["'#?])/);

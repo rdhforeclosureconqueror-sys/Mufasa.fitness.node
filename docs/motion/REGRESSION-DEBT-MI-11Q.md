@@ -1,0 +1,63 @@
+# Shared regression observations
+Both runs 50089405412 (baseline) and 50089404759 (development) cancelled at approximately 45 minutes. 60 distinct failing names matched; no development-only names observed. Not a complete suite or root-cause diagnosis. Nested failures included. Investigate separately; do not waive release gates.
+
+- Extraction OS contains product, delivery, market, and Voice-of-the-People gates
+- Extraction OS keeps human-required readiness under human authority
+- dashboard keeps stable admin diagnostic launch surfaces even if downstream dashboard runtime fails
+- Client Management pins its changed runtime after canonical dependencies
+- calibrated references reject stale classification and are erased by source changes
+- actual launcher preserves ticket exchange ordering, no-store cookie auth and the existing game URL
+- underwater launcher forwards each supported vowel into the Godot iframe
+- legacy outer-shell underwater selector stays removed while preview routing remains available
+- underwater launcher defaults missing or invalid vowel selections to A
+- vowel query alone can never replace the production push-up arena
+- actual launcher retains early READY after iframe load and rejects another same-origin window
+- malformed build response fails at the build boundary rather than showing a blank game
+- bounded missing READY is diagnosed and a genuine late READY can recover
+- expiry and browser back-cache restore invalidate previous live success
+- iframe replacement clears old runtime evidence and keeps READY-before-load for the new document
+- exit uses canonical cookie-scoped revocation and blocks late game messages
+- phone controls inherit exact frame isolation and arena lifecycle cleanup
+- frame replacement and exit close or reset the phone coordinator
+- canonical login is the only reachable credential form and submitter
+- guided calibration performs settle, 3-2-1-hold, capture, then ready
+- activates coach audio/listening without the competing activateVoice announcement
+- uses conversation-owned calibration speech so existing Mufasa stop recognition can interrupt it
+- avatar calibration exclusive speech lock
+- avatar calibration uses a serialized speech arbiter
+- Motion Lab readiness handshake survives the new-window listener race without weakening origin checks
+- profile reload and avatar activation are awaited only after server-confirmed profile save
+- wake phrase dispatches intent and a normal recognition end restarts the singleton
+- remaining community pages load shared background assets
+- shared login excludes noncommunity login journeys
+- 50 complete push-up spec lifecycles leave avatar, clip, action, mixer, scene, and owned counters empty
+- 50 personalized profile cycles keep one avatar root, preserve native clips without actions, and release owned resources
+- 50 complete native Avaturn playback lifecycles bind embedded tracks and release every retained reference
+- 50 extracted-fixture control lifecycles release actions, mixers, roots, clips, and GLTF references
+- Eight Pillars journey requires explicit start and retains full story
+- Eight Limbs progress starts on opt-in instead of fixed calendar epoch
+- profile requires explicit profile-use permission
+- board posts expire after 24 hours
+- photo posts require intentional photo permission
+- diagnostic reports earliest failed boundary
+- Free Run Club UI uses a real image file picker and explicit post status
+- classified arm intent changes reusable operator without exercise-name branching
+- global navigation is centralized and installed on every public HTML surface
+- shared protected features use canonical readiness and API origin
+- global navigation follows auth runtime exactly once and after it on every page
+- all HTML surfaces pin a current production auth bundle and the navigation bundle
+- successful fresh login records a complete allowing trace
+- every manual customer tour declares its real route and stable first target
+- canonical matrix drives launch cards and mutable state cannot override it
+- Motion Lab loader dynamically labels phase-first v3 while using protected asset graph
+- Motion Lab preview exposes phase-first v3 label dynamically
+- member-home endpoint and accessible mobile UI are present without browser-side rule duplication or localStorage authority
+- nutrition guide defaults to short conversational answers with optional depth
+- eight week snapshot syntax and content
+- daily content remains available under progressive disclosure
+- learning records contain useful, nonempty fields
+- unreliable geometry does not invent camera motion
+- ambiguous confidence does not create new near/far authority
+- diagnostics deny root and depth authority in review-first phase
+- Phase 17 requires consecutive evidence and traverses transition states sequentially
+- Phase 17 reverses direction one state at a time on return toward standing

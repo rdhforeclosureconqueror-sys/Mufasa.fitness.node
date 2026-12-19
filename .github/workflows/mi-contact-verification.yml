@@ -1,0 +1,40 @@
+name: Movement Intelligence contact verification
+on:
+  push:
+    branches: [feat/mi-02a-recorded-analysis]
+    paths: ['.github/workflows/mi-contact-verification.yml', 'test/motion-lab-intelligence-adapter-phase2.test.js', 'test/motion-lab-lunge-playability-regression.test.js', 'test/motion-lab-adjusted-preview-export-truth.test.js', 'test/motion-lab-adjusted-preview-persistence.test.js', 'test/motion-lab-avatar-profile-route.test.js']
+permissions:
+  contents: read
+jobs:
+  contact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: timeout 180s node --test --test-timeout=30000 test/motion-lab-intelligence-adapter-phase2.test.js test/motion-lab-generated-ik-phase4.test.js
+      - name: Verify compiler contract independently
+        run: timeout 180s node --test --test-timeout=30000 --test-name-pattern='runtime compiler remains final playability authority' test/motion-lab-lunge-playability-regression.test.js
+
+      - name: Verify both persistence contracts
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-adjusted-preview-export-truth.test.js test/motion-lab-adjusted-preview-persistence.test.js
+
+      - name: Verify protected avatar route contract
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-avatar-profile-route.test.js
+
+      - name: Verify runtime assignment safety
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-gym-compatibility-integration-v2.test.js
+
+      - name: Verify canonical lunge identity and authoring
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-authoring-draft-store.test.js test/motion-lab-lunge-playability-regression.test.js
+
+      - name: Verify launcher and diagnostic version contracts
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-desktop-launch-origin.test.js test/motion-lab-pose-editor.test.js
+
+      - name: Verify squat identity and lifecycle
+        run: timeout 180s node --test --test-timeout=30000 test/motion-lab-synthesized-squat-preview-v1.test.js

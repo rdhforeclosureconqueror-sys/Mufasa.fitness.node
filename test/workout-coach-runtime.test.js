@@ -19,7 +19,22 @@ test('pause skip end and route cancellation clear pending speech',()=>{for(const
 test('duplicate runtime initialization preserves singleton and duplicate events are suppressed',()=>{const h=harness({search:'?debugWorkoutCoach=1'});const first=h.runtime;vm.runInNewContext(source,{window:first,globalThis:first});h.runtime.workStarted(dead,0,30);const before=h.runtime.state().pending;h.runtime.workStarted(dead,0,30);assert.ok(h.runtime.state().pending<=before);});
 test('bounded speech failure does not block Begin',async()=>{const h=harness({speech:async()=>{throw new Error('AbortError')}});assert.equal(await h.runtime.prepareSet(dead,0,3),true);assert.equal(h.spoken.filter(x=>x.text==='Begin.').length,1)});
 test('profiles cover required fixture movements and Cat-Cow follows repository definition',()=>{const h=harness();for(const id of ['dead_bug','cat_cow','push_up','bodyweight_squat','dumbbell_bicep_curl','side_bridge'])assert.equal(h.runtime.getProfile({exerciseId:id}).fallback,undefined);assert.match(h.runtime.getProfile({exerciseId:'cat_cow'}).instruction.movementCues.join(' '),/spinal flexion and extension/)});
-test('browser pages expose accessible preflight and Details controls with unique assets',()=>{for(const file of ['../public/workout.html','../index.html']){const html=fs.readFileSync(require.resolve(file),'utf8');for(const id of ['workoutVoiceToggle','guidedCoachToggle','detailsWorkoutVoiceToggle','detailsGuidedCoachToggle'])assert.match(html,new RegExp(`id="${id}"[^>]+role="switch"[^>]+aria-label=`));assert.match(html,/workout-coach-runtime\.js\?v=20260725-em-wc1/);assert.match(html,/workout-progression-runtime\.js\?v=20260724-form-wp2/);assert.match(html,/coach-runtime\.js\?v=20260724-guided-cr1/)}});
+test('browser pages expose accessible preflight and Details controls with unique assets', () => {
+  for (const file of ['../public/workout.html', '../index.html']) {
+    const html = fs.readFileSync(require.resolve(file), 'utf8');
+    for (const id of ['workoutVoiceToggle', 'guidedCoachToggle', 'detailsWorkoutVoiceToggle', 'detailsGuidedCoachToggle']) {
+      assert.match(html, new RegExp(`id="${id}"[^>]+role="switch"[^>]+aria-label=`));
+    }
+    const assets = [...html.matchAll(/<script\b[^>]*\bsrc="\/([^"?]+)\?v=([^"]+)"/g)];
+    const versions = {};
+    for (const asset of ['workout-coach-runtime.js', 'workout-progression-runtime.js', 'coach-runtime.js']) {
+      const loads = assets.filter(([, name]) => name === asset);
+      assert.equal(loads.length, 1, `${file} loads ${asset} exactly once with a cache version`);
+      versions[asset] = loads[0][2];
+    }
+    assert.equal(versions['workout-coach-runtime.js'], versions['coach-runtime.js']);
+  }
+});
 test('Personalized Coaching and form preferences persist independently',()=>{const h=harness();h.runtime.setPreferences({workoutVoice:false,guidedCoach:true,personalizedCoaching:true,postSetFormFeedback:true});for(const [key,value] of Object.entries({workoutVoice:false,guidedCoach:true,personalizedCoaching:true,postSetFormFeedback:true}))assert.equal(h.runtime.getPreferences()[key],value);h.runtime.setPreferences({personalizedCoaching:false});assert.equal(h.runtime.getPreferences().guidedCoach,true);assert.equal(h.runtime.getPreferences().postSetFormFeedback,true)});
 test('safe preferred first name is text-only, optional, and used once in completion',()=>{const h=harness();h.runtime.setPreferences({personalizedCoaching:true});assert.equal(h.runtime.safePreferredName({preferredName:'Jordan Smith'}),'Jordan');assert.equal(h.runtime.safePreferredName({preferredName:'<img onerror=x>'}),null);assert.equal(h.runtime.safePreferredName({preferredName:'A'.repeat(25)}),null);assert.equal(h.runtime.safePreferredName({}),null);assert.equal(h.runtime.personalize('Nice{nameSuffix}.'),'Nice.');assert.equal(JSON.stringify(h.logs).includes('Jordan'),false)});
 test('Personalized Coaching off never inserts a profile name',()=>{const h=harness();h.runtime.setPreferences({personalizedCoaching:false});assert.equal(h.runtime.personalize('Nice{nameSuffix}.'),'Nice.');assert.doesNotMatch(h.runtime.completeSet(dead,5),/, [A-Za-z]+\./)});

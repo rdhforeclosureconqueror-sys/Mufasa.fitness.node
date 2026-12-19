@@ -46,7 +46,7 @@
 
   const STAND = Object.freeze({
     hipPitch: 0, spinePitch: 0, spine1Pitch: 0,
-    thighPitch: 0, thighOut: 2, kneeFlex: 0, anklePitch: 0, armPitch: 0
+    thighPitch: 0, thighOut: 0, kneeFlex: 0, anklePitch: 0, armPitch: 0
   });
 
   // v5 lower-body values are derived from the uploaded Back Squat FBX by subtracting
@@ -95,9 +95,10 @@
       contacts: Object.freeze(["left_foot", "right_foot"]),
       contactBones: Object.freeze({ left_foot: "mixamorig:LeftFoot", right_foot: "mixamorig:RightFoot" }),
       enforceContactAnchors: true,
+      interpolateContactAnchors: true,
       sourceReference: "/motion-sources/back-squat-reference.source.json",
       rule: "Both foot/ankle anchors remain fixed through descent, bottom, ascent and finish; no flight or takeoff is permitted.",
-      implementation: "The motion compiler converts avatar-height root offsets into the armature parent and applies per-phase root correction against the bilateral foot anchors."
+      implementation: "The motion compiler converts avatar-height root offsets into the armature parent and applies root correction at phase boundaries and between them against the bilateral foot anchors."
     }),
     synthesisBoundary: Object.freeze({
       method: "movement-lego-composition-rebased-on-extracted-back-squat-mechanics",

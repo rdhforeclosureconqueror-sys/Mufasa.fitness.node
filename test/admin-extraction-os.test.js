@@ -37,11 +37,12 @@ test("Extraction OS contains product, delivery, market, and Voice-of-the-People 
     assert.match(html,new RegExp(text,"i"));
   }
   assert.match(js,/Reach → visit → register → onboard → first workout → return → pay → refer/);
-  assert.match(js,/first point where actual behavior stopped matching the intended journey/i);
+  assert.match(html,/data-field="voice\.firstFailure" placeholder="The first point where actual behavior stopped matching the intended journey/i);
 });
 
 test("Extraction OS keeps human-required readiness under human authority",()=>{
-  assert.match(html,/Human-required acceptance remains human authority/);
+  assert.match(js,/Human-required acceptance remains human authority/);
+  assert.match(js,/card\?\.humanRequired&&!card\?\.humanVerified\?"HUMAN_TEST_REQUIRED"/);
   assert.match(contract,/Human-required acceptance remains human authority/);
   assert.doesNotMatch(js,/humanVerified\s*=\s*true/);
 });

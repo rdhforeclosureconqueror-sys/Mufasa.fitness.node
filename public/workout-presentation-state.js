@@ -42,6 +42,7 @@
 
   let deps = {};
   let subscribed = false;
+  let hasModePreference = false;
   let observer = null;
   let reassertQueued = false;
   let desktopRenderSelector = null;
@@ -115,13 +116,19 @@
   }
 
   function storedMode() {
-    try { return normalizeMode(global.localStorage?.getItem?.(PRESENTATION_CONFIG.storageKey)); } catch (_error) { return 'camera'; }
+    try {
+      const saved = global.localStorage?.getItem?.(PRESENTATION_CONFIG.storageKey);
+      return PRESENTATION_CONFIG.modes.includes(saved) ? saved : null;
+    } catch (_error) {
+      return null;
+    }
   }
 
   function setPresentationMode(mode, options = {}) {
     const next = normalizeMode(mode);
     state.requestedRenderMode = next;
     state.appliedRenderMode = next;
+    hasModePreference = true;
     state.authorityGeneration += 1;
     state.authorityLastSource = options.source || 'authority';
 
@@ -317,7 +324,7 @@
 
     // Runtime presentation events are informational only. They do not own the visible mode.
     // If no explicit/local preference exists yet, a first active avatar may seed the authority.
-    if (state.authorityGeneration === 0 && next === 'active' && PRESENTATION_CONFIG.modes.includes(detail.presentationMode)) {
+    if (!hasModePreference && next === 'active' && PRESENTATION_CONFIG.modes.includes(detail.presentationMode)) {
       state.requestedRenderMode = normalizeMode(detail.presentationMode);
       state.appliedRenderMode = state.requestedRenderMode;
     }
@@ -334,6 +341,13 @@
   function configure(options = {}) {
     deps = { ...deps, ...options };
     if (!subscribed) {
+      if (!hasModePreference) {
+        const saved = storedMode();
+        const current = normalizeMode(deps.getRenderMode?.());
+        hasModePreference = saved !== null || current !== 'camera' || Boolean(deps.getRenderDiagnostics?.()?.cameraExplicit);
+        state.requestedRenderMode = saved ?? current;
+        state.appliedRenderMode = state.requestedRenderMode;
+      }
       if (global.AvatarRuntime?.subscribePresentation) global.AvatarRuntime.subscribePresentation(consumePresentation, { replay: true });
       else global.addEventListener?.('avatar-runtime:presentation-state', (event) => consumePresentation(event.detail || {}));
       global.addEventListener?.('app:canonical-profile', (event) => setCanonicalProfile(event.detail?.profile, 'ready', event.detail || {}));
@@ -355,12 +369,7 @@
     const runtime = global.AvatarRuntime?.getCurrentPresentationState?.() || deps.getAvatarRuntimeState?.() || global.__avatarRuntimeStatus;
     if (runtime?.savedAvatarState) consumePresentation({ ...runtime });
 
-    const renderCurrent = normalizeMode(deps.getRenderMode?.());
-    const saved = storedMode();
-    const initial = saved !== 'camera' ? saved : renderCurrent;
-    state.requestedRenderMode = initial;
-    state.appliedRenderMode = initial;
-    enforceDom(initial);
+    enforceDom(state.requestedRenderMode);
     installAuthorityObserver();
     return publish();
   }
