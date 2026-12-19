@@ -166,7 +166,7 @@ async function main(){
     assert.match(await lab.text(),/Open private Movement Intelligence/);
     const page=await context.newPage();
     const received=new Set();
-    page.on("response",res=>{if(res.ok())received.add(res.url());});
+    page.on("response",res=>{if(res.ok()){const u=new URL(res.url());received.add(u.origin+u.pathname);}});
     await page.addInitScript(()=>{
       window.cameraRequests=0;
       navigator.mediaDevices.getUserMedia=async()=>{window.cameraRequests++;throw Error("Unexpected camera request");};
@@ -192,6 +192,7 @@ async function main(){
     const expected=importReport(input);
     assert.equal(expected.status,"matched");
     await analyze(input);
+    assert.match(await page.locator("#miStatus").textContent(),/Required joint confidence: 75%/);
     assert.deepEqual(JSON.parse(await page.locator("#miReport").inputValue()),expected);
     await analyze("{");
     assert.match(await page.locator("#miStatus").textContent(),/invalid_json/);
