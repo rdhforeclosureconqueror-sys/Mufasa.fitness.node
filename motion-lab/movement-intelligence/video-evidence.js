@@ -14,8 +14,9 @@
       !(!file.type&&/\.(mp4|mov|webm)$/i.test(file.name||""))))throw Error("invalid_video_file");
     return true;
   }
-  function create({startMs,endMs,durationMs,captureView,recordingId,engineVersion,modelVersion="2.1.3"}){
+  function create({startMs,endMs,durationMs,captureView,recordingId,engineVersion,modelVersion="2.1.3",moveNetVariant="lightning"}){
     validateWindow({startMs,endMs,durationMs});
+    if(!["lightning","thunder"].includes(moveNetVariant))throw Error("invalid_video_model");
     if(!["side","front"].includes(captureView)||!/^mvr-[a-z0-9-]{1,100}$/.test(recordingId)||!/^\d+\.\d+\.\d+$/.test(engineVersion))throw Error("invalid_video_contract");
     const frames=[];let contract=null;
     function add({pose,width,height,mediaTimestampMs}){
@@ -23,7 +24,7 @@
         !Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0)throw Error("invalid_video_timestamp");
       if(frames.length&&mediaTimestampMs<=frames.at(-1).sourceTimestamp)throw Error("nonmonotonic_video_timestamp");
       if(frames.length>=251)throw Error("too_many_frames");
-      const observed=observation.fromMoveNet({pose,keypoints:pose?.keypoints||[],video:{width,height},at:mediaTimestampMs},{engineVersion,modelVersion});
+      const observed=observation.fromMoveNet({pose,keypoints:pose?.keypoints||[],video:{width,height},at:mediaTimestampMs},{engineVersion,modelVersion,moveNetVariant});
       const normalized=recorder.normalizePacket(observed,{facingMode:"unknown",isMirrored:false});
       const next={engine:observed.engine,model:observed.model,schema:observed.schema,ruleset:observed.ruleset,coordinates:observed.coordinates,width,height,
         camera:{facingMode:"unknown",previewMirrored:false,flipHorizontal:true},media:{timebase:"decoded_media_ms",startMs,endMs,durationMs}};
