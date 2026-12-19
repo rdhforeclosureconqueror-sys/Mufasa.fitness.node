@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id);
   const video=$("miCameraVideo"), overlay=$("overlay"), enable=$("miEnableCamera"), disable=$("miDisableCamera"),
     record=$("miRecord"), stop=$("miStopRecording"), status=$("miCaptureStatus"), view=$("miCaptureView"),
-    duration=$("miCaptureDuration"), save=$("miSaveCapture"), use=$("miUseCapture"), summary=$("miCaptureSummary");
+    duration=$("miCaptureDuration"), save=$("miSaveCapture"), use=$("miUseCapture"), summary=$("miCaptureSummary"), discard=$("miDiscardCapture");
   if(!video||!enable||!window.PoseRuntime||!window.PocketPTMovementRecorder||!window.RuntimeState)return;
   const api=window.PocketPTMovementRecorder;
   const MIN_CONFIDENCE=0.35; // Existing MovementRecorder evidence floor.
@@ -16,7 +16,7 @@
   // Isolate this recorder from unrelated or late global pose events.
   const evidence=new EventTarget();
   let generation=0,stream=null,detector=null,loop=null,pending=false,readyAt=0,countdown=null,remaining=0,latest=null;
-  let readyTimer=null, saved=false;
+  let readyTimer=null, saved=false, saving=false;
   const recorder=new api.MovementRecorder({eventTarget:evidence,cameraState:()=>({
     live:!!stream?.getVideoTracks().some(t=>t.readyState==="live"),
     facingMode:stream?.getVideoTracks()[0]?.getSettings?.().facingMode||"unknown",
@@ -27,14 +27,15 @@
   const fresh=()=>live()&&Date.now()-readyAt<900;
   const capturing=()=>recorder.state==="RECORDING";
   function controls(){
-    enable.disabled=pending||live()||capturing();
+    enable.disabled=pending||live()||capturing()||saving;
     disable.disabled=!pending&&!stream;
-    record.disabled=pending||!fresh()||capturing()||countdown!==null||!!(latest&&!saved);
+    record.disabled=saving||pending||!fresh()||capturing()||countdown!==null||!!(latest&&!saved);
     stop.disabled=!capturing()&&countdown===null;
     view.disabled=capturing()||countdown!==null;
     duration.disabled=view.disabled;
-    save.disabled=!latest||!latest.frames.length||saved||capturing();
-    use.disabled=!latest||!latest.frames.length||capturing();
+    save.disabled=saving||!latest||!latest.frames.length||saved||capturing();
+    use.disabled=saving||!latest||!latest.frames.length||capturing();
+    discard.disabled=saving||!latest||saved||capturing();
   }
   function clearCountdown(){if(countdown!==null)window.clearInterval(countdown);countdown=null;remaining=0;}
   function shutdown(reason,message){
@@ -62,7 +63,7 @@
   }
   function readiness(){
     if(pending||!live()||capturing()||countdown!==null)return;
-    say(fresh()?(latest&&!saved?"Recording captured. Save or use it before recording again.":"Ready to record."):
+    say(fresh()?(latest&&!saved?"Recording captured. Save or discard it before recording again.":"Ready to record."):
       "Tracking: position your whole body in the camera view.");
     controls();
   }
@@ -130,14 +131,23 @@
       if(stream)window.queueMicrotask(()=>{if(!capturing()&&stream)shutdown("duration_complete","Recording ended. Camera off.");});
     }
   });
-  // Keep the existing explicit export and analyzer contract. No raw video is stored.
-  save.addEventListener("click",()=>{
-    if(!latest?.frames.length)return;
-    try {
-      const url=URL.createObjectURL(new Blob([JSON.stringify(latest,null,2)],{type:"application/json"}));
-      const a=document.createElement("a");a.href=url;a.download=latest.recordingId+".json";document.body.appendChild(a);a.click();a.remove();
-      window.setTimeout(()=>URL.revokeObjectURL(url),1000);saved=true;say("Recording JSON download requested.");controls();
-    }catch(_){say("Export failed. Your current take is still available.");}
+  // Saving is confirmed only after the IndexedDB transaction commits.
+  save.addEventListener("click",async()=>{
+    if(!latest?.frames.length||saving)return;
+    const take=latest;saving=true;controls();
+    try{
+      if(!window.PocketPTMILibrary)throw Error("library_unavailable");
+      await window.PocketPTMILibrary.save(take);
+      if(latest===take)saved=true;
+      say("Recording saved to My Recordings.");
+      $("miLibrary").scrollIntoView({block:"start"});
+    }catch(error){
+      say(error?.message==="library_full"?"Library full. Export and delete a saved take first.":"Could not save locally. Current take retained; use advanced export to back it up.");
+    }finally{saving=false;controls();}
+  });
+  discard.addEventListener("click",()=>{
+    if(!latest||saved||saving||!window.confirm("Discard this unsaved recording?"))return;
+    latest=null;saved=false;recorder.reset();summary.textContent="";say("Unsaved recording discarded.");controls();
   });
   use.addEventListener("click",()=>{
     if(!latest?.frames.length)return;
@@ -149,6 +159,10 @@
       $("miOfflineImport").scrollIntoView({block:"start"});$("miAnalyze").focus({preventScroll:true});
       // Transfer is not persistence; still require export before overwriting.
     }catch(_){say("Automatic transfer unavailable. Export JSON and choose it in Analyze.");}
+  });
+  $("miExportUnsaved")?.addEventListener("click",()=>{
+    if(latest?.frames.length)try{window.PocketPTMILibrary.download(JSON.stringify(latest),latest.recordingId);}catch(_){say("Export failed. Current take retained.");}
+    else say("No recording available to export.");
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&(stream||pending))shutdown("camera_stopped","Camera off while page is hidden.");});
   window.addEventListener("pagehide",()=>shutdown("camera_stopped","Camera off."));

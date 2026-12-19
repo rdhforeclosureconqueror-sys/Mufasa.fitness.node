@@ -13,7 +13,7 @@
     <p class="eyebrow">MILELE FIT · OWNER LAB</p>
     <h1>Private Movement Intelligence</h1>
     <p>Capture a movement, review the evidence and develop an exercise.</p>
-    <nav aria-label="Workspace navigation"><a href="https://milelefit.com/admin-home.html">Admin Home</a><a href="/dev/motion-lab">Motion Lab</a><a href="#miOfflineImport">Analyze</a><a href="#miAdvanced">Advanced tools</a></nav>
+    <nav aria-label="Workspace navigation"><a href="https://milelefit.com/admin-home.html">Admin Home</a><a href="/dev/motion-lab">Motion Lab</a><a href="#miLibrary">My Recordings</a><a href="#miOfflineImport">Analyze</a><a href="#miAdvanced">Advanced tools</a></nav>
   </header>
   <section id="miCapture" aria-labelledby="miCaptureTitle">
     <p class="eyebrow">STEP 1 · CAPTURE</p>
@@ -27,12 +27,28 @@
       <label for="miCaptureView">Camera view (choose the actual angle)</label><select id="miCaptureView"><option value="side">Side — recommended for first push-up test</option><option value="front">Front</option></select>
       <label for="miCaptureDuration">Recording duration</label><select id="miCaptureDuration"><option value="5000">5 seconds</option><option value="10000">10 seconds</option><option value="15000">15 seconds</option></select>
       <p id="miCaptureSummary" role="status"></p>
-      <div class="mi-actions"><button id="miSaveCapture" type="button" disabled>Save recording (JSON)</button><button id="miUseCapture" type="button" disabled>Use recording in analysis</button></div>
+      <div class="mi-actions"><button id="miSaveCapture" type="button" disabled>Save recording</button><button id="miUseCapture" type="button" disabled>Use recording in analysis</button><button id="miDiscardCapture" type="button" disabled>Discard take</button></div>
     </div>
-    <details><summary>Capture notes and existing recorder</summary>
-      <p>No exercise name or movement block is needed. Only skeletal evidence is captured; raw video is not stored. The camera turns off when a take ends. Direct video upload and a persistent recording library are later milestones.</p>
+    <details><summary>Capture notes and existing recorder</summary><button id="miExportUnsaved" type="button">Export current take JSON</button>
+      <p>No exercise name or movement block is needed. Only skeletal evidence is captured; raw video is not stored. The camera turns off when a take ends. Direct video upload is a later milestone.</p>
       <a href="https://milelefit.com/workout.html">Open existing Workout recorder</a>
     </details>
+  </section>
+  <section id="miLibrary" aria-labelledby="miLibraryTitle">
+    <p class="eyebrow">MY RECORDINGS</p><h2 id="miLibraryTitle">Review and organize</h2>
+    <p>Recordings stay in this browser on this device, not in your server account. Clearing browser data can erase them. Export important takes as backups. No raw video is saved.</p>
+    <div class="mi-fields">
+      <label for="miLibrarySelect">Saved recordings</label><select id="miLibrarySelect" disabled><option value="">Loading library…</option></select>
+      <p id="miLibraryInfo"></p>
+      <label for="miLibraryName">Movement name</label><input id="miLibraryName" maxlength="100" disabled>
+      <label for="miLibraryCategory">Movement category</label><select id="miLibraryCategory" disabled>
+        <option value="unclassified">Unclassified</option><option value="upper_push">Upper-body push</option><option value="upper_pull">Upper-body pull</option><option value="squat">Squat</option><option value="lunge">Lunge</option><option value="hinge">Hip hinge</option><option value="jump">Jump / landing</option><option value="rotation">Rotation</option><option value="locomotion">Locomotion</option><option value="balance">Balance</option><option value="custom">Custom</option>
+      </select>
+      <button id="miLibraryUpdate" type="button" disabled>Save movement details</button>
+      <button id="miLibraryAnalyze" type="button" class="mi-action" disabled>Analyze saved recording</button>
+      <details><summary>Recording management</summary><div class="mi-actions"><button id="miLibraryExport" type="button" disabled>Export original JSON</button><button id="miLibraryDelete" type="button" disabled>Delete recording</button></div></details>
+      <p id="miLibraryStatus" role="status" aria-live="polite">Loading library…</p>
+    </div>
   </section>
   <section id="miOfflineImport" aria-labelledby="miAnalysisTitle">
     <p class="eyebrow">STEP 2 · ANALYZE</p>
@@ -81,4 +97,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script><script src="/runtime-state.js" defer></script><script src="/pose-runtime.js" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script><script src="/runtime-state.js" defer></script><script src="/pose-runtime.js" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js" defer></script></body></html>

@@ -47,7 +47,7 @@ async function main(){
       }
       assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
     }
-    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
+    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui+"/assets/library.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
     await checkStaticAliases(context.request,base);
     for (const app of [alternate,disabled]) {
       const origin="http://127.0.0.1:"+app.address().port;
@@ -61,7 +61,7 @@ async function main(){
       const ordinaryLab=await other.request.get(origin+"/dev/motion-lab");
       assert.equal(ordinaryLab.status(),200);
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
+      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js",ui+"/assets/library.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
       await checkStaticAliases(other.request,origin);
       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
@@ -198,13 +198,38 @@ async function main(){
     assert.ok(take.frames.length>0);
     assert.equal(take.contract.camera.previewMirrored,false);
     assert.equal(take.contract.camera.flipHorizontal,true);
-    const [captureDownload]=await Promise.all([capturePage.waitForEvent("download"),capturePage.locator("#miSaveCapture").click()]);
+    await capturePage.locator("#miSaveCapture").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miCaptureStatus").textContent==="Recording saved to My Recordings.");
+    assert.equal(await capturePage.locator("#miLibrarySelect").inputValue(),take.recordingId);
+    await capturePage.locator("#miLibraryName").fill("My first push-up");
+    await capturePage.locator("#miLibraryCategory").selectOption("upper_push");
+    await capturePage.locator("#miLibraryUpdate").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miLibraryStatus").textContent.startsWith("Movement details saved"));
+    await capturePage.locator("#miLibrary details > summary").click();
+    const [captureDownload]=await Promise.all([capturePage.waitForEvent("download"),capturePage.locator("#miLibraryExport").click()]);
     assert.deepEqual(JSON.parse(fs.readFileSync(await captureDownload.path(),"utf8")),take);
     await capturePage.locator("#miEnableCamera").click();
     await capturePage.waitForFunction(()=>!document.querySelector("#miRecord").disabled);
     await capturePage.locator("#miDisableCamera").click();
     await capturePage.waitForFunction(()=>window.syntheticTracks.every(t=>t.readyState==="ended"));
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),2);
+    // Reopen the browser-local library without needing camera permission.
+    await capturePage.reload({waitUntil:"domcontentloaded"});
+    await capturePage.waitForFunction(()=>!document.querySelector("#miLibrarySelect").disabled);
+    await capturePage.locator("#miLibrarySelect").selectOption(take.recordingId);
+    assert.equal(await capturePage.locator("#miLibraryName").inputValue(),"My first push-up");
+    assert.equal(await capturePage.locator("#miLibraryCategory").inputValue(),"upper_push");
+    await capturePage.locator("#miLibraryAnalyze").click();
+    assert.deepEqual(await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text())),take);
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    await capturePage.locator("#miLibrary details > summary").click();
+    capturePage.once("dialog",dialog=>dialog.accept());
+    await capturePage.locator("#miLibraryDelete").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miLibraryStatus").textContent==="Recording deleted from this browser.");
+    assert.ok(await capturePage.locator("#miLibrarySelect").isDisabled());
+    await capturePage.reload({waitUntil:"domcontentloaded"});
+    await capturePage.waitForFunction(()=>document.querySelector("#miLibraryStatus").textContent.startsWith("0 of 50"));
+    assert.ok(await capturePage.locator("#miLibrarySelect").isDisabled());
     await capturePage.close();
     console.log("PASS record-first synthetic camera lifecycle, tracking readiness, JSON transfer/export and repeated camera shutdown");
     console.log("PASS authenticated assets, import, malformed recovery, download, reset, offline camera isolation, owner-only history, feedback, export and deletion");
