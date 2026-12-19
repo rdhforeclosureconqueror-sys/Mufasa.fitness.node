@@ -16,15 +16,16 @@
   }
   function create({startMs,endMs,durationMs,captureView,recordingId,engineVersion,modelVersion="2.1.3",moveNetVariant="lightning"}){
     validateWindow({startMs,endMs,durationMs});
-    if(!["lightning","thunder"].includes(moveNetVariant))throw Error("invalid_video_model");
+    if(!["lightning","thunder","blazepose"].includes(moveNetVariant))throw Error("invalid_video_model");
     if(!["side","front"].includes(captureView)||!/^mvr-[a-z0-9-]{1,100}$/.test(recordingId)||!/^\d+\.\d+\.\d+$/.test(engineVersion))throw Error("invalid_video_contract");
+    const blaze=moveNetVariant==="blazepose";
     const frames=[];let contract=null;
     function add({pose,width,height,mediaTimestampMs}){
       if(!Number.isSafeInteger(mediaTimestampMs)||mediaTimestampMs<startMs||mediaTimestampMs>=endMs||
         !Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0)throw Error("invalid_video_timestamp");
       if(frames.length&&mediaTimestampMs<=frames.at(-1).sourceTimestamp)throw Error("nonmonotonic_video_timestamp");
       if(frames.length>=251)throw Error("too_many_frames");
-      const observed=observation.fromMoveNet({pose,keypoints:pose?.keypoints||[],video:{width,height},at:mediaTimestampMs},{engineVersion,modelVersion,moveNetVariant});
+      const observed=(blaze?observation.fromBlazePoseTfjs:observation.fromMoveNet)({pose,keypoints:pose?.keypoints||[],video:{width,height},at:mediaTimestampMs},{engineVersion,modelVersion,moveNetVariant});
       const normalized=recorder.normalizePacket(observed,{facingMode:"unknown",isMirrored:false});
       const next={engine:observed.engine,model:observed.model,schema:observed.schema,ruleset:observed.ruleset,coordinates:observed.coordinates,width,height,
         camera:{facingMode:"unknown",previewMirrored:false,flipHorizontal:true},media:{timebase:"decoded_media_ms",startMs,endMs,durationMs}};
@@ -36,9 +37,9 @@
     }
     function finish(){
       if(!frames.length)throw Error("no_decoded_frames");
-      return {schemaVersion:1,recordingId,source:"PocketPT MoveNet / prerecorded-video",rawVideoStored:false,
+      return {schemaVersion:1,recordingId,source:blaze?"PocketPT BlazePose / prerecorded-video":"PocketPT MoveNet / prerecorded-video",rawVideoStored:false,
         threeDimensionalBoneRotations:false,handDetail:"wrist-only; no finger skeleton",contract,
-        stopReason:"duration_complete",meta:{schemaVersion:1,source:"movenet_prerecorded_video",label:"Untitled video movement",
+        stopReason:"duration_complete",meta:{schemaVersion:1,source:blaze?"blazepose_prerecorded_video":"movenet_prerecorded_video",label:"Untitled video movement",
           primitiveId:null,captureView,requestedDurationMs:endMs-startMs},summary:recorder.summarize(frames),frames:frames.slice()};
     }
     return Object.freeze({add,finish});
