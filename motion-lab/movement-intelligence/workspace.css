@@ -35,3 +35,5 @@
 #miRefStatus{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
 
 #miManualResult{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
+
+#miReplayGraph svg{display:block;width:100%;max-width:640px;height:auto;margin:0 auto;background:#0b1712;border:1px solid #295b45;border-radius:12px}
