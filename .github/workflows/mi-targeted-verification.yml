@@ -27,6 +27,7 @@ on:
       - feat/mi-16c-support-constraints
       - feat/mi-16d-avatar-preview
       - feat/mi-16e1-anatomical-contract
+      - feat/mi-16e2a-canonical-rig-qualification
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
@@ -63,7 +64,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify observed rig binding and existing animation compiler
-        run: node --test test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js
+        run: node --test test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
       - name: Install deterministic video fixture encoder
         run: |
           sudo apt-get update -qq
