@@ -494,6 +494,7 @@
       poseDetection,
       ensurePoseRuntime = global.__ensurePoseRuntime,
       mobileDevice = false,
+      miVideoModel = 'lightning',
       markPerfMetric = global.__markPerfMetric,
       trackPilotEvent,
       trackingCapabilities,
@@ -524,8 +525,11 @@
       } catch (error) { trace.tfReadyRejected = true; global.__recordPoseBootstrapFailure?.('TF_READY_REJECTED', error); throw error; }
       state.tfReady = true;
 
-      const detectorConfig = { modelType: poseRuntime.movenet.modelType.SINGLEPOSE_LIGHTNING, enableSmoothing: true };
-      trace.detectorCreateEntered = true; trace.detectorModelConfig = 'MoveNet SinglePose Lightning; enableSmoothing=true';
+      if (!['lightning','thunder'].includes(miVideoModel)) throw new TypeError('unsupported_mi_video_model');
+      const modelType=poseRuntime.movenet.modelType[miVideoModel==='thunder'?'SINGLEPOSE_THUNDER':'SINGLEPOSE_LIGHTNING'];
+      if(!modelType)throw new Error('missing detector dependency: MoveNet '+miVideoModel);
+      const detectorConfig = { modelType, enableSmoothing: true };
+      trace.detectorCreateEntered = true; trace.detectorModelConfig = 'MoveNet SinglePose '+miVideoModel+'; enableSmoothing=true';
       trace.backendActiveAtDetectorCreation = tfRuntime.getBackend?.() || 'unknown';
       const detector = await poseRuntime.createDetector(
         poseRuntime.SupportedModels.MoveNet,
