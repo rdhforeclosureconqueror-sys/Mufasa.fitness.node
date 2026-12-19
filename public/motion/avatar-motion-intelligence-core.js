@@ -305,8 +305,85 @@
     return anatomicalResult(failures);
   }
 
+  // Quaternion arrays follow THREE's [x,y,z,w] order. All inputs must be
+  // finite unit rotations; do not silently normalize corrupt input.
+  const qUnit=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&Math.abs(Math.hypot(...q)-1)<=1e-5;
+  const qNorm=q=>{const n=Math.hypot(...q);return q.map(v=>v/n);};
+  const qInv=q=>[-q[0],-q[1],-q[2],q[3]];
+  function qMul(a,b){
+    const av={x:a[0],y:a[1],z:a[2]},bv={x:b[0],y:b[1],z:b[2]};
+    const v=add(add(scale(bv,a[3]),scale(av,b[3])),cross(av,bv));
+    return [v.x,v.y,v.z,a[3]*b[3]-dot(av,bv)];
+  }
+  const degrees=r=>r*180/Math.PI;
+  const radians=d=>d*Math.PI/180;
+  const qDistance=(a,b)=>degrees(2*Math.acos(Math.min(1,Math.abs(a.reduce((s,v,i)=>s+v*b[i],0)))));
+  const hingeFailure=code=>Object.freeze({status:"REJECTED",code,clinicalValidation:false,animationEligible:false});
+
+  // Rest-relative swing/twist about the calibrated *hinge* axis.
+  // Twist here is mathematical rotation around the hinge, not anatomical
+  // forearm pronation or tibial axial rotation. Swing measures the remainder.
+  function measureHingeRotation(reference,currentQuaternion){
+    if(!record(reference)||reference.provenance!=="qualified_rest_geometry_plus_explicit_anatomical_convention"||
+      !qUnit(reference.restLocalQuaternion)||!qUnit(currentQuaternion)||
+      !strictPoint(reference.positiveAxisBoneLocal)||Math.abs(magnitude(reference.positiveAxisBoneLocal)-1)>1e-5||
+      !Number.isFinite(reference.signedRestPlaneOffsetDegrees)||Math.abs(reference.signedRestPlaneOffsetDegrees)>35)
+      return hingeFailure("HINGE_REFERENCE_OR_ROTATION_INVALID");
+    const rest=qNorm(reference.restLocalQuaternion),current=qNorm(currentQuaternion),axis=normalize(reference.positiveAxisBoneLocal);
+    let relative=qNorm(qMul(qInv(rest),current));
+    if(relative[3]<0)relative=relative.map(v=>-v);
+    const projection=dot({x:relative[0],y:relative[1],z:relative[2]},axis);
+    if(Math.hypot(projection,relative[3])<1e-7)return hingeFailure("HINGE_DECOMPOSITION_SINGULAR");
+    let twist=qNorm([axis.x*projection,axis.y*projection,axis.z*projection,relative[3]]);
+    if(twist[3]<0)twist=twist.map(v=>-v);
+    const signed=degrees(2*Math.atan2(dot({x:twist[0],y:twist[1],z:twist[2]},axis),twist[3]));
+    if(Math.abs(signed)>=179.999)return hingeFailure("HINGE_ROTATION_WRAP_AMBIGUOUS");
+    const swing=qNorm(qMul(relative,qInv(twist)));
+    const swingDegrees=degrees(2*Math.atan2(Math.hypot(...swing.slice(0,3)),Math.abs(swing[3])));
+    return Object.freeze({status:"MEASURED",restRelativeFlexionDegrees:signed,
+      signedPlaneFlexionEstimateDegrees:signed+reference.signedRestPlaneOffsetDegrees,
+      offAxisSwingDegrees:swingDegrees,relativeQuaternion:Object.freeze(relative),
+      swingQuaternion:Object.freeze(swing),hingeTwistQuaternion:Object.freeze(twist),
+      clinicalValidation:false,animationEligible:false});
+  }
+
+  // Explicit engineering policy only. Limits are rest-relative; no default
+  // human ROM or automatic mapping from a 2D observation. Correction projects
+  // onto a pure hinge and is permitted only inside an explicit angular budget.
+  function enforceHingeRotation(reference,currentQuaternion,policy){
+    if(!record(policy)||policy.coordinateSpace!=="rest_relative_hinge_degrees"||
+      typeof policy.source!=="string"||!policy.source.trim()||
+      !["reject","project"].includes(policy.mode)||
+      ![policy.minDegrees,policy.maxDegrees,policy.maxOffAxisSwingDegrees].every(Number.isFinite)||
+      policy.minDegrees<=-179.999||policy.maxDegrees>=179.999||policy.minDegrees>policy.maxDegrees||
+      policy.maxOffAxisSwingDegrees<0||policy.maxOffAxisSwingDegrees>180||
+      (policy.mode==="project"&&(!Number.isFinite(policy.maxCorrectionDegrees)||policy.maxCorrectionDegrees<0||policy.maxCorrectionDegrees>180)))
+      return hingeFailure("HINGE_POLICY_INVALID");
+    const measured=measureHingeRotation(reference,currentQuaternion);
+    if(measured.status!=="MEASURED")return measured;
+    const failures=[];
+    const value=measured.restRelativeFlexionDegrees,tolerance=1e-6;
+    if(value<policy.minDegrees-tolerance||value>policy.maxDegrees+tolerance)failures.push("HINGE_FLEXION_OUT_OF_RANGE");
+    if(measured.offAxisSwingDegrees>policy.maxOffAxisSwingDegrees+tolerance)failures.push("HINGE_OFF_AXIS_SWING_EXCEEDED");
+    const report={measurement:measured,violations:Object.freeze(failures),policySource:policy.source,
+      clinicalValidation:false,animationEligible:false};
+    if(!failures.length)return Object.freeze({...report,status:"PASS",quaternion:Object.freeze(qNorm(currentQuaternion)),correctionDegrees:0});
+    if(policy.mode==="reject")return Object.freeze({...report,status:"REJECTED",code:failures[0]});
+    const axis=normalize(reference.positiveAxisBoneLocal),target=clamp(value,policy.minDegrees,policy.maxDegrees),half=radians(target)/2;
+    const corrected=qNorm(qMul(qNorm(reference.restLocalQuaternion),[axis.x*Math.sin(half),axis.y*Math.sin(half),axis.z*Math.sin(half),Math.cos(half)]));
+    const correctionDegrees=qDistance(qNorm(currentQuaternion),corrected);
+    if(correctionDegrees>policy.maxCorrectionDegrees+tolerance)return Object.freeze({...report,status:"REJECTED",code:"HINGE_CORRECTION_BUDGET_EXCEEDED",correctionDegrees});
+    const after=measureHingeRotation(reference,corrected);
+    if(after.status!=="MEASURED"||after.restRelativeFlexionDegrees<policy.minDegrees-tolerance||
+      after.restRelativeFlexionDegrees>policy.maxDegrees+tolerance||after.offAxisSwingDegrees>policy.maxOffAxisSwingDegrees+tolerance)
+      return Object.freeze({...report,status:"REJECTED",code:"HINGE_CORRECTION_VALIDATION_FAILED"});
+    return Object.freeze({...report,status:"CORRECTED",quaternion:Object.freeze(corrected),correctionDegrees,correctedMeasurement:after});
+  }
+
   return Object.freeze({
     VERSION: '1.0.0-phase1',
+    measureHingeRotation,
+    enforceHingeRotation,
     ANATOMY_CONTRACT_VERSION,
     HUMANOID_ANATOMY,
     validateAnatomicalProfile,
