@@ -239,3 +239,80 @@ test("surface policy requires complete rig-specific offsets and copies the plane
  f.surface.plane.origin.y+=100;f.surface.offsets[f.lowest].pointOffsetBoneLocal.y+=100;
  const out=session.apply(request(T,session,neutral),[f.anchor]);assert.equal(out.status,"ready",JSON.stringify(out));
 });
+
+const lifecyclePolicy={source:"synthetic contact state fixture",maxGapMs:250,maxDriftWorldUnits:.001};
+const lifecycleIds=["left_hand","right_hand","left_foot","right_foot"];
+function contactFrame(elapsedMs,actions={}){
+ return {elapsedMs,commands:lifecycleIds.map(id=>({id,action:actions[id]||"free",evidenceId:"declared-fixture-"+elapsedMs+"-"+id}))};
+}
+const stateFor=(session,id)=>session.getContactLifecycle().contacts.find(c=>c.id===id);
+test("both rigs plant hold release and replant support references without moving an existing anchor",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy}),id=f.lowest;
+  const run=(time,action)=>session.apply(request(T,session,neutral),contactFrame(time,{[id]:action}));
+  const first=run(0,"plant");assert.equal(first.status,"ready",JSON.stringify(first));assert.equal(first.contactLifecycleApplied,true);
+  const original=stateFor(session,id).anchor;assert.deepEqual(stateFor(session,id).state,"planted");
+  assert.ok(new T.Vector3(original.x,original.y,original.z).distanceTo(f.points[id])<1e-6);
+  assert.equal(run(100,"hold").status,"ready");assert.deepEqual(stateFor(session,id).anchor,original);
+  assert.equal(stateFor(session,id).plantedAtMs,0);
+  assert.equal(run(200,"release").status,"ready");assert.equal(stateFor(session,id).anchor,null);
+  // External scene relocation while released; not a solved locomotion step.
+  const tangent=new T.Vector3(1,0,0).addScaledVector(f.normal,-f.normal.x).normalize().multiplyScalar(.02);
+  avatar.position.add(tangent);avatar.updateWorldMatrix(true,true);
+  assert.equal(run(300,"free").status,"ready");
+  const replant=run(400,"plant");assert.equal(replant.status,"ready",JSON.stringify(replant));
+  const next=stateFor(session,id);assert.equal(next.plantedAtMs,400);
+  assert.ok(new T.Vector3(next.anchor.x,next.anchor.y,next.anchor.z).distanceTo(new T.Vector3(original.x,original.y,original.z))>.019);
+  assert.equal(replant.groundContactVerified,false);
+ }
+});
+test("contact lifecycle rejects silent re-anchoring, omitted supports, repeated timestamps and tracking gaps",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy}),id=f.lowest;
+ const run=frame=>session.apply(request(T,session,neutral),frame);
+ assert.equal(run(contactFrame(10,{[id]:"plant"})).code,"CONTACT_LIFECYCLE_TIMESTAMP_INVALID");
+ assert.equal(run(contactFrame(0,{[id]:"hold"})).code,"CONTACT_LIFECYCLE_TRANSITION_INVALID");
+ assert.equal(run(contactFrame(0,{[id]:"plant"})).status,"ready");
+ const before=session.getContactLifecycle();
+ assert.equal(run(contactFrame(100,{[id]:"plant"})).code,"CONTACT_LIFECYCLE_TRANSITION_INVALID");
+ assert.equal(run(contactFrame(100)).code,"CONTACT_LIFECYCLE_TRANSITION_INVALID");
+ const incomplete=contactFrame(100,{[id]:"hold"});incomplete.commands.pop();
+ assert.equal(run(incomplete).code,"CONTACT_LIFECYCLE_DECLARATION_INVALID");
+ const missing=contactFrame(100,{[id]:"hold"});delete missing.commands[0].evidenceId;
+ assert.equal(run(missing).code,"CONTACT_LIFECYCLE_DECLARATION_INVALID");
+ assert.equal(run(contactFrame(0,{[id]:"hold"})).code,"CONTACT_LIFECYCLE_TIMESTAMP_INVALID");
+ assert.equal(run(contactFrame(300,{[id]:"hold"})).code,"CONTACT_LIFECYCLE_TRACKING_GAP");
+ assert.deepEqual(session.getContactLifecycle(),before);
+});
+test("failed hold preserves the prior anchor and timestamp, then allows a valid retry",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy}),id=f.lowest;
+ assert.equal(session.apply(request(T,session,neutral),contactFrame(0,{[id]:"plant"})).status,"ready");
+ const state=session.getContactLifecycle(),position=avatar.position.clone();
+ avatar.position.x+=.03;avatar.updateWorldMatrix(true,true);
+ const bones=snapshot(avatar),out=session.apply(request(T,session,{...neutral,left_elbow:20}),contactFrame(100,{[id]:"hold"}));
+ assert.equal(out.code,"COORDINATED_POST_APPLY_FAILED",JSON.stringify(out));assert.equal(out.restored,true);
+ assert.deepEqual(snapshot(avatar),bones);assert.deepEqual(session.getContactLifecycle(),state);
+ avatar.position.copy(position);avatar.updateWorldMatrix(true,true);
+ assert.equal(session.apply(request(T,session,neutral),contactFrame(100,{[id]:"hold"})).status,"ready");
+ assert.deepEqual(stateFor(session,id).anchor,state.contacts.find(c=>c.id===id).anchor);
+});
+test("failed surface plant does not establish any lifecycle anchor",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar);
+ f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-.05));
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy}),before=session.getContactLifecycle(),bones=snapshot(avatar);
+ const out=session.apply(request(T,session,neutral),contactFrame(0,{[f.lowest]:"plant"}));
+ assert.equal(out.code,"SUPPORT_SURFACE_VALIDATION_FAILED");assert.equal(out.restored,true);
+ assert.deepEqual(session.getContactLifecycle(),before);assert.deepEqual(snapshot(avatar),bones);
+ assert.equal(session.apply(request(T,session,neutral),contactFrame(0)).status,"ready");
+});
+test("lifecycle requires surface qualification and immutable explicit policy",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated};
+ assert.equal(Adapter.createHingeConstraintSession({...input,contactLifecycle:lifecyclePolicy}).code,"CONTACT_LIFECYCLE_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,surface:f.surface,contactLifecycle:{...lifecyclePolicy,maxGapMs:0}}).code,"CONTACT_LIFECYCLE_POLICY_INVALID");
+ const config={...lifecyclePolicy},session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:config});
+ config.maxGapMs=1;
+ assert.equal(session.apply(request(T,session,neutral),[]).code,"CONTACT_LIFECYCLE_TIMESTAMP_INVALID");
+ assert.equal(session.apply(request(T,session,neutral),contactFrame(0,{[f.lowest]:"plant"})).status,"ready");
+ const snap=session.getContactLifecycle();
+ assert.ok(Object.isFrozen(snap.contacts));assert.ok(Object.isFrozen(stateFor(session,f.lowest).anchor));
+ assert.equal(session.apply(request(T,session,neutral),contactFrame(100,{[f.lowest]:"hold"})).status,"ready");
+});
