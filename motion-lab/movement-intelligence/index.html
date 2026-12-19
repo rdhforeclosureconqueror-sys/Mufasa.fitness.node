@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Private Movement Intelligence | Milele Fit</title>
   <link rel="stylesheet" href="/dev/motion-lab.css">
-  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-stamp-diagnostics-v1">
+  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-manual-refs-v1">
 </head>
 <body>
 <main class="mi-workspace">
@@ -98,6 +98,15 @@
       <pre id="miStampResult" role="status" aria-live="polite"></pre>
       <button id="miStampExport" type="button" disabled>Export position stamps JSON</button></div>
     </details>
+    <details id="miManualReferences"><summary>Experimental prerecorded reference calibration</summary>
+      <p>Run fixed position stamps first. Select visually confirmed top and bottom from actual qualified sample timestamps. Preview the selected timestamp when the matching source video is still loaded in this session. Saved skeletal recordings do not retain raw video.</p>
+      <div class="mi-fields">
+        <label for="miManualTop">Capture top reference (measured frame)</label><select id="miManualTop" disabled></select><button id="miManualPreviewTop" type="button" disabled>Preview top in source video</button>
+        <label for="miManualBottom">Capture bottom reference (measured frame)</label><select id="miManualBottom" disabled></select><button id="miManualPreviewBottom" type="button" disabled>Preview bottom in source video</button>
+        <button id="miManualCompare" type="button" disabled>Compare fixed and personalized positions</button><pre id="miManualResult" role="status" aria-live="polite"></pre>
+        <button id="miManualExport" type="button" disabled>Export reference comparison JSON</button>
+      </div><p>Personalized windows use the selected angles ±10°, without changing confidence, consecutive-frame or continuity requirements. This is research, not a validated exercise standard.</p>
+    </details>
     <details id="miCalibration"><summary>Experimental confidence calibration</summary>
       <p>Compare 35%, 45%, 55%, 65% and 75% on each fixed side. These are research measurements only; the standard analysis rule remains 75%. More frames do not prove accuracy. No experimental result is approved for scoring or animation.</p>
       <div class="mi-fields"><button id="miCalibrate" type="button" disabled>Run confidence comparison</button>
@@ -138,4 +147,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/runtime-state.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/pose-runtime.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-stamp-diagnostics-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-stamp-diagnostics-v1" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-manual-refs-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-manual-refs-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-manual-refs-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-manual-refs-v1" defer></script><script src="/runtime-state.js?v=mi-manual-refs-v1" defer></script><script src="/pose-runtime.js?v=mi-manual-refs-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-manual-refs-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-manual-refs-v1" defer></script></body></html>
