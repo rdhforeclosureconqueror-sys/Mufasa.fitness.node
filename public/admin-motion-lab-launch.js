@@ -22,6 +22,7 @@
 
     const backendOrigin = window.MaatApiClient.origin();
     const handoff = new URL("/dev/motion-lab-launch", backendOrigin);
+    if (link.hasAttribute("data-movement-intelligence")) handoff.searchParams.set("destination", "movement-intelligence");
     if (link.dataset.workoutMovements) handoff.searchParams.set("workoutMovements", link.dataset.workoutMovements);
     const popup = window.open("about:blank", "_blank");
     if (popup) {
