@@ -125,3 +125,48 @@ test("legacy session cannot silently ignore a coordinated contact request",async
  const {T,avatar}=await load(),session=setup(T,avatar),before=snapshot(avatar);
  assert.equal(session.apply(request(T,session),[]).code,"COORDINATED_POLICY_REQUIRED");assert.deepEqual(snapshot(avatar),before);
 });
+
+const torso={source:"synthetic engineering distribution fixture",weights:{Spine:.25,Spine1:.35,Spine2:.4},maxRotationDegrees:{Spine:20,Spine1:20,Spine2:20,Neck:15}};
+function trunkRequest(body,trunk={x:12,y:4,z:3},neck={x:-3,y:2,z:0}){
+ return {orientation:{upDirection:body.worldBasis.y,upProvenance:"declared_3d_direction",forwardDirection:body.worldBasis.z,forwardProvenance:"reviewed_3d_reference"},
+ trunkRotationVectorDegrees:trunk,neckRotationVectorDegrees:neck};
+}
+test("distributed trunk and neck rotation is coordinated on actual reference rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true}),session=setup(T,avatar,policies(),{coordinated,torso});
+  const before=snapshot(avatar),trunk={x:12,y:4,z:3},out=session.apply(request(T,session,neutral),[],trunkRequest(body,trunk));
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.torsoCoordinationApplied,true);assert.equal(out.segmentRevalidated,true);
+  assert.ok(out.torsoValidation.maxResidualDegrees<=.01);assert.equal(out.fullBodyPoseVerified,false);
+  for(const id of ["Spine","Spine1","Spine2"])near(out.torsoValidation.distributedRotationDegrees[id],13*torso.weights[id]);
+  near(out.torsoValidation.distributedRotationDegrees.Neck,Math.sqrt(13));assert.notDeepEqual(snapshot(avatar),before);
+  const second=session.apply(request(T,session,neutral),[],trunkRequest(body,{x:0,y:0,z:0},{x:0,y:0,z:0}));
+  assert.equal(second.status,"ready",JSON.stringify(second));
+  for(const id of ["Hips","Spine","Spine1","Spine2","Neck"]){
+   const n=avatar.getObjectByName(body.canonicalMap[id]),row=before.find(x=>x[0]===n.name);
+   assert.ok(Math.abs(n.quaternion.dot(new T.Quaternion().fromArray(row[2])))>1-1e-7,id);
+  }
+ }
+});
+test("torso limit and orientation conflicts reject without skeletal mutation",async()=>{
+ const {T,avatar}=await load(),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true}),session=setup(T,avatar,policies(),{coordinated,torso}),before=snapshot(avatar);
+ let out=session.apply(request(T,session),[],trunkRequest(body,{x:100,y:0,z:0}));assert.equal(out.code,"TORSO_COORDINATION_LIMIT_EXCEEDED");
+ const invalid=trunkRequest(body);delete invalid.orientation.forwardDirection;
+ out=session.apply(request(T,session),[],invalid);assert.equal(out.code,"TORSO_AXIAL_ORIENTATION_UNRESOLVED");
+ assert.deepEqual(snapshot(avatar),before);
+});
+test("support violation rolls back the entire pelvis spine neck and hinge transaction",async()=>{
+ const {T,avatar}=await load(),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true}),session=setup(T,avatar,policies(),{coordinated,torso}),before=snapshot(avatar);
+ const out=session.apply(request(T,session,neutral),anchors(T,avatar,session),trunkRequest(body));
+ assert.equal(out.code,"COORDINATED_POST_APPLY_FAILED",JSON.stringify(out));assert.equal(out.restored,true);assert.deepEqual(snapshot(avatar),before);
+});
+test("torso coordination policy is explicit, copied and cannot be silently ignored",async()=>{
+ const {T,avatar}=await load(),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true}),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies()};
+ assert.equal(Adapter.createHingeConstraintSession({...input,torso}).code,"TORSO_COORDINATION_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,coordinated,torso:{...torso,weights:{Spine:1,Spine1:1,Spine2:1}}}).code,"TORSO_COORDINATION_POLICY_INVALID");
+ const legacy=setup(T,avatar,policies(),{coordinated});
+ assert.equal(legacy.apply(request(T,legacy),[],trunkRequest(body)).code,"TORSO_COORDINATION_POLICY_REQUIRED");
+ const config={...torso,weights:{...torso.weights},maxRotationDegrees:{...torso.maxRotationDegrees}},session=setup(T,avatar,policies(),{coordinated,torso:config});
+ config.maxRotationDegrees.Spine=0;
+ assert.equal(session.apply(request(T,session,neutral),[],trunkRequest(body)).status,"ready");
+ assert.equal(session.apply(request(T,session),[]).code,"TORSO_COORDINATION_REQUEST_INVALID");
+});
