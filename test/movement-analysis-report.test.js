@@ -171,3 +171,26 @@ test('manual reference selection rejects absent, wrong-side, invalid, reversed o
  take.frames[4].quality.usable=true;take.frames[5].intervalMinimum.left_elbow=.4;
  assert.equal(compare(JSON.stringify(take),0,1200).personalized.repetitions.length,0);
 });
+
+test('observed cycle replay preserves exact source coordinates and timing without inventing a knee or depth',()=>{
+ const take=referenceVideo(personalizedAngles),text=JSON.stringify(take);
+ const options={side:'left',referenceTimestamps:{topMs:0,bottomMs:1200}};
+ const comparison=api.compareReferenceReport(text,{side:'left',topMs:0,bottomMs:1200});
+ const replay=api.reconstructReport(text,options);
+ assert.equal(replay.durationMs,comparison.personalized.repetitions[0].durationMs);
+ assert.equal(replay.frames[0].elapsedMs,0);
+ assert.equal(replay.frames.at(-1).elapsedMs,replay.durationMs);
+ assert.equal(replay.depth,'unsupported');assert.equal(replay.optionalKneeFrames,0);
+ assert.equal(replay.animationEligible,false);assert.equal(replay.officialScoring,false);
+ for(const frame of replay.frames){
+   const original=take.frames.find(f=>f.t===frame.timestampMs);
+   assert.equal(frame.sourceTimestamp,original.sourceTimestamp);
+   assert.equal(frame.joints.elbow.x,original.joints.left_elbow.x);
+   assert.equal(frame.joints.elbow.y,original.joints.left_elbow.y);
+   assert.equal(frame.joints.knee,null);
+ }
+ assert.deepEqual(api.compareReferenceReport(text,{side:'left',topMs:0,bottomMs:1200}),comparison);
+ assert.throws(()=>api.reconstructReport(text,{...options,cycleIndex:1}),/complete_candidate_cycle_required/);
+ take.frames[5].intervalMinimum.left_elbow=.4;
+ assert.throws(()=>api.reconstructReport(JSON.stringify(take),options),/complete_candidate_cycle_required/);
+});

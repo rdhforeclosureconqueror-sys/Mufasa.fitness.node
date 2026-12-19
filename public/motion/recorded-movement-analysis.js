@@ -302,5 +302,35 @@ function stampRecording(recording,{side,referenceTimestamps}={}){
     policy,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,segmentCount:result.segmentCount,
     stamps,repetitions,samples,segmentSummaries,positionDiagnostics,...(references?{references}: {})};
 }
-return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, measurementDefinitions:pushUp.measurements });
+// Replay only an independently requalified, complete candidate cycle.
+function reconstructCycle(recording,{side,referenceTimestamps,cycleIndex=0}={}){
+  const result=stampRecording(recording,{side,referenceTimestamps});
+  if(!Number.isSafeInteger(cycleIndex)||cycleIndex<0||cycleIndex>=result.repetitions.length)
+    throw new TypeError('complete_candidate_cycle_required');
+  const cycle=result.repetitions[cycleIndex],lockedSide=result.selectedSide;
+  const samples=result.samples.filter(p=>p.segmentIndex===cycle.segmentIndex&&p.timestampMs>=cycle.startMs&&p.timestampMs<=cycle.endMs);
+  const raw=new Map(recording.frames.map(f=>[f.t,f]));
+  const names=['shoulder','elbow','wrist','hip','knee','ankle'];
+  const observed=p=>p?.authoritative===true&&p.provenance==='OBSERVED_MODEL'&&observation.isObserved(p)&&unit(p.x)&&unit(p.y)&&unit(p.confidence)&&p.confidence===p.detectorConfidence&&unit(p.trackingConfidence)&&Math.min(p.confidence,p.trackingConfidence)>=result.policy.minimumConfidence;
+  const frames=samples.map(p=>{
+    const frame=raw.get(p.timestampMs);
+    if(!frame||p.zone==='rejected')throw new TypeError('cycle_evidence_interrupted');
+    const joints=Object.fromEntries(names.map(name=>{
+      const j=frame.joints?.[lockedSide+'_'+name];
+      return [name,observed(j)?{x:j.x,y:j.y,confidence:j.confidence,trackingConfidence:j.trackingConfidence}:null];
+    }));
+    if(names.filter(n=>n!=='knee').some(n=>!joints[n]))throw new TypeError('cycle_landmark_missing');
+    return {timestampMs:p.timestampMs,sourceTimestamp:frame.sourceTimestamp,elapsedMs:p.timestampMs-cycle.startMs,
+      elbowAngleDegrees:p.elbowAngleDegrees,alignmentDeviationDegrees:p.alignmentDeviationDegrees,zone:p.zone,joints};
+  });
+  if(frames.length<3||frames[0].timestampMs!==cycle.startMs||frames.at(-1).timestampMs!==cycle.endMs||
+     frames.some((f,i)=>i&&f.elapsedMs-frames[i-1].elapsedMs>result.policy.maximumGapMs))
+    throw new TypeError('cycle_evidence_interrupted');
+  return {schemaVersion:1,mode:'observed_2d_cycle_replay',recordingId:recording.recordingId,model:recording.contract.model.id,
+    selectedSide:lockedSide,cycleIndex,cycle,policy:result.policy,references:result.references??null,
+    coordinateSpace:'mirrored-image-normalized',width:recording.contract.width,height:recording.contract.height,
+    playbackMode:'observed_sample_hold',durationMs:cycle.durationMs,frameCount:frames.length,frames,
+    optionalKneeFrames:frames.filter(f=>f.joints.knee).length,depth:'unsupported',officialScoring:false,animationEligible:false};
+}
+return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, measurementDefinitions:pushUp.measurements });
 });

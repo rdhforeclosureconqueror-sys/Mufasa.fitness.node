@@ -71,5 +71,8 @@
     return {schemaVersion:1,mode:'experimental_reference_comparison',officialScoring:false,animationEligible:false,
       recordingId:recording.recordingId,model:recording.contract.model.id,baseline,personalized};
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,compareReferenceReport});
+  function reconstructReport(text,options={}){
+    return analyzer.reconstructCycle(parseRecording(text),options);
+  }
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,compareReferenceReport,reconstructReport});
 });
