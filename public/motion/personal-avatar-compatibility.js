@@ -244,6 +244,58 @@
       limitations:Object.freeze(["geometry_only_not_anatomical_hinge_sign","hand_foot_and_toe_articulation_not_calibrated","joint_range_limits_not_reviewed"])});
   }
 
+  // Signed engineering hinge convention for neutral, near-extended limbs.
+  // This is a rig calibration hypothesis, not a clinical joint-axis measurement.
+  // Positive elbow flexion moves the distal segment toward anterior; positive
+  // knee flexion toward posterior. Do not use a global Euler axis.
+  const HINGE_REFERENCES=Object.freeze({
+    LeftForeArm:Object.freeze({semanticId:"left_elbow",proximal:"LeftArm",direction:1}),
+    RightForeArm:Object.freeze({semanticId:"right_elbow",proximal:"RightArm",direction:1}),
+    LeftLeg:Object.freeze({semanticId:"left_knee",proximal:"LeftUpLeg",direction:-1}),
+    RightLeg:Object.freeze({semanticId:"right_knee",proximal:"RightUpLeg",direction:-1})
+  });
+  function calibrateSignedHingeAxes(THREE,avatar,options={}){
+    const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,
+      signedHingeReferencesQualified:false,anatomicalAxesQualified:false,animationEligible:false});
+    const ref=calibrateJointReferenceFrames(THREE,avatar,options);
+    if(ref.status!=="ready")return fail("JOINT_REFERENCE_FRAMES_NOT_QUALIFIED",ref.code);
+    const V=THREE.Vector3,vec=p=>new V(p.x,p.y,p.z),pack=v=>Object.freeze({x:v.x,y:v.y,z:v.z});
+    const forward=vec(ref.bodyFrame.worldBasis.z),axes={};
+    for(const [id,rule] of Object.entries(HINGE_REFERENCES)){
+      const frame=ref.frames[id],proximal=ref.frames[rule.proximal],d=vec(frame.worldBasis.y),p=vec(proximal.worldBasis.y);
+      const neutralAngle=THREE.MathUtils.radToDeg(p.angleTo(d));
+      if(!Number.isFinite(neutralAngle)||neutralAngle>35)return fail("HINGE_REST_NOT_NEAR_EXTENDED",id);
+      const desired=forward.clone().multiplyScalar(rule.direction);
+      desired.addScaledVector(d,-desired.dot(d));
+      if(desired.length()<.25)return fail("HINGE_FLEXION_REFERENCE_DEGENERATE",id);
+      desired.normalize();
+      const axis=d.clone().cross(desired).normalize();
+      if(Math.abs(axis.dot(p))>.25)return fail("HINGE_REST_PLANE_INCONSISTENT",id);
+      // Convert world reference to the existing bone-local orthonormal frame
+      // without assuming native axes or looking up a second bone-name vocabulary.
+      const w=frame.worldBasis,l=frame.boneLocalBasis;
+      const local=vec(l.x).multiplyScalar(axis.dot(vec(w.x)))
+        .addScaledVector(vec(l.y),axis.dot(vec(w.y))).addScaledVector(vec(l.z),axis.dot(vec(w.z))).normalize();
+      const distalLocal=vec(l.y);
+      const tangentLocal=local.clone().cross(distalLocal).normalize();
+      const offset=THREE.MathUtils.radToDeg(Math.atan2(axis.dot(p.clone().cross(d)),p.dot(d)));
+      if(!Number.isFinite(offset)||!local.toArray().every(Number.isFinite))return fail("HINGE_REFERENCE_INVALID",id);
+      axes[rule.semanticId]=Object.freeze({canonicalId:id,nativeName:frame.nativeName,
+        proximalCanonicalId:rule.proximal,childCanonicalId:frame.childCanonicalId,
+        restLocalQuaternion:frame.restLocalQuaternion,positiveAxisBoneLocal:pack(local),
+        distalDirectionBoneLocal:pack(distalLocal),positiveFlexionTangentBoneLocal:pack(tangentLocal),
+        positiveAxisWorld:pack(axis),positiveFlexionTangentWorld:pack(desired),
+        restSegmentAngleDegrees:neutralAngle,signedRestPlaneOffsetDegrees:offset,
+        convention:rule.direction===1?"anterior_elbow_flexion":"posterior_knee_flexion",
+        provenance:"qualified_rest_geometry_plus_explicit_anatomical_convention",
+        clinicalAxisVerified:false,limitsQualified:false});
+    }
+    return Object.freeze({status:"ready",schemaVersion:1,canonicalMap:ref.bodyFrame.canonicalMap,
+      axes:Object.freeze(axes),signedHingeReferenceCount:Object.keys(axes).length,
+      signedHingeReferencesQualified:true,anatomicalAxesQualified:false,animationEligible:false,
+      limitations:Object.freeze(["neutral_rest_pose_convention_not_measured_joint_axis","rest_relative_not_absolute_anatomical_zero","no_range_of_motion_limits","other_articulations_not_calibrated"])});
+  }
+
   function animationNames(input) {
     const animations = Array.isArray(input?.animations) ? input.animations : [];
     return animations.map(a => typeof a === "string" ? a : a?.name).filter(Boolean);
@@ -310,5 +362,5 @@
     return lines.join("\n");
   }
 
-  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, JOINT_REFERENCE_SEGMENTS, calibrateJointReferenceFrames, classifyEmbeddedAnimations, inspect, formatReport });
+  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, JOINT_REFERENCE_SEGMENTS, calibrateJointReferenceFrames, HINGE_REFERENCES, calibrateSignedHingeAxes, classifyEmbeddedAnimations, inspect, formatReport });
 });
