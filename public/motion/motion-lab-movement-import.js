@@ -58,10 +58,10 @@
         if(token!==generation)return;
         calibration=api.calibrateReport(text);
         const range=m=>m.samples?m.min.toFixed(1)+'–'+m.max.toFixed(1)+'° ('+m.samples+' samples)':'No measurement';
-        calibrationOutput.textContent='EXPERIMENTAL ONLY · '+calibration.captureUsableFrameCount+'/'+calibration.frameCount+' capture-quality frames\n'+calibration.trials.map(trial=>
+        calibrationOutput.textContent='EXPERIMENTAL ONLY · '+calibration.model+' · '+calibration.captureUsableFrameCount+'/'+calibration.frameCount+' capture-quality frames\n'+calibration.trials.map(trial=>
           '\n'+Math.round(trial.minimumLandmarkConfidence*100)+'% minimum confidence\n'+['left','right'].map(side=>{
             const v=trial.sides[side];
-            return side.toUpperCase()+': '+v.acceptedFrames+' accepted; '+v.segments+' segments; longest run '+v.longestRun+' frames / '+v.longestDurationMs+' ms; '+v.candidateSequences+' candidate sequences.\nElbow: '+range(v.measurements.elbow_angle)+'; alignment deviation: '+range(v.measurements.body_alignment);
+            return side.toUpperCase()+': '+v.acceptedFrames+' accepted; '+v.segments+' segments; longest run '+v.longestRun+' frames / '+v.longestDurationMs+' ms; '+v.candidateSequences+' candidate sequences.\nElbow: '+range(v.measurements.elbow_angle)+'; alignment deviation: '+range(v.measurements.body_alignment)+' (all accepted segments)';
           }).join('\n')).join('\n')+'\n\nNot approved for scoring or animation.';
         calibrationExport.disabled=false;
       }catch(error){if(token===generation)calibrationOutput.textContent='Calibration rejected: '+(error?.message||'invalid_recording');}

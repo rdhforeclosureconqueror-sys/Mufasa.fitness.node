@@ -68,3 +68,16 @@ test("bounded file selection and media segment validation",()=>{
   assert.throws(()=>api.validateWindow({startMs:0,endMs:2000,durationMs:5000}),/invalid_video_window/);
   assert.throws(()=>api.validateWindow({startMs:0,endMs:16000,durationMs:20000}),/invalid_video_window/);
 });
+
+test("Thunder provenance is restricted to prerecorded evidence",()=>{
+ const r=videoFixture();r.contract.model.id="MoveNet.SinglePose.Thunder";
+ assert.equal(report(r).status,"matched");
+ assert.equal(report(r).provenance.model,"MoveNet.SinglePose.Thunder");
+ assert.equal(sanitize({report:report(r)}).recording.model,"MoveNet.SinglePose.Thunder");
+ const live=structuredClone(capture({sides:["right"]}));live.contract.model.id=r.contract.model.id;
+ assert.equal(report(live).status,"invalid_input");
+ assert.ok(report(live).reasonCodes.includes("invalid_observation_contract"));
+ const builder=api.create({startMs:0,endMs:3000,durationMs:3000,captureView:"side",recordingId:"mvr-thunder-test",engineVersion:"4.14.0",moveNetVariant:"thunder"});
+ builder.add({pose:null,width:800,height:800,mediaTimestampMs:100});
+ assert.equal(builder.finish().contract.model.id,"MoveNet.SinglePose.Thunder");
+});

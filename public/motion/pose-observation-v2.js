@@ -82,7 +82,7 @@
       schema: Object.freeze({ id: SCHEMA_ID, version: SCHEMA_VERSION }),
       frame: Object.freeze({ timestamp: finiteOrNull(posePacket?.at === undefined ? options.timestamp : posePacket.at), width, height }),
       engine: Object.freeze({ id: 'tensorflow-js', version: String(options.engineVersion || '4.22.0') }),
-      model: Object.freeze({ id: 'MoveNet.SinglePose.Lightning', version: String(options.modelVersion || '2.1.3'), detector: 'MoveNet' }),
+      model: Object.freeze({ id: options.moveNetVariant === 'thunder' ? 'MoveNet.SinglePose.Thunder' : 'MoveNet.SinglePose.Lightning', version: String(options.modelVersion || '2.1.3'), detector: 'MoveNet' }),
       ruleset: Object.freeze({ id: RULESET_VERSION, version: 1 }),
       coordinates: Object.freeze({ space: 'image-normalized', origin: 'top-left', xAxis: 'image-right', yAxis: 'image-down', depth: 'unsupported' }),
       landmarks: Object.freeze(byName),

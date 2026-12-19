@@ -55,7 +55,7 @@
     const baseline=analyzer.analyzeRecording(recording);
     if(baseline.sourceFailure)throw new TypeError(baseline.sourceFailure);
     return {schemaVersion:1,mode:'experimental_confidence_calibration',officialScoring:false,animationEligible:false,
-      recordingId:recording.recordingId,frameCount:recording.frames.length,captureUsableFrameCount:baseline.evidenceQualification.captureUsableFrameCount,
+      recordingId:recording.recordingId,model:recording.contract.model.id,frameCount:recording.frames.length,captureUsableFrameCount:baseline.evidenceQualification.captureUsableFrameCount,
       trials:analyzer.calibrateRecording(recording)};
   }
   return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport});
