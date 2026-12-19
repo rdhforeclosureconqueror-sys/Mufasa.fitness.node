@@ -37,3 +37,36 @@ test('browser dependency graph matches CommonJS report',()=>{
   const input=JSON.stringify(recording());
   assert.deepEqual(JSON.parse(JSON.stringify(env.PocketPTMovementAnalysisReport.importReport(input))),api.importReport(input));
 });
+
+test('experimental confidence sweep preserves original evidence and baseline qualification',()=>{
+ const r=recording();
+ for(const f of r.frames)for(const joint of Object.values(f.joints))if(joint?.authoritative)Object.assign(joint,{confidence:.6,detectorConfidence:.6,trackingConfidence:.6});
+ const text=JSON.stringify(r),baseline=api.importReport(text),result=api.calibrateReport(text);
+ assert.equal(baseline.usableFrameCount,0);
+ assert.equal(result.mode,'experimental_confidence_calibration');
+ assert.equal(result.officialScoring,false);
+ assert.equal(result.animationEligible,false);
+ assert.deepEqual(result.trials.map(t=>t.minimumLandmarkConfidence),[.35,.45,.55,.65,.75]);
+ assert.deepEqual(result.trials.map(t=>t.sides.left.acceptedFrames),[17,17,17,0,0]);
+ assert.ok(result.trials.every(t=>t.sides.right.acceptedFrames===0));
+ assert.equal(result.trials[2].sides.left.longestRun,17);
+ assert.equal(result.trials[2].sides.left.longestDurationMs,4800);
+ assert.equal(result.trials[2].sides.left.candidateSequences,1);
+ assert.ok(result.trials[2].sides.left.measurements.elbow_angle.samples>0);
+ assert.deepEqual(api.importReport(text),baseline);
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),result);
+});
+test('calibration cannot bypass tracking authority or source validation',()=>{
+ const r=recording();
+ r.frames[8].joints.left_elbow.authoritative=false;
+ const result=api.calibrateReport(JSON.stringify(r));
+ for(const trial of result.trials){
+  assert.equal(trial.sides.left.acceptedFrames,16);
+  assert.equal(trial.sides.left.segments,2);
+  assert.equal(trial.sides.left.longestRun,8);
+  assert.equal(trial.sides.left.candidateSequences,0);
+ }
+ delete r.contract;
+ assert.throws(()=>api.calibrateReport(JSON.stringify(r)),/image_geometry_unverified/);
+ assert.throws(()=>api.calibrateReport('{'),/invalid_json/);
+});
