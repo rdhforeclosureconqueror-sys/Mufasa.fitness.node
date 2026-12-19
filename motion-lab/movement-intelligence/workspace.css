@@ -1,0 +1,17 @@
+.mi-workspace{max-width:760px;box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.mi-workspace *{box-sizing:border-box}
+.mi-workspace h2{margin:.3rem 0}
+.mi-workspace .eyebrow{margin:0;color:#e7c46b;font-size:.76rem;letter-spacing:.12em}
+.mi-workspace nav,.mi-workspace .mi-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.mi-workspace a{color:#8ae9bc}
+.mi-workspace .mi-preview{border:1px dashed #4b7565;border-radius:12px;background:#07110e;padding:20px;text-align:center}
+.mi-workspace .mi-fields{display:grid;gap:10px;min-width:0}
+.mi-workspace input,.mi-workspace select,.mi-workspace textarea,.mi-workspace button{max-width:100%;min-width:0;font-size:16px}
+.mi-workspace input[type=file]{width:100%;padding:10px;border:1px solid #28644c;border-radius:6px;color:inherit}
+.mi-workspace input::file-selector-button{font:inherit;padding:8px;max-width:100%;margin-right:8px}
+.mi-workspace .mi-action{display:block;width:100%;padding:12px 16px;min-height:48px;border:1px solid #43c98d;background:#174b38;color:white;border-radius:8px;text-decoration:none;text-align:center;font-weight:700}
+.mi-workspace details{border-top:1px solid #245442;padding:12px 0 0;margin-top:14px}
+.mi-workspace summary{cursor:pointer;color:#e7c46b;min-height:44px;padding:10px 0}
+.mi-workspace textarea{margin-top:10px}
+.mi-workspace :focus-visible{outline:2px solid #e7c46b;outline-offset:3px}
+@media(max-width:420px){.mi-workspace{padding:12px}.mi-workspace section,.mi-workspace header{padding:14px}.mi-workspace .mi-actions button{flex:1 1 140px}}
