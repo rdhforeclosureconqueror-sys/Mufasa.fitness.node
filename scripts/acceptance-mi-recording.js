@@ -315,11 +315,26 @@ async function main(){
     await capturePage.waitForFunction(()=>!document.querySelector("#miVideoProcess").disabled);
     await capturePage.locator("#miVideoLength").fill("3");
     await capturePage.evaluate(()=>window.syntheticVisible=true);
+    // Reproduce a paused-seek callback that never arrives midway through decoding.
+    // Native frame callbacks and actual media timestamps are still used for recovery.
+    await capturePage.evaluate(()=>{
+      const v=document.querySelector("#miVideoPreview"), nativeRequest=v.requestVideoFrameCallback.bind(v), nativePlay=v.play.bind(v);
+      let requested=0;window.miDroppedFrameCallbacks=0;window.miRecoveryPlayCalls=0;
+      v.requestVideoFrameCallback=callback=>{
+        requested++;
+        if(requested===14)return nativeRequest(()=>{window.miDroppedFrameCallbacks++;});
+        return nativeRequest(callback);
+      };
+      v.play=()=>{window.miRecoveryPlayCalls++;return nativePlay();};
+    });
     await capturePage.locator("#miVideoProcess").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Video processed:"),null,{timeout:90000});
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
     await capturePage.locator("#miVideoUse").click();
     const videoTake=await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text()));
+    assert.equal(await capturePage.evaluate(()=>window.miDroppedFrameCallbacks),1);
+    assert.ok(await capturePage.evaluate(()=>window.miRecoveryPlayCalls)>=1);
+    assert.equal(await capturePage.locator("#miVideoPreview").evaluate(v=>v.paused),true);
     assert.equal(videoTake.meta.source,"movenet_prerecorded_video");
     assert.equal(videoTake.contract.media.timebase,"decoded_media_ms");
     assert.equal(videoTake.rawVideoStored,false);
@@ -335,7 +350,7 @@ async function main(){
     await capturePage.locator("#miLibraryAnalyze").click();
     assert.deepEqual(await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text())),videoTake);
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
-    console.log("PASS prerecorded video decode, media timestamps, local save and reopen without camera");
+    console.log("PASS prerecorded video decode, missing frame callback recovery, media timestamps, local save and reopen without camera");
     await capturePage.close();
     console.log("PASS record-first synthetic camera lifecycle, tracking readiness, JSON transfer/export and repeated camera shutdown");
     console.log("PASS authenticated assets, import, malformed recovery, download, reset, offline camera isolation, owner-only history, feedback, export and deletion");
