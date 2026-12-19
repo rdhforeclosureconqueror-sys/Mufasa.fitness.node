@@ -245,9 +245,41 @@ function stampRecording(recording,{side}={}){
     }
     summary.lastState=state;segmentSummaries.push(summary);
   }
+  // Inspect all qualified position-window runs independently of the counting state.
+  // This can reveal a bottom-first clip without awarding a partial repetition.
+  const windowRuns=[];
+  let active=null,previous=null;
+  for(const sample of samples){
+    const isPosition=sample.zone==='top'||sample.zone==='bottom';
+    const continuous=previous&&sample.segmentIndex===previous.segmentIndex&&sample.timestampMs-previous.timestampMs<=policy.maximumGapMs;
+    if(!isPosition||!continuous||active?.position!==sample.zone)active=null;
+    if(isPosition){
+      if(!active){
+        active={segmentIndex:sample.segmentIndex,position:sample.zone,startMs:sample.timestampMs,endMs:sample.timestampMs,frames:0};
+        windowRuns.push(active);
+      }
+      active.endMs=sample.timestampMs;active.frames++;
+    }
+    previous=sample;
+  }
+  for(const run of windowRuns)run.persistenceMet=run.frames>=policy.minimumConsecutiveFrames;
+  const extrema={minimum:null,maximum:null};
+  for(const sample of samples){
+    if(!Number.isFinite(sample.elbowAngleDegrees))continue;
+    if(extrema.minimum===null||sample.elbowAngleDegrees<extrema.minimum.elbowAngleDegrees)extrema.minimum=sample;
+    if(extrema.maximum===null||sample.elbowAngleDegrees>extrema.maximum.elbowAngleDegrees)extrema.maximum=sample;
+  }
+  const positionDiagnostics={
+    extrema,windowRuns,
+    windows:Object.fromEntries(['top','bottom'].map(position=>{
+      const runs=windowRuns.filter(run=>run.position===position);
+      return [position,{matchingFrames:runs.reduce((n,run)=>n+run.frames,0),longestRun:Math.max(0,...runs.map(run=>run.frames)),persistentRuns:runs.filter(run=>run.persistenceMet).length}];
+    })),
+    firstPersistentPosition:windowRuns.find(run=>run.persistenceMet)?.position??null
+  };
   return {selectedSide:result.selectedSide,sideSelection:side?'manual_lock':'automatic_qualified_frame_count',
     policy,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,segmentCount:result.segmentCount,
-    stamps,repetitions,samples,segmentSummaries};
+    stamps,repetitions,samples,segmentSummaries,positionDiagnostics};
 }
 return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, measurementDefinitions:pushUp.measurements });
 });
