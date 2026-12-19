@@ -9,7 +9,7 @@
   const MIN_CONFIDENCE=0.35; // Existing MovementRecorder evidence floor.
   const pose=window.PoseRuntime;
   const dependencies=[
-    "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.min.js",
+    "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.es2017.min.js",
     "https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"
   ];
   window.RuntimeState.initHeadRuntime({initialScripts:[],poseScripts:dependencies});
