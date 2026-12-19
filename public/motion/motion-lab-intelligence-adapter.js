@@ -347,6 +347,67 @@
       axialTwistObserved:false,orientationInferred:true,fullBodyPoseVerified:false,animationEligible:false});
   }
 
+  // Qualify a complete timestamped sequence without inventing missing
+  // orientations or smoothing discontinuities. The fixed parent rotation is
+  // explicit; moving reference frames require a separate calibrated contract.
+  function qualifyTorsoOrientationSequence(THREE,bodyFrame,frames,parentWorldQuaternion,policy){
+    const fail=(code,frameIndex=null,detail=null)=>Object.freeze({status:"failed",code,frameIndex,detail,
+      orientationSequenceQualified:false,axialTwistObserved:false,animationEligible:false,fullBodyPoseVerified:false});
+    if(!policy||typeof policy.source!=="string"||!policy.source.trim()||
+      !Number.isFinite(policy.maxAngularSpeedDegreesPerSecond)||policy.maxAngularSpeedDegreesPerSecond<=0||
+      !Number.isFinite(policy.maxStepDegrees)||policy.maxStepDegrees<=0||policy.maxStepDegrees>=180||
+      !Number.isSafeInteger(policy.maxGapMs)||policy.maxGapMs<=0||policy.maxGapMs>500)
+      return fail("TORSO_SEQUENCE_POLICY_INVALID");
+    if(!Array.isArray(frames)||frames.length<2||frames.length>251)return fail("TORSO_SEQUENCE_FRAMES_INVALID");
+    const output=[],evidence=new Set();
+    let previous=null,maxStep=0,maxSpeed=0;
+    const Q=THREE?.Quaternion;
+    if(!Q)return fail("TORSO_SEQUENCE_DEPENDENCY_MISSING");
+    const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
+    const canonicalize=(q,prior)=>{if(prior&&prior.dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w);return q;};
+    for(let i=0;i<frames.length;i++){
+      const frame=frames[i];
+      if(!frame||!Number.isSafeInteger(frame.elapsedMs)||frame.elapsedMs<0||
+        (i===0&&frame.elapsedMs!==0)||frame.elapsedMs>15000||
+        (previous&&frame.elapsedMs<=previous.elapsedMs))return fail("TORSO_SEQUENCE_TIMESTAMP_INVALID",i);
+      const gap=previous?frame.elapsedMs-previous.elapsedMs:0;
+      if(gap>policy.maxGapMs)return fail("TORSO_SEQUENCE_TRACKING_GAP",i,{gapMs:gap});
+      // Require evidence identity on every sample, not just an initial prior.
+      // No unreviewed switching between priors or measured coordinate systems.
+      if(typeof frame.forwardEvidenceId!=="string"||!frame.forwardEvidenceId.trim()||frame.forwardEvidenceId.length>160)
+        return fail("TORSO_SEQUENCE_EVIDENCE_REQUIRED",i);
+      const solved=solveTorsoOrientation(THREE,bodyFrame,frame.target,parentWorldQuaternion);
+      if(solved.status!=="ready")return fail(solved.code,i,solved.detail);
+      if(previous&&(frame.forwardEvidenceId!==previous.forwardEvidenceId||
+        solved.forwardProvenance!==previous.forwardProvenance||solved.upProvenance!==previous.upProvenance))
+        return fail("TORSO_SEQUENCE_EVIDENCE_CHANGED",i);
+      const world=canonicalize(new Q().fromArray(solved.worldQuaternion),previous?.world);
+      const local=canonicalize(new Q().fromArray(solved.localQuaternion),previous?.local);
+      let step=0,speed=0,forwardStep=0;
+      if(previous){
+        step=THREE.MathUtils.radToDeg(previous.world.angleTo(world));
+        forwardStep=THREE.MathUtils.radToDeg(vec(previous.basis.z).angleTo(vec(solved.worldBasis.z)));
+        speed=step*1000/gap;
+        if(![step,speed,forwardStep].every(Number.isFinite))return fail("TORSO_SEQUENCE_ROTATION_INVALID",i);
+        if(step>policy.maxStepDegrees+1e-6||speed>policy.maxAngularSpeedDegreesPerSecond+1e-6)
+          return fail("TORSO_SEQUENCE_ROTATION_DISCONTINUITY",i,{gapMs:gap,stepDegrees:step,speedDegreesPerSecond:speed,forwardStepDegrees:forwardStep});
+      }
+      maxStep=Math.max(maxStep,step);maxSpeed=Math.max(maxSpeed,speed);
+      evidence.add(frame.forwardEvidenceId);
+      output.push(Object.freeze({elapsedMs:frame.elapsedMs,worldQuaternion:Object.freeze(world.toArray()),localQuaternion:Object.freeze(local.toArray()),
+        worldBasis:solved.worldBasis,upProvenance:solved.upProvenance,forwardProvenance:solved.forwardProvenance,
+        forwardEvidenceId:frame.forwardEvidenceId,stepDegrees:step,speedDegreesPerSecond:speed,forwardStepDegrees:forwardStep,
+        forwardProjectionDegrees:solved.forwardProjectionDegrees}));
+      previous={elapsedMs:frame.elapsedMs,world,local,basis:solved.worldBasis,forwardEvidenceId:frame.forwardEvidenceId,
+        upProvenance:solved.upProvenance,forwardProvenance:solved.forwardProvenance};
+    }
+    return Object.freeze({status:"ready",schemaVersion:1,frames:Object.freeze(output),frameCount:output.length,
+      durationMs:output[output.length-1].elapsedMs,policySource:policy.source,evidenceIds:Object.freeze([...evidence]),
+      maxStepDegrees:maxStep,maxAngularSpeedDegreesPerSecond:maxSpeed,
+      orientationSequenceQualified:true,axialTwistObserved:false,orientationInferred:true,
+      interpolationQualified:false,animationEligible:false,fullBodyPoseVerified:false});
+  }
+
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
@@ -603,5 +664,5 @@
       animationEligible:false,clinicalValidation:false});
   }
 
-  return Object.freeze({ VERSION: '1.2.0-phase4-generated-ik-preserves-root-trajectory', PHASE4_DEFAULTS, solvePhaseContacts, rotateBoneDirection, solveTorsoOrientation, createHingeConstraintSession });
+  return Object.freeze({ VERSION: '1.2.0-phase4-generated-ik-preserves-root-trajectory', PHASE4_DEFAULTS, solvePhaseContacts, rotateBoneDirection, solveTorsoOrientation, qualifyTorsoOrientationSequence, createHingeConstraintSession });
 });
