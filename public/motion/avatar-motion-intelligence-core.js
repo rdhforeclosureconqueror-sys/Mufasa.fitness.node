@@ -226,8 +226,91 @@
     return Object.freeze({ status: failures.length ? 'FAILED' : 'PASS', failures: Object.freeze(failures.map(Object.freeze)), firstFailure: failures[0] ? Object.freeze({ ...failures[0] }) : null });
   }
 
+  // Rig-independent vocabulary. These channels describe anatomical intent,
+  // not native Euler axes or universally valid human range-of-motion values.
+  const jointDefinition = (kind, parent, channels) => Object.freeze({kind,parent,channels:Object.freeze(channels)});
+  const HUMANOID_ANATOMY = Object.freeze({
+    pelvis:jointDefinition("root",null,[]),
+    lumbar_spine:jointDefinition("distributed_spine","pelvis",["flexion","lateral_flexion","axial_rotation"]),
+    thoracic_spine:jointDefinition("distributed_spine","lumbar_spine",["flexion","lateral_flexion","axial_rotation"]),
+    neck:jointDefinition("multi_axis","thoracic_spine",["flexion","lateral_flexion","axial_rotation"]),
+    ...Object.fromEntries(["left","right"].flatMap(side=>[
+      [side+"_shoulder",jointDefinition("multi_axis","thoracic_spine",["flexion","abduction","axial_rotation"])],
+      [side+"_elbow",jointDefinition("hinge_dominant",side+"_shoulder",["flexion","off_plane_deviation","axial_rotation"])],
+      [side+"_forearm",jointDefinition("axial_rotation",side+"_elbow",["pronation_supination"])],
+      [side+"_wrist",jointDefinition("multi_axis",side+"_forearm",["flexion","deviation"])],
+      [side+"_hip",jointDefinition("multi_axis","pelvis",["flexion","abduction","axial_rotation"])],
+      [side+"_knee",jointDefinition("hinge_dominant",side+"_hip",["flexion","off_plane_deviation","axial_rotation"])],
+      [side+"_ankle",jointDefinition("multi_axis",side+"_knee",["dorsiflexion","inversion","axial_rotation"])],
+      [side+"_toe",jointDefinition("hinge_dominant",side+"_ankle",["flexion"])]
+    ]))
+  });
+  const ANATOMY_CONTRACT_VERSION = 1;
+  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const record=o=>!!o&&typeof o==="object"&&!Array.isArray(o);
+  const strictPoint=p=>record(p)&&["x","y","z"].every(k=>typeof p[k]==="number"&&Number.isFinite(p[k]));
+  const anatomicalResult=failures=>Object.freeze({status:failures.length?"FAILED":"PASS",
+    failures:Object.freeze(failures.map(Object.freeze)),firstFailure:failures.length?Object.freeze({...failures[0]}):null,
+    contractVersion:ANATOMY_CONTRACT_VERSION,clinicalValidation:false,animationEligible:false});
+  // An explicit reviewed-for-engineering profile is required. No default
+  // numerical limits are silently invented from exercise cues or sensor angles.
+  function validateAnatomicalProfile(profile){
+    const failures=[],fail=(type,id=null,channel=null)=>failures.push({type,id,channel});
+    if(!record(profile)||profile.schemaVersion!==ANATOMY_CONTRACT_VERSION||
+      typeof profile.rigProfileId!=="string"||!profile.rigProfileId.trim()||
+      profile.calibrationStatus!=="engineering_calibrated"||
+      typeof profile.calibrationId!=="string"||!profile.calibrationId.trim()||
+      !record(profile.joints))return anatomicalResult([{type:"ANATOMICAL_PROFILE_REQUIRED",id:null}]);
+    for(const id of Object.keys(profile.joints))if(!own(HUMANOID_ANATOMY,id)||id==="pelvis")fail("ANATOMICAL_JOINT_UNKNOWN",id);
+    for(const [id,definition] of Object.entries(HUMANOID_ANATOMY)){
+      if(id==="pelvis")continue; // World root orientation is not hip-joint ROM.
+      const joint=own(profile.joints,id)?profile.joints[id]:null;
+      if(!record(joint)||!Array.isArray(joint.bones)||!joint.bones.length||
+        joint.bones.some(n=>typeof n!=="string"||!n.trim())||new Set(joint.bones).size!==joint.bones.length||
+        !record(joint.limits)||!record(joint.frame)){fail("ANATOMICAL_JOINT_UNCALIBRATED",id);continue;}
+      const {x,y,z}=joint.frame;
+      if(![x,y,z].every(strictPoint)||[x,y,z].some(v=>Math.abs(magnitude(v)-1)>1e-5)||
+        Math.abs(dot(x,y))>1e-5||Math.abs(dot(x,z))>1e-5||Math.abs(dot(y,z))>1e-5||
+        dot(cross(x,y),z)<1-1e-5){fail("ANATOMICAL_FRAME_INVALID",id);}
+      for(const channel of Object.keys(joint.limits))if(!definition.channels.includes(channel))fail("ANATOMICAL_CHANNEL_UNKNOWN",id,channel);
+      for(const channel of definition.channels){
+        const limit=own(joint.limits,channel)?joint.limits[channel]:null;
+        if(!record(limit)||![limit.minDegrees,limit.maxDegrees].every(Number.isFinite)||
+          limit.minDegrees>limit.maxDegrees||limit.minDegrees< -180||limit.maxDegrees>180||
+          typeof limit.source!=="string"||!limit.source.trim())fail("ANATOMICAL_LIMIT_INVALID",id,channel);
+      }
+    }
+    return anatomicalResult(failures);
+  }
+
+  // Validates already decomposed anatomical measurements, not raw Euler
+  // rotations or image angles. The future rig adapter owns decomposition.
+  function validateAnatomicalMeasurements(profile,measurements){
+    const validated=validateAnatomicalProfile(profile);
+    if(validated.status!=="PASS")return validated;
+    if(!record(measurements))return anatomicalResult([{type:"ANATOMICAL_MEASUREMENTS_REQUIRED",id:null}]);
+    const failures=[];
+    for(const id of Object.keys(measurements))if(!own(HUMANOID_ANATOMY,id)||id==="pelvis")failures.push({type:"ANATOMICAL_JOINT_UNKNOWN",id});
+    for(const [id,definition] of Object.entries(HUMANOID_ANATOMY)){
+      if(id==="pelvis")continue;
+      const values=own(measurements,id)?measurements[id]:null;
+      if(!record(values)){failures.push({type:"ANATOMICAL_MEASUREMENT_MISSING",id});continue;}
+      for(const channel of Object.keys(values))if(!definition.channels.includes(channel))failures.push({type:"ANATOMICAL_CHANNEL_UNKNOWN",id,channel});
+      for(const channel of definition.channels){
+        const value=own(values,channel)?values[channel]:null,{minDegrees,maxDegrees}=profile.joints[id].limits[channel];
+        if(!Number.isFinite(value))failures.push({type:"ANATOMICAL_MEASUREMENT_INVALID",id,channel});
+        else if(value<minDegrees||value>maxDegrees)failures.push({type:"ANATOMICAL_LIMIT_EXCEEDED",id,channel,valueDegrees:value,minDegrees,maxDegrees});
+      }
+    }
+    return anatomicalResult(failures);
+  }
+
   return Object.freeze({
     VERSION: '1.0.0-phase1',
+    ANATOMY_CONTRACT_VERSION,
+    HUMANOID_ANATOMY,
+    validateAnatomicalProfile,
+    validateAnatomicalMeasurements,
     DEFAULTS,
     distance,
     constrainSegmentLength,

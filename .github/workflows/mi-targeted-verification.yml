@@ -26,6 +26,7 @@ on:
       - feat/mi-16b-observed-rig-binding
       - feat/mi-16c-support-constraints
       - feat/mi-16d-avatar-preview
+      - feat/mi-16e1-anatomical-contract
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
@@ -42,6 +43,8 @@ jobs:
       - name: Run targeted movement tests
         run: |
           node --test test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
+      - name: Shared anatomical contract and existing biomechanics core
+        run: node --test test/mi-anatomical-contract.test.js test/avatar-motion-intelligence-core-phase1.test.js
       - name: Existing capture and competition regressions
         run: |
           node --test test/movement-lego-recorder-v1.test.js test/movement-capture-studio-v1.test.js test/pose-observation-v2.test.js test/normalized-pose.test.js test/avatar-mobile-stability-cache-coherence.test.js test/movement-capture-integration.test.js test/pushup-video-entry-preview.test.js test/pushup-video-branding.test.js test/pushup-video-arena.test.js test/arena-phone-ui.test.js
