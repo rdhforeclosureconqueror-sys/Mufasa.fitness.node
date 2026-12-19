@@ -8,13 +8,48 @@
   const refTop=document.getElementById('miManualTop'),refBottom=document.getElementById('miManualBottom'),refRun=document.getElementById('miManualCompare'),refOutput=document.getElementById('miManualResult'),refExport=document.getElementById('miManualExport'),refPreviewTop=document.getElementById('miManualPreviewTop'),refPreviewBottom=document.getElementById('miManualPreviewBottom');
   const replaySelect=document.getElementById('miReplayCycle'),replayBuild=document.getElementById('miReplayBuild'),replayPlay=document.getElementById('miReplayPlay'),replayScrub=document.getElementById('miReplayScrub'),replayOutput=document.getElementById('miReplayStatus'),replayGraph=document.getElementById('miReplayGraph'),replayExport=document.getElementById('miReplayExport');
   const replayEnabled=!!(replaySelect&&replayBuild&&replayPlay&&replayScrub&&replayOutput&&replayGraph&&replayExport);
+  const planBuild=document.getElementById('miPlanBuild'),planStatus=document.getElementById('miPlanStatus'),planExport=document.getElementById('miPlanExport');
+  const planEnabled=!!(planBuild&&planStatus&&planExport);
+  let planarPlan=null,planGeneration=0;
+  function clearPlan(){
+    planGeneration++;planarPlan=null;
+    if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Reconstruct a complete observed cycle first.';}
+  }
+  if(planEnabled){
+    planBuild.addEventListener('click',async()=>{
+      if(planBuild.disabled||!replay||!referenceReport)return;
+      const token=++planGeneration,selected=file.files?.[0],source=referenceReport.personalized,cycleIndex=replay.cycleIndex;
+      planarPlan=null;planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Mapping observed samples to planar rig targets…';
+      try{
+        if(!selected||selected.size>api.MAX_BYTES)throw new TypeError('recording_unavailable');
+        const text=await selected.text();
+        if(token!==planGeneration)return;
+        planarPlan=api.planarTargetReport(text,{side:source.selectedSide,cycleIndex,referenceTimestamps:{topMs:source.references.top.timestampMs,bottomMs:source.references.bottom.timestampMs}});
+        const p=planarPlan,fmt=n=>n===null?'unavailable':n.toFixed(3);
+        planStatus.textContent=['EXPERIMENTAL PLANAR TARGETS · '+p.selectedSide.toUpperCase(),
+          p.frameCount+' measured frames · '+p.durationMs+' ms',
+          'Bottom extremum: '+p.phaseAnchors.bottomExtremumMs+' ms elapsed; confirmation: '+p.phaseAnchors.bottomStampMs+' ms',
+          ...Object.entries(p.segmentDiagnostics).map(([id,d])=>id+': '+d.observedFrames+'/'+p.frameCount+' directions; maximum projected length deviation '+(d.maximumRelativeDeviation===null?'unavailable':(100*d.maximumRelativeDeviation).toFixed(1)+'%')),
+          'Wrist maximum projected displacement: '+fmt(p.contactDiagnostics.wrist.maxProjectedDisplacement)+' torso units',
+          'Ankle maximum projected displacement: '+fmt(p.contactDiagnostics.ankle.maxProjectedDisplacement)+' torso units',
+          'Depth assumed planar; opposite side and twist unobserved. Rig binding and ground contact NOT VERIFIED. No avatar animation or scoring approval.'].join('\n');
+        planExport.disabled=false;
+      }catch(error){if(token===planGeneration)planStatus.textContent='Plan rejected: '+(error?.message||'invalid_plan');}
+      finally{if(token===planGeneration)planBuild.disabled=false;}
+    });
+    planExport.addEventListener('click',()=>{
+      if(!planarPlan)return;
+      const url=window.URL.createObjectURL(new Blob([JSON.stringify(planarPlan,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='movement-planar-rig-targets.json';document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
+    });
+  }
   let replay=null,replayAnimation=null,replayGeneration=0;
   function pauseReplay(){
     if(replayAnimation!==null)window.cancelAnimationFrame(replayAnimation);
     replayAnimation=null;if(replayEnabled)replayPlay.textContent='Play observed cycle';
   }
   function clearReplay(){
-    replayGeneration++;pauseReplay();replay=null;
+    replayGeneration++;pauseReplay();replay=null;clearPlan();
     if(!replayEnabled)return;
     replaySelect.replaceChildren(new Option('Select candidate cycle',''));
     for(const el of [replaySelect,replayBuild,replayPlay,replayScrub,replayExport])el.disabled=true;
@@ -52,18 +87,18 @@
   }
   if(replayEnabled){
     replaySelect.addEventListener('change',()=>{
-      replayGeneration++;pauseReplay();replay=null;replayGraph.replaceChildren();replayPlay.disabled=true;replayScrub.disabled=true;replayExport.disabled=true;
+      replayGeneration++;pauseReplay();replay=null;clearPlan();replayGraph.replaceChildren();replayPlay.disabled=true;replayScrub.disabled=true;replayExport.disabled=true;
       replayBuild.disabled=replaySelect.value==='';
     });
     replayBuild.addEventListener('click',async()=>{
       if(replayBuild.disabled||!referenceReport)return;
       const token=++replayGeneration,source=referenceReport.personalized,cycleIndex=Number(replaySelect.value),selected=file.files?.[0];
-      pauseReplay();replay=null;replayGraph.replaceChildren();replayPlay.disabled=true;replayScrub.disabled=true;replayExport.disabled=true;replayBuild.disabled=true;
+      pauseReplay();replay=null;clearPlan();replayGraph.replaceChildren();replayPlay.disabled=true;replayScrub.disabled=true;replayExport.disabled=true;replayBuild.disabled=true;
       try{
         const text=await selected.text();
         if(token!==replayGeneration)return;
         replay=api.reconstructReport(text,{side:source.selectedSide,cycleIndex,referenceTimestamps:{topMs:source.references.top.timestampMs,bottomMs:source.references.bottom.timestampMs}});
-        replayScrub.max=String(replay.durationMs);replayScrub.disabled=false;replayPlay.disabled=false;replayExport.disabled=false;drawReplay(0);
+        replayScrub.max=String(replay.durationMs);replayScrub.disabled=false;replayPlay.disabled=false;replayExport.disabled=false;drawReplay(0);if(planEnabled)planBuild.disabled=false;
       }catch(error){if(token===replayGeneration)replayOutput.textContent='Reconstruction rejected: '+(error?.message||'invalid_cycle');}
       finally{if(token===replayGeneration)replayBuild.disabled=false;}
     });
