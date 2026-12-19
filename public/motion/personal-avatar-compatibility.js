@@ -182,6 +182,68 @@
       limitations:Object.freeze(["rest_pose_attestation_not_visual_approval","joint_specific_axes_not_calibrated","no_human_ROM_claim"])});
   }
 
+  // Reference frames are geometry, not approved anatomical motion limits.
+  // Use canonical IDs from the existing naming authority; do not assign
+  // exercise-specific native Euler offsets or infer a hinge sign from a line.
+  const JOINT_REFERENCE_SEGMENTS=Object.freeze({
+    Spine:"Spine1",Spine1:"Spine2",Spine2:"Neck",Neck:"Head",
+    LeftArm:"LeftForeArm",LeftForeArm:"LeftHand",LeftUpLeg:"LeftLeg",LeftLeg:"LeftFoot",
+    RightArm:"RightForeArm",RightForeArm:"RightHand",RightUpLeg:"RightLeg",RightLeg:"RightFoot"
+  });
+  function calibrateJointReferenceFrames(THREE,avatar,options={}){
+    const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,referenceFramesQualified:false,
+      anatomicalAxesQualified:false,animationEligible:false});
+    const body=calibrateBodyFrame(THREE,avatar,options);
+    if(body.status!=="ready")return fail("BODY_FRAME_NOT_QUALIFIED",body.code||body.missingForwardReferences);
+    const byName=new Map();
+    avatar.traverse(n=>{if(n.isBone&&n.name)byName.set(n.name,n);});
+    const bone=id=>byName.get(body.canonicalMap[id]),V=THREE.Vector3;
+    const vector=p=>new V(p.x,p.y,p.z),pack=v=>Object.freeze({x:v.x,y:v.y,z:v.z});
+    const axes=body.worldBasis,refs={forward:vector(axes.z),up:vector(axes.y),left:vector(axes.x)};
+    const frames={};
+    const point=n=>n.getWorldPosition(new V());
+    const finite=v=>v.toArray().every(Number.isFinite);
+    // Quaternion conversion requires a proper rigid rotational component:
+    // reject nonuniform scale and sheared bone matrices, never approximate.
+    function rigidRotation(node){
+      const e=node.matrixWorld.elements;
+      const columns=[new V(e[0],e[1],e[2]),new V(e[4],e[5],e[6]),new V(e[8],e[9],e[10])];
+      const lengths=columns.map(v=>v.length()),max=Math.max(...lengths),min=Math.min(...lengths);
+      if(!lengths.every(Number.isFinite)||min<=1e-9||(max-min)/max>1e-3)return null;
+      columns.forEach(v=>v.normalize());
+      if(Math.max(Math.abs(columns[0].dot(columns[1])),Math.abs(columns[0].dot(columns[2])),Math.abs(columns[1].dot(columns[2])))>1e-3||
+        columns[0].clone().cross(columns[1]).dot(columns[2])<.999)return null;
+      const q=node.getWorldQuaternion(new THREE.Quaternion());
+      return q.toArray().every(Number.isFinite)&&Math.abs(q.length()-1)<1e-4?q.normalize():null;
+    }
+    for(const [id,childId] of Object.entries(JOINT_REFERENCE_SEGMENTS)){
+      const node=bone(id),child=bone(childId);
+      const segment=point(child).sub(point(node)),length=segment.length();
+      if(!finite(segment)||length<body.torsoScaleWorld*.005)return fail("JOINT_REFERENCE_SEGMENT_DEGENERATE",id);
+      const q=rigidRotation(node);
+      if(!q)return fail("JOINT_REFERENCE_TRANSFORM_NONRIGID",id);
+      const y=segment.normalize();
+      // A stable secondary direction is projected into the plane orthogonal
+      // to the long axis. Keep the chosen source in the report.
+      let z,reference;
+      for(const key of ["forward","up","left"]){
+        const candidate=refs[key].clone().addScaledVector(y,-refs[key].dot(y));
+        if(candidate.length()>=.25){z=candidate.normalize();reference=key;break;}
+      }
+      if(!z)return fail("JOINT_REFERENCE_BASIS_DEGENERATE",id);
+      const x=y.clone().cross(z).normalize();z=x.clone().cross(y).normalize();
+      const inv=q.clone().invert(),local={x:pack(x.clone().applyQuaternion(inv)),y:pack(y.clone().applyQuaternion(inv)),z:pack(z.clone().applyQuaternion(inv))};
+      frames[id]=Object.freeze({canonicalId:id,nativeName:node.name,childCanonicalId:childId,childNativeName:child.name,
+        lengthWorld:length,reference,worldBasis:Object.freeze({x:pack(x),y:pack(y),z:pack(z)}),
+        boneLocalBasis:Object.freeze(local),restLocalQuaternion:Object.freeze(node.quaternion.toArray()),
+        frameKind:"geometric_segment_reference",hingeDirectionQualified:false,limitsQualified:false});
+    }
+    return Object.freeze({status:"ready",schemaVersion:1,bodyFrame:body,frames:Object.freeze(frames),
+      referenceFrameCount:Object.keys(frames).length,referenceFramesQualified:true,anatomicalAxesQualified:false,
+      animationEligible:false,convention:"y_proximal_to_distal_z_projected_body_reference_x_cross",
+      limitations:Object.freeze(["geometry_only_not_anatomical_hinge_sign","hand_foot_and_toe_articulation_not_calibrated","joint_range_limits_not_reviewed"])});
+  }
+
   function animationNames(input) {
     const animations = Array.isArray(input?.animations) ? input.animations : [];
     return animations.map(a => typeof a === "string" ? a : a?.name).filter(Boolean);
@@ -248,5 +310,5 @@
     return lines.join("\n");
   }
 
-  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, classifyEmbeddedAnimations, inspect, formatReport });
+  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, JOINT_REFERENCE_SEGMENTS, calibrateJointReferenceFrames, classifyEmbeddedAnimations, inspect, formatReport });
 });

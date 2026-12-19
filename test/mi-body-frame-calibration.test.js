@@ -67,3 +67,68 @@ test("shipped Avaturn and Mixamo body frames are inventoried without modifying r
   console.log("BODY_FRAME",rel,JSON.stringify({status:out.status,basis:out.worldBasis,evidence:out.forwardEvidence,missing:out.missingForwardReferences}));
  }
 });
+
+function checkJointReferences(T,avatar,out){
+ assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.referenceFrameCount,12);
+ assert.equal(out.referenceFramesQualified,true);assert.equal(out.anatomicalAxesQualified,false);assert.equal(out.animationEligible,false);
+ for(const [id,frame] of Object.entries(out.frames)){
+  const n=avatar.getObjectByName(frame.nativeName),child=avatar.getObjectByName(frame.childNativeName);
+  assert.ok(n&&child);assert.equal(frame.childCanonicalId,C.JOINT_REFERENCE_SEGMENTS[id]);
+  const dir=child.getWorldPosition(new T.Vector3()).sub(n.getWorldPosition(new T.Vector3())).normalize();
+  assert.ok(dir.distanceTo(vector(T,frame.worldBasis.y))<1e-6,id+" longitudinal direction");
+  const q=n.getWorldQuaternion(new T.Quaternion()).normalize();
+  for(const basis of [frame.worldBasis,frame.boneLocalBasis]){
+   const x=vector(T,basis.x),y=vector(T,basis.y),z=vector(T,basis.z);
+   for(const v of [x,y,z])assert.ok(Math.abs(v.length()-1)<1e-6);
+   assert.ok(Math.max(Math.abs(x.dot(y)),Math.abs(x.dot(z)),Math.abs(y.dot(z)))<1e-6);
+   assert.ok(x.clone().cross(y).distanceTo(z)<1e-6);
+  }
+  for(const k of ["x","y","z"])assert.ok(vector(T,frame.boneLocalBasis[k]).applyQuaternion(q).distanceTo(vector(T,frame.worldBasis[k]))<1e-6,id+" "+k);
+  assert.equal(frame.hingeDirectionQualified,false);assert.equal(frame.limitsQualified,false);
+  assert.deepEqual(frame.restLocalQuaternion,n.quaternion.toArray());
+ }
+}
+test("joint reference frames preserve rig-local direction under world rotation and scale",async()=>{
+ const {T,avatar}=await synthetic();
+ const a=C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true});checkJointReferences(T,avatar,a);
+ avatar.position.set(-3,2,1);avatar.rotation.set(.4,.7,-.8);avatar.scale.setScalar(3);
+ const b=C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true});checkJointReferences(T,avatar,b);
+ for(const id of Object.keys(a.frames)){
+  for(const k of ["x","y","z"])assert.ok(vector(T,a.frames[id].boneLocalBasis[k]).distanceTo(vector(T,b.frames[id].boneLocalBasis[k]))<1e-6);
+  assert.ok(Math.abs(b.frames[id].lengthWorld/a.frames[id].lengthWorld-3)<1e-6);
+ }
+});
+test("custom native names remain translated by canonical mapping",async()=>{
+ const {T,avatar,nodes,map}=await synthetic();
+ const toeMap={};
+ for(const id of Object.keys(nodes)){nodes[id].name="custom_"+id;if(id in map)map[id]=nodes[id].name;else toeMap[id]=nodes[id].name;}
+ const out=C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true,canonicalMap:map,toeMap});checkJointReferences(T,avatar,out);
+ assert.equal(out.frames.LeftLeg.nativeName,"custom_LeftLeg");
+});
+test("reject unqualified body frame, zero-length segment and nonrigid joint transform",async()=>{
+ const {T,avatar,nodes}=await synthetic();
+ assert.equal(C.calibrateJointReferenceFrames(T,avatar).code,"BODY_FRAME_NOT_QUALIFIED");
+ nodes.LeftFoot.remove(nodes.LeftToeBase);
+ assert.equal(C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true}).code,"BODY_FRAME_NOT_QUALIFIED");
+ nodes.LeftFoot.add(nodes.LeftToeBase);
+ const saved=nodes.LeftHand.position.clone();nodes.LeftHand.position.set(0,0,0);
+ assert.equal(C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true}).code,"JOINT_REFERENCE_SEGMENT_DEGENERATE");
+ nodes.LeftHand.position.copy(saved);nodes.LeftForeArm.scale.set(1.2,1,1);
+ assert.equal(C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true}).code,"JOINT_REFERENCE_TRANSFORM_NONRIGID");
+});
+test("near-parallel segment uses stable secondary body reference rather than a degenerate basis",async()=>{
+ const {T,avatar,nodes}=await synthetic();nodes.LeftForeArm.position.set(0,0,.3);
+ const out=C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true});checkJointReferences(T,avatar,out);
+ assert.equal(out.frames.LeftArm.reference,"up");
+});
+test("actual Avaturn and Mixamo geometric joint reference frames preserve original skeleton",async()=>{
+ const T=await import("three"),{GLTFLoader}=await import("three/examples/jsm/loaders/GLTFLoader.js");
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const loader=new GLTFLoader().register(()=>({name:"node-test-textures",loadTexture:()=>Promise.resolve(null)})),data=fs.readFileSync(path.join(__dirname,"..",rel));
+  const avatar=(await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"")).scene;
+  const snapshot=()=>{const v=[];avatar.traverse(n=>{if(n.isBone)v.push([n.name,n.position.toArray(),n.quaternion.toArray(),n.scale.toArray()]);});return v;};
+  const before=snapshot(),out=C.calibrateJointReferenceFrames(T,avatar,{restPoseValid:true});
+  checkJointReferences(T,avatar,out);assert.deepEqual(snapshot(),before);
+  console.log("JOINT_REFERENCE_FRAMES",rel,out.referenceFrameCount,JSON.stringify(Object.fromEntries(Object.entries(out.frames).map(([id,f])=>[id,{nativeName:f.nativeName,reference:f.reference}]))));
+ }
+});
