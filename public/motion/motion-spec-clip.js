@@ -251,5 +251,115 @@
         fullBodyPoseVerified:false,previewEligible:false,officialScoring:false,animationEligible:false})});
     }finally{restore();}
   }
-  return Object.freeze({compile,normalizedBoneKey,compileObservedPlan});
+  // Experimental support-joint solve. Wrist/ankle centers are proxies, not
+  // measured palm/toe contact or a calibrated ground plane. Fail closed when
+  // the existing IK solver cannot satisfy the inferred bilateral anchors.
+  function compileObservedSupportedPlan(THREE,plan,avatar){
+    const raw=compileObservedPlan(THREE,plan,avatar);
+    if(raw.status!=="ready")return raw;
+    const fail=(code,diagnostics={})=>Object.freeze({status:"failed",code,diagnostics:Object.freeze(diagnostics)});
+    if(!intelligenceAdapter?.solvePhaseContacts)return fail("observed_support_solver_unavailable");
+    const map=new Map();
+    avatar.traverse(n=>{if(n.isBone&&n.name){const matches=map.get(n.name)||[];matches.push(n);map.set(n.name,matches);}});
+    const names=["Hips",...["Left","Right"].flatMap(s=>["Arm","ForeArm","Hand","UpLeg","Leg","Foot"].map(n=>s+n))];
+    if(names.some(n=>map.get(n)?.length!==1))return fail("observed_support_rig_missing_or_ambiguous");
+    const get=n=>map.get(n)[0],root=get("Hips"),world=n=>n.getWorldPosition(new THREE.Vector3()),vec=p=>new THREE.Vector3(p.x,p.y,p.z);
+    const chains=["Left","Right"].flatMap(side=>[["arm","Arm","ForeArm","Hand"],["leg","UpLeg","Leg","Foot"]].map(([kind,a,b,c])=>{
+      const rootNode=get(side+a),jointNode=get(side+b),endNode=get(side+c);
+      return {id:side.toLowerCase()+"_"+kind,contactId:side.toLowerCase()+"_"+(kind==="arm"?"wrist":"ankle"),kind,side,rootNode,jointNode,endNode,contactNode:endNode};
+    }));
+    if(chains.some(c=>c.jointNode.parent!==c.rootNode||c.endNode.parent!==c.jointNode))return fail("observed_support_hierarchy_invalid");
+    const driven=[root,...chains.flatMap(c=>[c.rootNode,c.jointNode])],rest=new Map(driven.map(n=>[n,n.quaternion.clone()])),rootRest=root.position.clone();
+    const restore=()=>{root.position.copy(rootRest);for(const [n,q] of rest)n.quaternion.copy(q);avatar.updateMatrixWorld(true);};
+    avatar.updateMatrixWorld(true);
+    const bodyScale=new THREE.Box3().setFromObject(avatar).getSize(new THREE.Vector3()).y;
+    if(!Number.isFinite(bodyScale)||bodyScale<=1e-6)return fail("observed_support_scale_invalid");
+    for(const c of chains){
+      c.length1=world(c.rootNode).distanceTo(world(c.jointNode));c.length2=world(c.jointNode).distanceTo(world(c.endNode));
+      if(![c.length1,c.length2].every(x=>Number.isFinite(x)&&x>1e-6))return fail("observed_support_length_invalid");
+    }
+    const rawTracks=new Map(raw.clip.tracks.map(t=>[t.name,t]));
+    const rootTrack=rawTracks.get(root.uuid+".position"),rootQuat=rawTracks.get(root.uuid+".quaternion");
+    if(!rootTrack||!rootQuat)return fail("observed_support_root_track_missing");
+    const aim=(bone,child,direction)=>{
+      const from=world(bone),to=world(child);
+      if(!intelligenceAdapter.rotateBoneDirection(THREE,bone,from,to,from,from.clone().add(direction)))return false;
+      avatar.updateMatrixWorld(true);return true;
+    };
+    const direction=(f,id)=>f.segments?.[id]?.direction;
+    const isPlanar=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)&&Math.abs(p.z)<1e-9;
+    const legDirection=f=>{
+      if(!isPlanar(f.joints?.hip)||!isPlanar(f.joints?.ankle))return null;
+      const d=vec(f.joints.ankle).sub(vec(f.joints.hip));return d.lengthSq()>1e-12?d.normalize():null;
+    };
+    const useMeasuredLeg=raw.diagnostics.observedLegBound;
+    if(!useMeasuredLeg&&plan.frames.some(f=>!legDirection(f)))return fail("observed_support_ankle_direction_missing");
+    const sourceDirections=(f,c)=>c.kind==="arm"?[vec(direction(f,"upperArm")),vec(direction(f,"forearm"))]:
+      useMeasuredLeg?[vec(direction(f,"thigh")),vec(direction(f,"lowerLeg"))]:[legDirection(f),legDirection(f)];
+    const selected=plan.selectedSide==="left"?"Left":"Right",values=new Map(driven.map(n=>[n,[]])),prior=new Map(),positions=[],residuals=[];
+    let maxDirectionChange=0,maxLengthError=0,maxElbowChange=0;
+    const radToDeg=THREE.MathUtils.radToDeg;
+    try{
+      for(const [i,f] of plan.frames.entries()){
+        restore();
+        root.position.fromArray(rootTrack.values,i*3);root.quaternion.fromArray(rootQuat.values,i*4).normalize();avatar.updateMatrixWorld(true);
+        for(const c of chains){
+          const [a,b]=sourceDirections(f,c);
+          if(!aim(c.rootNode,c.jointNode,a)||!aim(c.jointNode,c.endNode,b))return fail("observed_support_initial_direction_failed",{frameIndex:i,chainId:c.id});
+          c.bendHint=world(c.jointNode);
+          // The first inferred stance is the stationary support reference. No
+          // claim that its absolute elevation corresponds to the real floor.
+          if(i===0)c.anchor=world(c.endNode);
+        }
+        const contacts=chains.map(c=>({id:c.contactId,node:c.endNode,current:world(c.endNode),anchor:c.anchor}));
+        const solved=intelligenceAdapter.solvePhaseContacts({THREE,avatar,rootNode:root,bodyScale,contacts,chains});
+        if(solved.status!=="ready")return fail(solved.code||"observed_support_ik_failed",{frameIndex:i,elapsedMs:f.elapsedMs,solver:solved.diagnostics,groundContactVerified:false});
+        residuals.push(solved.diagnostics.maxResidualWorldUnits);
+        for(const c of chains){
+          const p=world(c.rootNode),q=world(c.jointNode),e=world(c.endNode),a=q.clone().sub(p),b=e.clone().sub(q),[targetA,targetB]=sourceDirections(f,c);
+          maxLengthError=Math.max(maxLengthError,Math.abs(a.length()/c.length1-1),Math.abs(b.length()/c.length2-1));
+          if(c.side===selected&&(c.kind==="arm"||useMeasuredLeg))maxDirectionChange=Math.max(maxDirectionChange,radToDeg(a.angleTo(targetA)),radToDeg(b.angleTo(targetB)));
+          if(c.side===selected&&c.kind==="arm")maxElbowChange=Math.max(maxElbowChange,radToDeg(Math.abs(a.angleTo(b)-targetA.angleTo(targetB))));
+        }
+        if(!Number.isFinite(maxLengthError)||maxLengthError>.001)return fail("observed_support_segment_length_changed",{frameIndex:i,maxLengthError});
+        for(const n of driven){
+          const q=n.quaternion.clone().normalize();
+          if(!q.toArray().every(Number.isFinite))return fail("observed_support_rotation_invalid",{frameIndex:i});
+          if(prior.has(n)&&prior.get(n).dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w);
+          prior.set(n,q.clone());values.get(n).push(...q.toArray());
+        }
+        positions.push(...root.position.toArray());
+      }
+      // Engineering fidelity gate; not a coaching or human-validated tolerance.
+      if(!Number.isFinite(maxDirectionChange)||!Number.isFinite(maxElbowChange)||maxDirectionChange>30||maxElbowChange>20)
+        return fail("observed_support_fidelity_excessive",{maxObservedDirectionCorrectionDegrees:maxDirectionChange,maxObservedElbowCorrectionDegrees:maxElbowChange});
+      const times=plan.frames.map(f=>f.elapsedMs/1000),tracks=driven.map(n=>new THREE.QuaternionKeyframeTrack(n.uuid+".quaternion",times,values.get(n),THREE.InterpolateLinear));
+      tracks.push(new THREE.VectorKeyframeTrack(root.uuid+".position",times,positions,THREE.InterpolateLinear));
+      const clip=new THREE.AnimationClip("experimental-observed-support-binding",plan.durationMs/1000,tracks);
+      // Validate actual interpolation using Three's native track interpolants.
+      // No new playback clock or second renderer.
+      const interpolants=tracks.map(t=>t.createInterpolant()),allowedDrift=bodyScale*intelligenceAdapter.PHASE4_DEFAULTS.maxGeneratedContactResidualRatio;
+      let maxInterpolatedDrift=0,interpolationSamples=0;
+      for(let i=1;i<times.length;i++){
+        const count=Math.ceil((times[i]-times[i-1])*60);
+        for(let j=0;j<=count;j++){
+          if(i>1&&j===0)continue;
+          const time=times[i-1]+(times[i]-times[i-1])*j/count;
+          driven.forEach((n,k)=>n.quaternion.fromArray(interpolants[k].evaluate(time)).normalize());
+          root.position.fromArray(interpolants.at(-1).evaluate(time));avatar.updateMatrixWorld(true);
+          maxInterpolatedDrift=Math.max(maxInterpolatedDrift,...chains.map(c=>world(c.endNode).distanceTo(c.anchor)));
+          interpolationSamples++;
+        }
+      }
+      if(!Number.isFinite(maxInterpolatedDrift)||maxInterpolatedDrift>allowedDrift)return fail("observed_support_interpolation_drift",{maxInterpolatedDrift,allowedDrift,interpolationSamples});
+      return Object.freeze({status:"ready",clip,diagnostics:Object.freeze({...raw.diagnostics,trackCount:tracks.length,drivenBones:driven.map(n=>n.name),
+        supportModel:"stationary_inferred_wrist_ankle_centers",supportJointConstraintsPassed:true,contactSolverApplied:true,
+        oppositeSide:"inferred_parallel_planar_directions",missingKnee:useMeasuredLeg?"not_missing":"inferred_straight_initial_chain_ik_adjusted",
+        maxKeyframeSupportResidualWorldUnits:Math.max(...residuals),maxInterpolatedSupportResidualWorldUnits:maxInterpolatedDrift,
+        allowedSupportResidualWorldUnits:allowedDrift,interpolationSamples,maxObservedDirectionCorrectionDegrees:maxDirectionChange,
+        maxObservedElbowCorrectionDegrees:maxElbowChange,maxSegmentLengthRelativeError:maxLengthError,
+        groundContactVerified:false,fullBodyPoseVerified:false,previewEligible:false,officialScoring:false,animationEligible:false})});
+    }finally{restore();}
+  }
+  return Object.freeze({compile,normalizedBoneKey,compileObservedPlan,compileObservedSupportedPlan});
 });
