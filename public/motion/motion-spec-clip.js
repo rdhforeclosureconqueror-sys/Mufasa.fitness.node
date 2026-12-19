@@ -169,7 +169,7 @@
        !["left","right"].includes(plan.selectedSide)||plan.coordinateSystem?.z!=="assumed_zero_plane"||
        plan.coordinateSystem?.units!=="median_projected_torso_length"||!Array.isArray(plan.frames)||plan.frames.length<3||
        plan.frames.length>251||!Number.isSafeInteger(plan.durationMs)||plan.durationMs<=0||plan.durationMs>15000||
-       plan.frameCount!==plan.frames.length||plan.frames[0].elapsedMs!==0||plan.frames.at(-1).elapsedMs!==plan.durationMs)
+       plan.frameCount!==plan.frames.length||plan.frames.some(f=>!f||typeof f!=="object")||plan.frames[0].elapsedMs!==0||plan.frames.at(-1).elapsedMs!==plan.durationMs)
       return fail("observed_plan_invalid");
     const frameDirection=(f,id)=>f.segments?.[id]?.direction;
     for(const [i,f] of plan.frames.entries()){
@@ -201,6 +201,7 @@
     avatar.updateMatrixWorld(true);
     const rootWorld=world(root),torsoScale=rootWorld.distanceTo(center());
     if(!Number.isFinite(torsoScale)||torsoScale<=1e-6)return fail("observed_native_rig_scale_invalid");
+    if([...rest.values()].some(q=>!q.toArray().every(Number.isFinite)||Math.abs(q.length()-1)>1e-4)||!rootRest.toArray().every(Number.isFinite))return fail("observed_native_rig_rest_invalid");
     const originalLengths=bindings.map(([,bone,child])=>world(bone).distanceTo(world(child)));
     if(originalLengths.some(v=>!Number.isFinite(v)||v<=1e-6))return fail("observed_native_rig_length_invalid");
     const restore=()=>{root.position.copy(rootRest);for(const [bone,q] of rest)bone.quaternion.copy(q);avatar.updateMatrixWorld(true);};
@@ -217,7 +218,8 @@
         // Root motion is projected displacement relative to the initial rig rest
         // location. Ground placement and hidden-side stance are NOT solved here.
         const target=rootWorld.clone().add(vec(f.rootTarget).multiplyScalar(torsoScale));
-        root.position.copy(root.parent?root.parent.worldToLocal(target):target);avatar.updateMatrixWorld(true);
+        root.position.copy(root.parent?root.parent.worldToLocal(target.clone()):target);avatar.updateMatrixWorld(true);
+        if(!root.position.toArray().every(Number.isFinite)||world(root).distanceTo(target)>torsoScale*1e-5)return fail("observed_root_translation_residual");
         const o=world(root);
         if(!aim(root,o,center(),frameDirection(f,"torso")))return fail("observed_torso_direction_failed");
         for(const [id,bone,child] of bindings){
