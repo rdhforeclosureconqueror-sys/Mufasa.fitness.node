@@ -32,6 +32,7 @@ on:
       - feat/mi-16e2b2a-joint-reference-frames
       - feat/mi-16e2b2b-signed-hinges
       - feat/mi-16e3a-hinge-constraints
+      - feat/mi-16e3b-rig-hinge-application
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
@@ -68,7 +69,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify observed rig binding and existing animation compiler
-        run: node --test test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/mi-body-frame-calibration.test.js test/mi-hinge-constraints.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
+        run: node --test test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/mi-body-frame-calibration.test.js test/mi-hinge-constraints.test.js test/mi-rig-hinge-application.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
       - name: Install deterministic video fixture encoder
         run: |
           sudo apt-get update -qq
