@@ -80,7 +80,10 @@ test("global restoration is bounded and canonical API requests wait for readines
 
 test("shared protected features use canonical readiness and API origin",()=>{
   const root=path.join(__dirname,"..","public");
-  for(const file of ["exercise-library.js","yoga.js","ai-coach.js"]){const source=fs.readFileSync(path.join(root,file),"utf8");assert.match(source,/AuthStateRuntime\.whenReady\(\)/,file);assert.match(source,/MaatApiClient\.request/,file);assert.doesNotMatch(source,/maat_auth_token|mufasa_auth_token|localStorage\.getItem\("authToken"\)/,file)}
+  for(const file of ["exercise-library.js","yoga.js","ai-coach.js"]){const source=fs.readFileSync(path.join(root,file),"utf8");if(file==="ai-coach.js")assert.match(source,/AuthNavigation\.requireUser\(/,file);
+    else assert.match(source,/AuthStateRuntime\.whenReady\(\)/,file);
+    assert.match(source,/MaatApiClient\.request/,file);assert.doesNotMatch(source,/maat_auth_token|mufasa_auth_token|localStorage\.getItem\("authToken"\)/,file)}
+  assert.match(fs.readFileSync(path.join(root,"auth-navigation.js"),"utf8"),/await runtime\.whenReady\(\)/);
   for(const file of ["exercise-library.html","yoga.html","coach.html"]){const html=fs.readFileSync(path.join(root,file),"utf8");assert.ok(html.indexOf("api-client.js")<html.indexOf("auth-state-runtime.js"),`${file} API before auth`);}
 });
 

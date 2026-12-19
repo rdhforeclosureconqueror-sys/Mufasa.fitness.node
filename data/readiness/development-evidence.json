@@ -14805,6 +14805,54 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-19T01:26:22.050Z"
+    },
+    {
+      "operationId": "7e902584-591c-45da-bede-f0136d2fa946",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-27 shared sign-in and navigation regression qualification",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-19T01:34:11.513Z"
+    },
+    {
+      "operationId": "a96fb04b-d55b-4a44-829d-ff357644777a",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-27 shared sign-in and navigation regression qualification",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-19T01:34:11.861Z"
+    },
+    {
+      "operationId": "8f342499-338c-4722-9a76-f9722598d6af",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [
+        "public/greatness-entry-auth.js",
+        "public/greatness.html",
+        "test/global-navigation-auth.test.js",
+        "test/greatness-post-login-route-guard.test.js",
+        "test/greatness-trail-auth.test.js",
+        "test/guided-experience.test.js",
+        "test/stepping-into-greatness-dashboard.test.js",
+        "test/yoga-client-experience.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "SEC-27 verifies shared auth startup, paid Greatness access, public free Run Club tour entry, protected feature requests, and MI access and diagnostics. Full repository and owner physical acceptance remain open.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-19T01:35:29.596Z"
     }
   ]
 }

@@ -2,9 +2,15 @@
   "use strict";
 
   const TRACE_KEY = "maat.lastGreatnessEntryTrace.v1";
-  const BUILD_VERSION = "20260831-run-club-paid-boundary-v1";
+  const BUILD_VERSION = "20261218-run-club-entry-diagnostics-v1";
   const OWNER = "public/greatness-entry-auth.js/GreatnessEntryAuth.guard";
-  const ASSETS = ["auth-state-runtime.js", "api-client.js", "greatness-entry-auth.js", "greatness.js"];
+  const EXPECTED_ASSET_VERSIONS = Object.freeze({
+    "auth-state-runtime.js": "2026-08-29-auth-readiness-propagation-v1",
+    "api-client.js": "20260813-authorization-header-canonicalization-v1",
+    "greatness-entry-auth.js": BUILD_VERSION,
+    "greatness.js": "20260815-run-accuracy-completion-v1"
+  });
+  const ASSETS = Object.keys(EXPECTED_ASSET_VERSIONS);
   const FREE_RUN_CLUB_MODE = "run-club";
   const MEMBERSHIP_ROUTE = "/api/me/membership";
   global.__MAAT_ASSET_VERSIONS__ = Object.assign(global.__MAAT_ASSET_VERSIONS__ || {}, { "greatness-entry-auth.js": BUILD_VERSION });
@@ -38,7 +44,7 @@
       meUrl: global.MaatApiClient?.resolve?.("/api/auth/me") || "not resolved", meDispatched: false,
       meResponseClass: "not run", meHttpStatus: null, identityResolved: false,
       decision: "WAIT", redirectReason: "bootstrap_started", redirectTarget: "none", redirectOwner: OWNER,
-      assetVersions: versions, assetVersionMatch: ASSETS.every((name) => versions[name] === BUILD_VERSION)
+      assetVersions: versions, assetVersionMatch: ASSETS.every((name) => versions[name] === EXPECTED_ASSET_VERSIONS[name])
     };
   }
   function applyAccessMode(mode) {
