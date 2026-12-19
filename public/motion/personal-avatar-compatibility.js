@@ -296,6 +296,84 @@
       limitations:Object.freeze(["neutral_rest_pose_convention_not_measured_joint_axis","rest_relative_not_absolute_anatomical_zero","no_range_of_motion_limits","other_articulations_not_calibrated"])});
   }
 
+  // E.5A: retain existing canonical hand/foot support IDs; qualify anatomical
+  // reference geometry, not a guessed skin thickness or a measured floor.
+  function calibrateSupportReferences(THREE,avatar,options={}){
+    const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,supportReferencesQualified:false,
+      groundContactVerified:false,physicalSurfaceVerified:false,animationEligible:false});
+    const body=calibrateBodyFrame(THREE,avatar,options);
+    if(body.status!=="ready")return fail("SUPPORT_BODY_FRAME_REQUIRED",body.code||body.missingForwardReferences);
+    const V=THREE.Vector3,pack=v=>Object.freeze({x:v.x,y:v.y,z:v.z}),vec=p=>new V(p.x,p.y,p.z);
+    const byName=new Map(),used=new Set(Object.values(body.canonicalMap));
+    avatar.traverse(n=>{if(n.isBone&&n.name){const list=byName.get(n.name)||[];list.push(n);byName.set(n.name,list);}});
+    const fingerIds=["Left","Right"].flatMap(s=>["Index1","Middle1","Pinky1"].map(f=>s+"Hand"+f));
+    const custom=options.fingerMap;
+    if(custom!==undefined&&(!custom||typeof custom!=="object"||Array.isArray(custom)||
+      Object.keys(custom).length!==fingerIds.length||!fingerIds.every(id=>typeof custom[id]==="string"&&custom[id])))
+      return fail("SUPPORT_FINGER_MAP_INVALID");
+    const find=id=>{
+      const names=custom?[custom[id]]:aliasesFor(id);
+      const matches=names.flatMap(n=>byName.get(n)||[]);
+      return matches.length===1?matches[0]:null;
+    };
+    const point=n=>n.getWorldPosition(new V());
+    const finite=v=>v.toArray().every(Number.isFinite);
+    function rigid(node){
+      const e=node.matrixWorld.elements,c=[new V(e[0],e[1],e[2]),new V(e[4],e[5],e[6]),new V(e[8],e[9],e[10])],l=c.map(v=>v.length()),max=Math.max(...l),min=Math.min(...l);
+      if(!e.every(Number.isFinite)||min<=1e-9||(max-min)/max>1e-3)return false;
+      c.forEach(v=>v.normalize());
+      return Math.max(Math.abs(c[0].dot(c[1])),Math.abs(c[0].dot(c[2])),Math.abs(c[1].dot(c[2])))<=1e-3&&c[0].clone().cross(c[1]).dot(c[2])>=.999;
+    }
+    const descendant=(node,ancestor)=>{for(let n=node?.parent;n;n=n.parent)if(n===ancestor)return true;return false;};
+    const refs={};
+    avatar.updateWorldMatrix(true,true);
+    function record(id,node,referencePoint,normal,kind,evidence){
+      if(!rigid(node)||!finite(referencePoint)||!finite(normal)||Math.abs(normal.length()-1)>1e-5)return null;
+      const inv=node.getWorldQuaternion(new THREE.Quaternion()).invert();
+      return Object.freeze({id,nativeName:node.name,kind,pointBoneLocal:pack(node.worldToLocal(referencePoint.clone())),
+        normalBoneLocal:pack(normal.clone().applyQuaternion(inv).normalize()),evidence:Object.freeze(evidence),
+        referencePointWorld:pack(referencePoint),referenceNormalWorld:pack(normal),
+        physicalSurfaceVerified:false,groundContactVerified:false});
+    }
+    for(const side of ["Left","Right"]){
+      const prefix=side.toLowerCase(),hand=byName.get(body.canonicalMap[side+"Hand"])[0],foot=byName.get(body.canonicalMap[side+"Foot"])[0];
+      const fingers=["Index1","Middle1","Pinky1"].map(f=>find(side+"Hand"+f));
+      if(fingers.some(n=>!n||used.has(n.name)||!descendant(n,hand)||!rigid(n))||new Set(fingers).size!==3)
+        return fail("SUPPORT_PALM_REFERENCE_UNQUALIFIED",side);
+      fingers.forEach(n=>used.add(n.name));
+      const [index,middle,pinky]=fingers.map(point),origin=point(hand);
+      const axis=middle.clone().sub(origin),a=index.clone().sub(origin),b=pinky.clone().sub(origin);
+      if([axis,a,b].some(v=>!finite(v)||v.length()<body.torsoScaleWorld*.005))return fail("SUPPORT_PALM_GEOMETRY_DEGENERATE",side);
+      axis.normalize();
+      // Same signed mirrored index/pinky convention as existing semantic palm policy.
+      const normal=a.clone().cross(b).multiplyScalar(side==="Left"?-1:1);
+      const area=normal.length(),scale=a.length()*b.length();
+      if(!Number.isFinite(area)||area/scale<.05)return fail("SUPPORT_PALM_GEOMETRY_DEGENERATE",side);
+      normal.addScaledVector(axis,-normal.dot(axis));
+      if(normal.length()/scale<.05)return fail("SUPPORT_PALM_GEOMETRY_DEGENERATE",side);
+      normal.normalize();
+      const palmCenter=index.clone().add(middle).add(pinky).multiplyScalar(1/3).lerp(origin,.5);
+      const palm=record(prefix+"_hand",hand,palmCenter,normal,"skeletal_palm_center_proxy",fingers.map(n=>n.name));
+      if(!palm)return fail("SUPPORT_PALM_TRANSFORM_INVALID",side);
+      refs[palm.id]=palm;
+      const toeName=body.forwardEvidence.find(e=>e.id===side+"ToeBase")?.nativeName,toe=byName.get(toeName)?.[0];
+      if(!toe||!descendant(toe,foot)||!rigid(foot)||!rigid(toe))return fail("SUPPORT_TOE_REFERENCE_UNQUALIFIED",side);
+      const toePoint=point(toe),footAxis=toePoint.clone().sub(point(foot));
+      if(!finite(footAxis)||footAxis.length()<body.torsoScaleWorld*.005)return fail("SUPPORT_TOE_GEOMETRY_DEGENERATE",side);
+      // Use declared rest body-down as an engineering sole-facing reference.
+      // This is not a measured plantar surface normal; toe articulation owns
+      // the local reference so it follows the toe bone instead of the ankle.
+      const toeNormal=vec(body.worldBasis.y).negate().normalize();
+      const toeRef=record(prefix+"_foot",toe,toePoint,toeNormal,"toe_base_center_proxy",[foot.name,toe.name]);
+      if(!toeRef)return fail("SUPPORT_TOE_TRANSFORM_INVALID",side);
+      refs[toeRef.id]=toeRef;
+    }
+    return Object.freeze({status:"ready",schemaVersion:1,canonicalMap:body.canonicalMap,references:Object.freeze(refs),
+      referenceCount:Object.keys(refs).length,supportReferencesQualified:true,physicalSurfaceVerified:false,
+      groundContactVerified:false,animationEligible:false,
+      limitations:Object.freeze(["palm_center_and_toe_base_skeletal_proxies","toe_normal_declared_rest_body_down","no_skin_offset_or_mesh_contact_validation"])});
+  }
+
   function animationNames(input) {
     const animations = Array.isArray(input?.animations) ? input.animations : [];
     return animations.map(a => typeof a === "string" ? a : a?.name).filter(Boolean);
@@ -362,5 +440,5 @@
     return lines.join("\n");
   }
 
-  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, JOINT_REFERENCE_SEGMENTS, calibrateJointReferenceFrames, HINGE_REFERENCES, calibrateSignedHingeAxes, classifyEmbeddedAnimations, inspect, formatReport });
+  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, JOINT_REFERENCE_SEGMENTS, calibrateJointReferenceFrames, HINGE_REFERENCES, calibrateSignedHingeAxes, calibrateSupportReferences, classifyEmbeddedAnimations, inspect, formatReport });
 });
