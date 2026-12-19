@@ -90,6 +90,14 @@
       authority: Object.freeze({ scoringEligibleProvenance: Object.freeze([PROVENANCE.OBSERVED_MODEL]), derivedLandmarksArePresentationOnly: true })
     });
   }
+  // BlazePose via the pinned TensorFlow.js detector returns named pixel keypoints.
+  // Reuse the observed 2D contract, but do not relabel the model or import its inferred depth.
+  function fromBlazePoseTfjs(posePacket,options={}){
+    const points=Array.isArray(posePacket?.keypoints)?posePacket.keypoints:[];
+    const safe=points.filter(p=>p&&MEDIAPIPE_33.includes(p.name)).map(p=>({...p,z:undefined}));
+    const base=fromMoveNet({...posePacket,keypoints:safe},options);
+    return Object.freeze({...base,model:Object.freeze({id:'BlazePose.Full',version:String(options.modelVersion||'2.1.3'),detector:'BlazePose'})});
+  }
   function mediaPipeLandmark(point) {
     if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !isObserved(point)) {
       return Object.freeze({ x:null, y:null, z:null, visibility:null, presence:null, detectorConfidence:0, trackingConfidence:0, provenance:PROVENANCE.LOST, authoritative:false });
@@ -161,5 +169,5 @@
     const leak = (points || []).find(point => point?.authoritative && NON_AUTHORITATIVE.has(point.provenance));
     return leak ? Object.freeze({ ok:false, firstFailure:'AUTHORITY_LEAKAGE', detail:`${leak.name || 'landmark'} uses ${leak.provenance}.` }) : Object.freeze({ ok:true, firstFailure:'NONE' });
   }
-  return Object.freeze({ SCHEMA_ID, SCHEMA_VERSION, RULESET_VERSION, PROVENANCE, LEGACY_17, MEDIAPIPE_33, isObserved, fromMoveNet, fromMediaPipe, validate, projectLegacy17, assertAuthoritativeProjection });
+  return Object.freeze({ SCHEMA_ID, SCHEMA_VERSION, RULESET_VERSION, PROVENANCE, LEGACY_17, MEDIAPIPE_33, isObserved, fromMoveNet, fromBlazePoseTfjs, fromMediaPipe, validate, projectLegacy17, assertAuthoritativeProjection });
 });
