@@ -156,5 +156,98 @@
     const clip=new THREE.AnimationClip(spec.motionId,spec.durationSeconds,tracks),aliasBindings=[...resolved.values()].filter(match=>match.mode==="normalized-alias").map(match=>Object.freeze({requestedName:match.requestedName,actualName:match.actualName})),maxContactResidual=contactResiduals.reduce((max,item)=>Math.max(max,item.maxResidualWorldUnits),maxInterpolatedContactResidual),chainDiagnostics=phaseConstraintDiagnostics.flatMap(item=>item.chainDiagnostics||[]),maxChainResidual=chainDiagnostics.reduce((max,item)=>Math.max(max,Number(item.chainResidualWorldUnits)||0),0),maxSurfaceResidual=surfaceResiduals.reduce((max,item)=>Math.max(max,item.residualWorldUnits),0);
     return Object.freeze({status:"ready",clip,diagnostics:Object.freeze({motionId:spec.motionId,exerciseId:spec.exerciseId,phaseCount:spec.phases.length,duration:clip.duration,targetCount:targets.size,boundTargetCount:targets.size,unboundTargetCount:0,unboundTargets:Object.freeze([]),ambiguousTargetCount:0,aliasBindingCount:aliasBindings.length,aliasBindings:Object.freeze(aliasBindings),contactLockApplied:enforceContacts,contactAnchorPhaseId:anchorPhaseId,kinematicValidationApplied:enforceContacts,generatedIKApplied:Boolean(spec.groundingPolicy?.enforceGeneratedIK&&kinematicChains.length),generatedIKChainCount:kinematicChains.length,postSolveTracksCaptured: true,intelligenceAdapterVersion:intelligenceAdapter?.VERSION||null,maxContactResidualWorldUnits:maxContactResidual,maxChainResidualWorldUnits:maxChainResidual,contactResiduals:Object.freeze(contactResiduals),phaseConstraintDiagnostics:Object.freeze(phaseConstraintDiagnostics),surfaceSupportValidationApplied:surfaceConstraints.length>0,surfaceSupportAnchorPhaseId:surfaceAnchorPhaseId,surfaceSupportConstraintCount:surfaceConstraints.length,maxSurfaceSupportResidualWorldUnits:maxSurfaceResidual,surfaceSupportResiduals:Object.freeze(surfaceResiduals),lowerBodySpatialPolicyApplied:Boolean(lowerBodyGeometry),lowerBodySpatialPolicyVersion:lowerBodyPolicy?.VERSION||null,lowerBodySpatialDiagnostics:lowerBodyGeometry?Object.freeze({...lowerBodyGeometry,...(lowerBodyMeasurements.at(-1)||{}),avatarHeight:scale,measurements:Object.freeze(lowerBodyMeasurements),ikSupportEnforcementSucceeded:true}):null,firstFailedSemanticConstraint:lowerBodyGeometry?.firstFailedSemanticConstraint||null,trackCount:tracks.length})});
   }
-  return Object.freeze({compile,normalizedBoneKey});
+  // Experimental observed-side binding. This is intentionally not a complete
+  // push-up pose, a contact solve, or a published motion spec. Use the existing
+  // direction rotation authority and clip types, not the live camera solver.
+  function compileObservedPlan(THREE,plan,avatar){
+    const fail=code=>Object.freeze({status:"failed",code});
+    const finite3=p=>p&&[p.x,p.y,p.z].every(Number.isFinite);
+    const planar=p=>finite3(p)&&Math.abs(p.z)<=1e-9;
+    const direction=p=>planar(p)&&Math.abs(Math.hypot(p.x,p.y,p.z)-1)<1e-5;
+    if(!THREE||!avatar||!intelligenceAdapter?.rotateBoneDirection)return fail("observed_binding_dependency_unavailable");
+    if(plan?.schemaVersion!==1||plan.mode!=="experimental_planar_rig_targets"||plan.animationEligible!==false||plan.officialScoring!==false||
+       !["left","right"].includes(plan.selectedSide)||plan.coordinateSystem?.z!=="assumed_zero_plane"||
+       plan.coordinateSystem?.units!=="median_projected_torso_length"||!Array.isArray(plan.frames)||plan.frames.length<3||
+       plan.frames.length>251||!Number.isSafeInteger(plan.durationMs)||plan.durationMs<=0||plan.durationMs>15000||
+       plan.frameCount!==plan.frames.length||plan.frames[0].elapsedMs!==0||plan.frames.at(-1).elapsedMs!==plan.durationMs)
+      return fail("observed_plan_invalid");
+    const frameDirection=(f,id)=>f.segments?.[id]?.direction;
+    for(const [i,f] of plan.frames.entries()){
+      if(!Number.isSafeInteger(f.elapsedMs)||!Number.isSafeInteger(f.timestampMs)||f.timestampMs-plan.frames[0].timestampMs!==f.elapsedMs||
+         (i>0&&(f.elapsedMs<=plan.frames[i-1].elapsedMs||f.elapsedMs-plan.frames[i-1].elapsedMs>500))||
+         !planar(f.rootTarget)||Math.hypot(f.rootTarget.x,f.rootTarget.y)>10||
+         !["torso","upperArm","forearm"].every(id=>direction(frameDirection(f,id)))||
+         ["thigh","lowerLeg"].some(id=>f.segments?.[id]!=null&&!direction(frameDirection(f,id))))
+        return fail("observed_plan_frame_invalid");
+    }
+    // Exact native Avaturn names only; fail closed for missing/ambiguous nodes.
+    const nodes=new Map();
+    avatar.traverse(n=>{if(n.isBone&&n.name){const list=nodes.get(n.name)||[];list.push(n);nodes.set(n.name,list);}});
+    const side=plan.selectedSide==="left"?"Left":"Right",names=["Hips","LeftArm","RightArm",side+"ForeArm",side+"Hand"];
+    const includeLeg=plan.frames.every(f=>direction(frameDirection(f,"thigh"))&&direction(frameDirection(f,"lowerLeg")));
+    if(includeLeg)names.push(side+"UpLeg",side+"Leg",side+"Foot");
+    if(names.some(n=>nodes.get(n)?.length!==1))return fail("observed_native_rig_missing_or_ambiguous");
+    const get=n=>nodes.get(n)[0],root=get("Hips"),upper=get(side+"Arm"),fore=get(side+"ForeArm"),hand=get(side+"Hand");
+    const descendant=(node,ancestor)=>{for(let n=node?.parent;n;n=n.parent)if(n===ancestor)return true;return false;};
+    if(!descendant(get("LeftArm"),root)||!descendant(get("RightArm"),root)||fore.parent!==upper||hand.parent!==fore||
+       (includeLeg&&(!descendant(get(side+"UpLeg"),root)||get(side+"Leg").parent!==get(side+"UpLeg")||get(side+"Foot").parent!==get(side+"Leg"))))
+      return fail("observed_native_rig_hierarchy_invalid");
+    const bindings=[["upperArm",upper,fore],["forearm",fore,hand]];
+    if(includeLeg)bindings.push(["thigh",get(side+"UpLeg"),get(side+"Leg")],["lowerLeg",get(side+"Leg"),get(side+"Foot")]);
+    const driven=[root,...bindings.map(([,bone])=>bone)];
+    const rest=new Map(driven.map(n=>[n,n.quaternion.clone()]));
+    const rootRest=root.position.clone(),vec=p=>new THREE.Vector3(p.x,p.y,p.z),world=n=>n.getWorldPosition(new THREE.Vector3());
+    const center=()=>world(get("LeftArm")).add(world(get("RightArm"))).multiplyScalar(.5);
+    avatar.updateMatrixWorld(true);
+    const rootWorld=world(root),torsoScale=rootWorld.distanceTo(center());
+    if(!Number.isFinite(torsoScale)||torsoScale<=1e-6)return fail("observed_native_rig_scale_invalid");
+    const originalLengths=bindings.map(([,bone,child])=>world(bone).distanceTo(world(child)));
+    if(originalLengths.some(v=>!Number.isFinite(v)||v<=1e-6))return fail("observed_native_rig_length_invalid");
+    const restore=()=>{root.position.copy(rootRest);for(const [bone,q] of rest)bone.quaternion.copy(q);avatar.updateMatrixWorld(true);};
+    const values=new Map(driven.map(n=>[n,[]])),prior=new Map(),positions=[],errors=[],maxLengthError={value:0};
+    const aim=(bone,from,to,wanted)=>{
+      const dest=vec(wanted);
+      if(!intelligenceAdapter.rotateBoneDirection(THREE,bone,from,to,from,from.clone().add(dest)))return false;
+      avatar.updateMatrixWorld(true);return true;
+    };
+    const measure=(actual,desired)=>THREE.MathUtils.radToDeg(actual.angleTo(vec(desired)));
+    try{
+      for(const f of plan.frames){
+        restore();
+        // Root motion is projected displacement relative to the initial rig rest
+        // location. Ground placement and hidden-side stance are NOT solved here.
+        const target=rootWorld.clone().add(vec(f.rootTarget).multiplyScalar(torsoScale));
+        root.position.copy(root.parent?root.parent.worldToLocal(target):target);avatar.updateMatrixWorld(true);
+        const o=world(root);
+        if(!aim(root,o,center(),frameDirection(f,"torso")))return fail("observed_torso_direction_failed");
+        for(const [id,bone,child] of bindings){
+          if(!aim(bone,world(bone),world(child),frameDirection(f,id)))return fail("observed_limb_direction_failed");
+        }
+        const torsoError=measure(center().sub(world(root)),frameDirection(f,"torso"));
+        const residuals=[torsoError,...bindings.map(([id,bone,child])=>measure(world(child).sub(world(bone)),frameDirection(f,id)))];
+        if(residuals.some(v=>!Number.isFinite(v)||v>0.1))return fail("observed_direction_residual_excessive");
+        errors.push(Math.max(...residuals));
+        bindings.forEach(([,bone,child],i)=>{maxLengthError.value=Math.max(maxLengthError.value,Math.abs(world(bone).distanceTo(world(child))/originalLengths[i]-1));});
+        if(!Number.isFinite(maxLengthError.value)||maxLengthError.value>0.001)return fail("observed_rig_length_changed");
+        for(const bone of driven){
+          const q=bone.quaternion.clone().normalize();
+          if(!q.toArray().every(Number.isFinite)||Math.abs(q.length()-1)>1e-6)return fail("observed_rotation_invalid");
+          if(prior.has(bone)&&prior.get(bone).dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w);
+          prior.set(bone,q.clone());values.get(bone).push(...q.toArray());
+        }
+        positions.push(...root.position.toArray());
+      }
+      const times=plan.frames.map(f=>f.elapsedMs/1000);
+      const tracks=driven.map(bone=>new THREE.QuaternionKeyframeTrack(bone.uuid+".quaternion",times,values.get(bone),THREE.InterpolateLinear));
+      tracks.push(new THREE.VectorKeyframeTrack(root.uuid+".position",times,positions,THREE.InterpolateLinear));
+      const clip=new THREE.AnimationClip("experimental-observed-side-binding",plan.durationMs/1000,tracks);
+      return Object.freeze({status:"ready",clip,diagnostics:Object.freeze({rigProfile:"avaturn-native-v1",selectedSide:plan.selectedSide,
+        frameCount:plan.frames.length,durationMs:plan.durationMs,drivenBones:driven.map(n=>n.name),trackCount:tracks.length,
+        maxDirectionResidualDegrees:Math.max(...errors),maxSegmentLengthRelativeError:maxLengthError.value,
+        torsoScaleWorldUnits:torsoScale,observedLegBound:includeLeg,rootPlacement:"rest_relative_unanchored",
+        oppositeSide:"not_bound_rest_local",axialTwist:"minimal_swing_inferred",groundContactVerified:false,
+        fullBodyPoseVerified:false,previewEligible:false,officialScoring:false,animationEligible:false})});
+    }finally{restore();}
+  }
+  return Object.freeze({compile,normalizedBoneKey,compileObservedPlan});
 });
