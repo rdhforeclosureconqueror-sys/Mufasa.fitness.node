@@ -79,6 +79,12 @@
       <p id="miStatus" role="status" aria-live="polite">Loading offline analyzer…</p>
       <div class="mi-actions"><button id="miDownload" type="button" disabled>Export report JSON</button><button id="miReset" type="button">Reset import</button></div>
     </div>
+    <details id="miCalibration"><summary>Experimental confidence calibration</summary>
+      <p>Compare 35%, 45%, 55%, 65% and 75% on each fixed side. These are research measurements only; the standard analysis rule remains 75%. More frames do not prove accuracy. No experimental result is approved for scoring or animation.</p>
+      <div class="mi-fields"><button id="miCalibrate" type="button" disabled>Run confidence comparison</button>
+      <pre id="miCalibrationResult" role="status" aria-live="polite"></pre>
+      <button id="miCalibrationExport" type="button" disabled>Export calibration JSON</button></div>
+    </details>
     <details id="miRawReport"><summary>Technical analysis report</summary>
       <textarea id="miReport" rows="14" readonly aria-label="Movement analysis report"></textarea>
     </details>
@@ -113,4 +119,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-evidence-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-evidence-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-evidence-v1" defer></script><script src="/runtime-state.js?v=mi-bootstrap-v2" defer></script><script src="/pose-runtime.js?v=mi-bootstrap-v2" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-csp-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-frame-recovery-v1" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-calibration-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-calibration-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-calibration-v1" defer></script><script src="/runtime-state.js?v=mi-bootstrap-v2" defer></script><script src="/pose-runtime.js?v=mi-bootstrap-v2" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-csp-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-frame-recovery-v1" defer></script></body></html>
