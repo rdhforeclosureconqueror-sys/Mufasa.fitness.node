@@ -170,3 +170,72 @@ test("torso coordination policy is explicit, copied and cannot be silently ignor
  assert.equal(session.apply(request(T,session,neutral),[],trunkRequest(body)).status,"ready");
  assert.equal(session.apply(request(T,session),[]).code,"TORSO_COORDINATION_REQUEST_INVALID");
 });
+
+function surfaceFixture(T,avatar){
+ const refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+ assert.equal(refs.status,"ready",JSON.stringify(refs));
+ const normal=new T.Vector3(body.worldBasis.y.x,body.worldBasis.y.y,body.worldBasis.y.z),offsets={},points={};
+ const asPoint=v=>({x:v.x,y:v.y,z:v.z});
+ for(const [id,ref] of Object.entries(refs.references)){
+  const node=avatar.getObjectByName(ref.nativeName),base=new T.Vector3(ref.pointBoneLocal.x,ref.pointBoneLocal.y,ref.pointBoneLocal.z);
+  const localNormal=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z);
+  const worldScale=node.getWorldScale(new T.Vector3()).x;
+  const offset=localNormal.clone().multiplyScalar(body.torsoScaleWorld*.005/worldScale);
+  offsets[id]={nativeName:ref.nativeName,pointOffsetBoneLocal:asPoint(offset),source:"synthetic offset fixture"};
+  points[id]=node.localToWorld(base.add(offset));
+ }
+ const lowest=Object.keys(points).sort((a,b)=>points[a].dot(normal)-points[b].dot(normal))[0];
+ assert.ok(lowest.endsWith("_foot"),lowest);
+ const surface={source:"synthetic support plane fixture",plane:{origin:asPoint(points[lowest]),normal:asPoint(normal)},
+  offsets,maxSeparationWorldUnits:.001,maxPenetrationWorldUnits:.001,maxNormalErrorDegrees:5};
+ return {surface,lowest,points,normal,anchor:{id:lowest,anchor:asPoint(points[lowest]),maxDrift:.0001},asPoint};
+}
+test("offset toe support validates against a declared plane on both actual rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface});
+  const out=session.apply(request(T,session,neutral),[f.anchor]);
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.supportPlaneValidated,true);
+  assert.equal(out.contactAnchorKind,"offset_skeletal_reference");assert.equal(out.surfaceValidation.referenceCount,4);
+  assert.equal(out.surfaceValidation.activeContactCount,1);assert.equal(out.physicalSurfaceVerified,false);assert.equal(out.groundContactVerified,false);
+  assert.ok(Math.abs(out.surfaceValidation.measurements.find(m=>m.id===f.lowest).signedClearanceWorldUnits)<1e-6);
+  assert.ok(out.coordinatedValidation.maxContactResidualWorldUnits<1e-6);
+ }
+});
+test("floating active reference fails plane validation and rolls back rotations",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar);
+ f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-.05));
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface}),before=snapshot(avatar);
+ const out=session.apply(request(T,session,{...neutral,left_elbow:20}),[f.anchor]);
+ assert.equal(out.code,"SUPPORT_SURFACE_VALIDATION_FAILED",JSON.stringify(out));assert.equal(out.restored,true);
+ assert.ok(out.surfaceValidation.failures.some(x=>x.type==="SUPPORT_SURFACE_SEPARATION"&&x.id===f.lowest));assert.deepEqual(snapshot(avatar),before);
+});
+test("penetration is rejected even when contact is explicitly released",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar);
+ f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,.05));
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface}),before=snapshot(avatar);
+ const out=session.apply(request(T,session,{...neutral,left_elbow:20}),[]);
+ assert.equal(out.code,"SUPPORT_SURFACE_VALIDATION_FAILED",JSON.stringify(out));
+ assert.ok(out.surfaceValidation.failures.some(x=>x.type==="SUPPORT_SURFACE_PENETRATION"&&x.id===f.lowest));
+ assert.equal(out.surfaceValidation.activeContactCount,0);assert.deepEqual(snapshot(avatar),before);
+});
+test("a reversed support normal is rejected independently of anchor drift",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),opposite=f.normal.clone().negate();
+ const low=Object.values(f.points).sort((a,b)=>a.dot(opposite)-b.dot(opposite))[0];
+ f.surface.plane={origin:f.asPoint(low),normal:f.asPoint(opposite)};f.surface.maxSeparationWorldUnits=100;
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface}),before=snapshot(avatar);
+ const out=session.apply(request(T,session,neutral),[f.anchor]);
+ assert.equal(out.code,"SUPPORT_SURFACE_VALIDATION_FAILED",JSON.stringify(out));
+ assert.ok(out.surfaceValidation.failures.some(x=>x.type==="SUPPORT_SURFACE_NORMAL_MISMATCH"&&x.id===f.lowest));assert.deepEqual(snapshot(avatar),before);
+});
+test("surface policy requires complete rig-specific offsets and copies the plane",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies()};
+ assert.equal(Adapter.createHingeConstraintSession({...input,surface:f.surface}).code,"SUPPORT_SURFACE_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,coordinated,surface:{...f.surface,plane:{...f.surface.plane,normal:{x:0,y:2,z:0}}}}).code,"SUPPORT_SURFACE_POLICY_INVALID");
+ const bad={...f.surface,offsets:{...f.surface.offsets,[f.lowest]:{...f.surface.offsets[f.lowest],nativeName:"wrong"}}};
+ assert.equal(Adapter.createHingeConstraintSession({...input,coordinated,surface:bad}).code,"SUPPORT_SURFACE_OFFSET_INVALID");
+ const excessive={...f.surface,offsets:{...f.surface.offsets,[f.lowest]:{...f.surface.offsets[f.lowest],pointOffsetBoneLocal:{x:1e6,y:0,z:0}}}};
+ assert.equal(Adapter.createHingeConstraintSession({...input,coordinated,surface:excessive}).code,"SUPPORT_SURFACE_OFFSET_EXCESSIVE");
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface});
+ f.surface.plane.origin.y+=100;f.surface.offsets[f.lowest].pointOffsetBoneLocal.y+=100;
+ const out=session.apply(request(T,session,neutral),[f.anchor]);assert.equal(out.status,"ready",JSON.stringify(out));
+});

@@ -38,6 +38,7 @@ on:
       - feat/mi-16e4b-spine-coordination
       - feat/mi-16e4c-orientation-continuity
       - feat/mi-16e5a-support-references
+      - feat/mi-16e5b-support-planes
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,policies,coordinated,torso}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -479,6 +479,65 @@
       }
       if(endpoints.size!==4)return fail("COORDINATED_SUPPORT_BINDING_INVALID");
     }
+    // Optional support-plane profile. Preserve endpoint IDs but explicitly
+    // change their anchor semantics from joint centers to offset references.
+    // Offsets are rig-specific, caller-declared bone-local coordinates.
+    let surfaceBinding=null;
+    if(surface!==undefined){
+      if(segmentTolerance===null||!compatibility.calibrateSupportReferences||
+        !surface||typeof surface.source!=="string"||!surface.source.trim()||
+        !strictPoint(surface.plane?.origin)||!strictPoint(surface.plane?.normal)||
+        Math.abs(Math.hypot(surface.plane.normal.x,surface.plane.normal.y,surface.plane.normal.z)-1)>1e-5||
+        ![surface.maxSeparationWorldUnits,surface.maxPenetrationWorldUnits,surface.maxNormalErrorDegrees].every(Number.isFinite)||
+        surface.maxSeparationWorldUnits<0||surface.maxPenetrationWorldUnits<0||
+        surface.maxNormalErrorDegrees<0||surface.maxNormalErrorDegrees>=90||
+        !surface.offsets||typeof surface.offsets!=="object"||Array.isArray(surface.offsets)||
+        Object.keys(surface.offsets).length!==endpoints.size||![...endpoints.keys()].every(id=>own(surface.offsets,id)))
+        return fail("SUPPORT_SURFACE_POLICY_INVALID");
+      const refs=compatibility.calibrateSupportReferences(THREE,avatar,{restPoseValid,canonicalMap,toeMap,fingerMap});
+      if(refs.status!=="ready")return fail("SUPPORT_SURFACE_CALIBRATION_FAILED",refs.code);
+      const body=compatibility.calibrateBodyFrame(THREE,avatar,{restPoseValid,canonicalMap,toeMap});
+      if(body.status!=="ready")return fail("SUPPORT_SURFACE_CALIBRATION_FAILED",body.code);
+      const points=new Map();
+      for(const id of endpoints.keys()){
+        const ref=refs.references[id],offset=surface.offsets[id],node=byName.get(ref?.nativeName);
+        if(!ref||!node||!rigidWorld(node)||offset?.nativeName!==ref.nativeName||
+          !strictPoint(offset.pointOffsetBoneLocal)||typeof offset.source!=="string"||!offset.source.trim())
+          return fail("SUPPORT_SURFACE_OFFSET_INVALID",id);
+        const base=toVector3(THREE,ref.pointBoneLocal),local=base.clone().add(toVector3(THREE,offset.pointOffsetBoneLocal));
+        const length=node.localToWorld(local.clone()).distanceTo(node.localToWorld(base.clone()));
+        if(!Number.isFinite(length)||length>body.torsoScaleWorld*.25)return fail("SUPPORT_SURFACE_OFFSET_EXCESSIVE",id);
+        points.set(id,{node,local,normal:toVector3(THREE,ref.normalBoneLocal),source:offset.source});
+      }
+      surfaceBinding={points,origin:toVector3(THREE,surface.plane.origin),normal:toVector3(THREE,surface.plane.normal).normalize(),
+        maxSeparation:surface.maxSeparationWorldUnits,maxPenetration:surface.maxPenetrationWorldUnits,
+        maxNormalError:surface.maxNormalErrorDegrees,source:surface.source};
+    }
+    function surfacePoint(id){
+      const b=surfaceBinding?.points.get(id);
+      return b?b.node.localToWorld(b.local.clone()):worldPosition(THREE,endpoints.get(id));
+    }
+    function validateSurface(contacts){
+      const b=surfaceBinding,active=new Set(contacts.map(c=>c.id)),failures=[],measurements=[];
+      for(const [id,ref] of b.points){
+        if(!rigidWorld(ref.node)){failures.push({type:"SUPPORT_SURFACE_TRANSFORM_INVALID",id});continue;}
+        const point=surfacePoint(id),outward=ref.normal.clone().applyQuaternion(worldQuaternion(THREE,ref.node)).normalize();
+        const height=point.clone().sub(b.origin).dot(b.normal),normalError=THREE.MathUtils.radToDeg(outward.angleTo(b.normal.clone().negate()));
+        if(!point.toArray().every(Number.isFinite)||!Number.isFinite(height)||!Number.isFinite(normalError)){
+          failures.push({type:"SUPPORT_SURFACE_MEASUREMENT_INVALID",id});continue;
+        }
+        const planted=active.has(id);
+        measurements.push(Object.freeze({id,active:planted,signedClearanceWorldUnits:height,normalErrorDegrees:normalError,offsetSource:ref.source}));
+        if(height< -b.maxPenetration-1e-8)failures.push({type:"SUPPORT_SURFACE_PENETRATION",id,valueWorldUnits:height});
+        if(planted&&height>b.maxSeparation+1e-8)failures.push({type:"SUPPORT_SURFACE_SEPARATION",id,valueWorldUnits:height});
+        if(planted&&normalError>b.maxNormalError+1e-6)failures.push({type:"SUPPORT_SURFACE_NORMAL_MISMATCH",id,valueDegrees:normalError});
+      }
+      return Object.freeze({status:failures.length?"FAILED":"PASS",source:b.source,
+        measurements:Object.freeze(measurements),failures:Object.freeze(failures.map(Object.freeze)),
+        firstFailure:failures.length?Object.freeze({...failures[0]}):null,activeContactCount:active.size,
+        referenceCount:b.points.size,physicalSurfaceVerified:false,groundContactVerified:false});
+    }
+
     // Optional central-chain policy uses the same transaction as the hinges.
     // The request is a declared rest-relative rotation vector in body axes,
     // not observed vertebral angles or independent anatomical Euler channels.
@@ -586,7 +645,7 @@
           if(core.distance(proximal,distal)>1e-9)failures.push({type:"COORDINATED_ZERO_SEGMENT_DRIFT",id:s.id});
         }else segmentConstraints.push({id:s.id,proximal,distal,targetLength:s.length,toleranceRatio:segmentTolerance});
       }
-      const checkedContacts=contacts.map(c=>({id:c.id,current:toPoint(worldPosition(THREE,c.node)),anchor:c.anchor,maxDrift:c.maxDrift}));
+      const checkedContacts=contacts.map(c=>({id:c.id,current:toPoint(surfacePoint(c.id)),anchor:c.anchor,maxDrift:c.maxDrift}));
       for(const c of checkedContacts)if(!strictPoint(c.current))failures.push({type:"COORDINATED_CONTACT_INVALID",id:c.id});
       const result=core.validateKinematicPose({segmentConstraints,contacts:checkedContacts});
       failures.push(...result.failures);
@@ -605,7 +664,7 @@
       if(disposed)return fail("HINGE_SESSION_DISPOSED");
       if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
       if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
-      let contacts=null,coordinatedResult=null;
+      let contacts=null,coordinatedResult=null,surfaceResult=null;
       if(segmentTolerance!==null){
         contacts=parseContacts(contactConstraints);
         if(!contacts)return fail("COORDINATED_CONTACT_DECLARATION_INVALID");
@@ -646,18 +705,21 @@
         if(contacts!==null){
           coordinatedResult=validateCoordinated(contacts);
           if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
+          if(surfaceBinding){surfaceResult=validateSurface(contacts);if(surfaceResult.status!=="PASS")throw new Error("SUPPORT_SURFACE_VALIDATION_FAILED");}
         }
       }catch(error){
         affected.forEach((node,i)=>node.quaternion.copy(saved[i]));
         avatar.updateMatrixWorld(true);
-        return Object.freeze({...fail(coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
-          coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult});
+        return Object.freeze({...fail(surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
+          surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult});
       }
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
         jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
         torsoValidation:torsoResult,torsoCoordinationApplied:torsoResult?.status==="PASS",
         coordinatedValidation:coordinatedResult,segmentRevalidated:coordinatedResult?.status==="PASS",
         contactRevalidated:coordinatedResult?.status==="PASS"&&contacts.length>0,
+        surfaceValidation:surfaceResult,supportPlaneValidated:surfaceResult?.status==="PASS",
+        contactAnchorKind:surfaceBinding?"offset_skeletal_reference":"joint_center",physicalSurfaceVerified:false,
         groundContactVerified:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
     }
     return Object.freeze({status:"ready",calibration,apply,dispose(){disposed=true;},
