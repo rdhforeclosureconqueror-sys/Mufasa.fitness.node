@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Private Movement Intelligence | Milele Fit</title>
   <link rel="stylesheet" href="/dev/motion-lab.css">
-  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-blazepose-v1">
+  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-stamps-v1">
 </head>
 <body>
 <main class="mi-workspace">
@@ -81,6 +81,12 @@
       <p id="miStatus" role="status" aria-live="polite">Loading offline analyzer…</p>
       <div class="mi-actions"><button id="miDownload" type="button" disabled>Export report JSON</button><button id="miReset" type="button">Reset import</button></div>
     </div>
+    <details id="miPositionStamps" open><summary>Experimental single-side position stamping</summary>
+      <p>Auto-select the best-observed side once, or choose Left or Right above to analyze only that side. Top 153–173°, bottom 55–75°, then return to top. Two consecutive qualifying frames per stamp, 75% landmark confidence, and no bridging tracking gaps. Experimental only; not an official rep count.</p>
+      <div class="mi-fields"><button id="miStamp" type="button" disabled>Run position stamps</button>
+      <pre id="miStampResult" role="status" aria-live="polite"></pre>
+      <button id="miStampExport" type="button" disabled>Export position stamps JSON</button></div>
+    </details>
     <details id="miCalibration"><summary>Experimental confidence calibration</summary>
       <p>Compare 35%, 45%, 55%, 65% and 75% on each fixed side. These are research measurements only; the standard analysis rule remains 75%. More frames do not prove accuracy. No experimental result is approved for scoring or animation.</p>
       <div class="mi-fields"><button id="miCalibrate" type="button" disabled>Run confidence comparison</button>
@@ -121,4 +127,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-blazepose-v1" defer></script><script src="/runtime-state.js?v=mi-blazepose-v1" defer></script><script src="/pose-runtime.js?v=mi-blazepose-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-csp-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-blazepose-v1" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-stamps-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-stamps-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-stamps-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-stamps-v1" defer></script><script src="/runtime-state.js?v=mi-stamps-v1" defer></script><script src="/pose-runtime.js?v=mi-stamps-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-csp-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-stamps-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-stamps-v1" defer></script></body></html>
