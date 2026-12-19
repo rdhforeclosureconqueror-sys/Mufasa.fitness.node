@@ -143,6 +143,8 @@
     const url=window.URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
     const link=document.createElement("a");link.href=url;link.download="movement-avatar-preview-diagnostics.json";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
   });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&active)stop("Avatar preview closed while page was hidden.",true);});
+  $("miObservedReplay")?.addEventListener("toggle",()=>{if(!$("miObservedReplay").open&&active)stop("Avatar preview closed.",true);});
   window.addEventListener("pagehide",()=>stop("Avatar preview closed."));
   window.PocketPTMIAvatarPreview=Object.freeze({setPlan});
   controls();
