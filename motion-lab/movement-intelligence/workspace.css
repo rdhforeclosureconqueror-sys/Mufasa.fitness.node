@@ -25,3 +25,5 @@
 
 /* Keep the active decoding surface in view on mobile browsers. */
 #miVideoPreview.mi-decoding{position:sticky;top:8px;z-index:2;max-height:160px}
+
+#miCalibrationResult{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}

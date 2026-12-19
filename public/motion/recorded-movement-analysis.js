@@ -63,7 +63,8 @@ function verifySource(recording, geometry) {
   return null;
 }
 
-function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
+function analyzeAtThreshold(recording, { side, imageAspectRatio } = {}, minimum = pushUp.confidence.minimumLandmark) {
+  const definition = minimum === pushUp.confidence.minimumLandmark ? pushUp : {...pushUp,confidence:{...pushUp.confidence,minimumLandmark:minimum}};
   if (recording?.schemaVersion !== 1 || !Array.isArray(recording.frames) || !recording.frames.length) throw new TypeError('invalid_recording');
   if (side !== undefined && !['left','right'].includes(side)) throw new TypeError('invalid_side');
   if (imageAspectRatio !== undefined && (!Number.isFinite(imageAspectRatio) || imageAspectRatio <= 0 || imageAspectRatio > 100 || imageAspectRatio < .01)) throw new TypeError('invalid_aspect_ratio');
@@ -84,7 +85,6 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   }
   const sourceFailure = verifySource(recording, first);
   const names = pushUp.requiredLandmarks;
-  const minimum = pushUp.confidence.minimumLandmark;
   const frameReason = frame => {
     const quality = frame.quality;
     if (sourceFailure) return 'source_rejected';
@@ -141,13 +141,13 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   const selectedSide = side || (counts.left >= counts.right ? 'left' : 'right');
   // Conservative offline policy: never join evidence across an unusable frame or long gap.
   const maxGapMs = 500; // provisional; calibrate against real recordings before release
-  let engine = new ExerciseSequenceEngine(pushUp);
+  let engine = new ExerciseSequenceEngine(definition);
   const segments = [];
   const observationQuality = [];
   let lastUsable = null, lastSource = null, maxObservedGapMs = 0;
   const closeSegment = () => {
     if (lastUsable !== null) segments.push(engine.diagnostics());
-    engine = new ExerciseSequenceEngine(pushUp);
+    engine = new ExerciseSequenceEngine(definition);
     lastUsable = null;
   };
   for (let i=0;i<frames.length;i++) {
@@ -177,5 +177,29 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   // Report the strongest contiguous segment, not a stitched repetition count.
   return {sourceFailure,maxObservedGapMs,observationQuality,evidenceQualification,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
 }
-return Object.freeze({ analyzeRecording, measurementDefinitions:pushUp.measurements });
+function analyzeRecording(recording, options) { return analyzeAtThreshold(recording, options); }
+function calibrateRecording(recording) {
+  const thresholds=[.35,.45,.55,.65,.75];
+  return thresholds.map(minimum=>{
+    const sides={};
+    for(const side of ['left','right']){
+      const result=analyzeAtThreshold(recording,{side},minimum);
+      const measurements={};
+      for(const id of ['elbow_angle','body_alignment']){
+        const values=result.diagnostics.decisionEvidence.flatMap(e=>e.measurements.filter(m=>m.measurement===id&&Number.isFinite(m.value)).map(m=>m.value));
+        measurements[id]={min:values.length?Math.min(...values):null,max:values.length?Math.max(...values):null,samples:values.length};
+      }
+      let longestRun=0,run=0,longestDurationMs=0,start=null;
+      for(const frame of result.observationQuality){
+        if(!frame.usable){run=0;start=null;continue;}
+        if(frame.interrupted||start===null){run=0;start=frame.timestampMs;}
+        run++;longestRun=Math.max(longestRun,run);longestDurationMs=Math.max(longestDurationMs,frame.timestampMs-start);
+      }
+      sides[side]={acceptedFrames:result.usableFrameCount,segments:result.segmentCount,longestRun,longestDurationMs,
+        candidateSequences:result.diagnostics.completedSequenceRepetitions,measurements,sourceFailure:result.sourceFailure};
+    }
+    return {minimumLandmarkConfidence:minimum,sides};
+  });
+}
+return Object.freeze({ analyzeRecording, calibrateRecording, measurementDefinitions:pushUp.measurements });
 });

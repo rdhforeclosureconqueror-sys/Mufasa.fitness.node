@@ -193,6 +193,18 @@ async function main(){
     assert.equal(expected.status,"matched");
     await analyze(input);
     assert.match(await page.locator("#miStatus").textContent(),/Required joint confidence: 75%/);
+    await page.locator("#miCalibration > summary").click();
+    await page.locator("#miCalibrate").click();
+    await page.waitForFunction(()=>document.querySelector("#miCalibrationResult").textContent.includes("EXPERIMENTAL ONLY"));
+    assert.match(await page.locator("#miCalibrationResult").textContent(),/75% minimum confidence/);
+    const [calibrationDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#miCalibrationExport").click()]);
+    const calibration=JSON.parse(fs.readFileSync(await calibrationDownload.path(),"utf8"));
+    assert.equal(calibration.officialScoring,false);
+    assert.equal(calibration.animationEligible,false);
+    assert.deepEqual(calibration.trials.map(t=>t.minimumLandmarkConfidence),[.35,.45,.55,.65,.75]);
+    assert.equal((await (await context.request.get(base+api)).json()).length,1);
+    assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    console.log("PASS experimental confidence comparison, isolated local export and unchanged diagnostic history");
     assert.deepEqual(JSON.parse(await page.locator("#miReport").inputValue()),expected);
     await analyze("{");
     assert.match(await page.locator("#miStatus").textContent(),/invalid_json/);
