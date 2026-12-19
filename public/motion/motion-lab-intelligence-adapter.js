@@ -638,13 +638,13 @@
         return fail("COUPLED_ROOT_CORRECTION_BUDGET_EXCEEDED");
       const residuals=Object.freeze(fixed.map(c=>Object.freeze({id:c.id,
         beforeWorldUnits:core.distance(observations.find(o=>o.id===c.id).current,c.anchor),
-        afterWorldUnits:surfacePoint(c.id).distanceTo(toVector3(THREE,c.anchor)),maxDriftWorldUnits:c.maxDrift})));
+        afterWorldUnits:core.distance(toPoint(surfacePoint(c.id)),c.anchor),maxDriftWorldUnits:c.maxDrift})));
       if(residuals.some(c=>!Number.isFinite(c.afterWorldUnits)))return fail("COUPLED_ROOT_CONTACT_INVALID");
       return Object.freeze({status:"ready",mode:"shared_root_translation",policySource:rootPolicy.source,targetSource:prepared.source,
         requestedWorldPosition:Object.freeze(toPoint(prepared.target)),actualWorldPosition:Object.freeze(toPoint(actual)),
         correctionWorldUnits:correction,unboundedCorrectionWorldUnits:Number(solution.rawMagnitude)||0,
         maxCorrectionWorldUnits:rootPolicy.maxCorrection,fixedContactCount:fixed.length,residuals,
-        rootCorrectionApplied:correction>1e-8,allFixedAnchorsWithinTolerance:residuals.every(c=>c.afterWorldUnits<=c.maxDrift+1e-8),
+        rootCorrectionApplied:correction>1e-8,allFixedAnchorsWithinTolerance:residuals.every(c=>c.afterWorldUnits<=c.maxDriftWorldUnits),
         limbCorrectionApplied:false,fullBodyPoseVerified:false,animationEligible:false});
     }
 
@@ -760,6 +760,7 @@
       const result=core.validateKinematicPose({segmentConstraints,contacts:checkedContacts});
       failures.push(...result.failures);
       return Object.freeze({status:failures.length?"FAILED":"PASS",segmentCount:segments.length,contactCount:contacts.length,
+        contactMeasurements:Object.freeze(checkedContacts.map(c=>Object.freeze({id:c.id,residualWorldUnits:core.distance(c.current,c.anchor),maxDriftWorldUnits:c.maxDrift}))),
         maxContactResidualWorldUnits:checkedContacts.length?Math.max(...checkedContacts.map(c=>core.distance(c.current,c.anchor))):null,
         failures:Object.freeze(failures.map(Object.freeze)),firstFailure:failures.length?Object.freeze({...failures[0]}):null});
     }
@@ -832,6 +833,14 @@
         }
         if(contacts!==null){
           coordinatedResult=validateCoordinated(contacts);
+          if(rootResult?.status==="ready"){
+            // Derive final diagnostics from exactly the measurements used by
+            // the authoritative validator (including its strict tolerance).
+            const measurements=new Map(coordinatedResult.contactMeasurements.map(c=>[c.id,c]));
+            const residuals=Object.freeze(rootResult.residuals.map(c=>Object.freeze({...c,afterWorldUnits:measurements.get(c.id)?.residualWorldUnits??null})));
+            rootResult=Object.freeze({...rootResult,residuals,allFixedAnchorsWithinTolerance:residuals.every(c=>
+              Number.isFinite(c.afterWorldUnits)&&c.afterWorldUnits<=c.maxDriftWorldUnits)});
+          }
           if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
           if(surfaceBinding){surfaceResult=validateSurface(contacts);if(surfaceResult.status!=="PASS")throw new Error("SUPPORT_SURFACE_VALIDATION_FAILED");}
         }
