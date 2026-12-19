@@ -6,13 +6,17 @@
   'use strict';
   // 15 seconds at the recorder's minimum 60 ms interval, plus endpoint allowance.
   const MAX_FRAMES=251, MAX_DURATION_MS=15000, MAX_BYTES=2*1024*1024;
-  function importReport(text,{side}={}){
+  function parseRecording(text){
     if(typeof text!=='string'||text.length>MAX_BYTES||new TextEncoder().encode(text).length>MAX_BYTES)throw new TypeError('recording_too_large');
     let recording;
     try{recording=JSON.parse(text);}catch(_){throw new TypeError('invalid_json');}
     if(recording?.schemaVersion!==1||!Array.isArray(recording.frames)||!recording.frames.length)throw new TypeError('invalid_recording');
     if(recording.frames.length>MAX_FRAMES)throw new TypeError('too_many_frames');
     if(recording.frames.some(f=>!f||typeof f!=='object'||Array.isArray(f)||!Number.isFinite(f.t)||f.t<0||f.t>MAX_DURATION_MS))throw new TypeError('invalid_timestamp');
+    return recording;
+  }
+  function importReport(text,{side}={}){
+    const recording=parseRecording(text);
     const result=analyzer.analyzeRecording(recording,{side});
     const diagnostics=result.diagnostics;
     const reasons=result.sourceFailure ? [result.sourceFailure] : [];
@@ -46,5 +50,13 @@
     };
     return {schemaVersion:1,provenance,evidenceQualification:result.evidenceQualification,observationQuality:result.observationQuality,maximumAllowedGapMs:result.maxGapMs,recordingId:typeof recording.recordingId==='string'?recording.recordingId.slice(0,128):null,candidateExerciseId:'push_up',recognitionMode:'explicit_candidate',status,reasonCodes:reasons,sequenceId:diagnostics.sequenceId,sequenceVersion:diagnostics.sequenceVersion,templateFingerprint:diagnostics.templateFingerprint,selectedSide:result.selectedSide,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,usableRatio:result.usableFrameCount/result.frameCount,durationMs:result.durationMs,maxObservedGapMs,geometry:result.geometry,segmentCount:result.segmentCount,evidenceScope:'strongest_contiguous_segment',phaseEvents:timeline(diagnostics),segments:result.segments.map(timeline),repetitions,measurements:[...measurementRanges.values()],animationEligibility:{eligible:false,reasonCodes:['biomechanical_and_runtime_acceptance_required']}};
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport});
+  function calibrateReport(text){
+    const recording=parseRecording(text);
+    const baseline=analyzer.analyzeRecording(recording);
+    if(baseline.sourceFailure)throw new TypeError(baseline.sourceFailure);
+    return {schemaVersion:1,mode:'experimental_confidence_calibration',officialScoring:false,animationEligible:false,
+      recordingId:recording.recordingId,frameCount:recording.frames.length,captureUsableFrameCount:baseline.evidenceQualification.captureUsableFrameCount,
+      trials:analyzer.calibrateRecording(recording)};
+  }
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport});
 });
