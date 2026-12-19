@@ -5,7 +5,7 @@ const {createDiagnosticHistory} = require("./diagnostics");
 const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
 
 const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES]);
-const privateAssets = new Set(["history.js", "workspace.css", "capture.js"]);
+const privateAssets = new Set(["history.js", "workspace.css", "capture.js", "library.js"]);
 const ui = "/dev/movement-intelligence";
 const api = "/api/dev/movement-intelligence";
 
