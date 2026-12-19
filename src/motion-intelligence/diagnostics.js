@@ -50,7 +50,7 @@ function sanitize(body) {
       facingMode:choices(p?.facingMode,["user","environment","unknown"]),
       previewMirrored:typeof p?.previewMirrored === "boolean" ? p.previewMirrored : null,
       flipHorizontal:typeof p?.flipHorizontal === "boolean" ? p.flipHorizontal : null,
-      model:choices(p?.model,["MoveNet.SinglePose.Lightning"]),
+      model:choices(p?.model,p?.source==="movenet_prerecorded_video"?["MoveNet.SinglePose.Lightning","MoveNet.SinglePose.Thunder"]:["MoveNet.SinglePose.Lightning"]),
       modelVersion:formatted(p?.modelVersion,/^\d{1,3}\.\d{1,3}\.\d{1,3}$/),
       engineVersion:formatted(p?.engineVersion,/^\d{1,3}\.\d{1,3}\.\d{1,3}$/),
       observationVersion:choices(p?.observationVersion,[2])
