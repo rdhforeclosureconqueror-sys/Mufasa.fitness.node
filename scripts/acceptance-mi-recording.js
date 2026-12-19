@@ -47,7 +47,7 @@ async function main(){
       }
       assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
     }
-    for(const url of [...assets,base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
+    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
     await checkStaticAliases(context.request,base);
     for (const app of [alternate,disabled]) {
       const origin="http://127.0.0.1:"+app.address().port;
@@ -61,7 +61,7 @@ async function main(){
       const ordinaryLab=await other.request.get(origin+"/dev/motion-lab");
       assert.equal(ordinaryLab.status(),200);
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
+      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
       await checkStaticAliases(other.request,origin);
       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
@@ -97,7 +97,14 @@ async function main(){
       window.cameraRequests=0;
       navigator.mediaDevices.getUserMedia=async()=>{window.cameraRequests++;throw Error("Unexpected camera request");};
     });
+    await page.setViewportSize({width:390,height:844});
     await page.goto(base+ui,{waitUntil:"domcontentloaded"});
+    assert.equal((await context.request.get(base+ui+"/assets/workspace.css")).status(),200);
+    assert.ok(await page.locator("#miCapture").isVisible());
+    assert.ok(await page.locator("#miOfflineImport").isVisible());
+    assert.equal(await page.locator("#miDiagnostics").getAttribute("open"),null);
+    assert.equal(await page.locator("#miRawReport").getAttribute("open"),null);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),"mobile workspace must not scroll horizontally");
     for(const asset of assets)assert.ok(received.has(asset),asset);
     const file=page.locator("#miImportFile");
     const analyze=async text=>{
@@ -122,6 +129,7 @@ async function main(){
     assert.equal(entries.length,3);
     assert.equal(new Set(entries.map(item=>item.id)).size,3);
     const id=entries.find(item=>item.status==="matched").id;
+    await page.locator("#miDiagnostics > summary").click();
     await page.locator("#miSessions").selectOption(id);
     await page.locator("#miFeedback").selectOption("agrees_with_take");
     await page.locator("#miSaveFeedback").click();

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/mi-02a-recorded-analysis
+      - feat/mi-15a-workspace-foundation
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

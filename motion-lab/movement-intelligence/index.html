@@ -1,22 +1,78 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Private Movement Intelligence</title><link rel="stylesheet" href="/dev/motion-lab.css"></head><body><main>
-<header><h1>Private Movement Intelligence</h1><a href="/dev/motion-lab">Back to Motion Lab</a></header>
-  <section id="miOfflineImport"><h2>Movement Intelligence — offline analysis</h2>
-    <p>Import a Movement Lego Recorder JSON file to inspect a standard push-up. The recording stays on your device. Each analysis saves a sanitized diagnostic report for 14 days, up to 60 reports. You can export or delete reports below.</p>
-    <div class="controls"><label for="miImportFile">Recording JSON</label><input id="miImportFile" type="file" accept=".json,application/json"><label for="miImportSide">Observed side</label><select id="miImportSide"><option value="">Auto-select observed side</option><option value="left">Left</option><option value="right">Right</option></select><button id="miAnalyze" disabled>Analyze recording</button><button id="miDownload" disabled>Export report JSON</button><button id="miReset">Reset import</button></div>
-    <p id="miStatus" role="status">Loading offline analyzer…</p><textarea id="miReport" rows="14" readonly aria-label="Movement analysis report"></textarea>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Private Movement Intelligence | Milele Fit</title>
+  <link rel="stylesheet" href="/dev/motion-lab.css">
+  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css">
+</head>
+<body>
+<main class="mi-workspace">
+  <header>
+    <p class="eyebrow">MILELE FIT · OWNER LAB</p>
+    <h1>Private Movement Intelligence</h1>
+    <p>Capture a movement, review the evidence and develop an exercise.</p>
+    <nav aria-label="Workspace navigation"><a href="https://milelefit.com/admin-home.html">Admin Home</a><a href="/dev/motion-lab">Motion Lab</a><a href="#miOfflineImport">Analyze</a><a href="#miAdvanced">Advanced tools</a></nav>
+  </header>
+  <section id="miCapture" aria-labelledby="miCaptureTitle">
+    <p class="eyebrow">STEP 1 · CAPTURE</p>
+    <h2 id="miCaptureTitle">Record a movement</h2>
+    <div class="mi-preview">
+      <strong>Camera not available in this workspace yet</strong>
+      <p>Direct camera capture and video upload are upcoming. Until then, use the existing Movement Lego Recorder in Workout.</p>
+      <a class="mi-action" href="https://milelefit.com/workout.html">Open existing recorder in Workout</a>
+    </div>
+    <details>
+      <summary>Current recording instructions</summary>
+      <p>Open Create Exercise Template Draft → Movement Lego Recorder. For the current push-up analysis, choose Ground Support, side view and 5 seconds. Connect Camera, wait for tracking, record one complete push-up, then export JSON.</p>
+    </details>
   </section>
-<section><h2>Diagnostic history</h2>
-  <label for="miSessions">Session</label><select id="miSessions"><option value="">Choose a session</option></select>
-  <button type="button" id="miRefreshHistory">Refresh history</button>
-  <label for="miFeedback">Feedback</label><select id="miFeedback">
-    <option value="agrees_with_take">Report matches the take</option><option value="unexpected_phase">Unexpected phase</option>
-    <option value="tracking_issue">Tracking issue</option><option value="measurement_issue">Measurement issue</option>
-    <option value="browser_issue">Browser issue</option><option value="needs_review">Needs review</option>
-  </select>
-  <button type="button" id="miSaveFeedback">Save feedback</button>
-  <button type="button" id="miExportDiagnostic">Export diagnostic for DevBot</button>
-  <button type="button" id="miDeleteDiagnostic">Delete diagnostic</button>
-  <p id="miHistoryStatus" role="status"></p>
-</section></main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script></body></html>
+  <section id="miOfflineImport" aria-labelledby="miAnalysisTitle">
+    <p class="eyebrow">STEP 2 · ANALYZE</p>
+    <h2 id="miAnalysisTitle">Analyze a saved recording</h2>
+    <p>Currently supports a standard push-up candidate from a fresh Movement Lego Recorder JSON. No raw recording is uploaded.</p>
+    <div class="mi-fields">
+      <label for="miImportFile">Choose recording JSON</label>
+      <input id="miImportFile" type="file" accept=".json,application/json">
+      <label for="miImportSide">Observed side</label>
+      <select id="miImportSide"><option value="">Auto-select observed side</option><option value="left">Left</option><option value="right">Right</option></select>
+      <button id="miAnalyze" type="button" class="mi-action" disabled>Analyze recording</button>
+      <p id="miStatus" role="status" aria-live="polite">Loading offline analyzer…</p>
+      <div class="mi-actions"><button id="miDownload" type="button" disabled>Export report JSON</button><button id="miReset" type="button">Reset import</button></div>
+    </div>
+    <details id="miRawReport"><summary>Technical analysis report</summary>
+      <textarea id="miReport" rows="14" readonly aria-label="Movement analysis report"></textarea>
+    </details>
+  </section>
+  <section id="miCreate" aria-labelledby="miCreateTitle">
+    <p class="eyebrow">STEP 3 · CREATE</p>
+    <h2 id="miCreateTitle">Develop an exercise</h2>
+    <p>Camera-to-avatar reconstruction is not enabled yet. Existing animation authoring and reviewed demonstration publishing remain in Motion Lab.</p>
+    <a href="/dev/motion-lab">Open existing Motion Lab tools</a>
+  </section>
+  <section id="miAdvanced" aria-labelledby="miAdvancedTitle">
+    <h2 id="miAdvancedTitle">Advanced tools</h2>
+    <details id="miDiagnostics">
+      <summary>Diagnostic history</summary>
+      <p>Sanitized reports are retained for 14 days, up to 60 reports. You can export or delete them.</p>
+      <div class="mi-fields">
+        <label for="miSessions">Session</label><select id="miSessions"><option value="">Choose a session</option></select>
+        <button type="button" id="miRefreshHistory">Refresh history</button>
+        <label for="miFeedback">Feedback</label><select id="miFeedback">
+          <option value="agrees_with_take">Report matches the take</option><option value="unexpected_phase">Unexpected phase</option>
+          <option value="tracking_issue">Tracking issue</option><option value="measurement_issue">Measurement issue</option>
+          <option value="browser_issue">Browser issue</option><option value="needs_review">Needs review</option>
+        </select>
+        <button type="button" id="miSaveFeedback">Save feedback</button>
+        <button type="button" id="miExportDiagnostic">Export diagnostic for DevBot</button>
+        <button type="button" id="miDeleteDiagnostic">Delete diagnostic</button>
+        <p id="miHistoryStatus" role="status"></p>
+      </div>
+    </details>
+    <details><summary>Existing movement library and checkpoints</summary>
+      <p>The original Movement Lego Hunt, Foundation 8 roadmap, paired-view studio and exercise template builder remain in Workout.</p>
+      <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
+    </details>
+  </section>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script></body></html>
