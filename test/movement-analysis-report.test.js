@@ -129,3 +129,45 @@ test('position diagnostic runs never merge across interrupted evidence',()=>{
  assert.ok(firstBottom.every(w=>!w.persistenceMet&&w.frames===1));
  assert.equal(result.repetitions.length,1);
 });
+
+function referenceVideo(angles){
+ const take=stampedTake(angles);
+ take.source="PocketPT MoveNet / prerecorded-video";take.meta.source="movenet_prerecorded_video";
+ take.contract.camera={facingMode:"unknown",previewMirrored:false,flipHorizontal:true};
+ take.contract.media={timebase:"decoded_media_ms",startMs:2000,endMs:7000,durationMs:9000};
+ take.frames.forEach(f=>f.sourceTimestamp=2000+f.t);
+ delete take.startedAt;delete take.endedAt;
+ return take;
+}
+const personalizedAngles=[153,152,144,110,87,94,120,152,157,142,110,68,70,90,110,130,140];
+test('personalized prerecorded comparison derives angle windows from exact qualified sample timestamps and leaves fixed report unchanged',()=>{
+ const take=referenceVideo(personalizedAngles),text=JSON.stringify(take),fixed=api.stampReport(text,{side:'left'}),standard=api.importReport(text,{side:'left'});
+ const comparison=api.compareReferenceReport(text,{side:'left',topMs:0,bottomMs:1200});
+ assert.equal(comparison.baseline.repetitions.length,0);
+ assert.equal(comparison.personalized.repetitions.length,1);
+ assert.equal(comparison.personalized.references.top.timestampMs,0);
+ assert.equal(comparison.personalized.references.bottom.timestampMs,1200);
+ assert.ok(Math.abs(comparison.personalized.policy.topDegrees-153)<.1);
+ assert.ok(Math.abs(comparison.personalized.policy.bottomDegrees-87)<.1);
+ assert.equal(comparison.personalized.policy.minimumConfidence,.75);
+ assert.equal(comparison.personalized.policy.minimumConsecutiveFrames,2);
+ assert.equal(comparison.personalized.policy.toleranceDegrees,10);
+ assert.equal(comparison.officialScoring,false);assert.equal(comparison.animationEligible,false);
+ assert.deepEqual(comparison.baseline,fixed);
+ assert.deepEqual(api.importReport(text,{side:'left'}),standard);
+ assert.deepEqual(api.stampReport(text,{side:'left'}),fixed);
+});
+test('manual reference selection rejects absent, wrong-side, invalid, reversed or too-close samples; cannot bridge tracking loss',()=>{
+ const take=referenceVideo(personalizedAngles),text=JSON.stringify(take);
+ const compare=(input,topMs,bottomMs,side='left')=>api.compareReferenceReport(input,{side,topMs,bottomMs});
+ assert.throws(()=>compare(text,1,1200),/reference_not_qualified/);
+ assert.throws(()=>compare(text,0,1200,'right'),/reference_not_qualified/);
+ assert.throws(()=>compare(text,0,0),/distinct_reference_timestamps/);
+ assert.throws(()=>compare(text,1200,0),/reference_angle_separation/);
+ assert.throws(()=>compare(text,0,300),/reference_angle_separation/);
+ assert.throws(()=>compare(JSON.stringify(stampedTake(personalizedAngles)),0,1200),/prerecorded_reference_required/);
+ take.frames[4].quality.usable=false;
+ assert.throws(()=>compare(JSON.stringify(take),0,1200),/reference_not_qualified/);
+ take.frames[4].quality.usable=true;take.frames[5].intervalMinimum.left_elbow=.4;
+ assert.equal(compare(JSON.stringify(take),0,1200).personalized.repetitions.length,0);
+});
