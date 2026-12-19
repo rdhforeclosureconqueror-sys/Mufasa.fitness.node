@@ -161,7 +161,12 @@
     report("readiness_check_pass");
     report("navigation_started");
     postToOpener({ type: "pocketpt:motion-lab-launched", build: BUILD });
-    window.location.replace(destinationWithAllowedContext(body.data.navigateTo));
+    if (new URLSearchParams(window.location.search).get("destination") === "movement-intelligence") {
+      // The destination independently enforces the owner-only session gate.
+      window.location.replace("/dev/movement-intelligence");
+    } else {
+      window.location.replace(destinationWithAllowedContext(body.data.navigateTo));
+    }
   }
 
   async function redeemTicket(ticket) {
