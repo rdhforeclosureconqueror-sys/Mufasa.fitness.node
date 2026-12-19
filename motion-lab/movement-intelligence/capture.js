@@ -45,10 +45,10 @@
   function referenceControls(){
     if(!referenceEnabled)return;
     const blocked=externalBusy||!live()||capturing()||saving||countdown!==null||referenceTimer!==null||!!(latest&&!saved)||view.value!=="side";
-    refTop.disabled=blocked;refBottom.disabled=blocked||!referencePair.top;
-    refRecord.disabled=blocked||!referencePair.top||!referencePair.bottom;
+    refTop.disabled=blocked;refBottom.disabled=blocked||referencePair.top?.cameraSession!==generation;
+    refRecord.disabled=blocked||referencePair.top?.cameraSession!==generation||referencePair.bottom?.cameraSession!==generation;
     refSide.disabled=referenceTimer!==null||capturing()||!!referencePair.top;
-    refReset.disabled=referenceTimer===null&&!referencePair.top&&!referencePair.bottom;
+    refReset.disabled=capturing()||(referenceTimer===null&&!referencePair.top&&!referencePair.bottom);
     refExport.disabled=!referencePair.top&&!referencePair.bottom;
   }
   function cancelReference(){
@@ -91,7 +91,7 @@
     const confidence=referenceLock&&frame?chainConfidence(frame,referenceLock):null;
     const angle=referenceLock&&frame?frame.derivedAngles?.[referenceLock+"Elbow"]??null:null;
     const qualified=!!(frame?.quality?.usable&&Number.isFinite(angle)&&confidence>=.75);
-    return {position,deadlineMs:deadline,capturedAtMs:Date.now(),side:referenceLock,sourceAtMs:sample?.sourceAt??null,
+    return {position,cameraSession:generation,deadlineMs:deadline,capturedAtMs:Date.now(),side:referenceLock,sourceAtEstimateMs:sample?.sourceAt??null,
       receivedAtMs:sample?.receivedAt??null,model:sample?.model??null,engine:sample?.engine??null,
       status:qualified?"qualified":frame?"review_low_confidence":"no_fresh_observation",
       elbowAngleDegrees:angle,minimumChainConfidence:confidence,frame:frame??null,qualified};
@@ -105,7 +105,7 @@
   }
   function referenceDocument(){
     return {schemaVersion:1,mode:"experimental_countdown_references",officialScoring:false,animationEligible:false,
-      rawVideoStored:false,side:referenceLock,maximumSourceAgeMs:500,minimumQualificationConfidence:.75,
+      rawVideoStored:false,side:referenceLock,sourceClock:"pose_completion_minus_inference_duration_estimate",maximumSourceAgeMs:500,minimumQualificationConfidence:.75,
       top:referencePair.top,bottom:referencePair.bottom};
   }
   function startReference(position){
@@ -143,7 +143,7 @@
     referenceFrames=[];
     if(readyTimer!==null)window.clearInterval(readyTimer);readyTimer=null;
     readyAt=0;
-    if(capturing())recorder.stop(reason);
+    if(capturing())recorder.stop(reason);else activeReference=null;
     loop?.stop();loop=null;
     // The runtime guards in-flight inference after stop. Retain no active camera.
     try{detector?.dispose?.();}catch(_){}detector=null;
@@ -207,9 +207,10 @@
   function startMovementCountdown(withReferences=false){
     if(withReferences?refRecord.disabled:record.disabled||!fresh())return;
     activeReference=withReferences?referenceDocument():null;
+    const deadline=Date.now()+3000;
     remaining=3;say("Recording starts in 3…");countdown=window.setInterval(()=>{
       if(!live()||(!withReferences&&!fresh())){clearCountdown();activeReference=null;say("Tracking lost. Reposition and try again.");controls();return;}
-      remaining--;
+      remaining=withReferences?Math.max(0,Math.ceil((deadline-Date.now())/1000)):remaining-1;
       if(remaining>0){say("Recording starts in "+remaining+"…");return;}
       clearCountdown();
       try{
@@ -217,7 +218,7 @@
         latest=null;saved=false;summary.textContent="";
         say("Recording… perform your movement.");controls();
       }catch(_){activeReference=null;say("Recording could not start. Try again.");controls();}
-    },1000);
+    },withReferences?100:1000);
     controls();
   }
   record.addEventListener("click",()=>startMovementCountdown(false));
