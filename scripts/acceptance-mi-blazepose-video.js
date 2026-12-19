@@ -17,7 +17,7 @@ async function main(){
   const section=html.match(/<section id="miVideo"[\s\S]*?<\/section>/)[0];
   browser=await chromium.launch({headless:true});
   const page=await browser.newPage();
-  await page.route("https://mi-fixture.invalid/",route=>route.fulfill({contentType:"text/html",body:section+'<section id="miLibrary"></section>'}));
+  await page.route("https://mi-fixture.invalid/",route=>route.fulfill({contentType:"text/html",body:section+html.match(/<section id="miOfflineImport"[\s\S]*?<\/section>/)[0]+'<section id="miLibrary"></section>'}));
   await page.goto("https://mi-fixture.invalid/");
   await page.evaluate(()=>{
    window.tf={version:{tfjs:"4.14.0"}};
@@ -52,6 +52,21 @@ async function main(){
   await page.locator("#miVideoSave").click();
   await page.waitForFunction(()=>!!window.savedTake);
   assert.deepEqual(await page.evaluate(()=>window.savedTake),take);
+  for(const asset of ["public/generic-exercise-sequence-engine.js","public/exercise-sequence-definitions.js","public/motion/recorded-movement-analysis.js","public/motion/movement-analysis-report.js","public/motion/motion-lab-movement-import.js"])
+   await page.addScriptTag({path:path.join(__dirname,"..",asset)});
+  await page.locator("#miImportFile").setInputFiles({name:"take.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(take))});
+  await page.locator("#miImportSide").selectOption("right");
+  await page.locator("#miStamp").click();
+  await page.waitForFunction(()=>document.querySelector("#miStampResult").textContent.includes("RIGHT side locked"));
+  assert.match(await page.locator("#miStampResult").textContent(),/Candidate repetitions: 0/);
+  const [exported]=await Promise.all([page.waitForEvent("download"),page.locator("#miStampExport").click()]);
+  const positionReport=JSON.parse(fs.readFileSync(await exported.path(),"utf8"));
+  assert.equal(positionReport.sideSelection,"manual_lock");
+  assert.equal(positionReport.officialScoring,false);
+  assert.equal(positionReport.animationEligible,false);
+  await page.locator("#miReset").click();
+  assert.equal(await page.locator("#miStampExport").isDisabled(),true);
+  console.log("PASS experimental locked-side position stamping and separate JSON export");
   console.log("PASS isolated Chromium BlazePose video selection, native decoding, model provenance, calibration, save and transfer (synthetic detector)");
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
