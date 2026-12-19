@@ -18,14 +18,20 @@
   <section id="miCapture" aria-labelledby="miCaptureTitle">
     <p class="eyebrow">STEP 1 · CAPTURE</p>
     <h2 id="miCaptureTitle">Record a movement</h2>
-    <div class="mi-preview">
-      <strong>Camera not available in this workspace yet</strong>
-      <p>Direct camera capture and video upload are upcoming. Until then, use the existing Movement Lego Recorder in Workout.</p>
-      <a class="mi-action" href="https://milelefit.com/workout.html">Open existing recorder in Workout</a>
+    <div class="mi-camera-stage"><video id="miCameraVideo" playsinline muted aria-label="Live camera preview"></video><canvas id="overlay" aria-hidden="true"></canvas></div>
+    <p id="miCaptureStatus" role="status" aria-live="polite">Camera off. Enable camera to begin.</p>
+    <div class="mi-fields">
+      <button id="miEnableCamera" type="button" class="mi-action" disabled>Enable Camera</button>
+      <button id="miRecord" type="button" class="mi-action" disabled>Record Movement</button>
+      <div class="mi-actions"><button id="miStopRecording" type="button" disabled>Stop Recording</button><button id="miDisableCamera" type="button" disabled>Turn Camera Off</button></div>
+      <label for="miCaptureView">Camera view (choose the actual angle)</label><select id="miCaptureView"><option value="side">Side — recommended for first push-up test</option><option value="front">Front</option></select>
+      <label for="miCaptureDuration">Recording duration</label><select id="miCaptureDuration"><option value="5000">5 seconds</option><option value="10000">10 seconds</option><option value="15000">15 seconds</option></select>
+      <p id="miCaptureSummary" role="status"></p>
+      <div class="mi-actions"><button id="miSaveCapture" type="button" disabled>Save recording (JSON)</button><button id="miUseCapture" type="button" disabled>Use recording in analysis</button></div>
     </div>
-    <details>
-      <summary>Current recording instructions</summary>
-      <p>Open Create Exercise Template Draft → Movement Lego Recorder. For the current push-up analysis, choose Ground Support, side view and 5 seconds. Connect Camera, wait for tracking, record one complete push-up, then export JSON.</p>
+    <details><summary>Capture notes and existing recorder</summary>
+      <p>No exercise name or movement block is needed. Only skeletal evidence is captured; raw video is not stored. The camera turns off when a take ends. Direct video upload and a persistent recording library are later milestones.</p>
+      <a href="https://milelefit.com/workout.html">Open existing Workout recorder</a>
     </details>
   </section>
   <section id="miOfflineImport" aria-labelledby="miAnalysisTitle">
@@ -75,4 +81,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js" defer></script><script src="/runtime-state.js" defer></script><script src="/pose-runtime.js" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js" defer></script></body></html>

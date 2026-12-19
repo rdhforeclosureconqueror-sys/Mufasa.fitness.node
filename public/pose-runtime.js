@@ -754,8 +754,8 @@
         let poses;
         try { poses = await detector.estimatePoses(video, { flipHorizontal: !visualOnly }); trace.estimatePosesResolvedCount = (trace.estimatePosesResolvedCount || 0) + 1; }
         catch (error) { trace.estimatePosesRejectedCount = (trace.estimatePosesRejectedCount || 0) + 1; global.__recordPoseBootstrapFailure?.('ESTIMATE_POSES_REJECTED', error); throw error; }
+        if (stopped || !isRunning()) return;
         if (visualOnly) {
-          if (stopped || !isRunning()) return;
           if (generation === frameGeneration?.() && video.videoWidth === sourceWidth && video.videoHeight === sourceHeight) {
             onPoseFrame?.({pose: poses?.[0], sourceWidth, sourceHeight});
           }
@@ -813,6 +813,7 @@
         state.lastEventDispatchMs = Math.round(((global.performance?.now?.() ?? Date.now()) - dispatchStartedAt) * 10) / 10;
         if (typeof onPoseFrame === 'function') onPoseFrame({ pose, posePacket, poseObservation, poses, inferenceMs });
       } catch (err) {
+        if (stopped || !isRunning()) return;
         const message = err?.message || String(err || 'pose_loop_failed');
         if (/disconnected|source element|camera/i.test(message)) { displayTracker.reset(); state.latestDisplayPose = null; state.displayTrackerGeneration = 0; }
         state.lastError = message;
@@ -821,6 +822,7 @@
         setVisibleRuntimeError(`Pose loop error: ${message}`);
         if (typeof onError === 'function') onError(err);
       }
+      if (stopped || !isRunning()) return;
       renderProof();
       frameId = requestAnimationFrame(frame);
     }

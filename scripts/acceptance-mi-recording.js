@@ -47,7 +47,7 @@ async function main(){
       }
       assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
     }
-    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
+    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
     await checkStaticAliases(context.request,base);
     for (const app of [alternate,disabled]) {
       const origin="http://127.0.0.1:"+app.address().port;
@@ -61,7 +61,7 @@ async function main(){
       const ordinaryLab=await other.request.get(origin+"/dev/motion-lab");
       assert.equal(ordinaryLab.status(),200);
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
+      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
       await checkStaticAliases(other.request,origin);
       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
@@ -148,6 +148,65 @@ async function main(){
     assert.equal(await file.inputValue(),"");
     assert.ok(await page.locator("#miDownload").isDisabled());
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    // Real browser camera/recorder lifecycle with a synthetic stream and detector.
+    // This is not physical MoveNet accuracy or real model-download acceptance.
+    const capturePage=await context.newPage();
+    await capturePage.setViewportSize({width:390,height:844});
+    await capturePage.addInitScript(()=>{
+      window.cameraRequests=0;window.syntheticVisible=false;window.syntheticTracks=[];
+      let backend="webgl";
+      window.tf={version:{tfjs:"4.14.0"},ready:async()=>{},findBackendFactory:()=>true,
+        setBackend:async value=>{backend=value;return true;},getBackend:()=>backend,
+        scalar:()=>({data:async()=>[3],dispose(){}})};
+      const names=["nose","left_eye","right_eye","left_ear","right_ear","left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist","left_hip","right_hip","left_knee","right_knee","left_ankle","right_ankle"];
+      const positions=[[310,60],[300,55],[320,55],[290,65],[330,65],[270,120],[350,120],[250,180],[370,180],[240,240],[380,240],[290,250],[330,250],[285,330],[335,330],[280,420],[340,420]];
+      window.poseDetection={SupportedModels:{MoveNet:"MoveNet"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning"}},
+        createDetector:async()=>({estimatePoses:async()=>window.syntheticVisible?[{score:.95,keypoints:names.map((name,i)=>({name,x:positions[i][0],y:positions[i][1],score:.95}))}]:[],dispose(){}})};
+      navigator.mediaDevices.getUserMedia=async constraints=>{
+        if(constraints.audio!==false)throw Error("unexpected microphone request");
+        window.cameraRequests++;
+        const canvas=document.createElement("canvas");canvas.width=640;canvas.height=480;
+        const ctx=canvas.getContext("2d");ctx.fillRect(0,0,640,480);
+        const stream=canvas.captureStream(20);window.syntheticTracks.push(...stream.getTracks());
+        const timer=setInterval(()=>{if(stream.getTracks().every(t=>t.readyState==="ended"))clearInterval(timer);else ctx.fillRect(0,0,640,480);},50);
+        return stream;
+      };
+    });
+    await capturePage.goto(base+ui,{waitUntil:"domcontentloaded"});
+    const ready=capturePage.locator("#miRecord");
+    await capturePage.waitForFunction(()=>!document.querySelector("#miEnableCamera").disabled);
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    assert.ok(await ready.isDisabled());
+    await capturePage.locator("#miEnableCamera").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miCaptureStatus").textContent.startsWith("Tracking:"));
+    assert.ok(await ready.isDisabled());
+    await capturePage.evaluate(()=>window.syntheticVisible=true);
+    await capturePage.waitForFunction(()=>!document.querySelector("#miRecord").disabled);
+    await ready.click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miCaptureStatus").textContent.startsWith("Recording…"));
+    await capturePage.waitForTimeout(650);
+    await capturePage.locator("#miStopRecording").click();
+    await capturePage.waitForFunction(()=>window.syntheticTracks.every(t=>t.readyState==="ended"));
+    assert.match(await capturePage.locator("#miCaptureSummary").textContent(),/[1-9][0-9]* captured frames/);
+    assert.ok(await capturePage.locator("#miSaveCapture").isEnabled());
+    await capturePage.locator("#miUseCapture").click();
+    assert.ok(await capturePage.locator("#miAnalyze").isEnabled());
+    const take=await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text()));
+    assert.equal(take.meta.primitiveId,null);
+    assert.equal(take.meta.captureView,"side");
+    assert.equal(take.rawVideoStored,false);
+    assert.ok(take.frames.length>0);
+    assert.equal(take.contract.camera.previewMirrored,false);
+    assert.equal(take.contract.camera.flipHorizontal,true);
+    const [captureDownload]=await Promise.all([capturePage.waitForEvent("download"),capturePage.locator("#miSaveCapture").click()]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(await captureDownload.path(),"utf8")),take);
+    await capturePage.locator("#miEnableCamera").click();
+    await capturePage.waitForFunction(()=>!document.querySelector("#miRecord").disabled);
+    await capturePage.locator("#miDisableCamera").click();
+    await capturePage.waitForFunction(()=>window.syntheticTracks.every(t=>t.readyState==="ended"));
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),2);
+    await capturePage.close();
+    console.log("PASS record-first synthetic camera lifecycle, tracking readiness, JSON transfer/export and repeated camera shutdown");
     console.log("PASS authenticated assets, import, malformed recovery, download, reset, offline camera isolation, owner-only history, feedback, export and deletion");
   }finally{
     await browser?.close();

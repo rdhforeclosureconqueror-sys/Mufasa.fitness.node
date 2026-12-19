@@ -5,7 +5,7 @@ const {createDiagnosticHistory} = require("./diagnostics");
 const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
 
 const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES]);
-const privateAssets = new Set(["history.js", "workspace.css"]);
+const privateAssets = new Set(["history.js", "workspace.css", "capture.js"]);
 const ui = "/dev/movement-intelligence";
 const api = "/api/dev/movement-intelligence";
 
@@ -23,8 +23,8 @@ function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, bui
   const files = path.join(rootDir,"motion-lab","movement-intelligence");
   app.get(ui,gate,(_req,res)=>{
     res.set({
-      "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-      "Permissions-Policy":"camera=(), microphone=()",
+      "Content-Security-Policy":"default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.min.js https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js; style-src 'self'; connect-src 'self' https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://kaggle.com; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Permissions-Policy":"camera=(self), microphone=()",
       "Referrer-Policy":"no-referrer"
     });
     return res.sendFile(path.join(files,"index.html"));

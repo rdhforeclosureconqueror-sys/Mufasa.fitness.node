@@ -4,6 +4,7 @@ on:
     branches:
       - feat/mi-02a-recorded-analysis
       - feat/mi-15a-workspace-foundation
+      - feat/mi-15b-camera-capture
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
