@@ -60,7 +60,13 @@
     return global.__loadExternalScript;
   }
   function createMissingDependencyError(dep, phase) { const src = dep?.src || "unknown_script"; const globalName = dep?.globalName || "unknown_global"; const error = new Error(`missing_dependency:${globalName}:${phase}:${src}`); error.code = "POSE_RUNTIME_DEPENDENCY_MISSING"; error.dependency = globalName; error.scriptSrc = src; error.phase = phase; return error; }
-  async function loadRuntimeDependency(dep, { required = true } = {}) { if (global[dep.globalName]) return true; await global.__loadExternalScript(dep.src, { async: false, defer: false }); if (global[dep.globalName]) return true; const error = createMissingDependencyError(dep, "after_script_load"); if (required) throw error; console.warn("[RUNTIME_STATE] optional pose dependency unavailable", error.message); return false; }
+  function runtimeDependencyReady(dep) {
+    const value = global[dep.globalName];
+    if (dep.globalName === "tf") return ["ready", "setBackend", "getBackend", "scalar"].every(name => typeof value?.[name] === "function");
+    if (dep.globalName === "poseDetection") return typeof value?.createDetector === "function" && Boolean(value.SupportedModels?.MoveNet && value.movenet?.modelType?.SINGLEPOSE_LIGHTNING);
+    return Boolean(value);
+  }
+  async function loadRuntimeDependency(dep, { required = true } = {}) { if (runtimeDependencyReady(dep)) return true; global.__lazyScriptCache?.delete(dep.src); await global.__loadExternalScript(dep.src, { async: false, defer: false }); if (runtimeDependencyReady(dep)) return true; global.__lazyScriptCache?.delete(dep.src); const error = createMissingDependencyError(dep, "after_script_load"); if (required) throw error; console.warn("[RUNTIME_STATE] optional pose dependency unavailable", error.message); return false; }
   function normalizeConfiguredPoseScripts(poseScripts) {
     if (!Array.isArray(poseScripts) || !poseScripts.length) return { requiredDeps: DEFAULT_REQUIRED_POSE_DEPS, optionalDeps: DEFAULT_OPTIONAL_POSE_DEPS };
     return { requiredDeps: [

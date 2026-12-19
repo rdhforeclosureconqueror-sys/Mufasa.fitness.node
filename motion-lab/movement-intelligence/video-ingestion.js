@@ -116,7 +116,7 @@
     }catch(error){
       take=null;progress.value=0;
       if(signal.aborted){release();say("Video processing canceled.");}
-      else say("Video processing failed ("+(error?.message||"unknown_error")+"). Try another clip or segment.");
+      else {const message=error?.message||"unknown_error";say("Video processing failed ("+message+"). "+(/(?:missing_dependency|missing detector dependency|script_load_failed|TensorFlow|WebGL|backend|tfRuntime)/i.test(message)?"Tracking engine could not initialize. Retry processing; changing the clip will not resolve this engine error.":"Check the video and segment, then retry."));}
     }finally{
       try{detector?.dispose?.();}catch(_){}
       controller=null;busy=false;window.PocketPTMICapture.releaseExternal();controls();

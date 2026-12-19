@@ -480,6 +480,7 @@
   function describeMissingDetectorDependencies(tfRuntime, poseRuntime) {
     const missing = [];
     if (!tfRuntime) missing.push('window.tf');
+    else for (const method of ['ready','setBackend','getBackend','scalar']) if (typeof tfRuntime[method] !== 'function') missing.push('tf.'+method);
     if (!poseRuntime) missing.push('window.poseDetection');
     if (poseRuntime && typeof poseRuntime.createDetector !== 'function') missing.push('poseDetection.createDetector');
     if (poseRuntime && !poseRuntime.SupportedModels?.MoveNet) missing.push('poseDetection.SupportedModels.MoveNet');
@@ -489,8 +490,8 @@
 
   async function initMoveNetDetector(options) {
     const {
-      tf = global.tf,
-      poseDetection = global.poseDetection,
+      tf,
+      poseDetection,
       ensurePoseRuntime = global.__ensurePoseRuntime,
       mobileDevice = false,
       markPerfMetric = global.__markPerfMetric,
