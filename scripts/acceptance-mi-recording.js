@@ -247,8 +247,8 @@ async function main(){
         scalar:()=>({data:async()=>[3],dispose(){}})};
       const names=["nose","left_eye","right_eye","left_ear","right_ear","left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist","left_hip","right_hip","left_knee","right_knee","left_ankle","right_ankle"];
       const positions=[[310,60],[300,55],[320,55],[290,65],[330,65],[270,120],[350,120],[250,180],[370,180],[240,240],[380,240],[290,250],[330,250],[285,330],[335,330],[280,420],[340,420]];
-      window.poseDetection={SupportedModels:{MoveNet:"MoveNet"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning"}},
-        createDetector:async()=>({estimatePoses:async()=>window.syntheticVisible?[{score:.95,keypoints:names.map((name,i)=>({name,x:positions[i][0],y:positions[i][1],score:.95}))}]:[],dispose(){}})};
+      window.poseDetection={SupportedModels:{MoveNet:"MoveNet"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning",SINGLEPOSE_THUNDER:"thunder"}},
+        createDetector:async(_model,config)=>{window.miSelectedModel=config.modelType;return {estimatePoses:async()=>window.syntheticVisible?[{score:.95,keypoints:names.map((name,i)=>({name,x:positions[i][0],y:positions[i][1],score:.95}))}]:[],dispose(){}};}};
       navigator.mediaDevices.getUserMedia=async constraints=>{
         if(constraints.audio!==false)throw Error("unexpected microphone request");
         window.cameraRequests++;
@@ -340,6 +340,7 @@ async function main(){
       };
       v.play=()=>{window.miRecoveryPlayCalls++;return nativePlay();};
     });
+    await capturePage.locator("#miVideoModel").selectOption("thunder");
     await capturePage.locator("#miVideoProcess").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Video processed:"),null,{timeout:90000});
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
@@ -348,6 +349,8 @@ async function main(){
     assert.equal(await capturePage.evaluate(()=>window.miDroppedFrameCallbacks),1);
     assert.ok(await capturePage.evaluate(()=>window.miRecoveryPlayCalls)>=1);
     assert.equal(await capturePage.locator("#miVideoPreview").evaluate(v=>v.paused),true);
+    assert.equal(await capturePage.evaluate(()=>window.miSelectedModel),"thunder");
+    assert.equal(videoTake.contract.model.id,"MoveNet.SinglePose.Thunder");
     assert.equal(videoTake.meta.source,"movenet_prerecorded_video");
     assert.equal(videoTake.contract.media.timebase,"decoded_media_ms");
     assert.equal(videoTake.rawVideoStored,false);
