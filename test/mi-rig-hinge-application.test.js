@@ -316,3 +316,62 @@ test("lifecycle requires surface qualification and immutable explicit policy",as
  assert.ok(Object.isFrozen(snap.contacts));assert.ok(Object.isFrozen(stateFor(session,f.lowest).anchor));
  assert.equal(session.apply(request(T,session,neutral),contactFrame(100,{[f.lowest]:"hold"})).status,"ready");
 });
+
+const rootSolvePolicy={source:"synthetic root correction budget",maxCorrectionWorldUnits:.04};
+const rootTarget=(v)=>({targetWorld:{x:v.x,y:v.y,z:v.z},source:"declared root target fixture"});
+function rootWorld(T,avatar,session){return avatar.getObjectByName(session.calibration.canonicalMap.Hips).getWorldPosition(new T.Vector3());}
+function tangentShift(T,f,length){return new T.Vector3(1,0,0).addScaledVector(f.normal,-f.normal.x).normalize().multiplyScalar(length);}
+test("shared root correction restores planted offset anchor on both real reference rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy});
+  const start=rootWorld(T,avatar,session),target=start.clone().add(tangentShift(T,f,.025));
+  const out=session.apply(request(T,session,neutral),[f.anchor],undefined,rootTarget(target));
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.rootSolveApplied,true);
+  near(out.rootSolveDiagnostics.correctionWorldUnits,.025);
+  assert.ok(rootWorld(T,avatar,session).distanceTo(start)<1e-6);
+  assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+  assert.equal(out.rootSolveDiagnostics.limbCorrectionApplied,false);
+  assert.equal(out.supportPlaneValidated,true);assert.equal(out.fullBodyPoseVerified,false);
+  console.log("COUPLED_ROOT_FIXTURE",rel,JSON.stringify(out.rootSolveDiagnostics));
+ }
+});
+test("insufficient root correction budget rejects and restores the original translation and rotations",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:.01}});
+ const before=snapshot(avatar),target=rootWorld(T,avatar,session).add(tangentShift(T,f,.03));
+ const out=session.apply(request(T,session,{...neutral,left_elbow:20}),[f.anchor],undefined,rootTarget(target));
+ assert.equal(out.code,"COORDINATED_POST_APPLY_FAILED",JSON.stringify(out));assert.equal(out.restored,true);
+ near(out.rootSolveDiagnostics.correctionWorldUnits,.01);
+ assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,false);assert.deepEqual(snapshot(avatar),before);
+});
+test("multiple inconsistent fixed anchors cannot be manufactured into a solution by shared translation",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy});
+ const other=Object.keys(f.points).find(id=>id.endsWith("_foot")&&id!==f.lowest),shift=tangentShift(T,f,.02);
+ const contacts=[f.anchor,{id:other,anchor:f.asPoint(f.points[other].clone().add(shift)),maxDrift:.0001}];
+ const before=snapshot(avatar),out=session.apply(request(T,session,neutral),contacts,undefined,rootTarget(rootWorld(T,avatar,session)));
+ assert.equal(out.code,"COORDINATED_POST_APPLY_FAILED",JSON.stringify(out));assert.equal(out.rootSolveDiagnostics.fixedContactCount,2);
+ near(out.rootSolveDiagnostics.correctionWorldUnits,.01);
+ assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,false);assert.deepEqual(snapshot(avatar),before);
+});
+test("root solve preserves held anchors and does not pull newly planted or released contacts back to old locations",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy,rootSolve:rootSolvePolicy}),id=f.lowest;
+ const start=rootWorld(T,avatar,session),shift=start.clone().add(tangentShift(T,f,.02));
+ const run=(time,action,target)=>session.apply(request(T,session,neutral),contactFrame(time,{[id]:action}),undefined,rootTarget(target));
+ const first=run(0,"plant",start);assert.equal(first.status,"ready",JSON.stringify(first));assert.equal(first.rootSolveDiagnostics.fixedContactCount,0);
+ const anchor=stateFor(session,id).anchor;
+ const held=run(100,"hold",shift);assert.equal(held.status,"ready",JSON.stringify(held));assert.deepEqual(stateFor(session,id).anchor,anchor);near(held.rootSolveDiagnostics.correctionWorldUnits,.02);
+ const released=run(200,"release",shift);assert.equal(released.status,"ready",JSON.stringify(released));assert.equal(released.rootSolveDiagnostics.fixedContactCount,0);
+ assert.ok(rootWorld(T,avatar,session).distanceTo(shift)<1e-6);
+ const next=run(300,"plant",shift);assert.equal(next.status,"ready",JSON.stringify(next));assert.equal(next.rootSolveDiagnostics.fixedContactCount,0);
+ assert.ok(new T.Vector3(stateFor(session,id).anchor.x,stateFor(session,id).anchor.y,stateFor(session,id).anchor.z).distanceTo(new T.Vector3(anchor.x,anchor.y,anchor.z))>.019);
+});
+test("root target is explicit, surface bound, and failed plane validation restores root",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated};
+ assert.equal(Adapter.createHingeConstraintSession({...input,rootSolve:rootSolvePolicy}).code,"COUPLED_ROOT_POLICY_INVALID");
+ const legacy=setup(T,avatar,policies(),{coordinated,surface:f.surface});
+ assert.equal(legacy.apply(request(T,legacy,neutral),[],undefined,rootTarget(rootWorld(T,avatar,legacy))).code,"COUPLED_ROOT_POLICY_REQUIRED");
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy}),before=snapshot(avatar);
+ assert.equal(session.apply(request(T,session,neutral),[]).code,"COUPLED_ROOT_TARGET_INVALID");
+ const target=rootWorld(T,avatar,session).addScaledVector(f.normal,-.05);
+ const failed=session.apply(request(T,session,neutral),[],undefined,rootTarget(target));
+ assert.equal(failed.code,"SUPPORT_SURFACE_VALIDATION_FAILED",JSON.stringify(failed));assert.equal(failed.restored,true);assert.deepEqual(snapshot(avatar),before);
+});
