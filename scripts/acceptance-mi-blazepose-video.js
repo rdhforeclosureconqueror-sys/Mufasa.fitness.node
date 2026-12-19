@@ -25,8 +25,12 @@ async function main(){
    window.PocketPTMILibrary={save:async take=>{window.savedTake=take;},transfer:json=>{window.transferredTake=JSON.parse(json);}};
    window.PoseRuntime={initMoveNetDetector:async options=>{
     window.selectedVariant=options.miVideoModel;
-    const points=[["right_shoulder",.7,.3],["right_elbow",.7,.5],["right_wrist",.7,.7],["right_hip",.4,.3],["right_knee",.2,.3],["right_ankle",.1,.3]];
-    return {estimatePoses:async canvas=>[{score:.99,keypoints:points.map(([name,x,y])=>({name,x:x*canvas.width,y:y*canvas.height,score:.99})),keypoints3D:[{x:1,y:2,z:3}]}],dispose(){window.disposed=true;}};
+    return {estimatePoses:async(canvas,_config,time)=>{
+      const angle=time<650?155:time<1400?87:time<2100?155:68;
+      const a=angle*Math.PI/360,y=.8-.3*Math.sin(a);
+      const points=[["right_shoulder",.7,y],["right_elbow",.7+.15*Math.cos(a),(.8+y)/2],["right_wrist",.7,.8],["right_hip",.4,y],["right_knee",.2,y],["right_ankle",.1,y]];
+      return [{score:.99,keypoints:points.map(([name,x,y])=>({name,x:x*canvas.height,y:y*canvas.height,score:.99})),keypoints3D:[{x:1,y:2,z:3}]}];
+    },dispose(){window.disposed=true;}};
    }};
   });
   for(const asset of ["public/motion/pose-observation-v2.js","public/motion/normalized-pose.js","public/motion/movement-recorder.js","motion-lab/movement-intelligence/video-evidence.js","motion-lab/movement-intelligence/video-ingestion.js"])
@@ -68,7 +72,27 @@ async function main(){
   assert.ok(positionReport.positionDiagnostics);
   assert.equal(positionReport.officialScoring,false);
   assert.equal(positionReport.animationEligible,false);
+  await page.locator("#miManualReferences summary").click();
+  const top=positionReport.samples.find(p=>Math.abs(p.elbowAngleDegrees-155)<1),bottom=positionReport.samples.find(p=>Math.abs(p.elbowAngleDegrees-87)<1);
+  assert.ok(top&&bottom);
+  await page.locator("#miManualTop").selectOption(String(top.timestampMs));
+  await page.locator("#miManualBottom").selectOption(String(bottom.timestampMs));
+  await page.locator("#miManualPreviewTop").click();
+  await page.waitForFunction(t=>Math.abs(document.querySelector("#miVideoPreview").currentTime-t/1000)<.08,top.timestampMs);
+  await page.locator("#miManualCompare").click();
+  await page.waitForFunction(()=>document.querySelector("#miManualResult").textContent.includes("Personalized candidate repetitions: 1"));
+  assert.match(await page.locator("#miManualResult").textContent(),/Fixed candidate repetitions: 0/);
+  const [refExport]=await Promise.all([page.waitForEvent("download"),page.locator("#miManualExport").click()]);
+  const comparison=JSON.parse(fs.readFileSync(await refExport.path(),"utf8"));
+  assert.equal(comparison.personalized.references.top.timestampMs,top.timestampMs);
+  assert.equal(comparison.personalized.references.bottom.timestampMs,bottom.timestampMs);
+  assert.equal(comparison.personalized.repetitions.length,1);
+  assert.equal(comparison.officialScoring,false);
+  assert.deepEqual(comparison.baseline,positionReport);
   await page.locator("#miReset").click();
+  assert.ok(await page.locator("#miManualCompare").isDisabled());
+  assert.ok(await page.locator("#miManualExport").isDisabled());
+  console.log("PASS prerecorded timestamp references, matching local source preview and personalized comparison export");
   assert.equal(await page.locator("#miStampExport").isDisabled(),true);
   assert.equal(await page.locator("#miStampGraph svg").count(),0);
   console.log("PASS experimental locked-side position stamping and separate JSON export");
