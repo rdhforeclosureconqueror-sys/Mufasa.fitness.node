@@ -303,7 +303,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,policies}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,policies,coordinated}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -328,6 +328,78 @@
     // allowed; animation may rotate any bone but not change its dimensions.
     const geometry=originalBones.map(node=>({node,name:node.name,parent:node.parent,
       position:node.position.clone(),scale:node.scale.clone()}));
+    // Optional coordinated validation reuses the existing support operator and
+    // core kinematic validator. Point contacts are bone centers, not mesh or
+    // floor proof; the caller declares phase-specific world-space anchors.
+    const strictPoint=p=>!!p&&["x","y","z"].every(k=>typeof p[k]==="number"&&Number.isFinite(p[k]));
+    const canonicalNodes=new Map(Object.entries(calibration.canonicalMap).map(([id,name])=>[id,byName.get(name)]));
+    const canonicalObjects=new Map([...canonicalNodes].map(([id,node])=>[node,id]));
+    const segments=[];
+    const endpoints=new Map();
+    let segmentTolerance=null;
+    function updateWorld(){avatar.updateWorldMatrix(true,true);}
+    function rigidWorld(node){
+      const e=node.matrixWorld.elements,columns=[new THREE.Vector3(e[0],e[1],e[2]),new THREE.Vector3(e[4],e[5],e[6]),new THREE.Vector3(e[8],e[9],e[10])];
+      const lengths=columns.map(v=>v.length()),max=Math.max(...lengths),min=Math.min(...lengths);
+      if(!e.every(Number.isFinite)||min<=1e-9||(max-min)/max>1e-3)return false;
+      columns.forEach(v=>v.normalize());
+      return Math.max(Math.abs(columns[0].dot(columns[1])),Math.abs(columns[0].dot(columns[2])),Math.abs(columns[1].dot(columns[2])))<=1e-3&&
+        columns[0].clone().cross(columns[1]).dot(columns[2])>=.999;
+    }
+    if(coordinated!==undefined){
+      if(!coordinated||!Number.isFinite(coordinated.segmentToleranceRatio)||coordinated.segmentToleranceRatio<0||
+        coordinated.segmentToleranceRatio>.05||!coordinated.supportPolicy?.ENDPOINTS||
+        !core?.validateKinematicPose)return fail("COORDINATED_POLICY_INVALID");
+      segmentTolerance=coordinated.segmentToleranceRatio;
+      updateWorld();
+      for(const [id,node] of canonicalNodes){
+        if(!node||!rigidWorld(node))return fail("COORDINATED_REFERENCE_TRANSFORM_INVALID",id);
+        if(id==="Hips")continue;
+        let parent=node.parent;
+        while(parent&&!canonicalObjects.has(parent))parent=parent.parent;
+        if(!parent)return fail("COORDINATED_REFERENCE_PARENT_MISSING",id);
+        const length=worldPosition(THREE,node).distanceTo(worldPosition(THREE,parent));
+        // Some rigs have coincident auxiliary canonical joints. Preserve
+        // their zero separation with an absolute tolerance, never divide by zero.
+        if(!Number.isFinite(length))return fail("COORDINATED_REFERENCE_LENGTH_INVALID",id);
+        segments.push({id:canonicalObjects.get(parent)+":"+id,parent,node,length});
+      }
+      for(const [id,record] of Object.entries(coordinated.supportPolicy.ENDPOINTS)){
+        const node=canonicalNodes.get(record?.bone);
+        if(!node)return fail("COORDINATED_SUPPORT_BINDING_INVALID",id);
+        endpoints.set(id,node);
+      }
+      if(endpoints.size!==4)return fail("COORDINATED_SUPPORT_BINDING_INVALID");
+    }
+    function parseContacts(contacts){
+      if(!Array.isArray(contacts)||contacts.length>endpoints.size)return null;
+      const seen=new Set(),out=[];
+      for(const c of contacts){
+        if(!c||!endpoints.has(c.id)||seen.has(c.id)||!strictPoint(c.anchor)||!Number.isFinite(c.maxDrift)||c.maxDrift<0)return null;
+        seen.add(c.id);out.push({id:c.id,node:endpoints.get(c.id),anchor:{x:c.anchor.x,y:c.anchor.y,z:c.anchor.z},maxDrift:c.maxDrift});
+      }
+      return out;
+    }
+    function validateCoordinated(contacts){
+      updateWorld();
+      const failures=[];
+      for(const [id,node] of canonicalNodes)if(!rigidWorld(node))failures.push({type:"COORDINATED_WORLD_TRANSFORM_INVALID",id});
+      const segmentConstraints=[];
+      for(const s of segments){
+        const proximal=toPoint(worldPosition(THREE,s.parent)),distal=toPoint(worldPosition(THREE,s.node));
+        if(!strictPoint(proximal)||!strictPoint(distal)){failures.push({type:"COORDINATED_SEGMENT_INVALID",id:s.id});continue;}
+        if(s.length<=1e-9){
+          if(core.distance(proximal,distal)>1e-9)failures.push({type:"COORDINATED_ZERO_SEGMENT_DRIFT",id:s.id});
+        }else segmentConstraints.push({id:s.id,proximal,distal,targetLength:s.length,toleranceRatio:segmentTolerance});
+      }
+      const checkedContacts=contacts.map(c=>({id:c.id,current:toPoint(worldPosition(THREE,c.node)),anchor:c.anchor,maxDrift:c.maxDrift}));
+      for(const c of checkedContacts)if(!strictPoint(c.current))failures.push({type:"COORDINATED_CONTACT_INVALID",id:c.id});
+      const result=core.validateKinematicPose({segmentConstraints,contacts:checkedContacts});
+      failures.push(...result.failures);
+      return Object.freeze({status:failures.length?"FAILED":"PASS",segmentCount:segments.length,contactCount:contacts.length,
+        maxContactResidualWorldUnits:checkedContacts.length?Math.max(...checkedContacts.map(c=>core.distance(c.current,c.anchor))):null,
+        failures:Object.freeze(failures.map(Object.freeze)),firstFailure:failures.length?Object.freeze({...failures[0]}):null});
+    }
     let disposed=false;
     const sameGeometry=()=>{
       const now=inventory();
@@ -335,10 +407,17 @@
         g.node.name===g.name&&g.node.parent===g.parent&&g.node.scale.equals(g.scale)&&
         (g.node===root||g.node.position.equals(g.position)));
     };
-    function apply(request){
+    function apply(request,contactConstraints){
       if(disposed)return fail("HINGE_SESSION_DISPOSED");
       if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
       if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
+      let contacts=null,coordinatedResult=null;
+      if(segmentTolerance!==null){
+        contacts=parseContacts(contactConstraints);
+        if(!contacts)return fail("COORDINATED_CONTACT_DECLARATION_INVALID");
+        const before=validateCoordinated([]);
+        if(before.status!=="PASS")return Object.freeze({...fail("COORDINATED_PRE_APPLY_FAILED",before.firstFailure),coordinatedValidation:before,applied:false});
+      }else if(contactConstraints!==undefined)return fail("COORDINATED_POLICY_REQUIRED");
       const results={},pending=[];
       // Preflight every joint before mutation. A failed request cannot leave
       // a partially corrected skeleton.
@@ -358,14 +437,21 @@
           const checked=core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),strict);
           if(checked.status!=="PASS")throw new Error(b.id);
         }
+        if(contacts!==null){
+          coordinatedResult=validateCoordinated(contacts);
+          if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
+        }
       }catch(error){
         bindings.forEach((b,i)=>b.node.quaternion.copy(saved[i]));
         avatar.updateMatrixWorld(true);
-        return Object.freeze({...fail("HINGE_POST_APPLY_VALIDATION_FAILED",String(error?.message||error)),applied:false,restored:true});
+        return Object.freeze({...fail(coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":"HINGE_POST_APPLY_VALIDATION_FAILED",
+          coordinatedResult?.firstFailure||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult});
       }
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
         jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
-        contactRevalidated:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
+        coordinatedValidation:coordinatedResult,segmentRevalidated:coordinatedResult?.status==="PASS",
+        contactRevalidated:coordinatedResult?.status==="PASS"&&contacts.length>0,
+        groundContactVerified:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
     }
     return Object.freeze({status:"ready",calibration,apply,dispose(){disposed=true;},
       animationEligible:false,clinicalValidation:false});
