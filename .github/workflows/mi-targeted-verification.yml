@@ -24,6 +24,7 @@ on:
       - feat/mi-15g-observed-cycle-replay
       - feat/mi-16a-planar-targets
       - feat/mi-16b-observed-rig-binding
+      - feat/mi-16c-support-constraints
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
