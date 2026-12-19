@@ -12,6 +12,7 @@ on:
       - fix/mi-15d-visible-diagnostics
       - fix/mi-15e-tensorflow-bootstrap
       - fix/mi-15e-csp-tensorflow
+      - fix/mi-15e-frame-recovery
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
