@@ -300,5 +300,76 @@
     });
   }
 
-  return Object.freeze({ VERSION: '1.2.0-phase4-generated-ik-preserves-root-trajectory', PHASE4_DEFAULTS, solvePhaseContacts, rotateBoneDirection });
+  // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
+  // never recompute the reference from the pose being constrained.
+  function createHingeConstraintSession(options={}){
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,policies}=options;
+    const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
+    if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
+      !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
+    const calibration=compatibility.calibrateSignedHingeAxes(THREE,avatar,{restPoseValid,canonicalMap,toeMap});
+    if(calibration.status!=="ready")return fail("HINGE_CALIBRATION_FAILED",calibration.code);
+    const ids=Object.keys(calibration.axes),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+    const exactKeys=o=>!!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===ids.length&&ids.every(id=>own(o,id));
+    if(!exactKeys(policies))return fail("HINGE_POLICIES_INCOMPLETE");
+    const bindings=[],policyCopies={};
+    const inventory=()=>{const nodes=[];avatar.traverse(n=>{if(n.isBone)nodes.push(n);});return nodes;};
+    const originalBones=inventory(),byName=new Map(originalBones.map(n=>[n.name,n]));
+    const root=byName.get(calibration.canonicalMap.Hips);
+    for(const id of ids){
+      const ref=calibration.axes[id],node=byName.get(ref.nativeName),policy=policies[id];
+      if(!node||!policy||typeof policy!=="object")return fail("HINGE_BINDING_INVALID",id);
+      const copy=Object.freeze({...policy});
+      const check=core.enforceHingeRotation(ref,node.quaternion.toArray(),copy);
+      if(check.code==="HINGE_POLICY_INVALID")return fail(check.code,id);
+      policyCopies[id]=copy;bindings.push({id,ref,node});
+    }
+    // Lock skeleton identity and local segment geometry. Root translation is
+    // allowed; animation may rotate any bone but not change its dimensions.
+    const geometry=originalBones.map(node=>({node,name:node.name,parent:node.parent,
+      position:node.position.clone(),scale:node.scale.clone()}));
+    let disposed=false;
+    const sameGeometry=()=>{
+      const now=inventory();
+      return now.length===originalBones.length&&now.every((n,i)=>n===originalBones[i])&&geometry.every(g=>
+        g.node.name===g.name&&g.node.parent===g.parent&&g.node.scale.equals(g.scale)&&
+        (g.node===root||g.node.position.equals(g.position)));
+    };
+    function apply(request){
+      if(disposed)return fail("HINGE_SESSION_DISPOSED");
+      if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
+      if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
+      const results={},pending=[];
+      // Preflight every joint before mutation. A failed request cannot leave
+      // a partially corrected skeleton.
+      for(const b of bindings){
+        const out=core.enforceHingeRotation(b.ref,request[b.id],policyCopies[b.id]);
+        results[b.id]=out;
+        if(out.status!=="PASS"&&out.status!=="CORRECTED")
+          return Object.freeze({...fail("HINGE_REQUEST_REJECTED",b.id),jointResults:Object.freeze(results),applied:false});
+        pending.push({binding:b,out});
+      }
+      const saved=bindings.map(b=>b.node.quaternion.clone());
+      try{
+        for(const {binding,out} of pending)binding.node.quaternion.fromArray(out.quaternion);
+        avatar.updateMatrixWorld(true);
+        for(const b of bindings){
+          const strict={...policyCopies[b.id],mode:"reject"};
+          const checked=core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),strict);
+          if(checked.status!=="PASS")throw new Error(b.id);
+        }
+      }catch(error){
+        bindings.forEach((b,i)=>b.node.quaternion.copy(saved[i]));
+        avatar.updateMatrixWorld(true);
+        return Object.freeze({...fail("HINGE_POST_APPLY_VALIDATION_FAILED",String(error?.message||error)),applied:false,restored:true});
+      }
+      return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
+        jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
+        contactRevalidated:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
+    }
+    return Object.freeze({status:"ready",calibration,apply,dispose(){disposed=true;},
+      animationEligible:false,clinicalValidation:false});
+  }
+
+  return Object.freeze({ VERSION: '1.2.0-phase4-generated-ik-preserves-root-trajectory', PHASE4_DEFAULTS, solvePhaseContacts, rotateBoneDirection, createHingeConstraintSession });
 });
