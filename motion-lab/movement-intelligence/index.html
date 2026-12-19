@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Private Movement Intelligence | Milele Fit</title>
   <link rel="stylesheet" href="/dev/motion-lab.css">
-  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-thunder-v1">
+  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-blazepose-v1">
 </head>
 <body>
 <main class="mi-workspace">
@@ -41,8 +41,8 @@
       <label for="miVideoFile">Choose MP4, MOV or WebM (up to 100 MiB)</label>
       <input id="miVideoFile" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm">
       <video id="miVideoPreview" controls playsinline muted preload="metadata" aria-label="Local video preview"></video>
-      <label for="miVideoModel">Video tracking model</label><select id="miVideoModel"><option value="lightning">MoveNet Lightning — baseline</option><option value="thunder">MoveNet Thunder — experimental accuracy</option></select>
-      <p>Thunder may be slower. Save a separate take for each model using the same clip and segment.</p>
+      <label for="miVideoModel">Video tracking model</label><select id="miVideoModel"><option value="lightning">MoveNet Lightning — baseline</option><option value="thunder">MoveNet Thunder — experimental accuracy</option><option value="blazepose">BlazePose Full — experimental (TensorFlow.js)</option></select>
+      <p>Thunder and BlazePose may be slower. Save a separate take for each model using the same clip and segment.</p>
       <label for="miVideoView">Actual camera angle</label><select id="miVideoView"><option value="side">Side — first push-up test</option><option value="front">Front</option></select>
       <label for="miVideoStart">Segment start (seconds)</label><input id="miVideoStart" type="number" min="0" step="0.1" value="0">
       <label for="miVideoLength">Segment length (3–15 seconds)</label><input id="miVideoLength" type="number" min="3" max="15" step="0.1" value="5">
@@ -121,4 +121,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-thunder-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-thunder-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-thunder-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-thunder-v1" defer></script><script src="/runtime-state.js?v=mi-thunder-v1" defer></script><script src="/pose-runtime.js?v=mi-thunder-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-csp-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-thunder-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-thunder-v1" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-blazepose-v1" defer></script><script src="/runtime-state.js?v=mi-blazepose-v1" defer></script><script src="/pose-runtime.js?v=mi-blazepose-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-csp-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-blazepose-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-blazepose-v1" defer></script></body></html>
