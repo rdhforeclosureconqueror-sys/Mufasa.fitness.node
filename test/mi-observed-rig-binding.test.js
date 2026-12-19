@@ -90,3 +90,38 @@ test("optional measured knee enables native leg binding without claiming contact
  assert.equal(result.diagnostics.groundContactVerified,false);
  assert.deepEqual(snapshot(avatar),rest);
 });
+
+test("support-joint solve on shipped avatar preserves bilateral anchors and rest transforms for feasible stationary fixture",async()=>{
+ const {THREE,avatar}=await loadCoach(),plan=makePlan("left",true),rest=snapshot(avatar);
+ // Stationary engineering fixture isolates contact preservation. This does not
+ // represent a genuine repetition or prove the user's movement can be solved.
+ const first=structuredClone(plan.frames[0]);
+ plan.frames=plan.frames.map(f=>({...structuredClone(first),elapsedMs:f.elapsedMs,timestampMs:f.timestampMs}));
+ const result=compiler.compileObservedSupportedPlan(THREE,plan,avatar);
+ assert.equal(result.status,"ready",JSON.stringify(result));
+ const d=result.diagnostics;
+ assert.equal(d.supportJointConstraintsPassed,true);assert.equal(d.contactSolverApplied,true);
+ assert.equal(d.groundContactVerified,false);assert.equal(d.previewEligible,false);
+ assert.equal(d.oppositeSide,"inferred_parallel_planar_directions");assert.equal(d.trackCount,10);
+ assert.ok(d.maxInterpolatedSupportResidualWorldUnits<=d.allowedSupportResidualWorldUnits);
+ assert.ok(d.maxSegmentLengthRelativeError<=.001);assert.ok(d.interpolationSamples>plan.frameCount);
+ assert.equal(result.clip.duration,plan.durationMs/1000);
+ assert.deepEqual(snapshot(avatar),rest);
+ const repeat=compiler.compileObservedSupportedPlan(THREE,plan,avatar);
+ assert.equal(repeat.status,"ready");assert.deepEqual(repeat.clip.tracks.map(t=>Array.from(t.values)),result.clip.tracks.map(t=>Array.from(t.values)));
+ assert.deepEqual(snapshot(avatar),rest);
+});
+test("support-joint solve fails closed for unreachable root translation, missing ankle and ambiguous rig",async()=>{
+ const {THREE,avatar}=await loadCoach(),plan=makePlan("left",true),rest=snapshot(avatar);
+ plan.frames[1].rootTarget.x=5;
+ const fail=compiler.compileObservedSupportedPlan(THREE,plan,avatar);
+ assert.equal(fail.status,"failed");assert.equal(fail.diagnostics.frameIndex,1);assert.equal(fail.clip,undefined);
+ assert.deepEqual(snapshot(avatar),rest);
+ const noKnee=makePlan("left");delete noKnee.frames[1].joints.ankle;
+ assert.equal(compiler.compileObservedSupportedPlan(THREE,noKnee,avatar).code,"observed_support_ankle_direction_missing");
+ assert.deepEqual(snapshot(avatar),rest);
+ const duplicate=new THREE.Bone();duplicate.name="RightFoot";avatar.add(duplicate);
+ assert.equal(compiler.compileObservedSupportedPlan(THREE,makePlan("left"),avatar).code,"observed_support_rig_missing_or_ambiguous");
+ avatar.remove(duplicate);
+ assert.deepEqual(snapshot(avatar),rest);
+});
