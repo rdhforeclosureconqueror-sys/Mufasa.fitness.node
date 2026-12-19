@@ -12,12 +12,13 @@ async function loadCoach(){
  const asset=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
  return {THREE,avatar:asset.scene};
 }
-function makePlan(side){
+function makePlan(side,includeKnee=false){
  const angles=[153,152,144,110,87,94,120,152,157,142,110,68,70,90,110,130,140];
  const take=structuredClone(capture({sides:[side],width:800,edit(packet,i){
   const a=angles[i]*Math.PI/360,y=.8-.3*Math.sin(a);
   const geometry={shoulder:[.7,y],elbow:[.7+.15*Math.cos(a),(.8+y)/2],wrist:[.7,.8],hip:[.4,y],ankle:[.1,y]};
   for(const p of packet.keypoints){const pair=geometry[p.name.replace(side+"_","")];p.x=pair[0]*800;p.y=pair[1]*800;}
+  if(includeKnee)packet.keypoints.push({name:side+"_knee",x:.25*800,y:(y+.01)*800,score:.99});
  }}));
  take.source="PocketPT MoveNet / prerecorded-video";take.meta.source="movenet_prerecorded_video";
  take.contract.camera={facingMode:"unknown",previewMirrored:false,flipHorizontal:true};
@@ -60,6 +61,7 @@ test("actual shipped Avaturn rig binds observed-side direction tracks and preser
 test("observed binding rejects invalid clocks, inferred depth claims and missing native bones",async()=>{
  const {THREE,avatar}=await loadCoach(),plan=makePlan("left"),rest=snapshot(avatar);
  for(const mutate of [
+  p=>p.frames[1]=null,
   p=>p.frames[1].elapsedMs=0,
   p=>p.frames[1].segments.upperArm.direction.z=.5,
   p=>p.frames[1].segments.forearm.direction.x=NaN,
@@ -75,4 +77,16 @@ test("observed binding rejects invalid clocks, inferred depth claims and missing
  avatar.remove(duplicate);
  const fore=avatar.getObjectByName("LeftForeArm");fore.name="unsupported";
  assert.equal(compiler.compileObservedPlan(THREE,plan,avatar).code,"observed_native_rig_missing_or_ambiguous");
+});
+
+test("optional measured knee enables native leg binding without claiming contacts or hidden-side motion",async()=>{
+ const {THREE,avatar}=await loadCoach(),plan=makePlan("left",true),rest=snapshot(avatar);
+ assert.ok(plan.frames.every(f=>f.segments.thigh&&f.segments.lowerLeg));
+ const result=compiler.compileObservedPlan(THREE,plan,avatar);
+ assert.equal(result.status,"ready",result.code);
+ assert.equal(result.diagnostics.observedLegBound,true);
+ assert.equal(result.diagnostics.trackCount,6);
+ assert.ok(result.diagnostics.drivenBones.includes("LeftLeg"));
+ assert.equal(result.diagnostics.groundContactVerified,false);
+ assert.deepEqual(snapshot(avatar),rest);
 });
