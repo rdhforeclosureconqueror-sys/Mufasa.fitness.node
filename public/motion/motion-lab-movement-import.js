@@ -4,8 +4,9 @@
   if(!file||!side||!analyze||!reset||!download||!output||!status)return;
   const api=window.PocketPTMovementAnalysisReport;
   const calibrate=document.getElementById('miCalibrate'),calibrationOutput=document.getElementById('miCalibrationResult'),calibrationExport=document.getElementById('miCalibrationExport');
-  let generation=0,report=null,calibration=null;
-  function clear(message){generation++;report=null;calibration=null;if(calibrationOutput)calibrationOutput.textContent='';if(calibrationExport)calibrationExport.disabled=true;if(calibrate)calibrate.disabled=!api?.calibrateReport||!file.files?.length;output.value='';download.disabled=true;status.textContent=message;analyze.disabled=!api||!file.files?.length;}
+  const stampButton=document.getElementById('miStamp'),stampOutput=document.getElementById('miStampResult'),stampExport=document.getElementById('miStampExport');
+  let generation=0,report=null,calibration=null,stampReport=null;
+  function clear(message){generation++;report=null;calibration=null;stampReport=null;if(stampOutput)stampOutput.textContent='';if(stampExport)stampExport.disabled=true;if(stampButton)stampButton.disabled=!api?.stampReport||!file.files?.length;if(calibrationOutput)calibrationOutput.textContent='';if(calibrationExport)calibrationExport.disabled=true;if(calibrate)calibrate.disabled=!api?.calibrateReport||!file.files?.length;output.value='';download.disabled=true;status.textContent=message;analyze.disabled=!api||!file.files?.length;}
   file.addEventListener('change',()=>clear('Select Analyze to inspect the local recording.'));
   side.addEventListener('change',()=>clear('Side changed. Analyze again.'));
   reset.addEventListener('click',()=>{file.value='';side.value='';clear('No recording selected.');});
@@ -71,6 +72,30 @@
       if(!calibration)return;
       const url=window.URL.createObjectURL(new Blob([JSON.stringify(calibration,null,2)],{type:'application/json'}));
       const link=document.createElement('a');link.href=url;link.download='movement-confidence-calibration.json';
+      document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
+    });
+  }
+  if(stampButton&&stampOutput&&stampExport){
+    stampButton.addEventListener('click',async()=>{
+      if(stampButton.disabled)return;
+      const token=generation,selected=file.files?.[0];
+      if(!selected)return;
+      stampReport=null;stampButton.disabled=true;stampExport.disabled=true;stampOutput.textContent='Evaluating locked-side positions…';
+      try{
+        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        const text=await selected.text();
+        if(token!==generation)return;
+        stampReport=api.stampReport(text,{side:side.value||undefined});
+        const r=stampReport;
+        stampOutput.textContent='EXPERIMENTAL ONLY · '+r.model+' · '+r.selectedSide.toUpperCase()+' side locked\n'+r.usableFrameCount+'/'+r.frameCount+' qualified frames; '+r.segmentCount+' uninterrupted segments.\nCandidate repetitions: '+r.repetitions.length+'\nPosition stamps: '+r.stamps.length+'\n'+r.stamps.map(p=>p.position.toUpperCase()+' · '+p.timestampMs+' ms · '+p.elbowAngleDegrees.toFixed(1)+'°').join('\n')+'\n'+r.segmentSummaries.map(s=>'Segment '+s.segmentIndex+': '+s.lastState.replaceAll('_',' ')+'; '+s.alignmentRejected+' alignment/measurement rejections').join('\n')+'\nNot approved for scoring or animation.';
+        stampExport.disabled=false;
+      }catch(error){if(token===generation)stampOutput.textContent='Position stamping rejected: '+(error?.message||'invalid_recording');}
+      finally{if(token===generation)stampButton.disabled=false;}
+    });
+    stampExport.addEventListener('click',()=>{
+      if(!stampReport)return;
+      const url=window.URL.createObjectURL(new Blob([JSON.stringify(stampReport,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='movement-position-stamps.json';
       document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
     });
   }

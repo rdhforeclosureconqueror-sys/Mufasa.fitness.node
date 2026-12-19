@@ -17,6 +17,7 @@ on:
       - feat/mi-15f1-confidence-calibration
       - feat/mi-15f2-thunder-video
       - feat/mi-15f3-blazepose-video
+      - feat/mi-15f4-position-stamps
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

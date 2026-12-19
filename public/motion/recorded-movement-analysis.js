@@ -63,7 +63,7 @@ function verifySource(recording, geometry) {
   return null;
 }
 
-function analyzeAtThreshold(recording, { side, imageAspectRatio } = {}, minimum = pushUp.confidence.minimumLandmark) {
+function analyzeAtThreshold(recording, { side, imageAspectRatio, lockedSideOnly=false } = {}, minimum = pushUp.confidence.minimumLandmark) {
   const definition = minimum === pushUp.confidence.minimumLandmark ? pushUp : {...pushUp,confidence:{...pushUp.confidence,minimumLandmark:minimum}};
   if (recording?.schemaVersion !== 1 || !Array.isArray(recording.frames) || !recording.frames.length) throw new TypeError('invalid_recording');
   if (side !== undefined && !['left','right'].includes(side)) throw new TypeError('invalid_side');
@@ -115,7 +115,7 @@ function analyzeAtThreshold(recording, { side, imageAspectRatio } = {}, minimum 
   const bySide = {};
   const verdicts = {};
   const increment = (object,key) => { object[key]=(object[key]||0)+1; };
-  for (const s of ['left','right']) {
+  for (const s of (lockedSideOnly && side ? [side] : ['left','right'])) {
     const joints=Object.fromEntries(names.map(name=>[name,{passed:0,rejected:0,reasons:{}}]));
     const firstFailureCounts={}, usableFlags=[];
     for (let i=0;i<frames.length;i++) {
@@ -136,7 +136,7 @@ function analyzeAtThreshold(recording, { side, imageAspectRatio } = {}, minimum 
     verdicts[s]=usableFlags;
     bySide[s]={usableFrameCount:usableFlags.filter(Boolean).length,firstFailureCounts,joints};
   }
-  const counts=Object.fromEntries(['left','right'].map(s=>[s,bySide[s].usableFrameCount]));
+  const counts=Object.fromEntries(Object.entries(bySide).map(([s,v])=>[s,v.usableFrameCount]));
   const evidenceQualification={minimumLandmarkConfidence:minimum,captureUsableFrameCount:frames.filter(f=>f.quality?.usable===true).length,qualifiedFrameCount,bySide};
   const selectedSide = side || (counts.left >= counts.right ? 'left' : 'right');
   // Conservative offline policy: never join evidence across an unusable frame or long gap.
@@ -201,5 +201,53 @@ function calibrateRecording(recording) {
     return {minimumLandmarkConfidence:minimum,sides};
   });
 }
-return Object.freeze({ analyzeRecording, calibrateRecording, measurementDefinitions:pushUp.measurements });
+// Experimental phase stamps are separate from the shared sequence template.
+function stampRecording(recording,{side}={}){
+  const result=analyzeAtThreshold(recording,{side,lockedSideOnly:true});
+  if(result.sourceFailure)throw new TypeError(result.sourceFailure);
+  const policy={topDegrees:163,bottomDegrees:65,toleranceDegrees:10,minimumConfidence:.75,
+    minimumConsecutiveFrames:2,maximumAlignmentDeviationDegrees:20,maximumGapMs:result.maxGapMs};
+  const stamps=[],repetitions=[],samples=[],segmentSummaries=[];
+  let segmentIndex=0;
+  for(const segment of result.segments){
+    segmentIndex++;
+    let state='await_top',run=0,runStart=null,top=null,bottom=null,previousTime=null;
+    const summary={segmentIndex,sampleCount:0,alignmentRejected:0,lastState:state,stampCount:0};
+    for(const entry of segment.decisionEvidence){
+      const angle=entry.measurements.find(m=>m.measurement==='elbow_angle')?.value;
+      const alignment=entry.measurements.find(m=>m.measurement==='body_alignment')?.value;
+      const timestampMs=entry.timestamp;
+      const valid=Number.isFinite(angle)&&Number.isFinite(alignment)&&alignment<=policy.maximumAlignmentDeviationDegrees;
+      const inWindow=target=>Math.abs(angle-target)<=policy.toleranceDegrees;
+      const zone=!valid?'rejected':inWindow(policy.topDegrees)?'top':inWindow(policy.bottomDegrees)?'bottom':'transition';
+      samples.push({segmentIndex,timestampMs,elbowAngleDegrees:angle??null,alignmentDeviationDegrees:alignment??null,zone});
+      summary.sampleCount++;
+      if(!valid||(previousTime!==null&&timestampMs-previousTime>policy.maximumGapMs)){
+        state='await_top';run=0;runStart=null;top=null;bottom=null;
+      }
+      previousTime=timestampMs;
+      if(!valid){summary.alignmentRejected++;continue;}
+      const expected=state==='await_bottom'?'bottom':'top';
+      if(zone!==expected){run=0;runStart=null;continue;}
+      if(run===0)runStart=timestampMs;
+      run++;
+      if(run<policy.minimumConsecutiveFrames)continue;
+      const stamp={segmentIndex,position:expected,startMs:runStart,timestampMs,elbowAngleDegrees:angle,alignmentDeviationDegrees:alignment};
+      stamps.push(stamp);summary.stampCount++;
+      run=0;runStart=null;
+      if(state==='await_top'){top=stamp;state='await_bottom';}
+      else if(state==='await_bottom'){bottom=stamp;state='await_return_top';}
+      else{
+        repetitions.push({segmentIndex,startMs:top.startMs,bottomMs:bottom.timestampMs,endMs:stamp.timestampMs,
+          durationMs:stamp.timestampMs-top.startMs,positions:[top,bottom,stamp]});
+        top=stamp;bottom=null;state='await_bottom';
+      }
+    }
+    summary.lastState=state;segmentSummaries.push(summary);
+  }
+  return {selectedSide:result.selectedSide,sideSelection:side?'manual_lock':'automatic_qualified_frame_count',
+    policy,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,segmentCount:result.segmentCount,
+    stamps,repetitions,samples,segmentSummaries};
+}
+return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, measurementDefinitions:pushUp.measurements });
 });

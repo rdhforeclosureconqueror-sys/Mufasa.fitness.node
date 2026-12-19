@@ -70,3 +70,37 @@ test('calibration cannot bypass tracking authority or source validation',()=>{
  assert.throws(()=>api.calibrateReport(JSON.stringify(r)),/image_geometry_unverified/);
  assert.throws(()=>api.calibrateReport('{'),/invalid_json/);
 });
+
+function stampedTake(angles){
+  const {capture}=require('./fixtures/mi-side-capture');
+  return structuredClone(capture({sides:['left'],width:800,edit(packet,i){
+    const a=angles[i]*Math.PI/360,y=.8-.3*Math.sin(a);
+    const geometry={shoulder:[.7,y],elbow:[.7+.15*Math.cos(a),(.8+y)/2],wrist:[.7,.8],hip:[.4,y],ankle:[.1,y]};
+    for(const p of packet.keypoints){const pair=geometry[p.name.replace('left_','')];p.x=pair[0]*800;p.y=pair[1]*800;}
+  }}));
+}
+const stampAngles=[163,163,150,100,65,65,100,163,163,150,100,65,65,100,163,163,163];
+test('position stamps count ordered same-side cycles once each and preserve the standard report',()=>{
+  const text=JSON.stringify(stampedTake(stampAngles)),before=api.importReport(text),r=api.stampReport(text);
+  assert.equal(r.selectedSide,'left');
+  assert.equal(r.officialScoring,false);assert.equal(r.animationEligible,false);
+  assert.equal(r.repetitions.length,2);
+  assert.deepEqual(r.stamps.map(p=>p.position),['top','bottom','top','bottom','top']);
+  assert.ok(r.repetitions.every(p=>p.startMs<p.bottomMs&&p.bottomMs<p.endMs));
+  assert.equal(r.samples.length,17);
+  assert.deepEqual(api.importReport(text),before);
+  assert.equal(api.stampReport(text,{side:'right'}).repetitions.length,0);
+  assert.deepEqual(api.stampReport(text,{side:'left'}).stamps,r.stamps);
+});
+test('position stamping does not bridge rejected frames or accept isolated bottom samples',()=>{
+  const r=stampedTake(stampAngles);r.frames[4].joints.left_elbow.authoritative=false;
+  assert.equal(api.stampReport(JSON.stringify(r)).repetitions.length,1);
+  r.frames[11].intervalMinimum.left_elbow=.4;
+  assert.equal(api.stampReport(JSON.stringify(r)).repetitions.length,0);
+  const isolated=stampedTake(stampAngles.map((a,i)=>i===5||i===12?100:a));
+  assert.equal(api.stampReport(JSON.stringify(isolated)).repetitions.length,0);
+  const low=stampedTake(stampAngles);
+  for(const f of low.frames)Object.assign(f.joints.left_elbow,{confidence:.7,detectorConfidence:.7,trackingConfidence:.7});
+  assert.equal(api.stampReport(JSON.stringify(low)).repetitions.length,0);
+  delete low.contract;assert.throws(()=>api.stampReport(JSON.stringify(low)),/image_geometry_unverified/);
+});

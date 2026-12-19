@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../public/motion/motion-lab-mo
 const valid=JSON.stringify({schemaVersion:1,recordingId:'fixture',frames:[{t:0,quality:{usable:false},joints:{}}]});
 function harness(authority=api){
   const elements={};
-  for(const id of ['miImportFile','miImportSide','miAnalyze','miReset','miDownload','miReport','miStatus','miCalibrate','miCalibrationResult','miCalibrationExport']){
+  for(const id of ['miImportFile','miImportSide','miAnalyze','miReset','miDownload','miReport','miStatus','miCalibrate','miCalibrationResult','miCalibrationExport','miStamp','miStampResult','miStampExport']){
     const handlers={};
     elements[id]={disabled:false,value:'',textContent:'',addEventListener(event,fn){handlers[event]=fn;},fire(event){return handlers[event]();}};
   }
@@ -95,4 +95,19 @@ test('experimental calibration uses separate local output and clears on reset',a
  h.e.miReset.fire('click');
  assert.equal(h.e.miCalibrationResult.textContent,'');
  assert.equal(h.e.miCalibrationExport.disabled,true);
+});
+
+test('experimental position stamps export separately, honor a fixed side and clear on reset',async()=>{
+ const h=harness();h.select(JSON.stringify(require('./fixtures/mi-side-capture').recording()));
+ h.e.miImportSide.value='left';h.e.miImportSide.fire('change');
+ await h.e.miStamp.fire('click');
+ assert.match(h.e.miStampResult.textContent,/LEFT side locked/);
+ assert.match(h.e.miStampResult.textContent,/Candidate repetitions: 0/);
+ assert.equal(h.e.miStampExport.disabled,false);
+ assert.equal(h.e.miDownload.disabled,true);
+ h.e.miStampExport.fire('click');
+ assert.equal(h.downloads[0].name,'movement-position-stamps.json');
+ const result=JSON.parse(await h.getBlob().text());
+ assert.equal(result.sideSelection,'manual_lock');assert.equal(result.officialScoring,false);
+ h.e.miReset.fire('click');assert.equal(h.e.miStampResult.textContent,'');assert.equal(h.e.miStampExport.disabled,true);
 });

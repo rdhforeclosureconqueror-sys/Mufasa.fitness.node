@@ -58,5 +58,11 @@
       recordingId:recording.recordingId,model:recording.contract.model.id,frameCount:recording.frames.length,captureUsableFrameCount:baseline.evidenceQualification.captureUsableFrameCount,
       trials:analyzer.calibrateRecording(recording)};
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport});
+  function stampReport(text,{side}={}){
+    const recording=parseRecording(text);
+    const result=analyzer.stampRecording(recording,{side});
+    return {schemaVersion:1,mode:'experimental_position_stamping',officialScoring:false,animationEligible:false,
+      recordingId:recording.recordingId,model:recording.contract.model.id,...result};
+  }
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport});
 });
