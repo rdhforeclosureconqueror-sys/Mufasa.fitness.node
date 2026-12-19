@@ -96,7 +96,7 @@
         const Loader = await this.loader.loadGLTFLoader({ signal: this.controller.signal, importModule: this.options.importModule });
         this.diagnostic("gltf_loader_loaded", { asset: kind });
         const asset = await new Loader().loadAsync(path);
-        if (this.controller.signal.aborted) return this.failure("session_aborted");
+        if (this.controller.signal.aborted) { this.disposeObjectResources(asset.scene); return this.failure("session_aborted"); }
         return asset;
       } catch (error) {
         if (this.controller.signal.aborted || error?.code === "session_aborted") return this.failure("session_aborted");
