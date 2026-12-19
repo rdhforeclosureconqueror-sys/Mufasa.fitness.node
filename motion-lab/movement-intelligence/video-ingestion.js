@@ -14,6 +14,7 @@
     save.disabled=busy||!take||saved;use.disabled=busy||!take;
     clear.disabled=busy||(!file&&!take);
     video.controls=!busy;
+    video.classList.toggle('mi-decoding',busy&&!!controller);
   }
   function release(){
     window.clearTimeout(loadingTimer);loadingTimer=null;
@@ -51,7 +52,7 @@
   function abortError(){return new DOMException("Video processing canceled","AbortError");}
   // Snapshot the actual presented frame inside the browser callback; do not
   // substitute seek target or inference completion time for its media timestamp.
-  function sample(target,signal,canvas){
+  function sampleAttempt(target,previous,signal,canvas,playback){
     return new Promise((resolve,reject)=>{
       if(signal.aborted){reject(abortError());return;}
       let callback=null,timer=null,finished=false;
@@ -60,6 +61,7 @@
         if(callback!==null)video.cancelVideoFrameCallback?.(callback);
         window.clearTimeout(timer);signal.removeEventListener("abort",onAbort);
         video.removeEventListener("error",onError);
+        if(playback)video.pause();
         error?reject(error):resolve(value);
       }
       const onAbort=()=>finish(abortError()),onError=()=>finish(Error("video_decode_failed"));
@@ -68,7 +70,9 @@
           callback=null;
           if(signal.aborted){finish(abortError());return;}
           const timestamp=Math.round(metadata.mediaTime*1000);
-          if(!Number.isSafeInteger(timestamp)||Math.abs(timestamp-target)>250){request();return;}
+          // Never reuse an old frame, or infer a timestamp from currentTime.
+          if(!Number.isSafeInteger(timestamp)||timestamp<=previous||Math.abs(timestamp-target)>250||
+             (playback&&timestamp<target-50)){request();return;}
           try{
             if(!video.videoWidth||!video.videoHeight)throw Error("video_dimensions_missing");
             canvas.width=video.videoWidth;canvas.height=video.videoHeight;
@@ -78,9 +82,28 @@
         });
       }
       signal.addEventListener("abort",onAbort,{once:true});video.addEventListener("error",onError,{once:true});
-      timer=window.setTimeout(()=>finish(Error("decoded_frame_timeout")),12000);
-      try{request();video.currentTime=target/1000;}catch(error){finish(error);}
+      timer=window.setTimeout(()=>finish(Error("decoded_frame_timeout")),playback?8000:2500);
+      try{
+        request();
+        video.currentTime=(playback?Math.max(0,target-200):target)/1000;
+        if(playback){
+          video.muted=true;
+          Promise.resolve(video.play()).catch(error=>{if(!finished)finish(Error("decoded_frame_playback_failed:"+(error?.name||"unknown")));});
+        }
+      }catch(error){finish(error);}
     });
+  }
+  async function sample(target,previous,signal,canvas){
+    try{return await sampleAttempt(target,previous,signal,canvas,false);}
+    catch(error){
+      if(signal.aborted||error?.message!=="decoded_frame_timeout")throw error;
+      say("Recovering stalled video frame at "+(target/1000).toFixed(1)+"s. Keep this page open…");
+      try{return await sampleAttempt(target,previous,signal,canvas,true);}
+      catch(retryError){
+        if(signal.aborted)throw abortError();
+        throw Error((retryError?.message||"decoded_frame_timeout")+" at "+(target/1000).toFixed(1)+"s");
+      }
+    }
   }
   process.addEventListener("click",async()=>{
     if(process.disabled||busy)return;
@@ -101,7 +124,7 @@
       // Interior samples avoid the end-of-file boundary and initial zero seek.
       for(let target=begin+api.SAMPLE_MS;target<end;target+=api.SAMPLE_MS){
         if(signal.aborted)throw abortError();
-        const frame=await sample(target,signal,canvas);
+        const frame=await sample(target,previous,signal,canvas);
         if(frame.timestamp>=begin&&frame.timestamp<end&&frame.timestamp>previous){
           const poses=await detector.estimatePoses(canvas,{flipHorizontal:true},frame.timestamp);
           if(signal.aborted)throw abortError();
@@ -114,9 +137,9 @@
       take=builder.finish();progress.value=100;
       say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence.");
     }catch(error){
-      take=null;progress.value=0;
-      if(signal.aborted){release();say("Video processing canceled.");}
-      else {const message=error?.message||"unknown_error";say("Video processing failed ("+message+"). "+(/(?:missing_dependency|missing detector dependency|script_load_failed|TensorFlow|WebGL|backend|tfRuntime)/i.test(message)?"Tracking engine could not initialize. Retry processing; changing the clip will not resolve this engine error.":"Check the video and segment, then retry."));}
+      take=null;
+      if(signal.aborted){progress.value=0;release();say("Video processing canceled.");}
+      else {const message=error?.message||"unknown_error";say("Video processing failed ("+message+"). "+(/(?:missing_dependency|missing detector dependency|script_load_failed|TensorFlow|WebGL|backend|tfRuntime)/i.test(message)?"Tracking engine could not initialize. Retry processing; changing the clip will not resolve this engine error.":/decoded_frame_(timeout|playback_failed)/.test(message)?"The browser stalled while decoding a frame. Retry with the page visible; no incomplete evidence was saved.":"Check the video and segment, then retry."));}
     }finally{
       try{detector?.dispose?.();}catch(_){}
       controller=null;busy=false;window.PocketPTMICapture.releaseExternal();controls();
