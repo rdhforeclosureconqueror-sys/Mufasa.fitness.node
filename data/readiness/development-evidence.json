@@ -14853,6 +14853,51 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-19T01:35:29.596Z"
+    },
+    {
+      "operationId": "11be1c7a-309b-4557-9581-adb9f59ae77c",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-28 workspace navigation and member session regression qualification",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-19T01:41:07.729Z"
+    },
+    {
+      "operationId": "49e3150e-9215-42bd-948b-3da9ae7c0691",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [],
+      "automated": null,
+      "evidence": "SEC-28 workspace navigation and member session regression qualification",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-19T01:41:08.071Z"
+    },
+    {
+      "operationId": "6b28b2a9-508b-4fc2-a57d-b1fea656321f",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-14E",
+      "files": [
+        "public/dashboard.html",
+        "public/member-home-runtime.js",
+        "public/membership.html",
+        "test/global-navigation-auth.test.js",
+        "test/private-sessions-auth-guide-center.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "SEC-28 qualifies load order for workspace and global navigation, the private coaching sign-in gate, Guide Center entry and member-home state. Full regression and owner physical verification remain open.",
+      "prNumber": 1662,
+      "commitSha": null,
+      "timestamp": "2026-12-19T01:41:52.875Z"
     }
   ]
 }

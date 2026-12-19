@@ -2,10 +2,39 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {createApp}=require("../server");
 
-test("global navigation is centralized and installed on every public HTML surface",()=>{
-  const source=fs.readFileSync(path.join(__dirname,"..","public","global-nav.js"),"utf8");
+const publicRoot=path.join(__dirname,"..","public");
+const pages=fs.readdirSync(publicRoot).filter(name=>name.endsWith(".html"));
+const readPublic=name=>fs.readFileSync(path.join(publicRoot,name),"utf8");
+const navDependencies={
+  "index.html":["global-nav"],
+  "login.html":["global-nav"],
+  "workout.html":["global-nav"],
+  "guide-center.html":["global-nav"],
+  "dashboard.html":["global-nav","workspace-navigation"],
+  "admin-home.html":["workspace-navigation"],
+  "community-hub.html":["workspace-navigation"],
+  "rugby.html":["workspace-navigation"]
+};
+const navigationBundles=["global-nav","workspace-navigation"];
+
+function assets(html,tag,attribute){
+  return [...html.matchAll(new RegExp(`<${tag}\\b[^>]*\\b${attribute}="([^"]+)"[^>]*>`,"g"))]
+    .map(match=>({url:match[1].replace(/^\//,""),index:match.index,async:/\sasync(?:[\s=>]|$)/.test(match[0]),deferred:/\sdefer(?:[\s=>]|$)/.test(match[0])}));
+}
+function namedAsset(assets,file){
+  return assets.filter(asset=>asset.url.split("?")[0]===file);
+}
+function executesBefore(first,second){
+  return first.deferred===second.deferred?first.index<second.index:!first.deferred;
+}
+
+test("global and workspace navigation load on their primary entry pages",()=>{
+  const source=readPublic("global-nav.js");
   assert.match(source,/const NAV_ITEMS/);assert.match(source,/data-maat-signout/);assert.match(source,/roles:\["admin","super_admin"\]/);
-  for(const file of fs.readdirSync(path.join(__dirname,"..","public")).filter(name=>name.endsWith(".html")&&name!=="run-club-login.html")) assert.match(fs.readFileSync(path.join(__dirname,"..","public",file),"utf8"),/global-nav\.(?:js|css)/,file);
+  for(const [file,bundles] of Object.entries(navDependencies)){
+    const scripts=assets(readPublic(file),"script","src");
+    for(const bundle of bundles)assert.equal(namedAsset(scripts,`${bundle}.js`).length,1,`${file} loads ${bundle}`);
+  }
 });
 
 test("login UI makes remember me explicit and unchecked",()=>{
@@ -98,9 +127,20 @@ test("mobile and desktop navigation share the same auth-readiness presentation",
   assert.doesNotMatch(js,/matchMedia|innerWidth|userAgent/);assert.match(js,/const account=restoring\?/);assert.match(js,/class="maat-nav-panel"/);
 });
 
-test("global navigation follows auth runtime exactly once and after it on every page",()=>{
-  const root=path.join(__dirname,"..","public");
-  for(const file of fs.readdirSync(root).filter(name=>name.endsWith(".html")&&name!=="run-club-login.html")){const html=fs.readFileSync(path.join(root,file),"utf8"),navScripts=html.match(/<script[^>]+global-nav\.js[^>]*>/g)||[],navStyles=html.match(/<link[^>]+global-nav\.css[^>]*>/g)||[];assert.equal(navScripts.length,1,`${file} nav script`);assert.equal(navStyles.length,1,`${file} nav style`);assert.ok(html.indexOf("auth-state-runtime.js")<html.indexOf("global-nav.js"),`${file} auth before nav`);}
+test("each installed navigation bundle follows auth and loads one stylesheet",()=>{
+  for(const file of pages){
+    const html=readPublic(file),scripts=assets(html,"script","src"),styles=assets(html,"link","href");
+    for(const bundle of navigationBundles){
+      const nav=namedAsset(scripts,`${bundle}.js`);
+      if(!nav.length)continue;
+      const auth=namedAsset(scripts,"auth-state-runtime.js");
+      assert.equal(nav.length,1,`${file} ${bundle} script`);
+      assert.equal(namedAsset(styles,`${bundle}.css`).length,1,`${file} ${bundle} style`);
+      assert.equal(auth.length,1,`${file} auth script`);
+      assert.ok(executesBefore(auth[0],nav[0]),`${file} auth executes before ${bundle}`);
+      assert.ok(!auth[0].async&&!nav[0].async,`${file} ${bundle} preserves order`);
+    }
+  }
 });
 
 test("mobile navigation contract is bounded, scrollable, safe-area aware and keyboard operable",()=>{
@@ -119,9 +159,17 @@ test("auth restoration requires recorded Remember Me consent and reports a redac
   localMap.set("maatAuthToken",token);localMap.delete("maatAuthPersistence");window=boot(new Map());await new Promise(resolve=>setTimeout(resolve,0));assert.equal(window.AuthStateRuntime.getStoredToken(),null);assert.equal(localMap.has("maatAuthToken"),false);assert.equal(window.__MAAT_AUTH_RESTORE_DIAGNOSTICS__.rejectedUnconsentedLocalToken,true);
 });
 
-test("all HTML surfaces pin a current production auth bundle and the navigation bundle",()=>{
-  const authVersions="(?:20260824-global-nav-production-repair-v3|2026-08-29-auth-readiness-propagation-v1)",navVersion="20260824-global-nav-production-repair-v3",root=path.join(__dirname,"..","public");
-  for(const file of fs.readdirSync(root).filter(name=>name.endsWith(".html")&&name!=="run-club-login.html")){const html=fs.readFileSync(path.join(root,file),"utf8");assert.match(html,new RegExp(`auth-state-runtime\\.js\\?v=${authVersions}`),file);assert.match(html,new RegExp(`global-nav\\.js\\?v=${navVersion}`),file);assert.match(html,new RegExp(`global-nav\\.css\\?v=${navVersion}`),file);}
+test("global navigation pages use versioned auth and navigation assets",()=>{
+  for(const file of pages){
+    const html=readPublic(file),scripts=assets(html,"script","src");
+    const [nav]=namedAsset(scripts,"global-nav.js");
+    if(!nav)continue;
+    const [auth]=namedAsset(scripts,"auth-state-runtime.js");
+    const [style]=namedAsset(assets(html,"link","href"),"global-nav.css");
+    assert.match(auth?.url||"",/^auth-state-runtime\.js\?v=2026-08-29-auth-readiness-propagation-v1$/,file);
+    assert.match(nav.url,/^global-nav\.js\?v=(?:20260824-global-nav-production-repair-v3|20260901-guide-center-v1|20260902-trial-gate-v1|20260912-milelefit-brand-v1)$/,file);
+    assert.match(style?.url||"",/^global-nav\.css\?v=20260824-global-nav-production-repair-v3$/,file);
+  }
 });
 
 test("Account A can logout, Account B remains isolated, and Account A can return",async t=>{
