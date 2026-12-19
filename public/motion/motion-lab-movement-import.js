@@ -12,14 +12,14 @@
   const planEnabled=!!(planBuild&&planStatus&&planExport);
   let planarPlan=null,planGeneration=0;
   function clearPlan(){
-    planGeneration++;planarPlan=null;
+    planGeneration++;planarPlan=null;window.PocketPTMIAvatarPreview?.setPlan(null);
     if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Reconstruct a complete observed cycle first.';}
   }
   if(planEnabled){
     planBuild.addEventListener('click',async()=>{
       if(planBuild.disabled||!replay||!referenceReport)return;
       const token=++planGeneration,selected=file.files?.[0],source=referenceReport.personalized,cycleIndex=replay.cycleIndex;
-      planarPlan=null;planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Mapping observed samples to planar rig targets…';
+      planarPlan=null;window.PocketPTMIAvatarPreview?.setPlan(null);planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Mapping observed samples to planar rig targets…';
       try{
         if(!selected||selected.size>api.MAX_BYTES)throw new TypeError('recording_unavailable');
         const text=await selected.text();
@@ -33,7 +33,7 @@
           'Wrist maximum projected displacement: '+fmt(p.contactDiagnostics.wrist.maxProjectedDisplacement)+' torso units',
           'Ankle maximum projected displacement: '+fmt(p.contactDiagnostics.ankle.maxProjectedDisplacement)+' torso units',
           'Depth assumed planar; opposite side and twist unobserved. Rig binding and ground contact NOT VERIFIED. No avatar animation or scoring approval.'].join('\n');
-        planExport.disabled=false;
+        planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
       }catch(error){if(token===planGeneration)planStatus.textContent='Plan rejected: '+(error?.message||'invalid_plan');}
       finally{if(token===planGeneration)planBuild.disabled=false;}
     });
