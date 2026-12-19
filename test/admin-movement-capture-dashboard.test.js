@@ -22,7 +22,9 @@ test('dashboard keeps stable admin diagnostic launch surfaces even if downstream
   assert.match(source, /runClubDiagnosticsDashboardLink/);
   assert.match(source, /\/admin-run-club-diagnostics\.html/);
   assert.match(source, /motionLabDashboardLink/);
-  assert.match(source, /\/dev\/motion-lab/);
+  assert.match(source, /id: "motionLabDashboardLink",\s*href: "\/admin-home\.html",\s*motionLab: true/);
+  assert.match(source, /if \(motionLab\) link\.dataset\.motionLabLaunch = ""/);
+  assert.match(read("public/admin-motion-lab-launch.js"), /new URL\("\/dev\/motion-lab-launch", backendOrigin\)/);
   assert.match(source, /clientManagementDashboardLink/);
   assert.match(source, /\/admin-members\.html/);
   assert.match(source, /runClubDiagnosticsNav\.hidden = false/);
