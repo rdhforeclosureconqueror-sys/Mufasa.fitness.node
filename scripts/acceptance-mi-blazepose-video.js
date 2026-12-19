@@ -59,13 +59,18 @@ async function main(){
   await page.locator("#miStamp").click();
   await page.waitForFunction(()=>document.querySelector("#miStampResult").textContent.includes("RIGHT side locked"));
   assert.match(await page.locator("#miStampResult").textContent(),/Candidate repetitions: 0/);
+  assert.match(await page.locator("#miStampResult").textContent(),/POSITION WINDOW DIAGNOSTICS/);
+  assert.match(await page.locator("#miStampResult").textContent(),/FRAME TIMELINE/);
+  assert.equal(await page.locator("#miStampGraph svg").count(),1);
   const [exported]=await Promise.all([page.waitForEvent("download"),page.locator("#miStampExport").click()]);
   const positionReport=JSON.parse(fs.readFileSync(await exported.path(),"utf8"));
   assert.equal(positionReport.sideSelection,"manual_lock");
+  assert.ok(positionReport.positionDiagnostics);
   assert.equal(positionReport.officialScoring,false);
   assert.equal(positionReport.animationEligible,false);
   await page.locator("#miReset").click();
   assert.equal(await page.locator("#miStampExport").isDisabled(),true);
+  assert.equal(await page.locator("#miStampGraph svg").count(),0);
   console.log("PASS experimental locked-side position stamping and separate JSON export");
   console.log("PASS isolated Chromium BlazePose video selection, native decoding, model provenance, calibration, save and transfer (synthetic detector)");
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true});}
