@@ -30,6 +30,7 @@ on:
       - feat/mi-16e2a-canonical-rig-qualification
       - feat/mi-16e2b1-body-frame
       - feat/mi-16e2b2a-joint-reference-frames
+      - feat/mi-16e2b2b-signed-hinges
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
