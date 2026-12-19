@@ -1,0 +1,140 @@
+(function(window,document){
+  "use strict";
+  const $=id=>document.getElementById(id), input=$("miVideoFile"), video=$("miVideoPreview"), view=$("miVideoView"),
+    start=$("miVideoStart"), length=$("miVideoLength"), process=$("miVideoProcess"), cancel=$("miVideoCancel"),
+    save=$("miVideoSave"), use=$("miVideoUse"), clear=$("miVideoClear"), status=$("miVideoStatus"), progress=$("miVideoProgress");
+  const api=window.PocketPTMIVideoEvidence;
+  if(!input||!api||!window.PoseRuntime)return;
+  let url=null, file=null, durationMs=0, take=null, saved=false, busy=false, controller=null, loadingTimer=null;
+  const say=message=>status.textContent=message;
+  function controls(){
+    input.disabled=busy;view.disabled=busy;start.disabled=busy;length.disabled=busy;
+    process.disabled=busy||!durationMs||!file||!!(take&&!saved)||typeof video.requestVideoFrameCallback!=="function";
+    cancel.disabled=!busy||!controller||controller.signal.aborted;
+    save.disabled=busy||!take||saved;use.disabled=busy||!take;
+    clear.disabled=busy||(!file&&!take);
+    video.controls=!busy;
+  }
+  function release(){
+    window.clearTimeout(loadingTimer);loadingTimer=null;
+    video.pause();video.removeAttribute("src");video.load();
+    if(url)URL.revokeObjectURL(url);url=null;file=null;durationMs=0;input.value="";
+  }
+  function reset(){
+    release();take=null;saved=false;progress.value=0;controls();
+  }
+  function abandon(){
+    return !take||saved||window.confirm("Discard the unsaved video evidence?");
+  }
+  input.addEventListener("change",()=>{
+    const next=input.files?.[0];
+    if(!abandon()){input.value="";return;}
+    reset();if(!next)return;
+    try{
+      api.validateFile(next);file=next;url=URL.createObjectURL(next);
+      say("Loading local video preview…");video.src=url;video.load();
+      loadingTimer=window.setTimeout(()=>{if(!durationMs&&!busy){reset();say("Video could not be decoded. Try a supported MP4, MOV or WebM.");}},15000);
+    }catch(_){reset();say("Choose a nonempty MP4, MOV or WebM video no larger than 100 MiB.");}
+    controls();
+  });
+  video.addEventListener("loadedmetadata",()=>{
+    if(!file||busy)return;
+    window.clearTimeout(loadingTimer);loadingTimer=null;
+    if(!Number.isFinite(video.duration)||video.duration<3||!video.videoWidth||!video.videoHeight){reset();say("Video must contain at least three seconds of decodable footage.");return;}
+    durationMs=Math.floor(video.duration*1000);
+    start.max=String(Math.max(0,(durationMs-3000)/1000));start.value="0";
+    length.value=String(Math.min(5,Math.floor(durationMs/1000)));
+    say(typeof video.requestVideoFrameCallback==="function"?"Preview ready. Choose the exercise segment and process the video.":"This browser cannot provide decoded-frame timestamps. Use a current compatible browser.");
+    controls();
+  });
+  video.addEventListener("error",()=>{if(file&&!busy){reset();say("Unsupported or damaged video. Try a compatible MP4, MOV or WebM.");}});
+  function abortError(){return new DOMException("Video processing canceled","AbortError");}
+  // Snapshot the actual presented frame inside the browser callback; do not
+  // substitute seek target or inference completion time for its media timestamp.
+  function sample(target,signal,canvas){
+    return new Promise((resolve,reject)=>{
+      if(signal.aborted){reject(abortError());return;}
+      let callback=null,timer=null,finished=false;
+      function finish(error,value){
+        if(finished)return;finished=true;
+        if(callback!==null)video.cancelVideoFrameCallback?.(callback);
+        window.clearTimeout(timer);signal.removeEventListener("abort",onAbort);
+        video.removeEventListener("error",onError);
+        error?reject(error):resolve(value);
+      }
+      const onAbort=()=>finish(abortError()),onError=()=>finish(Error("video_decode_failed"));
+      function request(){
+        callback=video.requestVideoFrameCallback((_now,metadata)=>{
+          callback=null;
+          if(signal.aborted){finish(abortError());return;}
+          const timestamp=Math.round(metadata.mediaTime*1000);
+          if(!Number.isSafeInteger(timestamp)||Math.abs(timestamp-target)>250){request();return;}
+          try{
+            if(!video.videoWidth||!video.videoHeight)throw Error("video_dimensions_missing");
+            canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+            canvas.getContext("2d").drawImage(video,0,0);
+            finish(null,{timestamp,width:canvas.width,height:canvas.height});
+          }catch(error){finish(error);}
+        });
+      }
+      signal.addEventListener("abort",onAbort,{once:true});video.addEventListener("error",onError,{once:true});
+      timer=window.setTimeout(()=>finish(Error("decoded_frame_timeout")),12000);
+      try{request();video.currentTime=target/1000;}catch(error){finish(error);}
+    });
+  }
+  process.addEventListener("click",async()=>{
+    if(process.disabled||busy)return;
+    const begin=Math.round(Number(start.value)*1000), span=Math.round(Number(length.value)*1000), end=begin+span;
+    try{api.validateWindow({startMs:begin,endMs:end,durationMs});}catch(_){say("Choose a 3–15 second segment within the video.");return;}
+    if(!window.PocketPTMICapture?.acquireExternal()){say("Finish, save or discard the current live-camera take and turn off its camera first.");return;}
+    busy=true;controller=new AbortController();const signal=controller.signal;take=null;saved=false;progress.value=0;video.pause();controls();
+    let detector=null;
+    try{
+      say("Loading MoveNet for video…");
+      detector=await window.PoseRuntime.initMoveNetDetector({mobileDevice:true});
+      if(signal.aborted)throw abortError();
+      const builder=api.create({startMs:begin,endMs:end,durationMs,captureView:view.value,
+        recordingId:"mvr-video-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9),
+        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core});
+      const canvas=document.createElement("canvas");
+      let previous=-1,accepted=0;
+      // Interior samples avoid the end-of-file boundary and initial zero seek.
+      for(let target=begin+api.SAMPLE_MS;target<end;target+=api.SAMPLE_MS){
+        if(signal.aborted)throw abortError();
+        const frame=await sample(target,signal,canvas);
+        if(frame.timestamp>=begin&&frame.timestamp<end&&frame.timestamp>previous){
+          const poses=await detector.estimatePoses(canvas,{flipHorizontal:true},frame.timestamp);
+          if(signal.aborted)throw abortError();
+          builder.add({pose:poses?.[0]||null,width:frame.width,height:frame.height,mediaTimestampMs:frame.timestamp});
+          previous=frame.timestamp;accepted++;
+        }
+        progress.value=Math.round(100*(target-begin)/span);
+        say("Processing video… "+progress.value+"% · "+accepted+" decoded samples");
+      }
+      take=builder.finish();progress.value=100;
+      say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence.");
+    }catch(error){
+      take=null;progress.value=0;
+      if(signal.aborted){release();say("Video processing canceled.");}
+      else say("Video processing failed ("+(error?.message||"unknown_error")+"). Try another clip or segment.");
+    }finally{
+      try{detector?.dispose?.();}catch(_){}
+      controller=null;busy=false;window.PocketPTMICapture.releaseExternal();controls();
+    }
+  });
+  cancel.addEventListener("click",()=>{controller?.abort();say("Canceling video processing…");controls();});
+  clear.addEventListener("click",()=>{if(!busy&&abandon()){reset();say("Choose a video to begin.");}});
+  save.addEventListener("click",async()=>{
+    if(!take||busy)return;busy=true;controls();
+    try{await window.PocketPTMILibrary.save(take);saved=true;say("Video evidence saved to My Recordings.");$("miLibrary").scrollIntoView({block:"start"});}
+    catch(_){say("Could not save locally. The processed evidence remains available.");}
+    finally{busy=false;controls();}
+  });
+  use.addEventListener("click",()=>{
+    if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId);}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}
+  });
+  function leave(){controller?.abort();if(!controller)release();}
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&controller)leave();});
+  window.addEventListener("pagehide",leave);
+  controls();
+})(window,document);

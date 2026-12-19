@@ -47,7 +47,7 @@ async function main(){
       }
       assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
     }
-    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui+"/assets/library.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
+    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui+"/assets/library.js",base+ui+"/assets/video-evidence.js",base+ui+"/assets/video-ingestion.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
     await checkStaticAliases(context.request,base);
     for (const app of [alternate,disabled]) {
       const origin="http://127.0.0.1:"+app.address().port;
@@ -61,7 +61,7 @@ async function main(){
       const ordinaryLab=await other.request.get(origin+"/dev/motion-lab");
       assert.equal(ordinaryLab.status(),200);
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js",ui+"/assets/library.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
+      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js",ui+"/assets/library.js",ui+"/assets/video-evidence.js",ui+"/assets/video-ingestion.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
       await checkStaticAliases(other.request,origin);
       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
@@ -230,6 +230,38 @@ async function main(){
     await capturePage.reload({waitUntil:"domcontentloaded"});
     await capturePage.waitForFunction(()=>document.querySelector("#miLibraryStatus").textContent.startsWith("0 of 50"));
     assert.ok(await capturePage.locator("#miLibrarySelect").isDisabled());
+    // Real browser decoding and media-frame callbacks; synthetic pose detector.
+    const videoPath=path.join(dir,"mi-test.webm");
+    const generated=require("node:child_process").spawnSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x240:rate=15","-t","4","-c:v","libvpx","-y",videoPath],{encoding:"utf8"});
+    assert.equal(generated.status,0,generated.stderr||String(generated.error||"ffmpeg failed"));
+    const videoFile=capturePage.locator("#miVideoFile");
+    await videoFile.setInputFiles({name:"wrong.png",mimeType:"image/png",buffer:Buffer.from("not a video")});
+    await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Choose a nonempty"));
+    await videoFile.setInputFiles(videoPath);
+    await capturePage.waitForFunction(()=>!document.querySelector("#miVideoProcess").disabled);
+    await capturePage.locator("#miVideoLength").fill("3");
+    await capturePage.evaluate(()=>window.syntheticVisible=true);
+    await capturePage.locator("#miVideoProcess").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Video processed:"),null,{timeout:90000});
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    await capturePage.locator("#miVideoUse").click();
+    const videoTake=await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text()));
+    assert.equal(videoTake.meta.source,"movenet_prerecorded_video");
+    assert.equal(videoTake.contract.media.timebase,"decoded_media_ms");
+    assert.equal(videoTake.rawVideoStored,false);
+    assert.ok(videoTake.frames.length>=10);
+    assert.ok(videoTake.frames.every((f,i)=>f.sourceTimestamp===f.t&&(!i||f.sourceTimestamp>videoTake.frames[i-1].sourceTimestamp)));
+    assert.notEqual(importReport(JSON.stringify(videoTake)).status,"invalid_input");
+    await capturePage.locator("#miVideoSave").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent==="Video evidence saved to My Recordings.");
+    assert.equal(await capturePage.locator("#miLibrarySelect").inputValue(),videoTake.recordingId);
+    await capturePage.reload({waitUntil:"domcontentloaded"});
+    await capturePage.waitForFunction(()=>!document.querySelector("#miLibrarySelect").disabled);
+    await capturePage.locator("#miLibrarySelect").selectOption(videoTake.recordingId);
+    await capturePage.locator("#miLibraryAnalyze").click();
+    assert.deepEqual(await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text())),videoTake);
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    console.log("PASS prerecorded video decode, media timestamps, local save and reopen without camera");
     await capturePage.close();
     console.log("PASS record-first synthetic camera lifecycle, tracking readiness, JSON transfer/export and repeated camera shutdown");
     console.log("PASS authenticated assets, import, malformed recovery, download, reset, offline camera isolation, owner-only history, feedback, export and deletion");

@@ -1,0 +1,70 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {capture}=require("./fixtures/mi-side-capture");
+const {importReport}=require("../public/motion/movement-analysis-report");
+const {sanitize}=require("../src/motion-intelligence/diagnostics");
+const api=require("../motion-lab/movement-intelligence/video-evidence");
+const report=r=>importReport(JSON.stringify(r));
+function videoFixture(){
+  const take=structuredClone(capture({sides:["right"]}));
+  take.source="PocketPT MoveNet / prerecorded-video";
+  take.meta.source="movenet_prerecorded_video";
+  take.contract.camera={facingMode:"unknown",previewMirrored:false,flipHorizontal:true};
+  take.contract.media={timebase:"decoded_media_ms",startMs:2000,endMs:7000,durationMs:9000};
+  take.frames.forEach(f=>f.sourceTimestamp=2000+f.t);
+  delete take.startedAt;delete take.endedAt;
+  return take;
+}
+test("video evidence uses media timestamps and the existing phase engine",()=>{
+  const live=report(capture({sides:["right"]})),video=report(videoFixture());
+  assert.equal(live.status,"matched");assert.equal(video.status,"matched");
+  assert.deepEqual(video.phaseEvents,live.phaseEvents);
+  assert.deepEqual(video.measurements,live.measurements);
+  assert.deepEqual(video.repetitions,live.repetitions);
+  assert.equal(video.provenance.source,"movenet_prerecorded_video");
+  assert.equal(video.provenance.timebase,"decoded_media_ms");
+  assert.equal(video.animationEligibility.eligible,false);
+  assert.equal(sanitize({report:video}).inputSource,"prerecorded_video");
+});
+test("wrong clock, missing media contract, fabricated source and invalid media window fail closed",()=>{
+  for(const [mutate,reason] of [
+    [r=>r.frames[1].sourceTimestamp+=1,"invalid_video_timestamp"],
+    [r=>r.frames[1].sourceTimestamp=r.frames[0].sourceTimestamp,"invalid_video_timestamp"],
+    [r=>delete r.contract.media,"invalid_video_window"],
+    [r=>r.contract.media.endMs=10000,"invalid_video_window"],
+    [r=>r.contract.media.startMs=-1,"invalid_video_window"],
+    [r=>r.contract.camera.facingMode="user","invalid_video_window"],
+    [r=>r.meta.source="movenet_pose_runtime","invalid_recording_source"],
+    [r=>r.contract.media.timebase="wall_clock","invalid_video_window"]
+  ]){
+    const r=videoFixture();mutate(r);const result=report(r);
+    assert.equal(result.status,"invalid_input");assert.ok(result.reasonCodes.includes(reason));
+    assert.equal(result.repetitions.length,0);
+  }
+});
+test("video evidence does not stitch through lost tracking",()=>{
+  const r=videoFixture();r.frames[8].quality.usable=false;
+  assert.notEqual(report(r).status,"matched");
+});
+test("builder reuses pose observation and frame compaction, preserving media time",()=>{
+  const builder=api.create({startMs:2000,endMs:7000,durationMs:9000,captureView:"side",recordingId:"mvr-video-test",engineVersion:"4.14.0"});
+  const points=[["shoulder",.7,.3],["elbow",.7,.5],["wrist",.7,.7],["hip",.4,.3],["knee",.2,.3],["ankle",.1,.3]].map(([n,x,y])=>({name:"right_"+n,x:x*800,y:y*800,score:.99}));
+  const frame={pose:{score:.99,keypoints:points},width:800,height:800,mediaTimestampMs:2100};
+  builder.add(frame);builder.add({...frame,mediaTimestampMs:2200});
+  assert.throws(()=>builder.add({...frame,mediaTimestampMs:2200}),/nonmonotonic/);
+  assert.throws(()=>builder.add({...frame,mediaTimestampMs:2300,width:900}),/contract_changed/);
+  const take=builder.finish();
+  assert.deepEqual(take.frames.map(f=>[f.t,f.sourceTimestamp]),[[100,2100],[200,2200]]);
+  assert.equal(take.frames[0].joints.right_wrist.authoritative,true);
+  assert.equal(take.summary.durationMs,100);
+  assert.notEqual(report(take).status,"invalid_input");
+  assert.equal(take.rawVideoStored,false);
+});
+test("bounded file selection and media segment validation",()=>{
+  assert.equal(api.validateFile({size:10,type:"video/mp4"}),true);
+  assert.equal(api.validateFile({size:10,type:"",name:"take.MOV"}),true);
+  assert.throws(()=>api.validateFile({size:api.MAX_BYTES+1,type:"video/mp4"}),/invalid_video_file/);
+  assert.throws(()=>api.validateFile({size:10,type:"image/png"}),/invalid_video_file/);
+  assert.throws(()=>api.validateWindow({startMs:0,endMs:2000,durationMs:5000}),/invalid_video_window/);
+  assert.throws(()=>api.validateWindow({startMs:0,endMs:16000,durationMs:20000}),/invalid_video_window/);
+});

@@ -14,7 +14,7 @@ const statuses = ["matched","incomplete","insufficient_evidence","invalid_input"
 const reasons = ["recording_too_large","invalid_json","invalid_recording","too_many_frames","invalid_timestamp",
   "invalid_image_geometry","inconsistent_image_geometry","invalid_aspect_ratio","conflicting_aspect_ratio",
   "image_geometry_unverified","invalid_recording_source","invalid_observation_contract","camera_unverified",
-  "invalid_capture_window","invalid_source_timestamp","tracking_evidence_missing","segmented_evidence",
+  "invalid_capture_window","invalid_source_timestamp","invalid_video_window","invalid_video_timestamp","tracking_evidence_missing","segmented_evidence",
   "sequence_not_completed","biomechanical_and_runtime_acceptance_required","read_failed"];
 const phases = ["top","lowering","bottom","rising","top_complete"];
 const measurements = {
@@ -35,7 +35,7 @@ function sanitize(body) {
   if (!status) return null;
   const p = report.provenance;
   return {
-    status, inputSource:"recorder_json",
+    status, inputSource:p?.source==="movenet_prerecorded_video"?"prerecorded_video":"recorder_json",
     candidateExerciseId:choices(report.candidateExerciseId, ["push_up"]),
     sequenceId:choices(report.sequenceId, ["push_up_standard_v1"]),
     sequenceVersion:bounded(report.sequenceVersion,1,10),
