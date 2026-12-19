@@ -36,6 +36,7 @@ on:
       - feat/mi-16e3c-coordinated-revalidation
       - feat/mi-16e4a-torso-orientation
       - feat/mi-16e4b-spine-coordination
+      - feat/mi-16e4c-orientation-continuity
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
