@@ -33,6 +33,7 @@ on:
       - feat/mi-16e2b2b-signed-hinges
       - feat/mi-16e3a-hinge-constraints
       - feat/mi-16e3b-rig-hinge-application
+      - feat/mi-16e3c-coordinated-revalidation
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

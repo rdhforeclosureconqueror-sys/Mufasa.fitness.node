@@ -67,3 +67,61 @@ test("explicit custom native mapping reuses existing authority and policy snapsh
  const p=policies(),session=setup(T,avatar,p,{canonicalMap:map,toeMap:toes});p.left_elbow.maxDegrees=1;
  const out=session.apply(request(T,session));assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.correctedCount,0);assert.equal(out.canonicalMap.LeftForeArm,"custom_LeftForeArm");
 });
+
+const Support=require("../public/motion/motion-support-operator-policy");
+const coordinated={segmentToleranceRatio:.001,supportPolicy:Support};
+const neutral={left_elbow:0,right_elbow:0,left_knee:0,right_knee:0};
+function anchors(T,avatar,session){
+ avatar.updateWorldMatrix(true,true);
+ return Object.entries(Support.ENDPOINTS).map(([id,definition])=>{
+  const n=avatar.getObjectByName(session.calibration.canonicalMap[definition.bone]),v=n.getWorldPosition(new T.Vector3());
+  return {id,anchor:{x:v.x,y:v.y,z:v.z},maxDrift:.0001};
+ });
+}
+test("coordinated validation preserves declared four-point support on both shipped rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),session=setup(T,avatar,policies(),{coordinated}),contacts=anchors(T,avatar,session);
+  const out=session.apply(request(T,session,{...neutral,left_elbow:-8,right_knee:-5}),contacts);
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.correctedCount,2);
+  assert.equal(out.segmentRevalidated,true);assert.equal(out.contactRevalidated,true);
+  assert.equal(out.coordinatedValidation.segmentCount,19);assert.equal(out.coordinatedValidation.contactCount,4);
+  assert.ok(out.coordinatedValidation.maxContactResidualWorldUnits<=.0001);
+  assert.equal(out.groundContactVerified,false);assert.equal(out.animationEligible,false);
+ }
+});
+test("locally valid rotation violating a planted contact rolls back entire transaction",async()=>{
+ const {T,avatar}=await load(),session=setup(T,avatar,policies(),{coordinated}),before=snapshot(avatar),contacts=anchors(T,avatar,session);
+ const out=session.apply(request(T,session,{...neutral,left_elbow:35,right_knee:40}),contacts);
+ assert.equal(out.code,"COORDINATED_POST_APPLY_FAILED",JSON.stringify(out));assert.equal(out.applied,false);assert.equal(out.restored,true);
+ assert.ok(out.coordinatedValidation.failures.some(f=>f.type==="CONTACT_DRIFT"&&f.id==="left_hand"));
+ assert.ok(out.coordinatedValidation.failures.some(f=>f.type==="CONTACT_DRIFT"&&f.id==="right_foot"));
+ assert.deepEqual(snapshot(avatar),before);
+});
+test("explicit contact release permits free movement but never claims support qualification",async()=>{
+ const {T,avatar}=await load(),session=setup(T,avatar,policies(),{coordinated}),before=snapshot(avatar);
+ const out=session.apply(request(T,session),[]);assert.equal(out.status,"ready",JSON.stringify(out));
+ assert.equal(out.segmentRevalidated,true);assert.equal(out.contactRevalidated,false);
+ assert.equal(out.coordinatedValidation.contactCount,0);assert.equal(out.coordinatedValidation.maxContactResidualWorldUnits,null);
+ assert.notDeepEqual(snapshot(avatar),before);
+});
+test("coordinated session rejects undeclared and malformed contact constraints before mutation",async()=>{
+ const {T,avatar}=await load(),session=setup(T,avatar,policies(),{coordinated}),before=snapshot(avatar),valid=anchors(T,avatar,session)[0];
+ for(const bad of [undefined,null,[{...valid,id:"unknown"}],[valid,valid],[{...valid,maxDrift:-1}],[{...valid,anchor:{x:NaN,y:0,z:0}}],[{...valid,anchor:{x:"0",y:0,z:0}}]]){
+  assert.equal(session.apply(request(T,session),bad).code,"COORDINATED_CONTACT_DECLARATION_INVALID");assert.deepEqual(snapshot(avatar),before);
+ }
+});
+test("world ancestor nonrigidity and changed scale fail coordinated preflight; rigid relocation remains allowed",async()=>{
+ const {T,avatar}=await load(),parent=new T.Group();parent.add(avatar);
+ const session=setup(T,avatar,policies(),{coordinated}),before=snapshot(avatar);
+ parent.scale.set(2,1,1);
+ let out=session.apply(request(T,session),[]);assert.equal(out.code,"COORDINATED_PRE_APPLY_FAILED",JSON.stringify(out));
+ assert.ok(out.coordinatedValidation.failures.some(f=>f.type==="COORDINATED_WORLD_TRANSFORM_INVALID"));assert.deepEqual(snapshot(avatar),before);
+ parent.scale.setScalar(2);out=session.apply(request(T,session),[]);assert.equal(out.code,"COORDINATED_PRE_APPLY_FAILED");
+ assert.ok(out.coordinatedValidation.failures.some(f=>f.type==="SEGMENT_LENGTH"));assert.deepEqual(snapshot(avatar),before);
+ parent.scale.setScalar(1);parent.position.set(4,-2,3);parent.rotation.set(.2,-.3,.4);
+ out=session.apply(request(T,session,neutral),anchors(T,avatar,session));assert.equal(out.status,"ready",JSON.stringify(out));
+});
+test("legacy session cannot silently ignore a coordinated contact request",async()=>{
+ const {T,avatar}=await load(),session=setup(T,avatar),before=snapshot(avatar);
+ assert.equal(session.apply(request(T,session),[]).code,"COORDINATED_POLICY_REQUIRED");assert.deepEqual(snapshot(avatar),before);
+});
