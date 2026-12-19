@@ -6,6 +6,7 @@
     duration=$("miCaptureDuration"), save=$("miSaveCapture"), use=$("miUseCapture"), summary=$("miCaptureSummary");
   if(!video||!enable||!window.PoseRuntime||!window.PocketPTMovementRecorder||!window.RuntimeState)return;
   const api=window.PocketPTMovementRecorder;
+  const MIN_CONFIDENCE=0.35; // Existing MovementRecorder evidence floor.
   const pose=window.PoseRuntime;
   const dependencies=[
     "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.min.js",
@@ -53,8 +54,8 @@
   function observedReady(packet){
     try {
       const frame=api.normalizePacket(packet,{isMirrored:false});
-      if(!frame||frame.presentationOnly||!frame.confidence.bodyDetected||frame.confidence.overall<api.MIN_CONFIDENCE)return false;
-      const observed=name=>{const j=frame.jointEvidence?.[name];return j?.authoritative===true&&j.provenance==="OBSERVED_MODEL"&&j.detectorConfidence>=api.MIN_CONFIDENCE&&j.trackingConfidence>=api.MIN_CONFIDENCE;};
+      if(!frame||frame.presentationOnly||!frame.confidence.bodyDetected||frame.confidence.overall<MIN_CONFIDENCE)return false;
+      const observed=name=>{const j=frame.jointEvidence?.[name];return j?.authoritative===true&&j.provenance==="OBSERVED_MODEL"&&j.detectorConfidence>=MIN_CONFIDENCE&&j.trackingConfidence>=MIN_CONFIDENCE;};
       const chain=side=>["shoulder","elbow","wrist","hip","knee","ankle"].every(j=>observed(side+"_"+j));
       return view.value==="side"?(chain("left")||chain("right")):chain("left")&&chain("right");
     }catch(_){return false;}
