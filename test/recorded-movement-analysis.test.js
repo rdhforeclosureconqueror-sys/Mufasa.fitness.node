@@ -88,3 +88,32 @@ test('recorder retains original dimensions without changing joint coordinates',(
  assert.equal(f.joints.left_wrist.x,.25);assert.equal(f.joints.left_wrist.y,.5);
  assert.equal(compactFrame({},0).imageGeometry,null);
 });
+
+test('evidence qualification distinguishes capture quality and per-side landmark rejection',()=>{
+ const r=recording();
+ for(const f of r.frames) {
+   f.joints.left_elbow.confidence=.55;
+   f.joints.left_elbow.detectorConfidence=.55;
+   f.joints.left_elbow.trackingConfidence=.55;
+ }
+ r.frames[0].quality.usable=false;
+ const result=analyzeRecording(r),q=result.evidenceQualification;
+ assert.equal(result.usableFrameCount,0);
+ assert.equal(q.minimumLandmarkConfidence,.75);
+ assert.equal(q.captureUsableFrameCount,16);
+ assert.equal(q.qualifiedFrameCount,16);
+ assert.deepEqual(q.bySide.left.firstFailureCounts,{capture_quality:1,required_landmark:16});
+ assert.deepEqual(q.bySide.left.joints.elbow,{passed:0,rejected:16,reasons:{low_confidence:16}});
+ assert.equal(q.bySide.left.joints.shoulder.passed,16);
+ assert.equal(q.bySide.right.joints.elbow.reasons.missing,16);
+ assert.equal(result.diagnostics.completedSequenceRepetitions,0);
+});
+test('diagnostics preserve provenance and geometry rejection',()=>{
+ const r=recording();
+ r.frames[0].joints.left_elbow.authoritative=false;
+ r.frames[1].joints.left_elbow={...r.frames[1].joints.left_wrist};
+ const q=analyzeRecording(r).evidenceQualification.bySide.left;
+ assert.equal(q.usableFrameCount,15);
+ assert.equal(q.joints.elbow.reasons.not_authoritative,1);
+ assert.equal(q.firstFailureCounts.degenerate_geometry,1);
+});
