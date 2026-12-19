@@ -35,6 +35,7 @@ on:
       - feat/mi-16e3b-rig-hinge-application
       - feat/mi-16e3c-coordinated-revalidation
       - feat/mi-16e4a-torso-orientation
+      - feat/mi-16e4b-spine-coordination
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

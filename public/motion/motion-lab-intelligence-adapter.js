@@ -350,7 +350,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,policies,coordinated}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,policies,coordinated,torso}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -418,6 +418,92 @@
       }
       if(endpoints.size!==4)return fail("COORDINATED_SUPPORT_BINDING_INVALID");
     }
+    // Optional central-chain policy uses the same transaction as the hinges.
+    // The request is a declared rest-relative rotation vector in body axes,
+    // not observed vertebral angles or independent anatomical Euler channels.
+    const spineIds=["Spine","Spine1","Spine2"],torsoIds=["Hips",...spineIds,"Neck"];
+    let torsoBinding=null;
+    const validQuat=q=>q.toArray().every(Number.isFinite)&&Math.abs(q.length()-1)<=1e-5;
+    const exactFields=(o,keys)=>!!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>own(o,k));
+    const angular=(a,b)=>THREE.MathUtils.radToDeg(a.angleTo(b));
+    if(torso!==undefined){
+      if(segmentTolerance===null||!torso||typeof torso.source!=="string"||!torso.source.trim()||
+        !exactFields(torso.weights,spineIds)||!spineIds.every(id=>Number.isFinite(torso.weights[id])&&torso.weights[id]>=0)||
+        Math.abs(spineIds.reduce((sum,id)=>sum+torso.weights[id],0)-1)>1e-8||
+        !exactFields(torso.maxRotationDegrees,[...spineIds,"Neck"])||
+        ![...spineIds,"Neck"].every(id=>Number.isFinite(torso.maxRotationDegrees[id])&&torso.maxRotationDegrees[id]>=0&&torso.maxRotationDegrees[id]<180))
+        return fail("TORSO_COORDINATION_POLICY_INVALID");
+      const body=compatibility.calibrateBodyFrame(THREE,avatar,{restPoseValid,canonicalMap,toeMap});
+      if(body.status!=="ready")return fail("TORSO_COORDINATION_CALIBRATION_FAILED",body.code);
+      const worldBasis=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+        toVector3(THREE,body.worldBasis.x),toVector3(THREE,body.worldBasis.y),toVector3(THREE,body.worldBasis.z))).normalize();
+      const chain=new Map();
+      for(const id of torsoIds){
+        const node=canonicalNodes.get(id),worldQ=worldQuaternion(THREE,node);
+        if(!rigidWorld(node)||!validQuat(worldQ)||!validQuat(node.quaternion))return fail("TORSO_COORDINATION_REFERENCE_INVALID",id);
+        chain.set(id,{node,rest:node.quaternion.clone(),bodyToBone:worldQ.clone().invert().multiply(worldBasis).normalize(),
+          restRelativeWorld:worldBasis.clone().invert().multiply(worldQ).normalize()});
+      }
+      // A foreign rig whose neck branches before the last spine bone is not
+      // eligible for this distribution contract. Do not silently remap it.
+      for(let i=1;i<torsoIds.length;i++){
+        let n=chain.get(torsoIds[i]).node.parent;
+        while(n&&n!==chain.get(torsoIds[i-1]).node)n=n.parent;
+        if(!n)return fail("TORSO_COORDINATION_CHAIN_UNSUPPORTED",torsoIds[i]);
+      }
+      torsoBinding={body,chain,weights:Object.freeze({...torso.weights}),limits:Object.freeze({...torso.maxRotationDegrees}),source:torso.source};
+    }
+    function prepareTorso(request){
+      const b=torsoBinding;
+      if(!exactFields(request,["orientation","trunkRotationVectorDegrees","neckRotationVectorDegrees"])||
+        !strictPoint(request.trunkRotationVectorDegrees)||!strictPoint(request.neckRotationVectorDegrees))
+        return fail("TORSO_COORDINATION_REQUEST_INVALID");
+      const trunk=toVector3(THREE,request.trunkRotationVectorDegrees),neck=toVector3(THREE,request.neckRotationVectorDegrees);
+      if(trunk.length()>=180||neck.length()>=180)return fail("TORSO_COORDINATION_ROTATION_AMBIGUOUS");
+      const root=b.chain.get("Hips").node;
+      const parentQ=root.parent?worldQuaternion(THREE,root.parent):new THREE.Quaternion();
+      if(root.parent&&!rigidWorld(root.parent))return fail("TORSO_COORDINATION_PARENT_INVALID");
+      const orientation=solveTorsoOrientation(THREE,b.body,request.orientation,parentQ.toArray());
+      if(orientation.status!=="ready")return fail(orientation.code,orientation.detail);
+      const rotations=[{id:"Hips",node:root,q:new THREE.Quaternion().fromArray(orientation.localQuaternion)}],distributed={};
+      const deltaFor=(v,weight,boneFrame=null)=>{
+        const angle=v.length()*weight;
+        if(angle===0)return new THREE.Quaternion();
+        const axis=v.clone().normalize();
+        if(boneFrame)axis.applyQuaternion(boneFrame);
+        return new THREE.Quaternion().setFromAxisAngle(axis,THREE.MathUtils.degToRad(angle));
+      };
+      for(const id of [...spineIds,"Neck"]){
+        const vector=id==="Neck"?neck:trunk,weight=id==="Neck"?1:b.weights[id],amount=vector.length()*weight;
+        if(amount>b.limits[id]+1e-8)return fail("TORSO_COORDINATION_LIMIT_EXCEEDED",{id,requestedDegrees:amount,maxDegrees:b.limits[id]});
+        const ref=b.chain.get(id),q=ref.rest.clone().multiply(deltaFor(vector,weight,ref.bodyToBone)).normalize();
+        rotations.push({id,node:ref.node,q});distributed[id]=amount;
+      }
+      const desiredBody=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+        toVector3(THREE,orientation.worldBasis.x),toVector3(THREE,orientation.worldBasis.y),toVector3(THREE,orientation.worldBasis.z))).normalize();
+      const expected=new Map();
+      let sum=0;
+      for(const id of torsoIds){
+        if(spineIds.includes(id))sum+=b.weights[id];
+        const desired=desiredBody.clone().multiply(deltaFor(trunk,sum));
+        if(id==="Neck")desired.multiply(deltaFor(neck,1));
+        expected.set(id,desired.multiply(b.chain.get(id).restRelativeWorld).normalize());
+      }
+      return {status:"ready",rotations,expected,orientation,distributed:Object.freeze(distributed),source:b.source};
+    }
+    function validateTorso(prepared){
+      let maxResidualDegrees=0;
+      for(const item of prepared.rotations){
+        const actual=worldQuaternion(THREE,item.node);
+        if(!validQuat(actual)||!rigidWorld(item.node))return fail("TORSO_COORDINATION_TRANSFORM_INVALID",item.id);
+        const residual=angular(actual,prepared.expected.get(item.id));
+        if(!Number.isFinite(residual)||residual>.01)return fail("TORSO_COORDINATION_RESIDUAL_EXCEEDED",{id:item.id,residualDegrees:residual});
+        maxResidualDegrees=Math.max(maxResidualDegrees,residual);
+      }
+      return Object.freeze({status:"PASS",distributedRotationDegrees:prepared.distributed,maxResidualDegrees,
+        source:prepared.source,forwardProvenance:prepared.orientation.forwardProvenance,axialTwistObserved:false,
+        fullBodyPoseVerified:false,animationEligible:false});
+    }
     function parseContacts(contacts){
       if(!Array.isArray(contacts)||contacts.length>endpoints.size)return null;
       const seen=new Set(),out=[];
@@ -454,7 +540,7 @@
         g.node.name===g.name&&g.node.parent===g.parent&&g.node.scale.equals(g.scale)&&
         (g.node===root||g.node.position.equals(g.position)));
     };
-    function apply(request,contactConstraints){
+    function apply(request,contactConstraints,torsoRequest){
       if(disposed)return fail("HINGE_SESSION_DISPOSED");
       if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
       if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
@@ -465,6 +551,11 @@
         const before=validateCoordinated([]);
         if(before.status!=="PASS")return Object.freeze({...fail("COORDINATED_PRE_APPLY_FAILED",before.firstFailure),coordinatedValidation:before,applied:false});
       }else if(contactConstraints!==undefined)return fail("COORDINATED_POLICY_REQUIRED");
+      let preparedTorso=null,torsoResult=null;
+      if(torsoBinding){
+        preparedTorso=prepareTorso(torsoRequest);
+        if(preparedTorso.status!=="ready")return preparedTorso;
+      }else if(torsoRequest!==undefined)return fail("TORSO_COORDINATION_POLICY_REQUIRED");
       const results={},pending=[];
       // Preflight every joint before mutation. A failed request cannot leave
       // a partially corrected skeleton.
@@ -475,8 +566,10 @@
           return Object.freeze({...fail("HINGE_REQUEST_REJECTED",b.id),jointResults:Object.freeze(results),applied:false});
         pending.push({binding:b,out});
       }
-      const saved=bindings.map(b=>b.node.quaternion.clone());
+      const affected=[...bindings.map(b=>b.node),...(preparedTorso?.rotations.map(b=>b.node)||[])];
+      const saved=affected.map(node=>node.quaternion.clone());
       try{
+        for(const item of preparedTorso?.rotations||[])item.node.quaternion.copy(item.q);
         for(const {binding,out} of pending)binding.node.quaternion.fromArray(out.quaternion);
         avatar.updateMatrixWorld(true);
         for(const b of bindings){
@@ -484,18 +577,24 @@
           const checked=core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),strict);
           if(checked.status!=="PASS")throw new Error(b.id);
         }
+        if(preparedTorso){
+          updateWorld();
+          torsoResult=validateTorso(preparedTorso);
+          if(torsoResult.status!=="PASS")throw new Error(torsoResult.code);
+        }
         if(contacts!==null){
           coordinatedResult=validateCoordinated(contacts);
           if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
         }
       }catch(error){
-        bindings.forEach((b,i)=>b.node.quaternion.copy(saved[i]));
+        affected.forEach((node,i)=>node.quaternion.copy(saved[i]));
         avatar.updateMatrixWorld(true);
-        return Object.freeze({...fail(coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":"HINGE_POST_APPLY_VALIDATION_FAILED",
-          coordinatedResult?.firstFailure||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult});
+        return Object.freeze({...fail(coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
+          coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult});
       }
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
         jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
+        torsoValidation:torsoResult,torsoCoordinationApplied:torsoResult?.status==="PASS",
         coordinatedValidation:coordinatedResult,segmentRevalidated:coordinatedResult?.status==="PASS",
         contactRevalidated:coordinatedResult?.status==="PASS"&&contacts.length>0,
         groundContactVerified:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
