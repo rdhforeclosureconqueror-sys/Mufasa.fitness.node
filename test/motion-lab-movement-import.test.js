@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../public/motion/motion-lab-mo
 const valid=JSON.stringify({schemaVersion:1,recordingId:'fixture',frames:[{t:0,quality:{usable:false},joints:{}}]});
 function harness(authority=api){
   const elements={};
-  for(const id of ['miImportFile','miImportSide','miAnalyze','miReset','miDownload','miReport','miStatus']){
+  for(const id of ['miImportFile','miImportSide','miAnalyze','miReset','miDownload','miReport','miStatus','miCalibrate','miCalibrationResult','miCalibrationExport']){
     const handlers={};
     elements[id]={disabled:false,value:'',textContent:'',addEventListener(event,fn){handlers[event]=fn;},fire(event){return handlers[event]();}};
   }
@@ -79,4 +79,20 @@ test('insufficient evidence explains both sides without relaxing confidence',asy
  assert.match(h.e.miStatus.textContent,/elbow 17\/17 rejected \(low confidence: 17\)/);
  assert.match(h.e.miStatus.textContent,/Right: 0 accepted/);
  assert.equal(JSON.parse(h.e.miReport.value).usableFrameCount,0);
+});
+
+test('experimental calibration uses separate local output and clears on reset',async()=>{
+ const h=harness(),r=require('./fixtures/mi-side-capture').recording();
+ h.select(JSON.stringify(r));await h.e.miCalibrate.fire('click');
+ assert.match(h.e.miCalibrationResult.textContent,/EXPERIMENTAL ONLY/);
+ assert.match(h.e.miCalibrationResult.textContent,/35% minimum confidence/);
+ assert.match(h.e.miCalibrationResult.textContent,/75% minimum confidence/);
+ assert.equal(h.e.miDownload.disabled,true);
+ assert.equal(h.e.miCalibrationExport.disabled,false);
+ h.e.miCalibrationExport.fire('click');
+ assert.equal(h.downloads[0].name,'movement-confidence-calibration.json');
+ assert.equal(JSON.parse(await h.getBlob().text()).officialScoring,false);
+ h.e.miReset.fire('click');
+ assert.equal(h.e.miCalibrationResult.textContent,'');
+ assert.equal(h.e.miCalibrationExport.disabled,true);
 });
