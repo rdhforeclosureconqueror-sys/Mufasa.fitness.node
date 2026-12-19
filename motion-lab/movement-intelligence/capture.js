@@ -16,7 +16,7 @@
   // Isolate this recorder from unrelated or late global pose events.
   const evidence=new EventTarget();
   let generation=0,stream=null,detector=null,loop=null,pending=false,readyAt=0,countdown=null,remaining=0,latest=null;
-  let readyTimer=null, saved=false, saving=false;
+  let readyTimer=null, saved=false, saving=false, externalBusy=false;
   const recorder=new api.MovementRecorder({eventTarget:evidence,cameraState:()=>({
     live:!!stream?.getVideoTracks().some(t=>t.readyState==="live"),
     facingMode:stream?.getVideoTracks()[0]?.getSettings?.().facingMode||"unknown",
@@ -27,9 +27,9 @@
   const fresh=()=>live()&&Date.now()-readyAt<900;
   const capturing=()=>recorder.state==="RECORDING";
   function controls(){
-    enable.disabled=pending||live()||capturing()||saving;
+    enable.disabled=externalBusy||pending||live()||capturing()||saving;
     disable.disabled=!pending&&!stream;
-    record.disabled=saving||pending||!fresh()||capturing()||countdown!==null||!!(latest&&!saved);
+    record.disabled=externalBusy||saving||pending||!fresh()||capturing()||countdown!==null||!!(latest&&!saved);
     stop.disabled=!capturing()&&countdown===null;
     view.disabled=capturing()||countdown!==null;
     duration.disabled=view.disabled;
@@ -68,7 +68,7 @@
     controls();
   }
   enable.addEventListener("click",async()=>{
-    if(pending||live())return;
+    if(externalBusy||pending||live())return;
     if(!navigator.mediaDevices?.getUserMedia){say("Camera unavailable. Open this page in a supported secure browser.");return;}
     const token=++generation;pending=true;say("Connecting camera…");controls();
     try {
@@ -166,5 +166,9 @@
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&(stream||pending))shutdown("camera_stopped","Camera off while page is hidden.");});
   window.addEventListener("pagehide",()=>shutdown("camera_stopped","Camera off."));
+  window.PocketPTMICapture=Object.freeze({
+    acquireExternal(){if(externalBusy||pending||live()||capturing()||saving||countdown!==null||(latest&&!saved))return false;externalBusy=true;controls();return true;},
+    releaseExternal(){externalBusy=false;controls();}
+  });
   controls();
 })(window,document);
