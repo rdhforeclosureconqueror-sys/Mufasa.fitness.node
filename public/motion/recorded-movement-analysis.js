@@ -85,27 +85,59 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   const sourceFailure = verifySource(recording, first);
   const names = pushUp.requiredLandmarks;
   const minimum = pushUp.confidence.minimumLandmark;
-  const usable = (frame, side) => {
+  const frameReason = frame => {
     const quality = frame.quality;
-    if (sourceFailure || !observation.isObserved(frame) || !observation.isObserved(quality) ||
-        quality.usable !== true || quality.bodyDetected !== true || !unit(quality.overallConfidence) ||
-        quality.overallConfidence < .35 || typeof frame.interruptedBefore !== 'boolean' ||
-        !frame.intervalMinimum || typeof frame.intervalMinimum !== 'object' || Array.isArray(frame.intervalMinimum)) return false;
-    if (!names.every(name => {
-      const p = frame.joints?.[side+'_'+name];
-      return p?.authoritative === true && p.provenance === 'OBSERVED_MODEL' && observation.isObserved(p) &&
-        unit(p.x) && unit(p.y) && unit(p.confidence) && p.confidence >= minimum &&
-        p.confidence === p.detectorConfidence && unit(p.trackingConfidence) && p.trackingConfidence >= minimum;
-    })) return false;
+    if (sourceFailure) return 'source_rejected';
+    if (!observation.isObserved(frame) || !observation.isObserved(quality)) return 'frame_not_observed';
+    if (quality.usable !== true || quality.bodyDetected !== true || !unit(quality.overallConfidence) || quality.overallConfidence < .35) return 'capture_quality';
+    if (typeof frame.interruptedBefore !== 'boolean' || !frame.intervalMinimum || typeof frame.intervalMinimum !== 'object' || Array.isArray(frame.intervalMinimum)) return 'continuity_metadata';
+    return null;
+  };
+  const jointReason = p => {
+    if (!p) return 'missing';
+    if (p.authoritative !== true || p.provenance !== 'OBSERVED_MODEL' || !observation.isObserved(p)) return 'not_authoritative';
+    if (!unit(p.x) || !unit(p.y)) return 'invalid_coordinates';
+    if (!unit(p.confidence) || p.confidence !== p.detectorConfidence || !unit(p.trackingConfidence)) return 'invalid_confidence';
+    if (p.confidence < minimum || p.trackingConfidence < minimum) return 'low_confidence';
+    return null;
+  };
+  const geometryReason = (frame,side) => {
     const joint = n => frame.joints[side+'_'+n];
-    if (Math.hypot(joint('shoulder').x-joint('ankle').x, joint('shoulder').y-joint('ankle').y) < .1) return false;
+    if (Math.hypot(joint('shoulder').x-joint('ankle').x, joint('shoulder').y-joint('ankle').y) < .1) return 'body_span';
     return [['shoulder','elbow'],['elbow','wrist'],['shoulder','hip'],['hip','ankle']].every(([a,b]) => {
       const u=joint(a),v=joint(b);
       const distance=Math.hypot((u.x-v.x)*aspect,u.y-v.y);
       return Number.isFinite(distance) && distance > 1e-8;
-    });
+    }) ? null : 'degenerate_geometry';
   };
-  const counts = Object.fromEntries(['left','right'].map(s => [s, frames.filter(f => usable(f,s)).length]));
+  const frameReasons = frames.map(frameReason);
+  const qualifiedFrameCount = frameReasons.filter(reason=>reason===null).length;
+  const bySide = {};
+  const verdicts = {};
+  const increment = (object,key) => { object[key]=(object[key]||0)+1; };
+  for (const s of ['left','right']) {
+    const joints=Object.fromEntries(names.map(name=>[name,{passed:0,rejected:0,reasons:{}}]));
+    const firstFailureCounts={}, usableFlags=[];
+    for (let i=0;i<frames.length;i++) {
+      const frame=frames[i];
+      let reason=frameReasons[i];
+      if (!reason) {
+        let jointFailed=false;
+        for (const name of names) {
+          const stats=joints[name], failure=jointReason(frame.joints?.[s+'_'+name]);
+          if(failure){stats.rejected++;increment(stats.reasons,failure);jointFailed=true;}
+          else stats.passed++;
+        }
+        reason=jointFailed?'required_landmark':geometryReason(frame,s);
+      }
+      usableFlags.push(reason===null);
+      if(reason)increment(firstFailureCounts,reason);
+    }
+    verdicts[s]=usableFlags;
+    bySide[s]={usableFrameCount:usableFlags.filter(Boolean).length,firstFailureCounts,joints};
+  }
+  const counts=Object.fromEntries(['left','right'].map(s=>[s,bySide[s].usableFrameCount]));
+  const evidenceQualification={minimumLandmarkConfidence:minimum,captureUsableFrameCount:frames.filter(f=>f.quality?.usable===true).length,qualifiedFrameCount,bySide};
   const selectedSide = side || (counts.left >= counts.right ? 'left' : 'right');
   // Conservative offline policy: never join evidence across an unusable frame or long gap.
   const maxGapMs = 500; // provisional; calibrate against real recordings before release
@@ -118,8 +150,9 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
     engine = new ExerciseSequenceEngine(pushUp);
     lastUsable = null;
   };
-  for (const frame of frames) {
-    const valid = usable(frame,selectedSide);
+  for (let i=0;i<frames.length;i++) {
+    const frame=frames[i];
+    const valid=verdicts[selectedSide][i];
     const quality = {
       timestampMs:frame.t, usable:valid,
       confidence:unit(frame.quality?.overallConfidence) ? frame.quality.overallConfidence : null,
@@ -142,7 +175,7 @@ function analyzeRecording(recording, { side, imageAspectRatio } = {}) {
   if (lastUsable !== null) closeSegment();
   const diagnostics = segments.reduce((best, current) => current.completedSequenceRepetitions > best.completedSequenceRepetitions ? current : best, segments[0] || engine.diagnostics());
   // Report the strongest contiguous segment, not a stitched repetition count.
-  return {sourceFailure,maxObservedGapMs,observationQuality,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
+  return {sourceFailure,maxObservedGapMs,observationQuality,evidenceQualification,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
 }
 return Object.freeze({ analyzeRecording, measurementDefinitions:pushUp.measurements });
 });

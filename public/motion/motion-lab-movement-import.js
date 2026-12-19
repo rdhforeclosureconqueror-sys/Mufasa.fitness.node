@@ -23,6 +23,20 @@
       diagnostic=report;
       output.value=JSON.stringify(report,null,2);
       status.textContent='Candidate: standard push-up — '+report.status+'; '+report.usableFrameCount+'/'+report.frameCount+' usable frames; '+report.repetitions.length+' candidate sequence(s). Not an official score or animation approval.';
+      const q=report.evidenceQualification;
+      if(q){
+        const label=s=>s[0].toUpperCase()+s.slice(1);
+        const detail=s=>{
+          const info=q.bySide[s];
+          const rejected=Object.entries(info.joints).filter(([,v])=>v.rejected>0)
+            .sort((a,b)=>b[1].rejected-a[1].rejected);
+          const joints=rejected.map(([name,v])=>name+' '+v.rejected+'/'+q.qualifiedFrameCount+' rejected ('+Object.entries(v.reasons).map(([k,n])=>k.replaceAll('_',' ')+': '+n).join(', ')+')').join('; ');
+          return label(s)+': '+info.usableFrameCount+' accepted'+(joints?'; '+joints:'')+'.';
+        };
+        status.textContent+=' Capture-quality frames: '+q.captureUsableFrameCount+'/'+report.frameCount+
+          '. Eligible for landmark checks: '+q.qualifiedFrameCount+'. Required joint confidence: '+Math.round(q.minimumLandmarkConfidence*100)+'%. '+
+          detail('left')+' '+detail('right')+(report.reasonCodes.includes('tracking_evidence_missing')?' See technical report for first-failure counts.':'');
+      }
       download.disabled=false;
     }catch(error){if(token!==generation)return;diagnostic={status:'import_rejected',reasonCodes:[error instanceof TypeError ? error.message : 'read_failed']};clear('Import rejected: '+(error?.message||'invalid_recording'));}
     finally{

@@ -69,3 +69,14 @@ test('oversized file rejected before reading; unavailable dependency stays disab
   assert.equal(missing.e.miAnalyze.disabled,true);
   assert.equal(missing.e.miDownload.disabled,true);
 });
+
+test('insufficient evidence explains both sides without relaxing confidence',async()=>{
+ const r=require('./fixtures/mi-side-capture').recording();
+ for(const f of r.frames)Object.assign(f.joints.left_elbow,{confidence:.55,detectorConfidence:.55,trackingConfidence:.55});
+ const h=harness();h.select(JSON.stringify(r));await h.e.miAnalyze.fire('click');
+ assert.match(h.e.miStatus.textContent,/Capture-quality frames: 17\/17/);
+ assert.match(h.e.miStatus.textContent,/Required joint confidence: 75%/);
+ assert.match(h.e.miStatus.textContent,/elbow 17\/17 rejected \(low confidence: 17\)/);
+ assert.match(h.e.miStatus.textContent,/Right: 0 accepted/);
+ assert.equal(JSON.parse(h.e.miReport.value).usableFrameCount,0);
+});
