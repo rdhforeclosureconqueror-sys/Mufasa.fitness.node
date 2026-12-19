@@ -20,6 +20,7 @@ on:
       - feat/mi-15f4-position-stamps
       - feat/mi-15f5-position-diagnostics
       - feat/mi-15f6-countdown-reference
+      - feat/mi-15f7-manual-references
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

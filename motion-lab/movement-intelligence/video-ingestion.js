@@ -157,6 +157,14 @@
   use.addEventListener("click",()=>{
     if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId);}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}
   });
+  window.PocketPTMIVideoPreview=Object.freeze({
+    seek(recordingId,relativeMs){
+      if(busy||!file||!url||!take||take.recordingId!==recordingId||!take.frames.some(frame=>frame.t===relativeMs))return false;
+      const mediaMs=take.contract.media.startMs+relativeMs;
+      if(!Number.isFinite(mediaMs)||mediaMs<0||mediaMs>durationMs)return false;
+      try{video.pause();video.currentTime=mediaMs/1000;video.scrollIntoView({block:"center"});video.focus({preventScroll:true});return true;}catch(_){return false;}
+    }
+  });
   function leave(){controller?.abort();if(!controller)release();}
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&controller)leave();});
   window.addEventListener("pagehide",leave);

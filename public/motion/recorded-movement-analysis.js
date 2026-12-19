@@ -202,11 +202,32 @@ function calibrateRecording(recording) {
   });
 }
 // Experimental phase stamps are separate from the shared sequence template.
-function stampRecording(recording,{side}={}){
+function stampRecording(recording,{side,referenceTimestamps}={}){
   const result=analyzeAtThreshold(recording,{side,lockedSideOnly:true});
   if(result.sourceFailure)throw new TypeError(result.sourceFailure);
   const policy={topDegrees:163,bottomDegrees:65,toleranceDegrees:10,minimumConfidence:.75,
     minimumConsecutiveFrames:2,maximumAlignmentDeviationDegrees:20,maximumGapMs:result.maxGapMs};
+  let references=null;
+  if(referenceTimestamps!==undefined){
+    if(!['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source))throw new TypeError('prerecorded_reference_required');
+    if(!Number.isSafeInteger(referenceTimestamps?.topMs)||!Number.isSafeInteger(referenceTimestamps?.bottomMs)||referenceTimestamps.topMs===referenceTimestamps.bottomMs)
+      throw new TypeError('distinct_reference_timestamps_required');
+    const locate=timestampMs=>{
+      for(let i=0;i<result.segments.length;i++){
+        const entry=result.segments[i].decisionEvidence.find(e=>e.timestamp===timestampMs);
+        if(!entry)continue;
+        const elbowAngleDegrees=entry.measurements.find(m=>m.measurement==='elbow_angle')?.value;
+        const alignmentDeviationDegrees=entry.measurements.find(m=>m.measurement==='body_alignment')?.value;
+        if(Number.isFinite(elbowAngleDegrees)&&elbowAngleDegrees>=0&&elbowAngleDegrees<=180&&Number.isFinite(alignmentDeviationDegrees)&&alignmentDeviationDegrees<=policy.maximumAlignmentDeviationDegrees)
+          return {timestampMs,segmentIndex:i+1,elbowAngleDegrees,alignmentDeviationDegrees};
+      }
+      throw new TypeError('reference_not_qualified_on_locked_side');
+    };
+    const top=locate(referenceTimestamps.topMs),bottom=locate(referenceTimestamps.bottomMs);
+    if(top.elbowAngleDegrees-bottom.elbowAngleDegrees<30)throw new TypeError('reference_angle_separation_below_30_degrees');
+    policy.topDegrees=top.elbowAngleDegrees;policy.bottomDegrees=bottom.elbowAngleDegrees;
+    references={source:'owner_selected_prerecorded_samples',selectedSide:result.selectedSide,top,bottom,minimumSeparationDegrees:30};
+  }
   const stamps=[],repetitions=[],samples=[],segmentSummaries=[];
   let segmentIndex=0;
   for(const segment of result.segments){
@@ -279,7 +300,7 @@ function stampRecording(recording,{side}={}){
   };
   return {selectedSide:result.selectedSide,sideSelection:side?'manual_lock':'automatic_qualified_frame_count',
     policy,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,segmentCount:result.segmentCount,
-    stamps,repetitions,samples,segmentSummaries,positionDiagnostics};
+    stamps,repetitions,samples,segmentSummaries,positionDiagnostics,...(references?{references}: {})};
 }
 return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, measurementDefinitions:pushUp.measurements });
 });

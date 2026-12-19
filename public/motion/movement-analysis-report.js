@@ -58,11 +58,18 @@
       recordingId:recording.recordingId,model:recording.contract.model.id,frameCount:recording.frames.length,captureUsableFrameCount:baseline.evidenceQualification.captureUsableFrameCount,
       trials:analyzer.calibrateRecording(recording)};
   }
-  function stampReport(text,{side}={}){
+  function stampReport(text,{side,referenceTimestamps}={}){
     const recording=parseRecording(text);
-    const result=analyzer.stampRecording(recording,{side});
+    const result=analyzer.stampRecording(recording,{side,referenceTimestamps});
     return {schemaVersion:1,mode:'experimental_position_stamping',officialScoring:false,animationEligible:false,
-      recordingId:recording.recordingId,model:recording.contract.model.id,...result};
+      recordingId:recording.recordingId,model:recording.contract.model.id,referenceSelectionAvailable:['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source),...result};
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport});
+  function compareReferenceReport(text,{side,topMs,bottomMs}={}){
+    const recording=parseRecording(text);
+    const baseline=stampReport(text,{side});
+    const personalized=stampReport(text,{side:baseline.selectedSide,referenceTimestamps:{topMs,bottomMs}});
+    return {schemaVersion:1,mode:'experimental_reference_comparison',officialScoring:false,animationEligible:false,
+      recordingId:recording.recordingId,model:recording.contract.model.id,baseline,personalized};
+  }
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,compareReferenceReport});
 });

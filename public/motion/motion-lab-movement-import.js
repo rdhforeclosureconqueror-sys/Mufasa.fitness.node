@@ -5,8 +5,68 @@
   const api=window.PocketPTMovementAnalysisReport;
   const calibrate=document.getElementById('miCalibrate'),calibrationOutput=document.getElementById('miCalibrationResult'),calibrationExport=document.getElementById('miCalibrationExport');
   const stampButton=document.getElementById('miStamp'),stampOutput=document.getElementById('miStampResult'),stampExport=document.getElementById('miStampExport');
-  let generation=0,report=null,calibration=null,stampReport=null;
-  function clear(message){generation++;report=null;calibration=null;stampReport=null;if(stampOutput)stampOutput.textContent='';document.getElementById('miStampGraph')?.replaceChildren();if(stampExport)stampExport.disabled=true;if(stampButton)stampButton.disabled=!api?.stampReport||!file.files?.length;if(calibrationOutput)calibrationOutput.textContent='';if(calibrationExport)calibrationExport.disabled=true;if(calibrate)calibrate.disabled=!api?.calibrateReport||!file.files?.length;output.value='';download.disabled=true;status.textContent=message;analyze.disabled=!api||!file.files?.length;}
+  const refTop=document.getElementById('miManualTop'),refBottom=document.getElementById('miManualBottom'),refRun=document.getElementById('miManualCompare'),refOutput=document.getElementById('miManualResult'),refExport=document.getElementById('miManualExport'),refPreviewTop=document.getElementById('miManualPreviewTop'),refPreviewBottom=document.getElementById('miManualPreviewBottom');
+  const refsEnabled=!!(refTop&&refBottom&&refRun&&refOutput&&refExport&&refPreviewTop&&refPreviewBottom);
+  let generation=0,referenceGeneration=0,report=null,calibration=null,stampReport=null,referenceReport=null;
+  function resetReferences(){
+    referenceGeneration++;referenceReport=null;
+    if(!refsEnabled)return;
+    for(const el of [refTop,refBottom]){el.replaceChildren(new Option('Select qualified frame',''));el.disabled=true;}
+    for(const el of [refRun,refExport,refPreviewTop,refPreviewBottom])el.disabled=true;
+    refOutput.textContent='Run fixed position stamps first to load qualified prerecorded samples.';
+  }
+  function referenceControls(){
+    if(!refsEnabled)return;
+    refRun.disabled=!stampReport?.referenceSelectionAvailable||!refTop.value||!refBottom.value||refTop.value===refBottom.value;
+    refPreviewTop.disabled=!refTop.value;refPreviewBottom.disabled=!refBottom.value;
+    refExport.disabled=!referenceReport;
+  }
+  function populateReferences(r){
+    if(!refsEnabled||!r.referenceSelectionAvailable)return;
+    const samples=r.samples.filter(p=>p.zone!=='rejected'&&Number.isFinite(p.elbowAngleDegrees));
+    for(const el of [refTop,refBottom]){
+      for(const p of samples)el.add(new Option(p.timestampMs+' ms · '+p.elbowAngleDegrees.toFixed(1)+'° · segment '+p.segmentIndex,String(p.timestampMs)));
+      el.disabled=!samples.length;
+    }
+    refOutput.textContent=samples.length+' qualified samples on the '+r.selectedSide+' side. Select visually confirmed top and bottom references. Times are relative to the processed segment. The original evidence stays unchanged.';
+    referenceControls();
+  }
+  if(refsEnabled){
+    for(const el of [refTop,refBottom])el.addEventListener('change',()=>{
+      referenceGeneration++;referenceReport=null;refOutput.textContent='Reference selection changed. Compare to evaluate the new windows.';referenceControls();
+    });
+    for(const [btn,select] of [[refPreviewTop,refTop],[refPreviewBottom,refBottom]])btn.addEventListener('click',()=>{
+      if(!window.PocketPTMIVideoPreview?.seek(stampReport?.recordingId,Number(select.value)))refOutput.textContent='Matching source video is not loaded in this session. Use the relative timestamps to review the original separately; no video is stored.';
+    });
+    refRun.addEventListener('click',async()=>{
+      if(refRun.disabled)return;
+      const token=generation,refToken=++referenceGeneration,selected=file.files?.[0],topMs=Number(refTop.value),bottomMs=Number(refBottom.value),lockedSide=stampReport.selectedSide;
+      referenceReport=null;refExport.disabled=true;refRun.disabled=true;
+      try{
+        const text=await selected.text();
+        if(token!==generation||refToken!==referenceGeneration||topMs!==Number(refTop.value)||bottomMs!==Number(refBottom.value)||stampReport?.selectedSide!==lockedSide)return;
+        referenceReport=api.compareReferenceReport(text,{side:lockedSide,topMs,bottomMs});
+        const {baseline,personalized:p}=referenceReport;
+        const fmt=r=>r.elbowAngleDegrees.toFixed(1)+'° at '+r.timestampMs+' ms';
+        refOutput.textContent=['EXPERIMENTAL ONLY · '+p.selectedSide.toUpperCase()+' side locked',
+          'Top reference: '+fmt(p.references.top),'Bottom reference: '+fmt(p.references.bottom),
+          'Personalized windows: top '+(p.policy.topDegrees-10).toFixed(1)+'–'+Math.min(180,p.policy.topDegrees+10).toFixed(1)+'°; bottom '+Math.max(0,p.policy.bottomDegrees-10).toFixed(1)+'–'+(p.policy.bottomDegrees+10).toFixed(1)+'°',
+          'Fixed candidate repetitions: '+baseline.repetitions.length,'Personalized candidate repetitions: '+p.repetitions.length,
+          'Fixed stamps: '+baseline.stamps.length+'; personalized stamps: '+p.stamps.length,
+          ...p.repetitions.map(rep=>'Candidate cycle: '+rep.startMs+' → '+rep.bottomMs+' → '+rep.endMs+' ms'),
+          ...p.segmentSummaries.map(seg=>'Segment '+seg.segmentIndex+': '+seg.lastState.replaceAll('_',' ')),
+          'Same 75% confidence, two consecutive frames, and gap rules. Not official scoring or animation approval.'].join('\n');
+      }catch(error){if(token===generation&&refToken===referenceGeneration)refOutput.textContent='Reference comparison rejected: '+(error?.message||'invalid_reference');}
+      finally{if(token===generation&&refToken===referenceGeneration)referenceControls();}
+    });
+    refExport.addEventListener('click',()=>{
+      if(!referenceReport)return;
+      const url=window.URL.createObjectURL(new Blob([JSON.stringify(referenceReport,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='movement-reference-comparison.json';
+      document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
+    });
+  }
+  function clear(message){generation++;resetReferences();report=null;calibration=null;stampReport=null;if(stampOutput)stampOutput.textContent='';document.getElementById('miStampGraph')?.replaceChildren();if(stampExport)stampExport.disabled=true;if(stampButton)stampButton.disabled=!api?.stampReport||!file.files?.length;if(calibrationOutput)calibrationOutput.textContent='';if(calibrationExport)calibrationExport.disabled=true;if(calibrate)calibrate.disabled=!api?.calibrateReport||!file.files?.length;output.value='';download.disabled=true;status.textContent=message;analyze.disabled=!api||!file.files?.length;}
   file.addEventListener('change',()=>clear('Select Analyze to inspect the local recording.'));
   side.addEventListener('change',()=>clear('Side changed. Analyze again.'));
   reset.addEventListener('click',()=>{file.value='';side.value='';clear('No recording selected.');});
@@ -133,7 +193,7 @@
       if(stampButton.disabled)return;
       const token=generation,selected=file.files?.[0];
       if(!selected)return;
-      stampReport=null;stampGraph?.replaceChildren();stampButton.disabled=true;stampExport.disabled=true;stampOutput.textContent='Evaluating locked-side positions…';
+      stampReport=null;resetReferences();stampGraph?.replaceChildren();stampButton.disabled=true;stampExport.disabled=true;stampOutput.textContent='Evaluating locked-side positions…';
       try{
         if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
         const text=await selected.text();
@@ -143,6 +203,7 @@
         stampOutput.textContent='EXPERIMENTAL ONLY · '+r.model+' · '+r.selectedSide.toUpperCase()+' side locked\n'+r.usableFrameCount+'/'+r.frameCount+' qualified frames; '+r.segmentCount+' uninterrupted segments.\nCandidate repetitions: '+r.repetitions.length+'\nPosition stamps: '+r.stamps.length+'\n'+r.stamps.map(p=>p.position.toUpperCase()+' · '+p.timestampMs+' ms · '+p.elbowAngleDegrees.toFixed(1)+'°').join('\n')+'\n'+r.segmentSummaries.map(s=>'Segment '+s.segmentIndex+': '+s.lastState.replaceAll('_',' ')+'; '+s.alignmentRejected+' alignment/measurement rejections').join('\n')+'\nNot approved for scoring or animation.';
         stampOutput.textContent+=formatPositionDiagnostics(r);
         renderAngleTimeline(r);
+        populateReferences(r);
         stampExport.disabled=false;
       }catch(error){if(token===generation)stampOutput.textContent='Position stamping rejected: '+(error?.message||'invalid_recording');}
       finally{if(token===generation)stampButton.disabled=false;}
