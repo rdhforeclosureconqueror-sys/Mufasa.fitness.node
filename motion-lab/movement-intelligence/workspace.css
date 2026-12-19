@@ -29,3 +29,5 @@
 #miCalibrationResult{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
 
 #miStampResult{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
+
+#miStampGraph svg{display:block;width:100%;max-width:640px;height:auto;margin:0 auto}
