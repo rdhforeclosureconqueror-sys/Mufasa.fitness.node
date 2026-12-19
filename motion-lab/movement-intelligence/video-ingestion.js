@@ -1,6 +1,6 @@
 (function(window,document){
   "use strict";
-  const $=id=>document.getElementById(id), input=$("miVideoFile"), video=$("miVideoPreview"), view=$("miVideoView"),
+  const $=id=>document.getElementById(id), input=$("miVideoFile"), video=$("miVideoPreview"), view=$("miVideoView"), model=$("miVideoModel"),
     start=$("miVideoStart"), length=$("miVideoLength"), process=$("miVideoProcess"), cancel=$("miVideoCancel"),
     save=$("miVideoSave"), use=$("miVideoUse"), clear=$("miVideoClear"), status=$("miVideoStatus"), progress=$("miVideoProgress");
   const api=window.PocketPTMIVideoEvidence;
@@ -8,7 +8,7 @@
   let url=null, file=null, durationMs=0, take=null, saved=false, busy=false, controller=null, loadingTimer=null;
   const say=message=>status.textContent=message;
   function controls(){
-    input.disabled=busy;view.disabled=busy;start.disabled=busy;length.disabled=busy;
+    input.disabled=busy;view.disabled=busy;model.disabled=busy;start.disabled=busy;length.disabled=busy;
     process.disabled=busy||!durationMs||!file||!!(take&&!saved)||typeof video.requestVideoFrameCallback!=="function";
     cancel.disabled=!busy||!controller||controller.signal.aborted;
     save.disabled=busy||!take||saved;use.disabled=busy||!take;
@@ -113,12 +113,13 @@
     busy=true;controller=new AbortController();const signal=controller.signal;take=null;saved=false;progress.value=0;video.pause();controls();
     let detector=null;
     try{
-      say("Loading MoveNet for video…");
-      detector=await window.PoseRuntime.initMoveNetDetector({mobileDevice:true});
+      const moveNetVariant=model.value;
+      say("Loading MoveNet "+moveNetVariant+" for video…");
+      detector=await window.PoseRuntime.initMoveNetDetector({mobileDevice:true,miVideoModel:moveNetVariant});
       if(signal.aborted)throw abortError();
       const builder=api.create({startMs:begin,endMs:end,durationMs,captureView:view.value,
         recordingId:"mvr-video-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9),
-        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core});
+        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core,moveNetVariant});
       const canvas=document.createElement("canvas");
       let previous=-1,accepted=0;
       // Interior samples avoid the end-of-file boundary and initial zero seek.
@@ -135,7 +136,7 @@
         say("Processing video… "+progress.value+"% · "+accepted+" decoded samples");
       }
       take=builder.finish();progress.value=100;
-      say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence.");
+      say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence. Model: "+moveNetVariant+".");
     }catch(error){
       take=null;
       if(signal.aborted){progress.value=0;release();say("Video processing canceled.");}
