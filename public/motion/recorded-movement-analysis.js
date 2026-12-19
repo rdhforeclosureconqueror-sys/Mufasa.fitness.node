@@ -26,7 +26,7 @@ function verifySource(recording, geometry) {
     return 'invalid_recording_source';
   if (schema?.id !== observation.SCHEMA_ID || schema.version !== observation.SCHEMA_VERSION ||
       ruleset?.id !== observation.RULESET_VERSION || ruleset.version !== 1 ||
-      engine?.id !== 'tensorflow-js' || !version(engine.version) || model?.id !== 'MoveNet.SinglePose.Lightning' ||
+      engine?.id !== 'tensorflow-js' || !version(engine.version) || !(model?.id === 'MoveNet.SinglePose.Lightning' || (videoSource && model?.id === 'MoveNet.SinglePose.Thunder')) ||
       model.detector !== 'MoveNet' || !version(model.version)) return 'invalid_observation_contract';
   if (recording.meta.captureView !== pushUp.challenge.camera.requiredView ||
       !['user','environment','unknown'].includes(camera?.facingMode) || camera.flipHorizontal !== true ||
