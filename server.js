@@ -874,7 +874,7 @@ function createApp(options = {}) {
   app.use(validateClubSession(rugbyClubs));
   installRugbyClubRoutes({ app, clubs: rugbyClubs, requireAuth, authorizationResolver, asyncHandler,
     issueToken: claims => authTokenLib.issueUserToken({ ...claims, ttlMs: authSessionTtlMs }) });
-  require('./src/routes/adminWorkspaceRoutes').installAdminWorkspaceRoutes({app,requireAuth,authorizationResolver});
+  require('./src/routes/adminWorkspaceRoutes').installAdminWorkspaceRoutes({app,requireAuth,authorizationResolver,env});
   installRugbyPlaybookRoutes({ app, requireAuth });
   // Member-owned Community ID records. Routes are mounted after authContext.
   const communityCardService = createCommunityCardService({ userStore });

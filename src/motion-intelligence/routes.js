@@ -9,11 +9,11 @@ const privateAssets = new Set(["history.js", "workspace.css", "capture.js", "lib
 const ui = "/dev/movement-intelligence";
 const api = "/api/dev/movement-intelligence";
 
+const {ownerPolicy}=require('./owner-policy');
+
 function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, build, commit, readMotionLabSession}) {
-  const ownerId = String(env.MOVEMENT_INTELLIGENCE_OWNER_USER_ID || "").trim();
-  const enabled = env.ENABLE_MOTION_LAB === "true" && env.ENABLE_MOVEMENT_INTELLIGENCE === "true" &&
-    /^[a-zA-Z0-9_-]{1,128}$/.test(ownerId);
-  const isOwner = req => enabled && readMotionLabSession(req)?.userId === ownerId;
+  const policy=ownerPolicy(env);
+  const isOwner=req=>policy.allows(readMotionLabSession(req)?.userId);
   function gate(req,res,next) {
     res.vary("Cookie");
     res.set({"Cache-Control":"private, no-store","X-Robots-Tag":"noindex"});
