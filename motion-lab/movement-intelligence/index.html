@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Private Movement Intelligence | Milele Fit</title>
   <link rel="stylesheet" href="/dev/motion-lab.css">
-  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-planar-targets-v1">
+  <link rel="stylesheet" href="/dev/movement-intelligence/assets/workspace.css?v=mi-avatar-preview-v1">
 </head>
 <body>
 <main class="mi-workspace">
@@ -120,6 +120,15 @@
         <button id="miPlanBuild" type="button" disabled>Build planar rig targets</button>
         <pre id="miPlanStatus" role="status" aria-live="polite">Reconstruct a complete observed cycle first.</pre>
         <button id="miPlanExport" type="button" disabled>Export planar rig targets JSON</button>
+        <fieldset id="miAvatarPanel"><legend>Experimental 3D avatar preview</legend>
+          <p>Preview is private research. Supported mode may reject an incompatible cycle; observed-side-only mode is an ungrounded partial reconstruction. Neither is approved for scoring or publication.</p>
+          <label for="miAvatarMode">Preview mode</label><select id="miAvatarMode"><option value="supported">Inferred bilateral support constraints</option><option value="observed">Observed side only (diagnostic)</option></select>
+          <button id="miAvatarBuild" type="button" disabled>Generate experimental 3D avatar</button>
+          <div id="miAvatarViewer" aria-label="Experimental avatar viewer"></div>
+          <label for="miAvatarScrub">Avatar elapsed milliseconds</label><input id="miAvatarScrub" type="range" min="0" max="1" step="1" value="0" disabled>
+          <button id="miAvatarPlay" type="button" disabled>Play avatar</button><button id="miAvatarRestart" type="button" disabled>Restart avatar</button><button id="miAvatarClose" type="button" disabled>Close avatar preview</button>
+          <pre id="miAvatarStatus" role="status" aria-live="polite">Build planar rig targets first.</pre><button id="miAvatarExport" type="button" disabled>Export avatar diagnostics JSON</button>
+        </fieldset>
       </div>
     </details>
     <details id="miCalibration"><summary>Experimental confidence calibration</summary>
@@ -135,7 +144,7 @@
   <section id="miCreate" aria-labelledby="miCreateTitle">
     <p class="eyebrow">STEP 3 · CREATE</p>
     <h2 id="miCreateTitle">Develop an exercise</h2>
-    <p>Camera-to-avatar reconstruction is not enabled yet. Existing animation authoring and reviewed demonstration publishing remain in Motion Lab.</p>
+    <p>Experimental avatar reconstruction is available under observed skeletal replay after planar targets are built. Approved animation authoring and reviewed demonstration publishing remain in Motion Lab.</p>
     <a href="/dev/motion-lab">Open existing Motion Lab tools</a>
   </section>
   <section id="miAdvanced" aria-labelledby="miAdvancedTitle">
@@ -162,4 +171,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-planar-targets-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-planar-targets-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-planar-targets-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-planar-targets-v1" defer></script><script src="/runtime-state.js?v=mi-planar-targets-v1" defer></script><script src="/pose-runtime.js?v=mi-planar-targets-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-planar-targets-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-planar-targets-v1" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-avatar-preview-v1" defer></script><script src="/runtime-state.js?v=mi-avatar-preview-v1" defer></script><script src="/pose-runtime.js?v=mi-avatar-preview-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/avatar-preview.js?v=mi-avatar-preview-v1" defer></script></body></html>

@@ -4,8 +4,8 @@ const express = require("express");
 const {createDiagnosticHistory} = require("./diagnostics");
 const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
 
-const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES]);
-const privateAssets = new Set(["history.js", "workspace.css", "capture.js", "library.js", "video-evidence.js", "video-ingestion.js"]);
+const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES, "shared3d-loader.js", "disposable-motion-session.js", "avatar-motion-intelligence-core.js", "motion-lab-intelligence-adapter.js", "lower-body-spatial-policy.js", "motion-spec-clip.js"]);
+const privateAssets = new Set(["history.js", "workspace.css", "capture.js", "library.js", "video-evidence.js", "video-ingestion.js", "avatar-preview.js"]);
 const ui = "/dev/movement-intelligence";
 const api = "/api/dev/movement-intelligence";
 
@@ -23,7 +23,7 @@ function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, bui
   const files = path.join(rootDir,"motion-lab","movement-intelligence");
   app.get(ui,gate,(_req,res)=>{
     res.set({
-      "Content-Security-Policy":"default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.es2017.min.js https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js; style-src 'self'; connect-src 'self' https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://kaggle.com; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "Content-Security-Policy":"default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.14.0/dist/tf.es2017.min.js https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https://tfhub.dev https://storage.googleapis.com https://www.kaggle.com https://kaggle.com; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
       "Permissions-Policy":"camera=(self), microphone=()",
       "Referrer-Policy":"no-referrer"
     });
@@ -31,6 +31,7 @@ function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, bui
   });
   app.get(ui+"/assets/:filename",gate,(req,res)=>{
     const {filename}=req.params;
+    if(filename==="coach-avatar.glb")return res.sendFile(path.join(rootDir,"exercise-generation","source-assets","avaturn","avaturn-push-up-source.glb"));
     if(sharedAssets.has(filename))return res.sendFile(path.join(publicDir,"motion",filename));
     if(privateAssets.has(filename))return res.sendFile(path.join(files,filename));
     return res.sendStatus(404);
