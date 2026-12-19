@@ -5,6 +5,7 @@ on:
       - feat/mi-02a-recorded-analysis
       - feat/mi-15a-workspace-foundation
       - feat/mi-15b-camera-capture
+      - feat/mi-15c-recording-library
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
