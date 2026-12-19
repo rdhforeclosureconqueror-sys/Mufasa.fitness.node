@@ -111,3 +111,14 @@ test('experimental position stamps export separately, honor a fixed side and cle
  assert.equal(result.sideSelection,'manual_lock');assert.equal(result.officialScoring,false);
  h.e.miReset.fire('click');assert.equal(h.e.miStampResult.textContent,'');assert.equal(h.e.miStampExport.disabled,true);
 });
+
+test('position diagnosis exposes timestamped windows and concrete blockers',async()=>{
+ const h=harness();h.select(JSON.stringify(require('./fixtures/mi-side-capture').recording()));
+ await h.e.miStamp.fire('click');
+ assert.match(h.e.miStampResult.textContent,/POSITION WINDOW DIAGNOSTICS/);
+ assert.match(h.e.miStampResult.textContent,/Maximum elbow:/);
+ assert.match(h.e.miStampResult.textContent,/FRAME TIMELINE/);
+ assert.match(h.e.miStampResult.textContent,/persistent runs/);
+ h.e.miStampExport.fire('click');
+ assert.ok(JSON.parse(await h.getBlob().text()).positionDiagnostics);
+});

@@ -104,3 +104,28 @@ test('position stamping does not bridge rejected frames or accept isolated botto
   assert.equal(api.stampReport(JSON.stringify(low)).repetitions.length,0);
   delete low.contract;assert.throws(()=>api.stampReport(JSON.stringify(low)),/image_geometry_unverified/);
 });
+
+test('window diagnostics explain isolated top samples and observe bottom before top without counting partial cycles',()=>{
+ const angles=[100,157,100,90,68,70,90,100,110,120,130,140,145,150,157,150,140];
+ const r=api.stampReport(JSON.stringify(stampedTake(angles)));
+ const d=r.positionDiagnostics;
+ assert.equal(r.repetitions.length,0);
+ assert.equal(r.stamps.length,0);
+ assert.equal(d.windows.top.matchingFrames,2);
+ assert.equal(d.windows.top.longestRun,1);
+ assert.equal(d.windows.top.persistentRuns,0);
+ assert.equal(d.windows.bottom.longestRun,2);
+ assert.equal(d.firstPersistentPosition,'bottom');
+ assert.ok(d.extrema.minimum.elbowAngleDegrees<75);
+ assert.ok(d.extrema.maximum.elbowAngleDegrees>153);
+ assert.equal(r.samples.length,17);
+});
+test('position diagnostic runs never merge across interrupted evidence',()=>{
+ const r=stampedTake(stampAngles);
+ r.frames[5].intervalMinimum.left_elbow=.4;
+ const result=api.stampReport(JSON.stringify(r));
+ const firstBottom=result.positionDiagnostics.windowRuns.filter(w=>w.position==='bottom'&&w.startMs<2000);
+ assert.equal(firstBottom.length,2);
+ assert.ok(firstBottom.every(w=>!w.persistenceMet&&w.frames===1));
+ assert.equal(result.repetitions.length,1);
+});
