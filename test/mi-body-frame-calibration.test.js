@@ -132,3 +132,60 @@ test("actual Avaturn and Mixamo geometric joint reference frames preserve origin
   console.log("JOINT_REFERENCE_FRAMES",rel,out.referenceFrameCount,JSON.stringify(Object.fromEntries(Object.entries(out.frames).map(([id,f])=>[id,{nativeName:f.nativeName,reference:f.reference}]))));
  }
 });
+
+function checkSignedHinges(T,avatar,out){
+ assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.signedHingeReferenceCount,4);
+ assert.equal(out.signedHingeReferencesQualified,true);assert.equal(out.anatomicalAxesQualified,false);assert.equal(out.animationEligible,false);
+ for(const [semantic,frame] of Object.entries(out.axes)){
+  const n=avatar.getObjectByName(frame.nativeName),child=avatar.getObjectByName(out.canonicalMap[frame.childCanonicalId]);
+  const q=n.quaternion.clone(),worldQ=n.getWorldQuaternion(new T.Quaternion()).normalize();
+  const axis=vector(T,frame.positiveAxisBoneLocal),distal=vector(T,frame.distalDirectionBoneLocal);
+  assert.ok(Math.abs(axis.length()-1)<1e-6);assert.ok(Math.abs(axis.dot(distal))<1e-6);
+  assert.ok(axis.clone().applyQuaternion(worldQ).distanceTo(vector(T,frame.positiveAxisWorld))<1e-6);
+  const dir=()=>child.getWorldPosition(new T.Vector3()).sub(n.getWorldPosition(new T.Vector3())).normalize();
+  const initial=dir(),tangent=vector(T,frame.positiveFlexionTangentWorld),angle=.2;
+  try{
+   for(const sign of [1,-1]){
+    n.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(axis,angle*sign));avatar.updateMatrixWorld(true);
+    const actual=dir(),expected=initial.clone().applyAxisAngle(vector(T,frame.positiveAxisWorld),angle*sign);
+    assert.ok(actual.distanceTo(expected)<1e-5,semantic+" rig-local rotation");
+    assert.ok(actual.dot(tangent)*sign>.19,semantic+" signed tangent");
+   }
+  }finally{n.quaternion.copy(q);avatar.updateMatrixWorld(true);}
+  assert.equal(frame.clinicalAxisVerified,false);assert.equal(frame.limitsQualified,false);
+ }
+}
+test("signed hinge convention differentiates anterior elbow from posterior knee movement bilaterally",async()=>{
+ const {T,avatar}=await synthetic(),out=C.calibrateSignedHingeAxes(T,avatar,{restPoseValid:true});
+ checkSignedHinges(T,avatar,out);
+ const forward=vector(T,C.calibrateBodyFrame(T,avatar,{restPoseValid:true}).worldBasis.z);
+ for(const [id,f] of Object.entries(out.axes)){
+  const alignment=vector(T,f.positiveFlexionTangentWorld).dot(forward);
+  assert.ok(id.endsWith("elbow")?alignment>.95:alignment<-.95,id);
+  assert.ok(Math.abs(f.signedRestPlaneOffsetDegrees)<1e-6);
+ }
+ avatar.rotation.set(.4,-.6,.8);avatar.scale.setScalar(2);
+ const rotated=C.calibrateSignedHingeAxes(T,avatar,{restPoseValid:true});
+ checkSignedHinges(T,avatar,rotated);
+ for(const id of Object.keys(out.axes))assert.ok(vector(T,out.axes[id].positiveAxisBoneLocal).distanceTo(vector(T,rotated.axes[id].positiveAxisBoneLocal))<1e-6);
+});
+test("signed hinge calibration rejects unsupported rest geometry and unqualified mapping",async()=>{
+ const {T,avatar,nodes}=await synthetic();
+ assert.equal(C.calibrateSignedHingeAxes(T,avatar).code,"JOINT_REFERENCE_FRAMES_NOT_QUALIFIED");
+ nodes.LeftHand.position.set(0,0,.25);
+ assert.equal(C.calibrateSignedHingeAxes(T,avatar,{restPoseValid:true}).code,"HINGE_REST_NOT_NEAR_EXTENDED");
+ nodes.LeftHand.position.set(.25,0,0);
+ nodes.LeftFoot.position.set(.2,-.4,0);
+ assert.equal(C.calibrateSignedHingeAxes(T,avatar,{restPoseValid:true}).code,"HINGE_REST_PLANE_INCONSISTENT");
+});
+test("actual Avaturn and Mixamo signed hinge perturbations preserve rest transforms",async()=>{
+ const T=await import("three"),{GLTFLoader}=await import("three/examples/jsm/loaders/GLTFLoader.js");
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const loader=new GLTFLoader().register(()=>({name:"node-test-textures",loadTexture:()=>Promise.resolve(null)})),data=fs.readFileSync(path.join(__dirname,"..",rel));
+  const avatar=(await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"")).scene;
+  const snapshot=()=>{const v=[];avatar.traverse(n=>{if(n.isBone)v.push([n.name,n.position.toArray(),n.quaternion.toArray(),n.scale.toArray()]);});return v;};
+  const before=snapshot(),out=C.calibrateSignedHingeAxes(T,avatar,{restPoseValid:true});
+  checkSignedHinges(T,avatar,out);assert.deepEqual(snapshot(),before);
+  console.log("SIGNED_HINGE_REFERENCES",rel,out.signedHingeReferenceCount,JSON.stringify(Object.fromEntries(Object.entries(out.axes).map(([id,f])=>[id,{nativeName:f.nativeName,restAngle:f.restSegmentAngleDegrees,offset:f.signedRestPlaneOffsetDegrees}]))));
+ }
+});
