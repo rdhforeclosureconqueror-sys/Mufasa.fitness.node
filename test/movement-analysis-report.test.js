@@ -194,3 +194,28 @@ test('observed cycle replay preserves exact source coordinates and timing withou
  take.frames[5].intervalMinimum.left_elbow=.4;
  assert.throws(()=>api.reconstructReport(JSON.stringify(take),options),/complete_candidate_cycle_required/);
 });
+
+test('planar target plan preserves time, normalized directions, provenance and missing knee',()=>{
+ const take=referenceVideo(personalizedAngles),text=JSON.stringify(take),options={side:'left',referenceTimestamps:{topMs:0,bottomMs:1200}};
+ const replay=api.reconstructReport(text,options),p=api.planarTargetReport(text,options);
+ assert.equal(p.frameCount,replay.frameCount);assert.equal(p.durationMs,replay.durationMs);
+ assert.equal(p.rigBinding.status,'not_bound');assert.equal(p.animationEligible,false);
+ assert.equal(p.provenance.z,'inferred_planar_constraint');assert.equal(p.provenance.oppositeSide,'unobserved');
+ assert.deepEqual(p.frames[0].rootTarget,{x:0,y:0,z:0});
+ assert.ok(p.phaseAnchors.bottomExtremumMs>0&&p.phaseAnchors.bottomExtremumMs<p.durationMs);
+ for(const [i,f] of p.frames.entries()){
+   const measured=replay.frames[i];
+   assert.equal(f.timestampMs,measured.timestampMs);assert.equal(f.sourceTimestamp,measured.sourceTimestamp);
+   assert.equal(f.joints.knee,null);assert.equal(f.segments.thigh,null);assert.equal(f.segments.lowerLeg,null);
+   assert.equal(f.joints.elbow.z,0);
+   assert.ok(Math.abs(Math.hypot(...Object.values(f.segments.upperArm.direction))-1)<1e-9);
+   const elbow=f.joints.elbow,hip=p.frames[0].joints.hip;
+   assert.ok(Number.isFinite(elbow.x+elbow.y+hip.x));
+ }
+ assert.equal(p.contactDiagnostics.wrist.contactVerified,false);assert.equal(p.contactDiagnostics.ankle.contactVerified,false);
+ assert.ok(Number.isFinite(p.segmentDiagnostics.forearm.maximumRelativeDeviation));
+ assert.deepEqual(api.planarTargetReport(text,options),p);
+ assert.throws(()=>api.planarTargetReport(text,{...options,cycleIndex:99}),/complete_candidate_cycle_required/);
+ take.frames[5].intervalMinimum.left_elbow=.4;
+ assert.throws(()=>api.planarTargetReport(JSON.stringify(take),options),/complete_candidate_cycle_required/);
+});
