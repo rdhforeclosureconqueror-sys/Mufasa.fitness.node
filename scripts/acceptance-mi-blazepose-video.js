@@ -15,13 +15,24 @@ async function main(){
   assert.equal(ff.status,0,ff.stderr);
   const html=fs.readFileSync(path.join(__dirname,"../motion-lab/movement-intelligence/index.html"),"utf8");
   const section=html.match(/<section id="miVideo"[\s\S]*?<\/section>/)[0];
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,args:["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   const page=await browser.newPage();
   await page.route("https://mi-fixture.invalid/",route=>route.fulfill({contentType:"text/html",body:section+html.match(/<section id="miOfflineImport"[\s\S]*?<\/section>/)[0]+'<section id="miLibrary"></section>'}));
+  await page.route("https://mi-fixture.invalid/dev/movement-intelligence/assets/**",route=>{
+   const name=new URL(route.request().url()).pathname.split("/").at(-1);
+   const allowed=["shared3d-loader.js","avatar-motion-intelligence-core.js","motion-lab-intelligence-adapter.js","lower-body-spatial-policy.js","motion-spec-clip.js","disposable-motion-session.js"];
+   const file=name==="coach-avatar.glb"?path.join(__dirname,"../exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb"):allowed.includes(name)?path.join(__dirname,"../public/motion",name):null;
+   return file?route.fulfill({path:file,contentType:name.endsWith(".glb")?"model/gltf-binary":"application/javascript"}):route.abort();
+  });
+  await page.route("https://mi-fixture.invalid/vendor/three/**",route=>{
+   const pathname=new URL(route.request().url()).pathname;
+   return route.fulfill({path:path.join(__dirname,"../public",pathname.slice(1)),contentType:"application/javascript"});
+  });
   await page.goto("https://mi-fixture.invalid/");
+  await page.addStyleTag({content:"#miAvatarViewer{width:640px;height:320px}"});
   await page.evaluate(()=>{
    window.tf={version:{tfjs:"4.14.0"}};
-   window.PocketPTMICapture={acquireExternal:()=>true,releaseExternal:()=>{window.released=true;}};
+   window.PocketPTMICapture={acquireExternal:()=>{if(window.externalBusy)return false;window.externalBusy=true;return true;},releaseExternal:()=>{window.externalBusy=false;window.released=true;}};
    window.PocketPTMILibrary={save:async take=>{window.savedTake=take;},transfer:json=>{window.transferredTake=JSON.parse(json);}};
    window.PoseRuntime={initMoveNetDetector:async options=>{
     window.selectedVariant=options.miVideoModel;
@@ -56,7 +67,7 @@ async function main(){
   await page.locator("#miVideoSave").click();
   await page.waitForFunction(()=>!!window.savedTake);
   assert.deepEqual(await page.evaluate(()=>window.savedTake),take);
-  for(const asset of ["public/generic-exercise-sequence-engine.js","public/exercise-sequence-definitions.js","public/motion/recorded-movement-analysis.js","public/motion/movement-analysis-report.js","public/motion/motion-lab-movement-import.js"])
+  for(const asset of ["public/generic-exercise-sequence-engine.js","public/exercise-sequence-definitions.js","public/motion/recorded-movement-analysis.js","public/motion/movement-analysis-report.js","public/motion/motion-lab-movement-import.js","motion-lab/movement-intelligence/avatar-preview.js"])
    await page.addScriptTag({path:path.join(__dirname,"..",asset)});
   await page.locator("#miImportFile").setInputFiles({name:"take.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(take))});
   await page.locator("#miImportSide").selectOption("right");
@@ -116,12 +127,36 @@ async function main(){
   assert.equal(plan.rigBinding.status,"not_bound");
   assert.ok(plan.frames.every(f=>f.joints.elbow.z===0));
   console.log("PASS planar rig target generation, diagnostics and local export");
+  await page.locator("#miAvatarMode").selectOption("observed");
+  await page.locator("#miAvatarBuild").click();
+  await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled,null,{timeout:60000});
+  assert.match(await page.locator("#miAvatarStatus").textContent(),/EXPERIMENTAL 3D AVATAR/);
+  assert.equal(await page.locator("#miAvatarViewer canvas").count(),1);
+  assert.equal(await page.evaluate(()=>window.externalBusy),true);
+  assert.equal(await page.evaluate(()=>window.PocketPTDisposableMotionSession.diagnostics().activeSessions),1);
+  const [avatarDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#miAvatarExport").click()]);
+  const avatarReport=JSON.parse(fs.readFileSync(await avatarDownload.path(),"utf8"));
+  assert.equal(avatarReport.status,"experimental_preview_ready");assert.equal(avatarReport.animationEligible,false);
+  assert.equal(avatarReport.diagnostics.durationMs,plan.durationMs);
+  await page.locator("#miAvatarPlay").click();
+  await page.waitForFunction(()=>document.querySelector("#miAvatarScrub").valueAsNumber>0);
+  await page.locator("#miAvatarScrub").fill(String(Math.round(plan.durationMs/2)));
+  assert.equal(await page.locator("#miAvatarPlay").textContent(),"Play avatar");
+  await page.locator("#miAvatarRestart").click();
+  await page.waitForFunction(()=>document.querySelector("#miAvatarScrub").valueAsNumber>0);
+  await page.locator("#miAvatarClose").click();
+  assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
+  assert.equal(await page.evaluate(()=>window.externalBusy),false);
+  assert.equal(await page.evaluate(()=>window.PocketPTDisposableMotionSession.diagnostics().activeSessions),0);
+  console.log("PASS real WebGL avatar preview, local generated clip playback, scrub, export, disposal and camera exclusion");
   console.log("PASS exact observed skeletal replay, local JSON export, timed playback and scrub");
   await page.locator("#miReset").click();
   assert.ok(await page.locator("#miManualCompare").isDisabled());
   assert.ok(await page.locator("#miManualExport").isDisabled());
   assert.ok(await page.locator("#miReplayPlay").isDisabled());
   assert.ok(await page.locator("#miPlanExport").isDisabled());
+  assert.ok(await page.locator("#miAvatarBuild").isDisabled());
+  assert.ok(await page.locator("#miAvatarExport").isDisabled());
   assert.equal(await page.locator("#miReplayGraph svg").count(),0);
   console.log("PASS prerecorded timestamp references, matching local source preview and personalized comparison export");
   assert.equal(await page.locator("#miStampExport").isDisabled(),true);
