@@ -15,8 +15,11 @@ function verifySource(recording, geometry) {
       coordinates?.space !== 'image-normalized' || coordinates.origin !== 'top-left' ||
       coordinates.xAxis !== 'image-right' || coordinates.yAxis !== 'image-down' || coordinates.depth !== 'unsupported')
     return 'image_geometry_unverified';
-  if (recording.source !== 'PocketPT MoveNet / pose-runtime:frame' ||
-      recording.meta?.source !== 'movenet_pose_runtime' || recording.meta.schemaVersion !== 1 ||
+  const videoSource = recording.source === 'PocketPT MoveNet / prerecorded-video' &&
+    recording.meta?.source === 'movenet_prerecorded_video';
+  const liveSource = recording.source === 'PocketPT MoveNet / pose-runtime:frame' &&
+    recording.meta?.source === 'movenet_pose_runtime';
+  if ((!videoSource && !liveSource) || recording.meta.schemaVersion !== 1 ||
       recording.rawVideoStored !== false || recording.threeDimensionalBoneRotations !== false ||
       !['duration_complete','manual'].includes(recording.stopReason) ||
       typeof recording.recordingId !== 'string' || !/^mvr-[a-z0-9-]{1,120}$/.test(recording.recordingId))
@@ -28,6 +31,24 @@ function verifySource(recording, geometry) {
   if (recording.meta.captureView !== pushUp.challenge.camera.requiredView ||
       !['user','environment','unknown'].includes(camera?.facingMode) || camera.flipHorizontal !== true ||
       typeof camera.previewMirrored !== 'boolean') return 'camera_unverified';
+  if (videoSource) {
+    const media = recording.contract.media;
+    const duration = recording.meta.requestedDurationMs;
+    if (!media || media.timebase !== 'decoded_media_ms' ||
+        ![media.startMs,media.endMs,media.durationMs,duration].every(Number.isSafeInteger) ||
+        media.startMs < 0 || media.endMs > media.durationMs || duration < 3000 || duration > 15000 ||
+        media.endMs-media.startMs !== duration || camera.facingMode !== 'unknown' ||
+        camera.previewMirrored !== false) return 'invalid_video_window';
+    let previous = -1;
+    for (const {t,sourceTimestamp} of recording.frames) {
+      if (!Number.isSafeInteger(sourceTimestamp) || sourceTimestamp < media.startMs ||
+          sourceTimestamp >= media.endMs || sourceTimestamp-media.startMs !== t ||
+          sourceTimestamp <= previous) return 'invalid_video_timestamp';
+      previous = sourceTimestamp;
+    }
+    return null;
+  }
+  if (recording.contract.media !== undefined) return 'invalid_recording_source';
   const start = Date.parse(recording.startedAt), end = Date.parse(recording.endedAt);
   const duration = recording.meta.requestedDurationMs;
   if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || !Number.isSafeInteger(duration) ||
