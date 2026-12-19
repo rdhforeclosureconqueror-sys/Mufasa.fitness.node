@@ -74,5 +74,8 @@
   function reconstructReport(text,options={}){
     return analyzer.reconstructCycle(parseRecording(text),options);
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,compareReferenceReport,reconstructReport});
+  function planarTargetReport(text,options={}){
+    return analyzer.buildPlanarTargets(parseRecording(text),options);
+  }
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,compareReferenceReport,reconstructReport,planarTargetReport});
 });

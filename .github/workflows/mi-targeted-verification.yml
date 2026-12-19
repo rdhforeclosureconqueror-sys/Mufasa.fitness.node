@@ -22,6 +22,7 @@ on:
       - feat/mi-15f6-countdown-reference
       - feat/mi-15f7-manual-references
       - feat/mi-15g-observed-cycle-replay
+      - feat/mi-16a-planar-targets
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

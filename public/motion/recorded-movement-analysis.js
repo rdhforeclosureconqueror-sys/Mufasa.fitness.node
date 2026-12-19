@@ -332,5 +332,50 @@ function reconstructCycle(recording,{side,referenceTimestamps,cycleIndex=0}={}){
     playbackMode:'observed_sample_hold',durationMs:cycle.durationMs,frameCount:frames.length,frames,
     optionalKneeFrames:frames.filter(f=>f.joints.knee).length,depth:'unsupported',officialScoring:false,animationEligible:false};
 }
-return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, measurementDefinitions:pushUp.measurements });
+// Coordinate conversion only. Rig binding, IK, contact solving and bone rotations
+// remain the responsibility of the existing Motion Lab compiler/solver.
+function buildPlanarTargets(recording,options={}){
+  const replay=reconstructCycle(recording,options);
+  const aspect=replay.width/replay.height;
+  const first=replay.frames[0],origin=first.joints.hip;
+  const length=(a,b)=>Math.hypot((b.x-a.x)*aspect,b.y-a.y);
+  const median=values=>{const s=values.slice().sort((a,b)=>a-b),i=Math.floor(s.length/2);return s.length%2?s[i]:(s[i-1]+s[i])/2;};
+  // The observed projected torso length is a unit, not physical height or meters.
+  const scale=median(replay.frames.map(f=>length(f.joints.shoulder,f.joints.hip)));
+  if(!Number.isFinite(scale)||scale<=1e-6)throw new TypeError('planar_scale_degenerate');
+  const project=p=>p?{x:(p.x-origin.x)*aspect/scale,y:(origin.y-p.y)/scale,z:0}:null;
+  const chains=[['torso','hip','shoulder'],['upperArm','shoulder','elbow'],['forearm','elbow','wrist'],['thigh','hip','knee'],['lowerLeg','knee','ankle']];
+  const frames=replay.frames.map(f=>{
+    const joints=Object.fromEntries(Object.entries(f.joints).map(([name,p])=>[name,project(p)]));
+    const segments=Object.fromEntries(chains.map(([id,from,to])=>{
+      const a=joints[from],b=joints[to];
+      if(!a||!b)return [id,null];
+      const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
+      return [id,len>1e-6?{from,to,direction:{x:dx/len,y:dy/len,z:0},projectedLength:len}:null];
+    }));
+    if(['torso','upperArm','forearm'].some(id=>!segments[id]))throw new TypeError('planar_direction_degenerate');
+    return {timestampMs:f.timestampMs,sourceTimestamp:f.sourceTimestamp,elapsedMs:f.elapsedMs,elbowAngleDegrees:f.elbowAngleDegrees,
+      alignmentDeviationDegrees:f.alignmentDeviationDegrees,rootTarget:joints.hip,joints,segments};
+  });
+  const segmentDiagnostics=Object.fromEntries(chains.map(([id])=>{
+    const values=frames.map(f=>f.segments[id]?.projectedLength).filter(Number.isFinite);
+    const typical=values.length?median(values):null;
+    return [id,{observedFrames:values.length,medianProjectedLength:typical,maximumRelativeDeviation:typical===null?null:Math.max(...values.map(v=>Math.abs(v-typical)/typical))}];
+  }));
+  const contactDiagnostics=Object.fromEntries(['wrist','ankle'].map(name=>{
+    const anchor=frames[0].joints[name];
+    const distances=frames.map(f=>Math.hypot(f.joints[name].x-anchor.x,f.joints[name].y-anchor.y));
+    return [name,{initialProjectedPosition:anchor,maxProjectedDisplacement:Math.max(...distances),endProjectedDisplacement:distances.at(-1),contactVerified:false}];
+  }));
+  const bottom=frames.reduce((best,f)=>f.elbowAngleDegrees<best.elbowAngleDegrees?f:best,frames[0]);
+  return {schemaVersion:1,mode:'experimental_planar_rig_targets',recordingId:replay.recordingId,model:replay.model,
+    selectedSide:replay.selectedSide,cycleIndex:replay.cycleIndex,cycle:replay.cycle,references:replay.references,
+    durationMs:replay.durationMs,frameCount:frames.length,frames,
+    coordinateSystem:{x:'mirrored_image_right',y:'image_up',z:'assumed_zero_plane',origin:'initial_observed_hip',units:'median_projected_torso_length',imageAspectRatio:aspect,projectedTorsoLengthImageHeights:scale},
+    provenance:{xy:'derived_observed_2d',z:'inferred_planar_constraint',oppositeSide:'unobserved',axialTwist:'unobserved',metricScale:'unknown'},
+    phaseAnchors:{startMs:0,bottomExtremumMs:bottom.elapsedMs,bottomStampMs:replay.cycle.bottomMs-replay.cycle.startMs,endMs:replay.durationMs},
+    segmentDiagnostics,contactDiagnostics,rigBinding:{status:'not_bound',boneRotationsGenerated:false,contactSolverApplied:false},
+    officialScoring:false,animationEligible:false};
+}
+return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, buildPlanarTargets, measurementDefinitions:pushUp.measurements });
 });
