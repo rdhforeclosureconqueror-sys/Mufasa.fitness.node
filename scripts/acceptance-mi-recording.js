@@ -322,7 +322,7 @@ async function main(){
       let requested=0;window.miDroppedFrameCallbacks=0;window.miRecoveryPlayCalls=0;
       v.requestVideoFrameCallback=callback=>{
         requested++;
-        if(requested===14)return nativeRequest(()=>{window.miDroppedFrameCallbacks++;});
+        if(requested===14){window.miDroppedFrameCallbacks++;return nativeRequest(()=>{});}
         return nativeRequest(callback);
       };
       v.play=()=>{window.miRecoveryPlayCalls++;return nativePlay();};
