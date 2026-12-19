@@ -109,6 +109,79 @@
     return result();
   }
 
+  // E.2B1: geometric body frame from the qualified rest skeleton. Anatomical
+  // left/up/forward is a right-handed basis (X=left, Y=up, Z=forward).
+  // The cross product alone cannot establish the sign of anatomical forward.
+  function calibrateBodyFrame(THREE,avatar,options={}){
+    const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,bodyFrameQualified:false,
+      anatomicalAxesQualified:false,animationEligible:false});
+    if(!THREE?.Vector3||!THREE?.Quaternion||!THREE?.Matrix4||options.restPoseValid!==true)
+      return fail("REST_FRAME_INPUT_REQUIRED");
+    const naming=qualifyCanonicalRig(avatar,options.canonicalMap);
+    if(naming.status!=="ready")return fail("CANONICAL_RIG_NOT_QUALIFIED",naming.firstFailure);
+    const nodes=new Map();
+    avatar.traverse(n=>{if(n.isBone&&n.name){const list=nodes.get(n.name)||[];list.push(n);nodes.set(n.name,list);}});
+    const bone=id=>nodes.get(naming.canonicalMap[id])[0];
+    const V=THREE.Vector3,point=n=>n.getWorldPosition(new V());
+    const valid=v=>v.toArray().every(Number.isFinite);
+    const unit=v=>valid(v)&&v.length()>1e-8?v.normalize():null;
+    const frozen=v=>Object.freeze({x:v.x,y:v.y,z:v.z});
+    avatar.updateMatrixWorld(true);
+    for(const id of REQUIRED_CANONICAL_JOINTS){
+      const node=bone(id),det=node.matrixWorld.determinant();
+      if(!Number.isFinite(det)||det<=0||!valid(point(node)))return fail("RIG_TRANSFORM_INVALID",id);
+    }
+    const lh=point(bone("LeftUpLeg")),rh=point(bone("RightUpLeg")),ls=point(bone("LeftArm")),rs=point(bone("RightArm"));
+    const hipCenter=lh.clone().add(rh).multiplyScalar(.5),shoulderCenter=ls.clone().add(rs).multiplyScalar(.5);
+    const torso=shoulderCenter.clone().sub(hipCenter),scale=torso.length();
+    if(!Number.isFinite(scale)||scale<=1e-8)return fail("BODY_TORSO_DEGENERATE");
+    const hipLine=lh.clone().sub(rh),shoulderLine=ls.clone().sub(rs);
+    if(hipLine.length()<scale*.02||shoulderLine.length()<scale*.02)return fail("BODY_LATERAL_DEGENERATE");
+    const hipLeft=unit(hipLine),shoulderLeft=unit(shoulderLine);
+    if(!hipLeft||!shoulderLeft||hipLeft.dot(shoulderLeft)<.8)return fail("BODY_LATERAL_INCONSISTENT");
+    const left=unit(hipLeft.clone().add(shoulderLeft)),rawUp=unit(torso);
+    if(!left||!rawUp||Math.abs(rawUp.dot(left))>.35)return fail("BODY_UP_INCONSISTENT");
+    const up=unit(rawUp.clone().addScaledVector(left,-rawUp.dot(left))),forward=up&&unit(left.clone().cross(up));
+    if(!up||!forward)return fail("BODY_FRAME_DEGENERATE");
+    // Optional toe-base names use the existing exact native alias convention.
+    // A caller with a foreign rig can explicitly map each toe to a native node.
+    // Do not invent a missing toe or treat a free-form forward vector as evidence.
+    const custom=options.toeMap;
+    if(custom!==undefined&&(!custom||typeof custom!=="object"||Array.isArray(custom)||
+      !["Left","Right"].every(s=>typeof custom[s+"ToeBase"]==="string"&&custom[s+"ToeBase"])||
+      Object.keys(custom).some(k=>!["LeftToeBase","RightToeBase"].includes(k))))return fail("TOE_MAP_INVALID");
+    const toeEvidence=[],missing=[];
+    for(const side of ["Left","Right"]){
+      const id=side+"ToeBase",names=custom?[custom[id]]:aliasesFor(id);
+      const matches=names.flatMap(n=>nodes.get(n)||[]);
+      if(matches.length>1)return fail("FORWARD_REFERENCE_AMBIGUOUS",id);
+      if(!matches.length){if(custom)return fail("FORWARD_REFERENCE_MISSING",id);missing.push(id);continue;}
+      const toe=matches[0],foot=bone(side+"Foot");
+      let parent=toe.parent;const seen=new Set([toe]);
+      while(parent&&parent!==foot&&!seen.has(parent)){seen.add(parent);parent=parent.parent;}
+      if(parent!==foot)return fail("FORWARD_REFERENCE_HIERARCHY_INVALID",id);
+      if(!Number.isFinite(toe.matrixWorld.determinant())||toe.matrixWorld.determinant()<=0)return fail("FORWARD_REFERENCE_TRANSFORM_INVALID",id);
+      const d=point(toe).sub(point(foot));d.addScaledVector(up,-d.dot(up));d.addScaledVector(left,-d.dot(left));
+      // Keep the lateral/up component removed only for sign determination;
+      // reject near-zero sagittal evidence rather than normalizing noise.
+      const full=point(toe).distanceTo(point(foot));
+      if(!Number.isFinite(full)||full<scale*.01||!valid(d)||d.length()<full*.25)return fail("FORWARD_REFERENCE_DEGENERATE",id);
+      const alignment=d.normalize().dot(forward);
+      toeEvidence.push(Object.freeze({id,nativeName:toe.name,alignment}));
+      if(alignment<.8)return fail("BODY_FORWARD_LATERALITY_CONFLICT",id);
+    }
+    const root=bone("Hips"),q=root.getWorldQuaternion(new THREE.Quaternion());
+    if(!q.toArray().every(Number.isFinite)||Math.abs(q.length()-1)>1e-5)return fail("ROOT_FRAME_ROTATION_INVALID");
+    const inv=q.clone().invert(),basis=Object.freeze({x:frozen(left),y:frozen(up),z:frozen(forward)});
+    const localBasis=Object.freeze({x:frozen(left.clone().applyQuaternion(inv)),y:frozen(up.clone().applyQuaternion(inv)),z:frozen(forward.clone().applyQuaternion(inv))});
+    return Object.freeze({status:missing.length?"candidate":"ready",schemaVersion:1,canonicalMap:naming.canonicalMap,
+      bodyFrameQualified:missing.length===0,anatomicalAxesQualified:false,animationEligible:false,
+      convention:"x_anatomical_left_y_up_z_forward",restPoseAttested:true,originWorld:frozen(point(root)),
+      torsoScaleWorld:scale,worldBasis:basis,hipsLocalBasis:localBasis,forwardEvidence:Object.freeze(toeEvidence),
+      missingForwardReferences:Object.freeze(missing),forwardProvenance:missing.length?"cross_product_unconfirmed":"bilateral_toe_geometry",
+      limitations:Object.freeze(["rest_pose_attestation_not_visual_approval","joint_specific_axes_not_calibrated","no_human_ROM_claim"])});
+  }
+
   function animationNames(input) {
     const animations = Array.isArray(input?.animations) ? input.animations : [];
     return animations.map(a => typeof a === "string" ? a : a?.name).filter(Boolean);
@@ -175,5 +248,5 @@
     return lines.join("\n");
   }
 
-  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, classifyEmbeddedAnimations, inspect, formatReport });
+  return Object.freeze({ VERSION, REQUIRED_CANONICAL_JOINTS, ALIASES, PARENTS, buildCanonicalMap, qualifyCanonicalRig, calibrateBodyFrame, classifyEmbeddedAnimations, inspect, formatReport });
 });
