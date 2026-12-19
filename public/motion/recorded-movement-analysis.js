@@ -186,7 +186,7 @@ function calibrateRecording(recording) {
       const result=analyzeAtThreshold(recording,{side},minimum);
       const measurements={};
       for(const id of ['elbow_angle','body_alignment']){
-        const values=result.diagnostics.decisionEvidence.flatMap(e=>e.measurements.filter(m=>m.measurement===id&&Number.isFinite(m.value)).map(m=>m.value));
+        const values=result.segments.flatMap(segment=>segment.decisionEvidence).flatMap(e=>e.measurements.filter(m=>m.measurement===id&&Number.isFinite(m.value)).map(m=>m.value));
         measurements[id]={min:values.length?Math.min(...values):null,max:values.length?Math.max(...values):null,samples:values.length};
       }
       let longestRun=0,run=0,longestDurationMs=0,start=null;
@@ -196,7 +196,7 @@ function calibrateRecording(recording) {
         run++;longestRun=Math.max(longestRun,run);longestDurationMs=Math.max(longestDurationMs,frame.timestampMs-start);
       }
       sides[side]={acceptedFrames:result.usableFrameCount,segments:result.segmentCount,longestRun,longestDurationMs,
-        candidateSequences:result.diagnostics.completedSequenceRepetitions,measurements,sourceFailure:result.sourceFailure};
+        candidateSequences:result.diagnostics.completedSequenceRepetitions,measurementScope:'all_accepted_segments',measurements,sourceFailure:result.sourceFailure};
     }
     return {minimumLandmarkConfidence:minimum,sides};
   });
