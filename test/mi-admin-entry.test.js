@@ -21,3 +21,11 @@ test("MI navigation is visible only to verified configured owner with both flags
  assert.equal(invoke(auth,env,"member").status,403);
  assert.ok(invoke(auth,env).body.data.tools.some(t=>t.action==="launch-motion-lab"));
 });
+
+test("directory diagnostic identifies owner mismatch without exposing configured identity",()=>{
+ assert.equal(invoke(auth,env).body.data.movementIntelligenceStatus,"available");
+ assert.equal(invoke({...auth,userId:"other"},env).body.data.movementIntelligenceStatus,"owner_mismatch");
+ assert.equal(invoke(auth,{...env,ENABLE_MOVEMENT_INTELLIGENCE:"false"}).body.data.movementIntelligenceStatus,"disabled");
+ assert.equal(invoke(auth,{...env,MOVEMENT_INTELLIGENCE_OWNER_USER_ID:""}).body.data.movementIntelligenceStatus,"owner_not_configured");
+ assert.doesNotMatch(JSON.stringify(invoke({...auth,userId:"other"},env).body),/"ownerId"/);
+});
