@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -536,6 +536,64 @@
         measurements:Object.freeze(measurements),failures:Object.freeze(failures.map(Object.freeze)),
         firstFailure:failures.length?Object.freeze({...failures[0]}):null,activeContactCount:active.size,
         referenceCount:b.points.size,physicalSurfaceVerified:false,groundContactVerified:false});
+    }
+
+    // Optional timestamped lifecycle for explicit support declarations.
+    // A new anchor is established only from a successfully validated pose;
+    // hold never recenters an anchor. This is not automatic contact inference.
+    let lifecycle=null;
+    if(contactLifecycle!==undefined){
+      if(!surfaceBinding||!contactLifecycle||typeof contactLifecycle.source!=="string"||!contactLifecycle.source.trim()||
+        !Number.isSafeInteger(contactLifecycle.maxGapMs)||contactLifecycle.maxGapMs<1||contactLifecycle.maxGapMs>500||
+        !Number.isFinite(contactLifecycle.maxDriftWorldUnits)||contactLifecycle.maxDriftWorldUnits<0)
+        return fail("CONTACT_LIFECYCLE_POLICY_INVALID");
+      lifecycle={source:contactLifecycle.source,maxGapMs:contactLifecycle.maxGapMs,
+        maxDrift:contactLifecycle.maxDriftWorldUnits,lastElapsedMs:null,
+        states:new Map([...endpoints.keys()].map(id=>[id,{state:"free",anchor:null,plantedAtMs:null,evidenceId:null}]))};
+    }
+    function lifecycleSnapshot(){
+      if(!lifecycle)return null;
+      return Object.freeze({source:lifecycle.source,lastElapsedMs:lifecycle.lastElapsedMs,
+        contacts:Object.freeze([...lifecycle.states].map(([id,s])=>Object.freeze({id,state:s.state,
+          anchor:s.anchor?Object.freeze({...s.anchor}):null,plantedAtMs:s.plantedAtMs,evidenceId:s.evidenceId})))});
+    }
+    function prepareLifecycle(frame){
+      if(!frame||typeof frame!=="object"||Array.isArray(frame)||!Number.isSafeInteger(frame.elapsedMs)||
+        frame.elapsedMs<0||(lifecycle.lastElapsedMs===null?frame.elapsedMs!==0:frame.elapsedMs<=lifecycle.lastElapsedMs))
+        return fail("CONTACT_LIFECYCLE_TIMESTAMP_INVALID");
+      if(lifecycle.lastElapsedMs!==null&&frame.elapsedMs-lifecycle.lastElapsedMs>lifecycle.maxGapMs)
+        return fail("CONTACT_LIFECYCLE_TRACKING_GAP");
+      if(!Array.isArray(frame.commands)||frame.commands.length!==endpoints.size)
+        return fail("CONTACT_LIFECYCLE_DECLARATION_INVALID");
+      const commands=new Map();
+      for(const c of frame.commands){
+        if(!c||!endpoints.has(c.id)||commands.has(c.id)||!["free","plant","hold","release"].includes(c.action)||
+          typeof c.evidenceId!=="string"||!c.evidenceId.trim()||c.evidenceId.length>160||
+          Object.keys(c).some(k=>!["id","action","evidenceId"].includes(k)))
+          return fail("CONTACT_LIFECYCLE_DECLARATION_INVALID");
+        const prior=lifecycle.states.get(c.id);
+        if(prior.state==="planted"? !["hold","release"].includes(c.action):!["free","plant"].includes(c.action))
+          return fail("CONTACT_LIFECYCLE_TRANSITION_INVALID",{id:c.id,prior:prior.state,action:c.action});
+        commands.set(c.id,{id:c.id,action:c.action,evidenceId:c.evidenceId});
+      }
+      return {status:"ready",elapsedMs:frame.elapsedMs,commands};
+    }
+    function resolveLifecycle(prepared){
+      updateWorld();
+      const states=new Map(),contacts=[];
+      for(const [id,c] of prepared.commands){
+        const prior=lifecycle.states.get(id);
+        let next;
+        if(c.action==="hold")next={...prior,evidenceId:c.evidenceId};
+        else if(c.action==="plant"){
+          const anchor=toPoint(surfacePoint(id));
+          if(!strictPoint(anchor))return fail("CONTACT_LIFECYCLE_ANCHOR_INVALID",id);
+          next={state:"planted",anchor,plantedAtMs:prepared.elapsedMs,evidenceId:c.evidenceId};
+        }else next={state:"free",anchor:null,plantedAtMs:null,evidenceId:c.evidenceId};
+        states.set(id,next);
+        if(next.state==="planted")contacts.push({id,node:endpoints.get(id),anchor:next.anchor,maxDrift:lifecycle.maxDrift});
+      }
+      return {status:"ready",states,contacts};
     }
 
     // Optional central-chain policy uses the same transaction as the hinges.
@@ -664,10 +722,16 @@
       if(disposed)return fail("HINGE_SESSION_DISPOSED");
       if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
       if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
-      let contacts=null,coordinatedResult=null,surfaceResult=null;
+      let contacts=null,coordinatedResult=null,surfaceResult=null,preparedLifecycle=null,resolvedLifecycle=null;
       if(segmentTolerance!==null){
-        contacts=parseContacts(contactConstraints);
-        if(!contacts)return fail("COORDINATED_CONTACT_DECLARATION_INVALID");
+        if(lifecycle){
+          preparedLifecycle=prepareLifecycle(contactConstraints);
+          if(preparedLifecycle.status!=="ready")return preparedLifecycle;
+          contacts=[];
+        }else{
+          contacts=parseContacts(contactConstraints);
+          if(!contacts)return fail("COORDINATED_CONTACT_DECLARATION_INVALID");
+        }
         const before=validateCoordinated([]);
         if(before.status!=="PASS")return Object.freeze({...fail("COORDINATED_PRE_APPLY_FAILED",before.firstFailure),coordinatedValidation:before,applied:false});
       }else if(contactConstraints!==undefined)return fail("COORDINATED_POLICY_REQUIRED");
@@ -702,6 +766,11 @@
           torsoResult=validateTorso(preparedTorso);
           if(torsoResult.status!=="PASS")throw new Error(torsoResult.code);
         }
+        if(preparedLifecycle){
+          resolvedLifecycle=resolveLifecycle(preparedLifecycle);
+          if(resolvedLifecycle.status!=="ready")throw new Error(resolvedLifecycle.code);
+          contacts=resolvedLifecycle.contacts;
+        }
         if(contacts!==null){
           coordinatedResult=validateCoordinated(contacts);
           if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
@@ -710,19 +779,21 @@
       }catch(error){
         affected.forEach((node,i)=>node.quaternion.copy(saved[i]));
         avatar.updateMatrixWorld(true);
-        return Object.freeze({...fail(surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
-          surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult});
+        return Object.freeze({...fail(resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
+          resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot()});
       }
+      if(resolvedLifecycle){lifecycle.states=resolvedLifecycle.states;lifecycle.lastElapsedMs=preparedLifecycle.elapsedMs;}
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
         jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
         torsoValidation:torsoResult,torsoCoordinationApplied:torsoResult?.status==="PASS",
         coordinatedValidation:coordinatedResult,segmentRevalidated:coordinatedResult?.status==="PASS",
         contactRevalidated:coordinatedResult?.status==="PASS"&&contacts.length>0,
+        contactLifecycle:lifecycleSnapshot(),contactLifecycleApplied:!!resolvedLifecycle,
         surfaceValidation:surfaceResult,supportPlaneValidated:surfaceResult?.status==="PASS",
         contactAnchorKind:surfaceBinding?"offset_skeletal_reference":"joint_center",physicalSurfaceVerified:false,
         groundContactVerified:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
     }
-    return Object.freeze({status:"ready",calibration,apply,dispose(){disposed=true;},
+    return Object.freeze({status:"ready",calibration,apply,getContactLifecycle:lifecycleSnapshot,dispose(){disposed=true;},
       animationEligible:false,clinicalValidation:false});
   }
 
