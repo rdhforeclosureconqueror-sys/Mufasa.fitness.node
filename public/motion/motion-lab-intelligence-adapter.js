@@ -300,6 +300,53 @@
     });
   }
 
+  // Solve a full root orientation from longitudinal direction plus explicit
+  // signed forward evidence. A single observed line does not establish roll.
+  // This pure target solver does not mutate the rig or claim a measured 3D pose.
+  function solveTorsoOrientation(THREE,bodyFrame,target,parentWorldQuaternion){
+    const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,fullBodyPoseVerified:false});
+    if(!THREE?.Vector3||!THREE?.Quaternion||!THREE?.Matrix4||!bodyFrame?.bodyFrameQualified||
+      bodyFrame.convention!=="x_anatomical_left_y_up_z_forward")return fail("TORSO_BODY_FRAME_REQUIRED");
+    const valid=p=>p&&["x","y","z"].every(k=>typeof p[k]==="number"&&Number.isFinite(p[k]));
+    const unit=p=>valid(p)&&Math.abs(Math.hypot(p.x,p.y,p.z)-1)<=1e-5;
+    const vec=p=>new THREE.Vector3(p.x,p.y,p.z),pack=v=>Object.freeze({x:v.x,y:v.y,z:v.z});
+    const basis=bodyFrame.hipsLocalBasis;
+    if(!basis||![basis.x,basis.y,basis.z].every(unit))return fail("TORSO_LOCAL_BASIS_INVALID");
+    const lx=vec(basis.x),ly=vec(basis.y),lz=vec(basis.z);
+    if(Math.max(Math.abs(lx.dot(ly)),Math.abs(lx.dot(lz)),Math.abs(ly.dot(lz)))>1e-5||
+      lx.clone().cross(ly).dot(lz)<1-1e-5)return fail("TORSO_LOCAL_BASIS_INVALID");
+    if(!unit(target?.upDirection)||!["observed_projected_direction","declared_3d_direction"].includes(target.upProvenance))
+      return fail("TORSO_LONGITUDINAL_DIRECTION_INVALID");
+    if(target.upProvenance==="observed_projected_direction"&&Math.abs(target.upDirection.z)>1e-5)
+      return fail("TORSO_PROJECTED_DIRECTION_INVALID");
+    // Without independent evidence, return an explicit unresolved result, not
+    // shortest swing, a guessed camera-facing chest, or inherited twist.
+    if(target.forwardDirection===undefined)return fail("TORSO_AXIAL_ORIENTATION_UNRESOLVED");
+    if(!unit(target.forwardDirection)||!["declared_posture_prior","reviewed_3d_reference"].includes(target.forwardProvenance))
+      return fail("TORSO_FORWARD_EVIDENCE_INVALID");
+    if(!Array.isArray(parentWorldQuaternion)||parentWorldQuaternion.length!==4||
+      !parentWorldQuaternion.every(Number.isFinite)||Math.abs(Math.hypot(...parentWorldQuaternion)-1)>1e-5)
+      return fail("TORSO_PARENT_ROTATION_INVALID");
+    const up=vec(target.upDirection).normalize(),forwardHint=vec(target.forwardDirection).normalize();
+    const alignment=up.dot(forwardHint);
+    if(Math.abs(alignment)>.35)return fail("TORSO_FORWARD_CONFLICT");
+    const forward=forwardHint.clone().addScaledVector(up,-alignment).normalize();
+    const left=up.clone().cross(forward).normalize();
+    const worldBasis=new THREE.Matrix4().makeBasis(left,up,forward);
+    const localBasis=new THREE.Matrix4().makeBasis(lx,ly,lz);
+    const worldQ=new THREE.Quaternion().setFromRotationMatrix(worldBasis)
+      .multiply(new THREE.Quaternion().setFromRotationMatrix(localBasis).invert()).normalize();
+    const localQ=new THREE.Quaternion().fromArray(parentWorldQuaternion).normalize().invert().multiply(worldQ).normalize();
+    const residual=Math.max(lx.clone().applyQuaternion(worldQ).distanceTo(left),
+      ly.clone().applyQuaternion(worldQ).distanceTo(up),lz.clone().applyQuaternion(worldQ).distanceTo(forward));
+    if(!Number.isFinite(residual)||residual>1e-5)return fail("TORSO_ORIENTATION_RESIDUAL_EXCEEDED",residual);
+    return Object.freeze({status:"ready",worldQuaternion:Object.freeze(worldQ.toArray()),localQuaternion:Object.freeze(localQ.toArray()),
+      worldBasis:Object.freeze({x:pack(left),y:pack(up),z:pack(forward)}),maxDirectionResidual:residual,
+      upProvenance:target.upProvenance,forwardProvenance:target.forwardProvenance,
+      forwardProjectionDegrees:THREE.MathUtils.radToDeg(forwardHint.angleTo(forward)),
+      axialTwistObserved:false,orientationInferred:true,fullBodyPoseVerified:false,animationEligible:false});
+  }
+
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
@@ -457,5 +504,5 @@
       animationEligible:false,clinicalValidation:false});
   }
 
-  return Object.freeze({ VERSION: '1.2.0-phase4-generated-ik-preserves-root-trajectory', PHASE4_DEFAULTS, solvePhaseContacts, rotateBoneDirection, createHingeConstraintSession });
+  return Object.freeze({ VERSION: '1.2.0-phase4-generated-ik-preserves-root-trajectory', PHASE4_DEFAULTS, solvePhaseContacts, rotateBoneDirection, solveTorsoOrientation, createHingeConstraintSession });
 });
