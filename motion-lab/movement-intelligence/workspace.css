@@ -39,3 +39,5 @@
 #miReplayGraph svg{display:block;width:100%;max-width:640px;height:auto;margin:0 auto;background:#0b1712;border:1px solid #295b45;border-radius:12px}
 
 #miPlanStatus{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
+
+#miAvatarPanel{min-width:0;display:grid;gap:.65rem;border:1px solid #345d4c;border-radius:12px;padding:12px}#miAvatarViewer{width:100%;height:clamp(240px,48vw,420px);overflow:hidden;background:#07110e;border-radius:8px}#miAvatarViewer:empty{display:none}#miAvatarViewer canvas{display:block;width:100%;height:100%}#miAvatarStatus{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:.9rem}
