@@ -40,6 +40,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install deterministic video fixture encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
       - name: Verify offline import with a disposable local Motion Lab session
         run: |
           npm install --prefix "$RUNNER_TEMP/mi-browser" --no-audit --no-fund playwright@1.55.1
