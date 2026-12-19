@@ -15,8 +15,9 @@ function verifySource(recording, geometry) {
       coordinates?.space !== 'image-normalized' || coordinates.origin !== 'top-left' ||
       coordinates.xAxis !== 'image-right' || coordinates.yAxis !== 'image-down' || coordinates.depth !== 'unsupported')
     return 'image_geometry_unverified';
-  const videoSource = recording.source === 'PocketPT MoveNet / prerecorded-video' &&
-    recording.meta?.source === 'movenet_prerecorded_video';
+  const moveNetVideo = recording.source === 'PocketPT MoveNet / prerecorded-video' && recording.meta?.source === 'movenet_prerecorded_video';
+  const blazeVideo = recording.source === 'PocketPT BlazePose / prerecorded-video' && recording.meta?.source === 'blazepose_prerecorded_video';
+  const videoSource = moveNetVideo || blazeVideo;
   const liveSource = recording.source === 'PocketPT MoveNet / pose-runtime:frame' &&
     recording.meta?.source === 'movenet_pose_runtime';
   if ((!videoSource && !liveSource) || recording.meta.schemaVersion !== 1 ||
@@ -26,8 +27,7 @@ function verifySource(recording, geometry) {
     return 'invalid_recording_source';
   if (schema?.id !== observation.SCHEMA_ID || schema.version !== observation.SCHEMA_VERSION ||
       ruleset?.id !== observation.RULESET_VERSION || ruleset.version !== 1 ||
-      engine?.id !== 'tensorflow-js' || !version(engine.version) || !(model?.id === 'MoveNet.SinglePose.Lightning' || (videoSource && model?.id === 'MoveNet.SinglePose.Thunder')) ||
-      model.detector !== 'MoveNet' || !version(model.version)) return 'invalid_observation_contract';
+      engine?.id !== 'tensorflow-js' || !version(engine.version) || !(blazeVideo ? model?.id === 'BlazePose.Full' && model.detector === 'BlazePose' : model?.detector === 'MoveNet' && (model.id === 'MoveNet.SinglePose.Lightning' || (moveNetVideo && model.id === 'MoveNet.SinglePose.Thunder'))) || !version(model.version)) return 'invalid_observation_contract';
   if (recording.meta.captureView !== pushUp.challenge.camera.requiredView ||
       !['user','environment','unknown'].includes(camera?.facingMode) || camera.flipHorizontal !== true ||
       typeof camera.previewMirrored !== 'boolean') return 'camera_unverified';

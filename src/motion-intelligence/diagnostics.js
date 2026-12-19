@@ -35,7 +35,7 @@ function sanitize(body) {
   if (!status) return null;
   const p = report.provenance;
   return {
-    status, inputSource:p?.source==="movenet_prerecorded_video"?"prerecorded_video":"recorder_json",
+    status, inputSource:["movenet_prerecorded_video","blazepose_prerecorded_video"].includes(p?.source)?"prerecorded_video":"recorder_json",
     candidateExerciseId:choices(report.candidateExerciseId, ["push_up"]),
     sequenceId:choices(report.sequenceId, ["push_up_standard_v1"]),
     sequenceVersion:bounded(report.sequenceVersion,1,10),
@@ -50,7 +50,7 @@ function sanitize(body) {
       facingMode:choices(p?.facingMode,["user","environment","unknown"]),
       previewMirrored:typeof p?.previewMirrored === "boolean" ? p.previewMirrored : null,
       flipHorizontal:typeof p?.flipHorizontal === "boolean" ? p.flipHorizontal : null,
-      model:choices(p?.model,p?.source==="movenet_prerecorded_video"?["MoveNet.SinglePose.Lightning","MoveNet.SinglePose.Thunder"]:["MoveNet.SinglePose.Lightning"]),
+      model:choices(p?.model,p?.source==="blazepose_prerecorded_video"?["BlazePose.Full"]:p?.source==="movenet_prerecorded_video"?["MoveNet.SinglePose.Lightning","MoveNet.SinglePose.Thunder"]:["MoveNet.SinglePose.Lightning"]),
       modelVersion:formatted(p?.modelVersion,/^\d{1,3}\.\d{1,3}\.\d{1,3}$/),
       engineVersion:formatted(p?.engineVersion,/^\d{1,3}\.\d{1,3}\.\d{1,3}$/),
       observationVersion:choices(p?.observationVersion,[2])

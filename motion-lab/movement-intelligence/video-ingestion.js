@@ -114,7 +114,7 @@
     let detector=null;
     try{
       const moveNetVariant=model.value;
-      say("Loading MoveNet "+moveNetVariant+" for video…");
+      say("Loading "+(moveNetVariant==="blazepose"?"BlazePose Full":"MoveNet "+moveNetVariant)+" for video…");
       detector=await window.PoseRuntime.initMoveNetDetector({mobileDevice:true,miVideoModel:moveNetVariant});
       if(signal.aborted)throw abortError();
       const builder=api.create({startMs:begin,endMs:end,durationMs,captureView:view.value,

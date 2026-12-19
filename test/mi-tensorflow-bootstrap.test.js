@@ -6,7 +6,7 @@ function runtime({partial=false,fail=false}={}){
  let active="webgl",loads=[],created=0,configs=[];
  const tf={ready:async()=>{},setBackend:async name=>{active=name;return true;},getBackend:()=>active,findBackendFactory:()=>true,scalar:()=>({data:async()=>[3],dispose(){}})};
  const detector={estimatePoses:async()=>[]};
- const poseDetection={SupportedModels:{MoveNet:"MoveNet"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning",SINGLEPOSE_THUNDER:"thunder"}},createDetector:async(_model,config)=>{configs.push(config.modelType);created++;return detector;}};
+ const poseDetection={SupportedModels:{MoveNet:"MoveNet",BlazePose:"BlazePose"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning",SINGLEPOSE_THUNDER:"thunder"}},createDetector:async(_model,config)=>{configs.push(config.modelType);if(_model==='BlazePose')configs.push(config.runtime);created++;return detector;}};
  const context=vm.createContext({console:{log(){},warn(){},error(){}},performance:{now:()=>0},document:{getElementById:()=>null,createElement:()=>({}),head:{appendChild(script){loads.push(script.src);if(script.src===scripts[0])context.tf=fail?{}:tf;else context.poseDetection=poseDetection;script.onload();}}}});
  context.window=context;
  if(partial){context.tf={version:{tfjs:"partial"}};context.poseDetection={};}
@@ -36,4 +36,11 @@ test("Thunder is explicit and Lightning remains the default",async()=>{
  await f.context.PoseRuntime.initMoveNetDetector({});
  assert.deepEqual(f.configs,["thunder","lightning"]);
  await assert.rejects(f.context.PoseRuntime.initMoveNetDetector({miVideoModel:"unknown"}),/unsupported_mi_video_model/);
+});
+
+test("BlazePose Full uses the existing TensorFlow.js backend explicitly",async()=>{
+ const f=runtime();
+ await f.context.PoseRuntime.initMoveNetDetector({miVideoModel:"blazepose"});
+ await f.context.PoseRuntime.initMoveNetDetector({});
+ assert.deepEqual(f.configs,["full","tfjs","lightning"]);
 });

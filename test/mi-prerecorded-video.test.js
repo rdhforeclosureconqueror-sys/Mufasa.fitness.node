@@ -81,3 +81,27 @@ test("Thunder provenance is restricted to prerecorded evidence",()=>{
  builder.add({pose:null,width:800,height:800,mediaTimestampMs:100});
  assert.equal(builder.finish().contract.model.id,"MoveNet.SinglePose.Thunder");
 });
+
+test("BlazePose evidence carries its own model provenance and excludes estimated depth",()=>{
+ const r=videoFixture();
+ r.source="PocketPT BlazePose / prerecorded-video";
+ r.meta.source="blazepose_prerecorded_video";
+ r.contract.model={id:"BlazePose.Full",version:"2.1.3",detector:"BlazePose"};
+ assert.equal(report(r).status,"matched");
+ assert.equal(report(r).provenance.model,"BlazePose.Full");
+ assert.equal(report(r).provenance.timebase,"decoded_media_ms");
+ assert.equal(sanitize({report:report(r)}).recording.model,"BlazePose.Full");
+ const mismatch=structuredClone(r);mismatch.contract.model.detector="MoveNet";
+ assert.equal(report(mismatch).status,"invalid_input");
+ const live=structuredClone(capture({sides:["right"]}));live.contract.model=r.contract.model;
+ assert.equal(report(live).status,"invalid_input");
+ const builder=api.create({startMs:0,endMs:3000,durationMs:3000,captureView:"side",recordingId:"mvr-blazepose-test",engineVersion:"4.14.0",moveNetVariant:"blazepose"});
+ builder.add({pose:{score:.99,keypoints:[{name:"right_wrist",x:100,y:100,z:99,score:.9},{name:"left_wrist",x:100,y:100}]},width:800,height:800,mediaTimestampMs:100});
+ const take=builder.finish();
+ assert.equal(take.contract.model.id,"BlazePose.Full");
+ assert.equal(take.contract.coordinates.depth,"unsupported");
+ assert.equal(take.frames[0].joints.right_wrist.authoritative,true);
+ assert.notEqual(take.frames[0].joints.right_wrist.z,99);
+ assert.notEqual(take.frames[0].joints.left_wrist?.authoritative,true);
+ assert.notEqual(report(take).status,"invalid_input");
+});
