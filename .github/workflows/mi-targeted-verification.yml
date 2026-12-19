@@ -25,6 +25,7 @@ on:
       - feat/mi-16a-planar-targets
       - feat/mi-16b-observed-rig-binding
       - feat/mi-16c-support-constraints
+      - feat/mi-16d-avatar-preview
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
