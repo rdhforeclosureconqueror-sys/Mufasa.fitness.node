@@ -74,6 +74,19 @@ async function main(){
     const headers={Authorization:"Bearer "+token};
     assert.ok((await context.request.post(base+"/api/me/trial-access/accept",{headers,data:{accepted:true}})).ok());
     assert.equal((await context.request.post(base+"/api/dev/motion-lab/session",{headers})).status(),201);
+    // Exercise the real ticket launcher and fixed destination, not a mocked session.
+    const launchContext=await browser.newContext({serviceWorkers:"block"});
+    await launchContext.route("**/*",route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+    const ticketResponse=await launchContext.request.post(base+"/api/dev/motion-lab/ticket",{headers});
+    assert.ok(ticketResponse.ok(),await ticketResponse.text());
+    const {data:launchData}=await ticketResponse.json();
+    const launchPage=await launchContext.newPage();
+    await launchPage.goto(base+"/dev/motion-lab-launch?destination=movement-intelligence#ticket="+launchData.ticket);
+    await launchPage.waitForURL(base+ui);
+    assert.ok(await launchPage.locator("#miCapture").isVisible());
+    assert.equal(new URL(launchPage.url()).hash,"");
+    await launchContext.close();
+    console.log("PASS Chromium one-time ticket handoff to owner Movement Intelligence");
     await checkStaticAliases(context.request,base);
     for(const name of MI_PRIVATE_MOTION_FILES){
       assert.equal((await context.request.get(base+ui+"/assets/"+name)).status(),200,name);
