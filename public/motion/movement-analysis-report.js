@@ -43,7 +43,7 @@
     const c=recording.contract;
     const provenance=result.sourceFailure ? null : {
       source:recording.meta.source,captureView:recording.meta.captureView,
-      ...(recording.meta.source==='movenet_prerecorded_video'?{timebase:'decoded_media_ms'}:{}),
+      ...(['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta.source)?{timebase:'decoded_media_ms'}:{}),
       engine:c.engine.id,engineVersion:c.engine.version,model:c.model.id,modelVersion:c.model.version,
       observationVersion:c.schema.version,ruleset:c.ruleset.id,
       facingMode:c.camera.facingMode,previewMirrored:c.camera.previewMirrored,flipHorizontal:c.camera.flipHorizontal
