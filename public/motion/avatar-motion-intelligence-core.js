@@ -380,8 +380,25 @@
     return Object.freeze({...report,status:"CORRECTED",quaternion:Object.freeze(corrected),correctionDegrees,correctedMeasurement:after});
   }
 
+  // Generic two-segment geometric envelope. Interior angle is explicitly
+  // defined between the two segments, not a rest-relative rig rotation.
+  // Caller supplies calibrated limits and optional engineering margins.
+  function computeJointReachEnvelope(input){
+    const reject=code=>Object.freeze({status:"REJECTED",code,clinicalValidation:false,animationEligible:false});
+    if(!input||input.coordinateSpace!=="joint_interior_degrees"||typeof input.source!=="string"||!input.source.trim())return reject("REACH_POLICY_INVALID");
+    const {upperLength:a,lowerLength:b,minDegrees,maxDegrees,flexionMarginDegrees=0,extensionMarginDegrees=0}=input;
+    if(![a,b,minDegrees,maxDegrees,flexionMarginDegrees,extensionMarginDegrees].every(Number.isFinite)||a<=0||b<=0||minDegrees<0||maxDegrees>180||minDegrees>maxDegrees||flexionMarginDegrees<0||extensionMarginDegrees<0)return reject("REACH_POLICY_INVALID");
+    const lo=minDegrees+flexionMarginDegrees,hi=maxDegrees-extensionMarginDegrees;
+    if(lo>hi)return reject("REACH_MARGIN_INFEASIBLE");
+    const reach=angle=>Math.hypot(a-b,2*Math.sqrt(a)*Math.sqrt(b)*Math.sin(angle*Math.PI/360));
+    const minDistance=reach(lo),maxDistance=reach(hi);
+    if(!Number.isFinite(minDistance)||!Number.isFinite(maxDistance))return reject("REACH_NUMERIC_INVALID");
+    return Object.freeze({status:"READY",minDistance,maxDistance,minInteriorDegrees:lo,maxInteriorDegrees:hi,policySource:input.source,clinicalValidation:false,animationEligible:false});
+  }
+
   return Object.freeze({
     VERSION: '1.0.0-phase1',
+    computeJointReachEnvelope,
     measureHingeRotation,
     enforceHingeRotation,
     ANATOMY_CONTRACT_VERSION,
