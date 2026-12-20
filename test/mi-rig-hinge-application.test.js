@@ -1010,12 +1010,16 @@ test("E.8B2 canonical terminal seeds align four support normals on both rigs",as
   for(const [id,ref] of Object.entries(refs)){
    const canonical=(id.startsWith("left")?"Left":"Right")+(id.endsWith("hand")?"Hand":"Foot");
    const node=avatar.getObjectByName(map[canonical]),world=node.getWorldQuaternion(new T.Quaternion());
-   const normal=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z).applyQuaternion(world).normalize();
+   const supportNode=avatar.getObjectByName(ref.nativeName);
+   const normal=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z).applyQuaternion(supportNode.getWorldQuaternion(new T.Quaternion())).normalize();
    const target=new T.Quaternion().setFromUnitVectors(normal,wanted).multiply(world);
    const local=node.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(target);
    seed.rotations[canonical]=rest.get(canonical).clone().invert().multiply(local).normalize().toArray();
   }
   assert.deepEqual(snapshot(avatar),before);
+  const halfway=explicitSeed(T);
+  for(const id of explicitLimbIds)halfway.rotations[id]=new T.Quaternion().slerp(new T.Quaternion().fromArray(seed.rotations[id]),.5).normalize().toArray();
+  const mid=run(100,halfway);assert.equal(mid.status,"ready",JSON.stringify(mid));
   const out=run(200,seed);assert.equal(out.status,"ready",JSON.stringify(out));
   assert.equal(out.surfaceValidation.activeContactCount,0);
   for(const m of out.surfaceValidation.measurements)assert.ok(m.normalErrorDegrees<.001,JSON.stringify(m));
