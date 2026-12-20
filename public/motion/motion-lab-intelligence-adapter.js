@@ -868,13 +868,21 @@
       const frame={elapsedMs:prepared.elapsedMs,evidenceId:prepared.evidenceId,rotations,position};
       if(rotations.some(q=>!q.toArray().every(Number.isFinite)||Math.abs(q.lengthSq()-1)>1e-5)||
         !position.toArray().every(Number.isFinite))return reject("POSE_SEQUENCE_TRANSFORM_INVALID");
+      // Imported GLTF quaternions may be slightly non-unit within the
+      // accepted input tolerance. Normalize only private snapshots; never
+      // rewrite the exact live endpoint or relax transform validation.
+      rotations.forEach(q=>q.normalize());
       const prior=lastSequenceFrame,gap=prior?frame.elapsedMs-prior.elapsedMs:0;
       let maxStep=0,maxSpeed=0,rootSpeed=0,sampleCount=0;
       if(prior){
         for(let i=0;i<rotations.length;i++){
           const q=rotations[i],prev=prior.rotations[i];
           if(prev.dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w);
-          const step=THREE.MathUtils.radToDeg(prev.angleTo(q)),speed=step*1000/gap;
+          // Relative-quaternion atan2 is well-conditioned near zero and
+          // invariant under antipodal representations. acos(dot) on a
+          // nearly unit input can invent a nonzero step at rest.
+          const delta=prev.clone().invert().multiply(q).normalize();
+          const step=THREE.MathUtils.radToDeg(2*Math.atan2(Math.hypot(delta.x,delta.y,delta.z),Math.abs(delta.w))),speed=step*1000/gap;
           if(!Number.isFinite(step)||!Number.isFinite(speed)||step>sequencePolicy.maxStepDegrees+1e-6||speed>sequencePolicy.maxAngularSpeed+1e-6)
             return reject("POSE_SEQUENCE_ROTATION_DISCONTINUITY",{nativeName:originalBones[i].name,stepDegrees:step,speedDegreesPerSecond:speed,gapMs:gap});
           maxStep=Math.max(maxStep,step);maxSpeed=Math.max(maxSpeed,speed);
