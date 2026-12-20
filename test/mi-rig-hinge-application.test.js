@@ -1561,3 +1561,16 @@ test("universal joint reach envelope preserves segment geometry and explicit ang
  }
  for(const bad of [{upperLength:0},{lowerLength:NaN},{maxDegrees:181},{coordinateSpace:"rest_relative_hinge_degrees"},{source:""},{extensionMarginDegrees:181}])assert.equal(Core.computeJointReachEnvelope({...policy,...bad}).status,"REJECTED");
 });
+
+test("calibrated hinge reach includes interior extrema and nonzero rest offsets",()=>{
+ const policy={coordinateSpace:"rest_relative_hinge_degrees",source:"synthetic calibrated geometry",upperLength:3,lowerLength:4,A:12,B:0,C:0,minDegrees:0,maxDegrees:90};
+ const base=Core.computeCalibratedHingeReach(policy);
+ assert.equal(base.status,"READY");assert.ok(Math.abs(base.minDistance-5)<1e-10);assert.ok(Math.abs(base.maxDistance-7)<1e-10);
+ const shifted=Core.computeCalibratedHingeReach({...policy,A:12*Math.cos(Math.PI/6),B:6,minDegrees:0,maxDegrees:60});
+ assert.ok(Math.abs(shifted.maxDistance-7)<1e-10);
+ assert.ok(Math.abs(shifted.minDistance-Math.sqrt(25+24*Math.cos(Math.PI/6)))<1e-10);
+ const offAxis=Core.computeCalibratedHingeReach({...policy,A:6,B:0,C:3,minDegrees:-100,maxDegrees:100});
+ assert.ok(Math.abs(offAxis.maxDistance-Math.sqrt(43))<1e-10);
+ assert.equal(Core.computeCalibratedHingeReach({...policy,A:13}).status,"REJECTED");
+ assert.equal(Core.computeCalibratedHingeReach({...policy,minDegrees:100}).status,"REJECTED");
+});
