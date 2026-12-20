@@ -454,3 +454,64 @@ test("limb correction is opt-in and never solves free or newly planted reference
  const root=rootWorld(T,avatar,session),out=session.apply(request(T,session,neutral),contactFrame(0,{[f.lowest]:"plant"}),undefined,rootTarget(root));
  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.limbSolveDiagnostics.fixedContactCount,0);assert.equal(out.limbSolveDiagnostics.limbCorrectionApplied,false);
 });
+
+const convergencePolicy={source:"synthetic convergence search fixture",maxAttempts:5};
+const observe=(v,max=.000001,id="Hips")=>({source:"declared synthetic observation",targets:[{canonicalId:id,targetWorld:{x:v.x,y:v.y,z:v.z},maxResidualWorldUnits:max,evidenceId:"fixture-"+id}]});
+function convergenceSession(T,avatar,f,extra={}){
+ return setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:.002},limbSolve:limbSolvePolicy,convergence:convergencePolicy,...extra});
+}
+test("bounded convergence retries preserve observed root and fixed limb anchor on both actual rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar,f,contacts,seedAngles}=await limbFixture(rel),session=convergenceSession(T,avatar,f);
+  const target=rootWorld(T,avatar,session),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(target),observe(target));
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.observationTargetsValidated,true);
+  const diag=out.convergenceDiagnostics;assert.equal(diag.status,"PASS");assert.equal(diag.attemptCount,2);
+  assert.equal(diag.attempts[0].failure,"COUPLED_OBSERVATION_RESIDUAL_EXCEEDED");assert.equal(diag.attempts[1].correctionFraction,0);
+  assert.ok(diag.observationValidation.measurements[0].residualWorldUnits<=.000001);
+  assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+  assert.equal(out.fullBodyPoseVerified,false);assert.equal(out.animationEligible,false);
+  console.log("COUPLED_CONVERGENCE_FIXTURE",rel,JSON.stringify(diag));
+ }
+});
+test("impossible observed target exhausts bounded search and rolls back all owned transforms",async()=>{
+ const {T,avatar,f,contacts,seedAngles}=await limbFixture(),session=convergenceSession(T,avatar,f,{convergence:{...convergencePolicy,maxAttempts:3}});
+ const target=rootWorld(T,avatar,session),before=snapshot(avatar);
+ const out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(target),observe(target.clone().add(new T.Vector3(10,0,0))));
+ assert.equal(out.code,"COUPLED_CONVERGENCE_EXHAUSTED",JSON.stringify(out));assert.equal(out.restored,true);
+ assert.equal(out.convergenceDiagnostics.attemptCount,3);assert.deepEqual(snapshot(avatar),before);
+ assert.deepEqual(out.convergenceDiagnostics.attempts.map(a=>a.correctionFraction),[1,0,.5]);
+});
+test("convergence retries never commit failed lifecycle planting or advance its timestamp",async()=>{
+ const {T,avatar,f}=await limbFixture(),session=convergenceSession(T,avatar,f,{contactLifecycle:lifecyclePolicy});
+ const target=rootWorld(T,avatar,session),state=session.getContactLifecycle(),before=snapshot(avatar);
+ const frame=contactFrame(0,{[f.lowest]:"plant"});
+ const bad=session.apply(request(T,session,neutral),frame,undefined,rootTarget(target),observe(target.clone().add(new T.Vector3(10,0,0))));
+ assert.equal(bad.code,"COUPLED_CONVERGENCE_EXHAUSTED",JSON.stringify(bad));assert.deepEqual(session.getContactLifecycle(),state);assert.deepEqual(snapshot(avatar),before);
+ const good=session.apply(request(T,session,neutral),frame,undefined,rootTarget(target),observe(target));
+ assert.equal(good.status,"ready",JSON.stringify(good));assert.equal(session.getContactLifecycle().lastElapsedMs,0);
+ assert.equal(stateFor(session,f.lowest).state,"planted");
+});
+test("convergence policy and observation targets require explicit bounded evidence",async()=>{
+ const {T,avatar,f}=await limbFixture(),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated,surface:f.surface,rootSolve:rootSolvePolicy};
+ assert.equal(Adapter.createHingeConstraintSession({...input,convergence:convergencePolicy}).code,"COUPLED_CONVERGENCE_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,limbSolve:limbSolvePolicy,convergence:{...convergencePolicy,maxAttempts:10}}).code,"COUPLED_CONVERGENCE_POLICY_INVALID");
+ const session=convergenceSession(T,avatar,f),target=rootWorld(T,avatar,session),q=request(T,session,neutral);
+ assert.equal(session.apply(q,[],undefined,rootTarget(target)).code,"COUPLED_OBSERVATIONS_REQUIRED");
+ const o=observe(target);o.targets.push({...o.targets[0]});
+ assert.equal(session.apply(q,[],undefined,rootTarget(target),o).code,"COUPLED_OBSERVATION_INVALID");
+ assert.equal(session.apply(q,[],undefined,rootTarget(target),observe(target,-1)).code,"COUPLED_OBSERVATION_INVALID");
+});
+test("signed elbow correction reaches a declared palm anchor on both real rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  for(const id of ["left_hand","right_hand"]){
+   const {T,avatar,f,contacts,seedAngles}=await limbFixture(rel,[id]);
+   const refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}),n=refs.references[id].referenceNormalWorld;
+   f.surface.plane={origin:contacts[0].anchor,normal:{x:-n.x,y:-n.y,z:-n.z}};
+   const session=convergenceSession(T,avatar,f,{rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0}}),target=rootWorld(T,avatar,session);
+   const out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(target),observe(target));
+   assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.limbSolveDiagnostics.limbCorrectionApplied,true);
+   assert.ok(out.limbSolveDiagnostics.reports[0].afterWorldUnits<=contacts[0].maxDrift);
+   console.log("COUPLED_ARM_FIXTURE",rel,id,JSON.stringify(out.limbSolveDiagnostics.reports[0]));
+  }
+ }
+});
