@@ -1533,6 +1533,26 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
      assert.ok(Math.abs(correctedAnchor.clone().sub(origin).dot(normal))<1e-8);
      adaptiveAnchors.push({id,feasible:true,anchor:correctedAnchor.toArray(),shift:shift.length(),correctedDistance,requiredInterior:Math.acos(T.MathUtils.clamp((a*a+b*b-correctedDistance*correctedDistance)/(2*a*b),-1,1))*180/Math.PI,extensionMargin:max-correctedDistance});
     }
+    // Reference-only diagnostic: use the same rest-relative geometry as active IK.
+    const hingeKey=side.toLowerCase()+"_"+(hand?"elbow":"knee"),refAxis=spinalSession.calibration.axes[hingeKey],joint=spinalTarget.getObjectByName(spinalMap[hingeId]);
+    const saved=joint.quaternion.clone(),policy=experimental[hingeKey],before=snapshot(spinalTarget);
+    let reach;
+    try{
+     joint.quaternion.fromArray(refAxis.restLocalQuaternion);spinalTarget.updateMatrixWorld(true);
+     const first=pos(hingeId).sub(pos(proximalId)),second=pos(endId).sub(pos(hingeId));
+     const axis=new T.Vector3(refAxis.positiveAxisBoneLocal.x,refAxis.positiveAxisBoneLocal.y,refAxis.positiveAxisBoneLocal.z).applyQuaternion(joint.getWorldQuaternion(new T.Quaternion())).normalize();
+     const parallel=axis.clone().multiplyScalar(second.dot(axis)),perp=second.clone().sub(parallel);
+     reach=Core.computeCalibratedHingeReach({coordinateSpace:policy.coordinateSpace,source:policy.source,upperLength:first.length(),lowerLength:second.length(),A:first.dot(perp),B:first.dot(axis.clone().cross(perp)),C:first.dot(parallel),minDegrees:policy.minDegrees,maxDegrees:policy.maxDegrees});
+    }finally{joint.quaternion.copy(saved);spinalTarget.updateMatrixWorld(true);}
+    assert.deepEqual(snapshot(spinalTarget),before);assert.equal(reach.status,"READY");
+    const xyz=v=>({x:v.x,y:v.y,z:v.z}),reserve=(a+b)*.005;
+    const proposal=Core.proposePlanarReachTarget({contactState:"unplanted",proximal:xyz(proximal),target:xyz(desiredEnd),planeOrigin:xyz(desiredEnd),planeNormal:xyz(normal),reach,innerReserve:0,outerReserve:reserve,maxShift:(a+b)*.5});
+    let correctedAnchor=null;
+    if(proposal.status==="PROPOSED"){
+     correctedAnchor=anchor.clone().add(new T.Vector3(proposal.point.x,proposal.point.y,proposal.point.z).sub(desiredEnd));
+     assert.ok(Math.abs(correctedAnchor.clone().sub(origin).dot(normal))<1e-8);assert.ok(proposal.outerReserve>=reserve-1e-8);
+    }else assert.ok(["PLANAR_REACH_PLANE_UNREACHABLE","PLANAR_REACH_SHIFT_BUDGET_EXCEEDED","PLANAR_REACH_RESERVE_INFEASIBLE","PLANAR_REACH_DIRECTION_AMBIGUOUS"].includes(proposal.code),JSON.stringify(proposal));
+    console.log("MI16E8B2_REFERENCE_CALIBRATED_CONTACT",JSON.stringify({id,reach,reserve,proposal,anchor:correctedAnchor?.toArray()??null,referenceOnly:true,contactQualified:false}));
     topReach.push({id,anchor:anchor.toArray(),desiredEnd:desiredEnd.toArray(),segmentLengths:[a,b],distance,min,max,reachable,reachDeficit:Math.max(0,distance-max,min-distance),requiredInterior,normalCorrectionDegrees:supports[id].normalError});
    }
   }
