@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence,sequenceEnvironment}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -851,6 +851,33 @@
         maxStepDegrees:sequence.maxStepDegrees,maxAngularSpeed:sequence.maxAngularSpeedDegreesPerSecond,
         maxRootSpeed:sequence.maxRootLocalSpeedUnitsPerSecond};
     }
+    // E.7B: explicit interval convention. A release takes effect at the
+    // start of the open interval and a plant at its end. A hold spans the
+    // entire interval using the already committed anchor. No transition
+    // time is inferred from images or interpolated contact states.
+    let environmentPolicy=null;
+    const externalNodes=new Map(),nativeSet=new Set(originalBones);
+    if(sequenceEnvironment!==undefined){
+      if(!sequencePolicy||!surfaceBinding||!lifecycle||!sequenceEnvironment||
+        typeof sequenceEnvironment.source!=="string"||!sequenceEnvironment.source.trim()||
+        sequenceEnvironment.transitionConvention!=="release_at_interval_start_plant_at_interval_end")
+        return fail("POSE_SEQUENCE_ENVIRONMENT_POLICY_INVALID");
+      environmentPolicy={source:sequenceEnvironment.source,transitionConvention:sequenceEnvironment.transitionConvention};
+      for(const bone of originalBones)for(let n=bone.parent;n;n=n.parent)if(!nativeSet.has(n))externalNodes.set(n,n.parent);
+    }
+    function externalFrame(){
+      updateWorld();
+      const nodes=new Map();
+      for(const bone of originalBones)for(let n=bone.parent;n;n=n.parent)if(!nativeSet.has(n))nodes.set(n,n.parent);
+      if(nodes.size!==externalNodes.size||[...nodes].some(([n,parent])=>!externalNodes.has(n)||externalNodes.get(n)!==parent))return null;
+      const matrices=[];
+      for(const n of externalNodes.keys()){
+        const values=n.matrix.elements.slice();
+        if(!values.every(Number.isFinite))return null;
+        matrices.push(values);
+      }
+      return matrices;
+    }
     function prepareSequence(frame,preparedLifecycle){
       if(!frame||typeof frame!=="object"||!Number.isSafeInteger(frame.elapsedMs)||frame.elapsedMs<0||frame.elapsedMs>15000||
         (lastSequenceFrame?frame.elapsedMs<=lastSequenceFrame.elapsedMs:frame.elapsedMs!==0)||sequenceCount>=251)
@@ -860,12 +887,16 @@
       if(preparedLifecycle&&preparedLifecycle.elapsedMs!==frame.elapsedMs)return fail("POSE_SEQUENCE_CONTACT_TIMESTAMP_MISMATCH");
       if(typeof frame.evidenceId!=="string"||!frame.evidenceId.trim()||frame.evidenceId.length>160)
         return fail("POSE_SEQUENCE_EVIDENCE_REQUIRED");
-      return {status:"ready",elapsedMs:frame.elapsedMs,evidenceId:frame.evidenceId};
+      const external=environmentPolicy?externalFrame():null;
+      if(environmentPolicy&&(!external||(lastSequenceFrame&&external.some((m,i)=>m.some((v,k)=>v!==lastSequenceFrame.external[i][k])))))
+        return fail("POSE_SEQUENCE_EXTERNAL_TRANSFORM_CHANGED");
+      return {status:"ready",elapsedMs:frame.elapsedMs,evidenceId:frame.evidenceId,external};
+
     }
-    function qualifySequenceFrame(prepared){
+    function qualifySequenceFrame(prepared,preparedLifecycle){
       const rotations=originalBones.map(n=>n.quaternion.clone()),position=root.position.clone();
       const reject=(code,detail)=>fail(code,detail);
-      const frame={elapsedMs:prepared.elapsedMs,evidenceId:prepared.evidenceId,rotations,position};
+      const frame={elapsedMs:prepared.elapsedMs,evidenceId:prepared.evidenceId,rotations,position,external:prepared.external};
       if(rotations.some(q=>!q.toArray().every(Number.isFinite)||Math.abs(q.lengthSq()-1)>1e-5)||
         !position.toArray().every(Number.isFinite))return reject("POSE_SEQUENCE_TRANSFORM_INVALID");
       // Imported GLTF quaternions may be slightly non-unit within the
@@ -874,6 +905,8 @@
       rotations.forEach(q=>q.normalize());
       const prior=lastSequenceFrame,gap=prior?frame.elapsedMs-prior.elapsedMs:0;
       let maxStep=0,maxSpeed=0,rootSpeed=0,sampleCount=0;
+      const held=environmentPolicy?fixedSupports([],preparedLifecycle):[];
+      let maxHeldResidual=0,minClearance=null,maxHeldSeparation=null,maxHeldNormalError=null,environmentSamples=0;
       if(prior){
         for(let i=0;i<rotations.length;i++){
           const q=rotations[i],prev=prior.rotations[i];
@@ -903,8 +936,26 @@
               const result=core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),{...policyCopies[b.id],mode:"reject"});
               if(result.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_HINGE_INVALID",{id:b.id,elapsedMs:prior.elapsedMs+gap*alpha,code:result.code});
             }
-            const checked=validateCoordinated([]);
-            if(checked.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_GEOMETRY_INVALID",{elapsedMs:prior.elapsedMs+gap*alpha,firstFailure:checked.firstFailure});
+            const checked=validateCoordinated(held);
+            const elapsedMs=prior.elapsedMs+gap*alpha;
+            if(checked.status!=="PASS"){
+              const contactFailure=checked.failures.find(f=>held.some(c=>c.id===f.id));
+              return reject(contactFailure?"POSE_SEQUENCE_INTERPOLATED_CONTACT_INVALID":"POSE_SEQUENCE_INTERPOLATED_GEOMETRY_INVALID",
+                {elapsedMs,firstFailure:contactFailure||checked.firstFailure});
+            }
+            if(environmentPolicy){
+              const environment=validateSurface(held);
+              if(environment.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_SURFACE_INVALID",{elapsedMs,firstFailure:environment.firstFailure});
+              environmentSamples++;
+              maxHeldResidual=Math.max(maxHeldResidual,checked.maxContactResidualWorldUnits??0);
+              for(const m of environment.measurements){
+                minClearance=minClearance===null?m.signedClearanceWorldUnits:Math.min(minClearance,m.signedClearanceWorldUnits);
+                if(m.active){
+                  maxHeldSeparation=maxHeldSeparation===null?m.signedClearanceWorldUnits:Math.max(maxHeldSeparation,m.signedClearanceWorldUnits);
+                  maxHeldNormalError=maxHeldNormalError===null?m.normalErrorDegrees:Math.max(maxHeldNormalError,m.normalErrorDegrees);
+                }
+              }
+            }
           }
         }finally{
           originalBones.forEach((n,i)=>n.quaternion.copy(endpoint[i]));root.position.copy(position);updateWorld();
@@ -915,7 +966,14 @@
         maxStepDegrees:maxStep,maxAngularSpeedDegreesPerSecond:maxSpeed,rootLocalSpeedUnitsPerSecond:rootSpeed,
         intermediateSampleCount:sampleCount,maxSampleGapMs:sequencePolicy.maxSampleGapMs,
         interpolationMethod:"local_quaternion_shortest_arc_slerp_and_root_local_linear",
-        interpolationQualified:!!prior,continuousContactVerified:false,sweptCollisionVerified:false,animationEligible:false})};
+        interpolationQualified:!!prior,
+        environmentValidation:environmentPolicy?Object.freeze({status:prior?"PASS":"ENDPOINT_ONLY",source:environmentPolicy.source,
+          transitionConvention:environmentPolicy.transitionConvention,heldContactIds:Object.freeze(held.map(c=>c.id)),
+          intermediateSampleCount:environmentSamples,maxHeldResidualWorldUnits:held.length&&environmentSamples?maxHeldResidual:null,
+          minSignedClearanceWorldUnits:minClearance,maxHeldSeparationWorldUnits:maxHeldSeparation,maxHeldNormalErrorDegrees:maxHeldNormalError,
+          referenceCount:surfaceBinding.points.size,externalTransformStationary:true,
+          sampledEnvironmentQualified:!!prior&&environmentSamples>0,continuousContactVerified:false}):null,
+        continuousContactVerified:false,sweptCollisionVerified:false,animationEligible:false})};
     }
     function getSequenceState(){
       return sequencePolicy?Object.freeze({frameCount:sequenceCount,lastElapsedMs:lastSequenceFrame?.elapsedMs??null,
@@ -1138,7 +1196,7 @@
           if(surfaceBinding){surfaceResult=validateSurface(contacts);if(surfaceResult.status!=="PASS")throw new Error("SUPPORT_SURFACE_VALIDATION_FAILED");}
         }
         if(preparedSequence){
-          sequenceResult=qualifySequenceFrame(preparedSequence);
+          sequenceResult=qualifySequenceFrame(preparedSequence,preparedLifecycle);
           if(sequenceResult.status!=="ready")throw new Error(sequenceResult.code);
         }
       }catch(error){
