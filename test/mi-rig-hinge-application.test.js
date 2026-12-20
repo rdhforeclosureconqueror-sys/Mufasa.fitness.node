@@ -1472,7 +1472,8 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const restWorld=new Map(spinalIds.map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize()]));
  const rotVector=q=>{q=q.clone().normalize();if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const s=Math.hypot(q.x,q.y,q.z);return s<1e-12?new T.Vector3():new T.Vector3(q.x,q.y,q.z).multiplyScalar(2*Math.atan2(s,q.w)*180/Math.PI/s);};
  const reconstructedRefs=Compat.calibrateSupportReferences(T,spinalTarget,{restPoseValid:true}).references;
- const supportRows=[],topReach=[],adaptiveAnchors=[];
+ const supportRows=[],topReach=[],adaptiveAnchors=[],calibratedContacts=[];
+ let topExecution=null;
  const spinalRows=[];
  for(const [index,frame] of frames.entries()){
   const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restSpinalQ.clone().invert());
@@ -1551,11 +1552,13 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
     if(proposal.status==="PROPOSED"){
      correctedAnchor=anchor.clone().add(new T.Vector3(proposal.point.x,proposal.point.y,proposal.point.z).sub(desiredEnd));
      assert.ok(Math.abs(correctedAnchor.clone().sub(origin).dot(normal))<1e-8);assert.ok(proposal.outerReserve>=reserve-1e-8);
+     calibratedContacts.push({id,anchor:xyz(correctedAnchor),maxDrift:.0001});
     }else assert.ok(["PLANAR_REACH_PLANE_UNREACHABLE","PLANAR_REACH_SHIFT_BUDGET_EXCEEDED","PLANAR_REACH_RESERVE_INFEASIBLE","PLANAR_REACH_DIRECTION_AMBIGUOUS"].includes(proposal.code),JSON.stringify(proposal));
     console.log("MI16E8B2_REFERENCE_CALIBRATED_CONTACT",JSON.stringify({id,reach,reserve,proposal,anchor:correctedAnchor?.toArray()??null,referenceOnly:true,contactQualified:false}));
     topReach.push({id,anchor:anchor.toArray(),desiredEnd:desiredEnd.toArray(),segmentLengths:[a,b],distance,min,max,reachable,reachDeficit:Math.max(0,distance-max,min-distance),requiredInterior,normalCorrectionDegrees:supports[id].normalError});
    }
   }
+  if(index===top)topExecution={target:target.clone(),trunk,seed,angles:projectionRows[index].angles};
   supportRows.push(supports);
   spinalRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
   assert.ok(spineResiduals.Spine2<.001 && Math.abs(spineResiduals.Neck-Math.max(0,requestedNeckDegrees-torso.maxRotationDegrees.Neck))<.001,JSON.stringify({index,spineResiduals,requestedNeckDegrees}));
@@ -1576,6 +1579,25 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  assert.equal(topReach.length,4);
  console.log("MI16E8B2_REFERENCE_TOP_CONTACT_REACH",JSON.stringify({frame:top,contacts:topReach,allGeometricallyReachable:topReach.every(r=>r.reachable),referencePlaneOnly:true,contactQualified:false}));
  spinalSession.dispose();
+ // Independent rest-calibrated avatar: execute the four proposed anchors
+ // against the reference plane, not the earlier synthetic clearance plane.
+ assert.equal(calibratedContacts.length,4);assert.ok(topExecution);
+ const executionTarget=(await load()).avatar,executionSurface=surfaceFixture(T,executionTarget);
+ executionSurface.surface.plane={origin:executionSurface.asPoint(origin),normal:executionSurface.asPoint(normal)};
+ executionSurface.surface.source="native reference plane; not physical floor";
+ const executionSession=setup(T,executionTarget,experimental,{coordinated,surface:executionSurface.surface,torso,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:limbSolvePolicy,convergence:convergencePolicy,limbSeed:limbPolicy});
+ const initial=snapshot(executionTarget),rootBefore=executionTarget.position.toArray();
+ const executed=executionSession.apply(request(T,executionSession,topExecution.angles),calibratedContacts,topExecution.trunk,rootTarget(topExecution.target),observe(topExecution.target),undefined,topExecution.seed);
+ if(executed.status==="ready"){
+  assert.equal(executed.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+  assert.ok(rootWorld(T,executionTarget,executionSession).distanceTo(topExecution.target)<1e-6);
+  assert.equal(executed.surfaceValidation.status,"PASS");
+  assert.equal(executed.coordinatedValidation.contactMeasurements.length,4);
+  for(const m of executed.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
+  for(const [i,row] of snapshot(executionTarget).entries()){assert.deepEqual(row[1],initial[i][1]);assert.deepEqual(row[3],initial[i][3]);}
+ }else{assert.equal(executed.restored,true);assert.deepEqual(snapshot(executionTarget),initial);assert.deepEqual(executionTarget.position.toArray(),rootBefore);}
+ console.log("MI16E8B2_REFERENCE_FOUR_CONTACT_EXECUTION",JSON.stringify({status:executed.status,code:executed.code,detail:executed.detail,root:executed.rootSolveDiagnostics,limbs:executed.limbSolveDiagnostics,surface:executed.surfaceValidation,convergence:executed.convergenceDiagnostics,restored:executed.restored,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
+ executionSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
