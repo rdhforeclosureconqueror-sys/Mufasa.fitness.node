@@ -1286,6 +1286,8 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const clip=asset.animations.find(c=>c.name===fixture.clipName);assert.ok(clip);assert.equal(clip.tracks.length,fixture.expectedTrackCount);
  const body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});assert.equal(body.status,"ready");
  const map=body.canonicalMap,rest=snapshot(avatar),mixer=new T.AnimationMixer(avatar);
+ const surface=surfaceFixture(T,avatar),refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}).references;
+ const normal=surface.normal.clone().normalize(),origin=new T.Vector3(surface.surface.plane.origin.x,surface.surface.plane.origin.y,surface.surface.plane.origin.z);
  for(const track of clip.tracks){const binding=T.PropertyBinding.parseTrackName(track.name);assert.ok(T.PropertyBinding.findNode(avatar,binding.nodeName),track.name);}
  const action=mixer.clipAction(clip);action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();
  const frames=[];
@@ -1299,12 +1301,32 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   }));
   const v=id=>new T.Vector3().fromArray(bones[id].position);
   const elbow=side=>v(side+"Arm").sub(v(side+"ForeArm")).angleTo(v(side+"Hand").sub(v(side+"ForeArm")))*180/Math.PI;
-  frames.push({timeSeconds:clip.duration*i/60,bones,elbows:[elbow("Left"),elbow("Right")]});
+  const angle=(a,b)=>a.angleTo(b)*180/Math.PI;
+  const anatomy=Object.fromEntries(["Left","Right"].map(side=>{
+   const s=v(side+"Arm"),h=v(side+"UpLeg"),a=v(side+"Foot"),k=v(side+"Leg"),w=v(side+"Hand");
+   return [side,{bodyAlignment:angle(s.clone().sub(h),h.clone().sub(a)),kneeInterior:angle(h.clone().sub(k),a.clone().sub(k)),armFromVertical:angle(s.clone().sub(w),normal),shoulderHeight:s.clone().sub(origin).dot(normal),hipHeight:h.clone().sub(origin).dot(normal)}];
+  }));
+  const contacts=Object.fromEntries(Object.entries(refs).map(([id,ref])=>{
+   const p=ref.pointBoneLocal,o=surface.surface.offsets[id].pointOffsetBoneLocal,n=avatar.getObjectByName(ref.nativeName);
+   const point=n.localToWorld(new T.Vector3(p.x+o.x,p.y+o.y,p.z+o.z));
+   return [id,{position:point.toArray(),height:point.clone().sub(origin).dot(normal)}];
+  }));
+  frames.push({timeSeconds:clip.duration*i/60,bones,elbows:[elbow("Left"),elbow("Right")],anatomy,contacts,pelvisHeight:v("Hips").sub(origin).dot(normal)});
  }
  const range=[0,1].map(i=>({min:Math.min(...frames.map(f=>f.elbows[i])),max:Math.max(...frames.map(f=>f.elbows[i]))}));
  assert.ok(range.every(r=>r.max-r.min>10),JSON.stringify(range));
  const bottom=frames.reduce((a,b)=>a.elbows[0]+a.elbows[1]<b.elbows[0]+b.elbows[1]?a:b);
  console.log("MI16E8B2_NATIVE_REFERENCE",JSON.stringify({clip:clip.name,duration:clip.duration,tracks:clip.tracks.length,frames:frames.length,canonicalBones:Object.keys(map).length,range,bottomTime:bottom.timeSeconds,first:frames[0].elbows,last:frames.at(-1).elbows,referenceOnly:true,animationApproved:false}));
+ const bounds=values=>{assert.ok(values.length&&values.every(Number.isFinite));return {min:Math.min(...values),max:Math.max(...values)};};
+ const anatomy=Object.fromEntries(["Left","Right"].map(side=>[side,Object.fromEntries(Object.keys(frames[0].anatomy[side]).map(k=>[k,bounds(frames.map(f=>f.anatomy[side][k]))]))]));
+ const contacts=Object.fromEntries(Object.keys(frames[0].contacts).map(id=>{
+  const start=new T.Vector3().fromArray(frames[0].contacts[id].position);
+  const displacement=frames.map(f=>new T.Vector3().fromArray(f.contacts[id].position).sub(start));
+  return [id,{height:bounds(frames.map(f=>f.contacts[id].height)),maxDisplacement:bounds(displacement.map(v=>v.length())).max,maxTangentialDrift:bounds(displacement.map(v=>v.clone().addScaledVector(normal,-v.dot(normal)).length())).max}];
+ }));
+ const dt=clip.duration/60;
+ const speed=Object.fromEntries(Object.keys(map).map(id=>[id,bounds(frames.slice(1).map((f,i)=>new T.Quaternion().fromArray(f.bones[id].local).angleTo(new T.Quaternion().fromArray(frames[i].bones[id].local))*180/Math.PI/dt)).max]));
+ console.log("MI16E8B2_REFERENCE_BIOMECHANICS",JSON.stringify({anatomy,contacts,pelvisHeight:bounds(frames.map(f=>f.pelvisHeight)),elbowAsymmetry:bounds(frames.map(f=>Math.abs(f.elbows[0]-f.elbows[1]))),maxLocalAngularSpeedDegreesPerSecond:speed,plane:"rest-rig reference plane, not independently verified physical floor",contactQualified:false,referenceOnly:true}));
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
