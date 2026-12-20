@@ -1275,3 +1275,36 @@ test("E.8B2 analytical elevated plank targets preserve calibrated segment length
   console.log("MI16E8B2_ANALYTICAL_PLANK",rel,JSON.stringify({results,rigPoseApplied:false,physicalContactVerified:false}));
  }
 });
+
+test("E.8B2 native push-up reference samples canonical skeletal transforms",async()=>{
+ const {T,avatar}=await load(),{GLTFLoader}=await import("three/examples/jsm/loaders/GLTFLoader.js");
+ const fixture=require("../public/motion/avaturn-push-up-fixture").fixture;
+ const bytes=fs.readFileSync(path.join(__dirname,"../public/motion/assets/exercises/push-up/avaturn-push-up-animation.glb"));
+ const provenance=require("../public/motion/assets/exercises/push-up/avaturn-push-up-animation.provenance.json");
+ assert.equal(require("node:crypto").createHash("sha256").update(bytes).digest("hex"),provenance.outputSha256);
+ const asset=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),"");
+ const clip=asset.animations.find(c=>c.name===fixture.clipName);assert.ok(clip);assert.equal(clip.tracks.length,fixture.expectedTrackCount);
+ const body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});assert.equal(body.status,"ready");
+ const map=body.canonicalMap,rest=snapshot(avatar),mixer=new T.AnimationMixer(avatar);
+ for(const track of clip.tracks){const binding=T.PropertyBinding.parseTrackName(track.name);assert.ok(T.PropertyBinding.findNode(avatar,binding.nodeName),track.name);}
+ const action=mixer.clipAction(clip);action.setLoop(T.LoopOnce,1);action.clampWhenFinished=true;action.play();
+ const frames=[];
+ for(let i=0;i<=60;i++){
+  mixer.setTime(clip.duration*i/60);avatar.updateWorldMatrix(true,true);
+  const bones=Object.fromEntries(Object.entries(map).map(([id,name])=>{
+   const n=avatar.getObjectByName(name);assert.ok(n,id);
+   const local=n.quaternion.toArray(),world=n.getWorldQuaternion(new T.Quaternion()).toArray(),position=n.getWorldPosition(new T.Vector3()).toArray();
+   assert.ok([...local,...world,...position].every(Number.isFinite));assert.ok(Math.abs(n.quaternion.length()-1)<1e-4);
+   return [id,{nativeName:name,local,world,position}];
+  }));
+  const v=id=>new T.Vector3().fromArray(bones[id].position);
+  const elbow=side=>v(side+"Arm").sub(v(side+"ForeArm")).angleTo(v(side+"Hand").sub(v(side+"ForeArm")))*180/Math.PI;
+  frames.push({timeSeconds:clip.duration*i/60,bones,elbows:[elbow("Left"),elbow("Right")]});
+ }
+ const range=[0,1].map(i=>({min:Math.min(...frames.map(f=>f.elbows[i])),max:Math.max(...frames.map(f=>f.elbows[i]))}));
+ assert.ok(range.every(r=>r.max-r.min>10),JSON.stringify(range));
+ const bottom=frames.reduce((a,b)=>a.elbows[0]+a.elbows[1]<b.elbows[0]+b.elbows[1]?a:b);
+ console.log("MI16E8B2_NATIVE_REFERENCE",JSON.stringify({clip:clip.name,duration:clip.duration,tracks:clip.tracks.length,frames:frames.length,canonicalBones:Object.keys(map).length,range,bottomTime:bottom.timeSeconds,first:frames[0].elbows,last:frames.at(-1).elbows,referenceOnly:true,animationApproved:false}));
+ mixer.stopAllAction();mixer.uncacheRoot(avatar);
+ assert.equal(snapshot(avatar).length,rest.length);
+});
