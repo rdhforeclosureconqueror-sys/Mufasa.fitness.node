@@ -55,6 +55,7 @@ on:
       - feat/mi-16e8b2-transactional-plane
       - feat/mi-16e8b2-anatomical-diagnostic
       - feat/mi-16e8b2-elevated-plank
+      - feat/mi-16e8b2-reference-extraction
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
