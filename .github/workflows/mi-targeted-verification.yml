@@ -62,6 +62,7 @@ on:
       - feat/mi-16e8b2-reference-hinge-projection
       - feat/mi-16e8b2-reference-limb-transfer
       - feat/mi-16e8b2-reference-pelvis
+      - feat/mi-16e8b2-reference-spine
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

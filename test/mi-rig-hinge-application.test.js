@@ -1448,6 +1448,42 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  console.log("MI16E8B2_REFERENCE_PELVIS_TRANSFER",JSON.stringify({accepted:pelvisRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:pelvisRows.filter(r=>r.status!=="ready"),maxPositionResidual:Math.max(0,...pelvisRows.filter(r=>r.status==="ready").map(r=>r.positionResidual)),maxRotationResidual:Math.max(0,...pelvisRows.filter(r=>r.status==="ready").map(r=>r.rotationResidual)),spineResiduals:Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,Math.max(0,...pelvisRows.filter(r=>r.status==="ready").map(r=>r.spineResiduals[id]))])),referenceOnly:true,fullBodyReconstructed:false}));
  assert.equal(pelvisRows.filter(r=>r.status==="ready").length,frames.length);
  pelvisSession.dispose();
+ const spinalTarget=(await load()).avatar,spinalBody=Compat.calibrateBodyFrame(T,spinalTarget,{restPoseValid:true}),spinalMap=spinalBody.canonicalMap;
+ const spinalNode=spinalTarget.getObjectByName(spinalMap.Hips),restSpinalQ=spinalNode.getWorldQuaternion(new T.Quaternion()).normalize();
+ const spinalRest=new Map(explicitLimbIds.map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).quaternion.clone().normalize()]));
+ const spinalSurface=surfaceFixture(T,spinalTarget);
+ spinalSurface.surface.plane.origin=spinalSurface.asPoint(spinalSurface.points[spinalSurface.lowest].clone().addScaledVector(spinalSurface.normal,-3));
+ const spinalSession=setup(T,spinalTarget,experimental,{coordinated,surface:spinalSurface.surface,contactLifecycle:lifecyclePolicy,torso,rootSolve:{...rootSolvePolicy,source:"reference-only spinal excursion budget",maxCorrectionWorldUnits:3},limbSolve:limbSolvePolicy,convergence:convergencePolicy,limbSeed:limbPolicy});
+ const spinalIds=["Spine","Spine1","Spine2","Neck"];
+ const basisQ=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(...["x","y","z"].map(k=>new T.Vector3(spinalBody.worldBasis[k].x,spinalBody.worldBasis[k].y,spinalBody.worldBasis[k].z)))).normalize();
+ const restWorld=new Map(spinalIds.map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize()]));
+ const rotVector=q=>{q=q.clone().normalize();if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const s=Math.hypot(q.x,q.y,q.z);return s<1e-12?new T.Vector3():new T.Vector3(q.x,q.y,q.z).multiplyScalar(2*Math.atan2(s,q.w)*180/Math.PI/s);};
+ const spinalRows=[];
+ for(const [index,frame] of frames.entries()){
+  const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restSpinalQ.clone().invert());
+  const target=new T.Vector3().fromArray(frame.bones.Hips.position),trunk=trunkRequest(spinalBody,{x:0,y:0,z:0},{x:0,y:0,z:0});
+  for(const [key,v] of [["upDirection",spinalBody.worldBasis.y],["forwardDirection",spinalBody.worldBasis.z]]){
+   const d=new T.Vector3(v.x,v.y,v.z).applyQuaternion(delta);trunk.orientation[key]={x:d.x,y:d.y,z:d.z};
+  }
+  const desiredBody=delta.clone().multiply(basisQ);
+  const relative=id=>desiredBody.clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].world).normalize()).multiply(restWorld.get(id).clone().invert()).multiply(basisQ).normalize();
+  const trunkQ=relative("Spine2"),neckQ=trunkQ.clone().invert().multiply(relative("Neck")).normalize();
+  const tv=rotVector(trunkQ),nv=rotVector(neckQ),requestedNeckDegrees=nv.length();
+  // Project into the existing neck envelope rather than weaken the policy.
+  if(requestedNeckDegrees>torso.maxRotationDegrees.Neck)nv.multiplyScalar(torso.maxRotationDegrees.Neck/requestedNeckDegrees);
+  trunk.trunkRotationVectorDegrees={x:tv.x,y:tv.y,z:tv.z};trunk.neckRotationVectorDegrees={x:nv.x,y:nv.y,z:nv.z};
+  const seed={source:"native reference rest-relative local rotation diagnostic",rotations:Object.fromEntries(explicitLimbIds.map(id=>[id,spinalRest.get(id).clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].local)).normalize().toArray()]))};
+  const before=snapshot(spinalTarget),out=spinalSession.apply(request(T,spinalSession,projectionRows[index].angles),contactFrame(Math.round(frame.timeSeconds*1000)),trunk,rootTarget(target),observe(target),undefined,seed);
+  if(out.status!=="ready"){assert.deepEqual(snapshot(spinalTarget),before);spinalRows.push({index,status:out.status,code:out.code,detail:out.detail});continue;}
+  const positionResidual=rootWorld(T,spinalTarget,spinalSession).distanceTo(target),rotationResidual=spinalNode.getWorldQuaternion(new T.Quaternion()).normalize().angleTo(targetQ)*180/Math.PI;
+  assert.ok(positionResidual<.000001,JSON.stringify({index,positionResidual}));assert.ok(rotationResidual<.001,JSON.stringify({index,rotationResidual}));
+  const spineResiduals=Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize().angleTo(new T.Quaternion().fromArray(frame.bones[id].world).normalize())*180/Math.PI]));
+  spinalRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
+  assert.ok(spineResiduals.Spine2<.001 && Math.abs(spineResiduals.Neck-Math.max(0,requestedNeckDegrees-torso.maxRotationDegrees.Neck))<.001,JSON.stringify({index,spineResiduals,requestedNeckDegrees}));
+ }
+ console.log("MI16E8B2_REFERENCE_SPINE_TRANSFER",JSON.stringify({accepted:spinalRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:spinalRows.filter(r=>r.status!=="ready"),maxPositionResidual:Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.positionResidual)),maxRotationResidual:Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.rotationResidual)),spineResiduals:Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.spineResiduals[id]))])),referenceOnly:true,fullBodyReconstructed:false}));
+ assert.equal(spinalRows.filter(r=>r.status==="ready").length,frames.length);
+ spinalSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
