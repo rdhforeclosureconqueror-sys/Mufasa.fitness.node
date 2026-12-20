@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence,sequenceEnvironment}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence,sequenceEnvironment,sequenceCollision}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -865,6 +865,65 @@
       environmentPolicy={source:sequenceEnvironment.source,transitionConvention:sequenceEnvironment.transitionConvention};
       for(const bone of originalBones)for(let n=bone.parent;n;n=n.parent)if(!nativeSet.has(n))externalNodes.set(n,n.parent);
     }
+    // E.7C: explicitly sized canonical skeletal capsules. Shared-joint
+    // neighbors are excluded; every other declared pair is checked.
+    // These are engineering proxies, not skin/mesh or swept collision.
+    let collisionPolicy=null;
+    if(sequenceCollision!==undefined){
+      if(!sequencePolicy||!sequenceCollision||typeof sequenceCollision.source!=="string"||!sequenceCollision.source.trim()||
+        !Array.isArray(sequenceCollision.proxies)||sequenceCollision.proxies.length<2||sequenceCollision.proxies.length>segments.length||
+        !Number.isFinite(sequenceCollision.maxOverlapWorldUnits)||sequenceCollision.maxOverlapWorldUnits<0)
+        return fail("POSE_SEQUENCE_COLLISION_POLICY_INVALID");
+      const proxies=[],seen=new Set();
+      for(const p of sequenceCollision.proxies){
+        const s=segments.find(s=>s.id===p?.segmentId);
+        if(!s||seen.has(s.id)||s.length<=1e-9||!Number.isFinite(p.radiusWorldUnits)||
+          p.radiusWorldUnits<=0||p.radiusWorldUnits>s.length)
+          return fail("POSE_SEQUENCE_COLLISION_PROXY_INVALID",p?.segmentId??null);
+        seen.add(s.id);proxies.push({segment:s,radius:p.radiusWorldUnits});
+      }
+      const pairs=[];let excluded=0;
+      for(let i=0;i<proxies.length;i++)for(let j=i+1;j<proxies.length;j++){
+        const a=proxies[i].segment,b=proxies[j].segment;
+        if(a.parent===b.parent||a.parent===b.node||a.node===b.parent||a.node===b.node){excluded++;continue;}
+        pairs.push([proxies[i],proxies[j]]);
+      }
+      if(!pairs.length)return fail("POSE_SEQUENCE_COLLISION_NO_NONADJACENT_PAIRS");
+      collisionPolicy={source:sequenceCollision.source,maxOverlap:sequenceCollision.maxOverlapWorldUnits,proxies,pairs,excluded};
+      for(const bone of originalBones)for(let n=bone.parent;n;n=n.parent)if(!nativeSet.has(n))externalNodes.set(n,n.parent);
+    }
+    function segmentDistance(a,b,c,d){
+      const u=b.clone().sub(a),v=d.clone().sub(c),w=c.clone().sub(a);
+      const uu=u.lengthSq(),vv=v.lengthSq();
+      if(!Number.isFinite(uu)||!Number.isFinite(vv)||uu<=1e-18||vv<=1e-18)return NaN;
+      const clamp=t=>Math.max(0,Math.min(1,t));
+      const pointDistance=(p,start,dir,len)=>p.distanceTo(start.clone().addScaledVector(dir,clamp(p.clone().sub(start).dot(dir)/len)));
+      let best=Math.min(pointDistance(a,c,v,vv),pointDistance(b,c,v,vv),pointDistance(c,a,u,uu),pointDistance(d,a,u,uu));
+      // The only possible interior minimum is the closest pair on the
+      // infinite lines; otherwise a boundary endpoint is the minimum.
+      const cross=u.clone().cross(v),den=cross.lengthSq();
+      if(den>0){
+        const s=w.clone().cross(v).dot(cross)/den,t=w.clone().cross(u).dot(cross)/den;
+        if(s>=0&&s<=1&&t>=0&&t<=1)best=Math.min(best,a.clone().addScaledVector(u,s).distanceTo(c.clone().addScaledVector(v,t)));
+      }
+      return best;
+    }
+    function validateCollision(){
+      updateWorld();
+      const positions=new Map();
+      for(const p of collisionPolicy.proxies)for(const n of [p.segment.parent,p.segment.node])
+        if(!positions.has(n))positions.set(n,worldPosition(THREE,n));
+      let minClearance=Infinity,maxOverlap=0;
+      for(const [a,b] of collisionPolicy.pairs){
+        const x=a.segment,y=b.segment,d=segmentDistance(positions.get(x.parent),positions.get(x.node),positions.get(y.parent),positions.get(y.node));
+        const clearance=d-a.radius-b.radius,overlap=Math.max(0,-clearance);
+        const detail={segmentIds:[x.id,y.id],axisDistanceWorldUnits:d,signedClearanceWorldUnits:clearance,overlapWorldUnits:overlap};
+        if(!Number.isFinite(clearance))return fail("POSE_SEQUENCE_COLLISION_MEASUREMENT_INVALID",detail);
+        if(overlap>collisionPolicy.maxOverlap+1e-8)return fail("POSE_SEQUENCE_COLLISION_OVERLAP",detail);
+        minClearance=Math.min(minClearance,clearance);maxOverlap=Math.max(maxOverlap,overlap);
+      }
+      return {status:"PASS",minSignedClearanceWorldUnits:minClearance,maxOverlapWorldUnits:maxOverlap};
+    }
     function externalFrame(){
       updateWorld();
       const nodes=new Map();
@@ -887,8 +946,8 @@
       if(preparedLifecycle&&preparedLifecycle.elapsedMs!==frame.elapsedMs)return fail("POSE_SEQUENCE_CONTACT_TIMESTAMP_MISMATCH");
       if(typeof frame.evidenceId!=="string"||!frame.evidenceId.trim()||frame.evidenceId.length>160)
         return fail("POSE_SEQUENCE_EVIDENCE_REQUIRED");
-      const external=environmentPolicy?externalFrame():null;
-      if(environmentPolicy&&(!external||(lastSequenceFrame&&external.some((m,i)=>m.some((v,k)=>v!==lastSequenceFrame.external[i][k])))))
+      const external=(environmentPolicy||collisionPolicy)?externalFrame():null;
+      if((environmentPolicy||collisionPolicy)&&(!external||(lastSequenceFrame&&external.some((m,i)=>m.some((v,k)=>v!==lastSequenceFrame.external[i][k])))))
         return fail("POSE_SEQUENCE_EXTERNAL_TRANSFORM_CHANGED");
       return {status:"ready",elapsedMs:frame.elapsedMs,evidenceId:frame.evidenceId,external};
 
@@ -907,6 +966,16 @@
       let maxStep=0,maxSpeed=0,rootSpeed=0,sampleCount=0;
       const held=environmentPolicy?fixedSupports([],preparedLifecycle):[];
       let maxHeldResidual=0,minClearance=null,maxHeldSeparation=null,maxHeldNormalError=null,environmentSamples=0;
+      let collisionSamples=0,collisionMin=null,collisionMax=0;
+      const recordCollision=result=>{
+        collisionMin=collisionMin===null?result.minSignedClearanceWorldUnits:Math.min(collisionMin,result.minSignedClearanceWorldUnits);
+        collisionMax=Math.max(collisionMax,result.maxOverlapWorldUnits);
+      };
+      if(collisionPolicy){
+        const checked=validateCollision();
+        if(checked.status!=="PASS")return reject("POSE_SEQUENCE_ENDPOINT_COLLISION_INVALID",{elapsedMs:frame.elapsedMs,code:checked.code,firstFailure:checked.detail});
+        recordCollision(checked);
+      }
       if(prior){
         for(let i=0;i<rotations.length;i++){
           const q=rotations[i],prev=prior.rotations[i];
@@ -925,7 +994,7 @@
           return reject("POSE_SEQUENCE_ROOT_DISCONTINUITY",{rootLocalSpeedUnitsPerSecond:rootSpeed,gapMs:gap});
         // Environmental qualification always requires an interior sample,
         // including intervals shorter than the configured maximum sample gap.
-        const divisions=Math.max(environmentPolicy?2:1,Math.ceil(gap/sequencePolicy.maxSampleGapMs));
+        const divisions=Math.max((environmentPolicy||collisionPolicy)?2:1,Math.ceil(gap/sequencePolicy.maxSampleGapMs));
         // Retain the exact endpoint quaternion signs in the live rig.
         const endpoint=originalBones.map(n=>n.quaternion.clone());
         try{
@@ -944,6 +1013,11 @@
               const contactFailure=checked.failures.find(f=>held.some(c=>c.id===f.id));
               return reject(contactFailure?"POSE_SEQUENCE_INTERPOLATED_CONTACT_INVALID":"POSE_SEQUENCE_INTERPOLATED_GEOMETRY_INVALID",
                 {elapsedMs,firstFailure:contactFailure||checked.firstFailure});
+            }
+            if(collisionPolicy){
+              const collision=validateCollision();
+              if(collision.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_COLLISION_INVALID",{elapsedMs,code:collision.code,firstFailure:collision.detail});
+              collisionSamples++;recordCollision(collision);
             }
             if(environmentPolicy){
               const environment=validateSurface(held);
@@ -975,6 +1049,11 @@
           minSignedClearanceWorldUnits:minClearance,maxHeldSeparationWorldUnits:maxHeldSeparation,maxHeldNormalErrorDegrees:maxHeldNormalError,
           referenceCount:surfaceBinding.points.size,externalTransformStationary:true,
           sampledEnvironmentQualified:!!prior&&environmentSamples>0,continuousContactVerified:false}):null,
+        collisionValidation:collisionPolicy?Object.freeze({status:prior?"PASS":"ENDPOINT_ONLY",source:collisionPolicy.source,
+          proxyCount:collisionPolicy.proxies.length,pairCount:collisionPolicy.pairs.length,excludedAdjacentPairCount:collisionPolicy.excluded,
+          intermediateSampleCount:collisionSamples,minSignedClearanceWorldUnits:collisionMin,maxOverlapWorldUnits:collisionMax,
+          sampledCollisionQualified:!!prior&&collisionSamples>0,meshCollisionVerified:false,sweptCollisionVerified:false}):null,
+        sampledSequenceQualified:!!prior&&environmentSamples>0&&collisionSamples>0,
         continuousContactVerified:false,sweptCollisionVerified:false,animationEligible:false})};
     }
     function getSequenceState(){
