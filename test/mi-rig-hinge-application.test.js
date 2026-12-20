@@ -652,3 +652,21 @@ test("environment gate requires explicit lifecycle convention and rejects extern
  assert.equal(run(100).code,"POSE_SEQUENCE_EXTERNAL_TRANSFORM_CHANGED");assert.equal(session.getSequenceState().frameCount,1);
  avatar.position.copy(old);assert.equal(run(100).status,"ready");
 });
+
+test("environment intervals shorter than the maximum sampling gap still qualify an interior pose",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=environmentSession(T,avatar,f),id=f.lowest;
+  const run=(time,action)=>session.apply(request(T,session,neutral),contactFrame(time,{[id]:action}),undefined,undefined,undefined,seqFrame(time));
+  assert.equal(run(0,"plant").status,"ready");
+  const before=snapshot(avatar),out=run(1,"hold");
+  assert.equal(out.status,"ready",JSON.stringify(out));
+  assert.equal(out.sequenceDiagnostics.intervalMs,1);
+  assert.equal(out.sequenceDiagnostics.intermediateSampleCount,1);
+  const d=out.sequenceDiagnostics.environmentValidation;
+  assert.equal(d.status,"PASS");assert.equal(d.intermediateSampleCount,1);
+  assert.equal(d.sampledEnvironmentQualified,true);assert.deepEqual(d.heldContactIds,[id]);
+  assert.ok(Number.isFinite(d.maxHeldResidualWorldUnits));
+  assert.equal(d.continuousContactVerified,false);
+  assert.deepEqual(snapshot(avatar),before);
+ }
+});
