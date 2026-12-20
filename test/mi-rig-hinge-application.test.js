@@ -1026,3 +1026,38 @@ test("E.8B2 canonical terminal seeds align four support normals on both rigs",as
   console.log("MI16E8B2_SUPPORT_ALIGNMENT",rel,JSON.stringify(out.surfaceValidation.measurements));
  }
 });
+
+test("E.8B2 independent common-plane feasibility for four aligned support references",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  const refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}).references,map=body.canonicalMap;
+  const rest=new Map(explicitLimbIds.map(id=>[id,avatar.getObjectByName(map[id]).quaternion.clone()]));
+  // Independent FK fixture, not a committed adapter pose.
+  const hips=avatar.getObjectByName(map.Hips),axis=new T.Vector3(body.worldBasis.x.x,body.worldBasis.x.y,body.worldBasis.x.z);
+  const base=hips.getWorldQuaternion(new T.Quaternion()),parent=hips.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  const evaluate=degrees=>{
+   for(const id of explicitLimbIds)avatar.getObjectByName(map[id]).quaternion.copy(rest.get(id));
+   hips.quaternion.copy(parent.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,degrees*Math.PI/180).multiply(base)));
+   avatar.updateWorldMatrix(true,true);
+   for(const [id,ref] of Object.entries(refs)){
+    const canonical=(id.startsWith("left")?"Left":"Right")+(id.endsWith("hand")?"Hand":"Foot");
+    const node=avatar.getObjectByName(map[canonical]),support=avatar.getObjectByName(ref.nativeName);
+    const normal=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z).applyQuaternion(support.getWorldQuaternion(new T.Quaternion())).normalize();
+    const target=new T.Quaternion().setFromUnitVectors(normal,f.normal.clone().negate()).multiply(node.getWorldQuaternion(new T.Quaternion()));
+    node.quaternion.copy(node.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(target));avatar.updateWorldMatrix(true,true);
+   }
+   const heights=Object.fromEntries(Object.entries(refs).map(([id,ref])=>{
+    const p=ref.pointBoneLocal,o=f.surface.offsets[id].pointOffsetBoneLocal;
+    return [id,avatar.getObjectByName(ref.nativeName).localToWorld(new T.Vector3(p.x+o.x,p.y+o.y,p.z+o.z)).dot(f.normal)];
+   }));
+   const values=Object.values(heights),spread=Math.max(...values)-Math.min(...values);
+   return {degrees,heights,spread,minimumUniformTranslationResidual:spread/2};
+  };
+  const baseline=evaluate(90),rows=[];
+  for(let d=70;d<=110;d+=.25)rows.push(evaluate(d));
+  const best=rows.reduce((a,b)=>a.spread<b.spread?a:b);
+  assert.ok(Number.isFinite(best.spread));assert.ok(best.spread<=baseline.spread+1e-8);
+  assert.ok(Math.abs(best.minimumUniformTranslationResidual*2-best.spread)<1e-12);
+  console.log("MI16E8B2_PLANE_FEASIBILITY",rel,JSON.stringify({baseline,best,commonPlaneFeasible:best.spread<=.002,physicalContactVerified:false}));
+ }
+});
