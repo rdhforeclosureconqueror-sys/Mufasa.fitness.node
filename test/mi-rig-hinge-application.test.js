@@ -441,6 +441,19 @@ test("unreachable limb target rolls back root, proximal, hinge and terminal rota
  const before=snapshot(avatar),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(rootWorld(T,avatar,session)));
  assert.equal(out.code,"COUPLED_LIMB_REACH_UNREACHABLE",JSON.stringify(out));assert.equal(out.restored,true);assert.deepEqual(snapshot(avatar),before);
 });
+test("calibrated reach rejects geometrically reachable targets outside joint policy on both rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar,f,contacts,seedAngles}=await limbFixture(rel);
+  const p=policies();p.right_knee.maxDegrees=21;
+  const session=setup(T,avatar,p,{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:limbSolvePolicy});
+  const before=snapshot(avatar),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(rootWorld(T,avatar,session)));
+  assert.equal(out.code,"COUPLED_LIMB_HINGE_BUDGET_OR_LIMIT",JSON.stringify(out));
+  assert.match(JSON.stringify(out),/CALIBRATED_REACH_OUTSIDE_LIMITS/);
+  assert.equal(out.restored,true);assert.deepEqual(snapshot(avatar),before);
+  console.log("CALIBRATED_REACH_POLICY_ROLLBACK",rel,JSON.stringify(out));
+  session.dispose();
+ }
+});
 test("limb solve refuses corrections beyond signed hinge budget and leaves rig unchanged",async()=>{
  const {T,avatar,f,contacts,seedAngles}=await limbFixture(),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:{...limbSolvePolicy,maxHingeCorrectionDegrees:0}});
  const before=snapshot(avatar),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(rootWorld(T,avatar,session)));
