@@ -796,3 +796,77 @@ test("clear endpoints with a sampled intermediate capsule collision reject atomi
    lastClearance:end.sequenceDiagnostics.collisionValidation.minSignedClearanceWorldUnits,failure:failed.detail}));
  }
 });
+
+const acceptanceRigs=["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"];
+function integratedAcceptanceSession(T,avatar,f){
+ return environmentSession(T,avatar,f,{torso,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,convergence:convergencePolicy,
+  sequenceCollision:collisionFixture([capsule("LeftArm:LeftForeArm",.001),capsule("LeftForeArm:LeftHand",.001),capsule("RightArm:RightForeArm",.001),
+   capsule("LeftUpLeg:LeftLeg",.001),capsule("RightUpLeg:RightLeg",.001)])});
+}
+function assertIntegratedFrame(out,time,held){
+ assert.equal(out.status,"ready",JSON.stringify(out));
+ assert.equal(out.hingeConstraintsApplied,true);assert.equal(out.torsoCoordinationApplied,true);
+ assert.equal(out.segmentRevalidated,true);assert.equal(out.supportPlaneValidated,true);assert.equal(out.contactLifecycleApplied,true);
+ assert.equal(out.rootSolveApplied,true);assert.equal(out.limbSolveApplied,true);assert.equal(out.observationTargetsValidated,true);
+ assert.equal(out.convergenceDiagnostics.status,"PASS");
+ const d=out.sequenceDiagnostics;
+ assert.equal(d.elapsedMs,time);assert.equal(d.sampledSequenceQualified,time>0);
+ assert.equal(d.environmentValidation.status,time?"PASS":"ENDPOINT_ONLY");
+ assert.equal(d.collisionValidation.status,time?"PASS":"ENDPOINT_ONLY");
+ assert.deepEqual(d.environmentValidation.heldContactIds,held);
+ assert.equal(d.collisionValidation.proxyCount,5);
+ assert.equal(d.collisionValidation.intermediateSampleCount,time?9:0);
+ assert.equal(d.environmentValidation.intermediateSampleCount,time?9:0);
+ assert.equal(out.fullBodyPoseVerified,false);assert.equal(out.animationEligible,false);
+ assert.equal(d.continuousContactVerified,false);assert.equal(d.sweptCollisionVerified,false);
+ return d;
+}
+test("E.8A integrated supported upper-body articulation and release-replant sequence on both rigs",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  const session=integratedAcceptanceSession(T,avatar,f),id=f.lowest;
+  const origin=rootWorld(T,avatar,session),shift=origin.clone().add(tangentShift(T,f,.015));
+  const run=(time,action,flex,twist,target,observed=target)=>session.apply(request(T,session,{...neutral,left_elbow:flex}),
+   contactFrame(time,{[id]:action}),trunkRequest(body,{x:0,y:twist,z:0},{x:0,y:0,z:0}),rootTarget(target),observe(observed),seqFrame(time));
+  const d0=assertIntegratedFrame(run(0,"plant",0,0,origin),0,[]);
+  const anchor=stateFor(session,id).anchor;
+  const d1=assertIntegratedFrame(run(100,"hold",20,3,origin),100,[id]);
+  assert.deepEqual(stateFor(session,id).anchor,anchor);
+  const before=snapshot(avatar),rootBefore=rootWorld(T,avatar,session).toArray(),state=session.getContactLifecycle(),seq=session.getSequenceState();
+  const bad=run(200,"release",10,0,shift,shift.clone().add(new T.Vector3(10,0,0)));
+  assert.equal(bad.code,"COUPLED_CONVERGENCE_EXHAUSTED",JSON.stringify(bad));assert.equal(bad.restored,true);
+  assert.deepEqual(snapshot(avatar),before);assert.deepEqual(rootWorld(T,avatar,session).toArray(),rootBefore);
+  assert.deepEqual(session.getContactLifecycle(),state);assert.deepEqual(session.getSequenceState(),seq);
+  const d2=assertIntegratedFrame(run(200,"release",10,0,shift),200,[]);
+  const d3=assertIntegratedFrame(run(300,"plant",0,0,shift),300,[]);
+  const newAnchor=stateFor(session,id).anchor;
+  assert.ok(new T.Vector3(newAnchor.x,newAnchor.y,newAnchor.z).distanceTo(new T.Vector3(anchor.x,anchor.y,anchor.z))>.014);
+  const d4=assertIntegratedFrame(run(400,"hold",15,2,shift),400,[id]);
+  assert.equal(session.getSequenceState().frameCount,5);
+  console.log("MI16E8A_SUPPORTED_FIXTURE",rel,JSON.stringify({frameCount:5,intermediateSamples:[d0,d1,d2,d3,d4].reduce((n,d)=>n+d.intermediateSampleCount,0),
+   heldId:id,final:d4,failedObservationCode:bad.code}));
+ }
+});
+test("E.8A integrated bilateral and asymmetric knee articulation with explicitly free contacts on both rigs",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  // Deliberately declare a plane below the free articulation envelope.
+  // No plant, weight bearing, squat, lunge or physical floor claim.
+  f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-.15));
+  const session=integratedAcceptanceSession(T,avatar,f),origin=rootWorld(T,avatar,session);
+  const rows=[[0,0,0,0],[100,15,15,3],[200,25,10,5],[300,0,0,0]];
+  let samples=0;
+  for(const [time,left,right,pitch] of rows){
+   const out=session.apply(request(T,session,{...neutral,left_knee:left,right_knee:right}),contactFrame(time),
+    trunkRequest(body,{x:pitch,y:0,z:0},{x:0,y:0,z:0}),rootTarget(origin),observe(origin),seqFrame(time));
+   const d=assertIntegratedFrame(out,time,[]);samples+=d.intermediateSampleCount;
+   assert.equal(out.surfaceValidation.activeContactCount,0);
+   for(const [id,angle] of [["left_knee",left],["right_knee",right]]){
+    const ref=session.calibration.axes[id],bone=avatar.getObjectByName(ref.nativeName);
+    near(Core.measureHingeRotation(ref,bone.quaternion.toArray()).restRelativeFlexionDegrees,angle);
+   }
+  }
+  assert.equal(session.getSequenceState().frameCount,4);
+  console.log("MI16E8A_FREE_KNEE_FIXTURE",rel,JSON.stringify({frameCount:4,intermediateSamples:samples,activeContacts:0,sequence:rows}));
+ }
+});
