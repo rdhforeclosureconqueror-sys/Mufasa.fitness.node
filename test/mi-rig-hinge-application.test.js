@@ -870,3 +870,78 @@ test("E.8A integrated bilateral and asymmetric knee articulation with explicitly
   console.log("MI16E8A_FREE_KNEE_FIXTURE",rel,JSON.stringify({frameCount:4,intermediateSamples:samples,activeContacts:0,sequence:rows}));
  }
 });
+
+const explicitLimbIds=["LeftArm","RightArm","LeftUpLeg","RightUpLeg","LeftHand","RightHand","LeftFoot","RightFoot"];
+const explicitSeedPolicy=(limit=110)=>({source:"synthetic declared limb rotation envelope",coordinateSpace:"rest_relative_local_quaternion",
+ maxRotationDegrees:Object.fromEntries(explicitLimbIds.map(id=>[id,limit]))});
+function explicitSeed(T,angles={}){
+ return {source:"synthetic declared local rotation seed",rotations:Object.fromEntries(explicitLimbIds.map(id=>[id,
+  new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),(angles[id]??0)*Math.PI/180).toArray()]))};
+}
+test("E.8B1 explicit canonical limb seeds are rest-relative, transactional and sequence-qualified on both rigs",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-.3));
+  const map=body.canonicalMap,rest=new Map(explicitLimbIds.map(id=>[id,avatar.getObjectByName(map[id]).quaternion.clone().normalize()]));
+  const seedPolicy=explicitSeedPolicy(),session=environmentSession(T,avatar,f,{torso,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,
+   convergence:convergencePolicy,limbSeed:seedPolicy,sequenceCollision:collisionFixture([
+    capsule("LeftArm:LeftForeArm",.001),capsule("LeftForeArm:LeftHand",.001),capsule("RightArm:RightForeArm",.001),
+    capsule("LeftUpLeg:LeftLeg",.001),capsule("RightUpLeg:RightLeg",.001)])});
+  const origin=rootWorld(T,avatar,session);
+  const run=(time,seed,observed=origin)=>session.apply(request(T,session,neutral),contactFrame(time),
+    trunkRequest(body,{x:0,y:0,z:0},{x:0,y:0,z:0}),rootTarget(origin),observe(observed),seqFrame(time),seed);
+  assertIntegratedFrame(run(0,explicitSeed(T)),0,[]);
+  const angles={LeftArm:12,RightArm:-15,LeftUpLeg:8,RightUpLeg:-10,LeftHand:6,RightHand:-7,LeftFoot:4,RightFoot:-5};
+  const seed=explicitSeed(T,angles),before=snapshot(avatar),seq=session.getSequenceState(),state=session.getContactLifecycle();
+  const invalid=run(100,seed,origin.clone().add(new T.Vector3(10,0,0)));
+  assert.equal(invalid.code,"COUPLED_CONVERGENCE_EXHAUSTED",JSON.stringify(invalid));assert.equal(invalid.restored,true);
+  assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),seq);assert.deepEqual(session.getContactLifecycle(),state);
+  // Session policy is copied; caller edits cannot change the envelope.
+  seedPolicy.maxRotationDegrees.LeftArm=0;
+  const out=run(100,seed);assertIntegratedFrame(out,100,[]);
+  assert.equal(out.limbSeedApplied,true);assert.equal(out.limbSeedDiagnostics.measurements.length,8);
+  assert.equal(out.limbSeedDiagnostics.anatomicalRomVerified,false);
+  for(const id of explicitLimbIds){
+   const node=avatar.getObjectByName(map[id]),expected=rest.get(id).clone().multiply(new T.Quaternion().fromArray(seed.rotations[id])).normalize();
+   assert.ok(1-Math.abs(node.quaternion.dot(expected))<1e-7,id);
+   near(out.limbSeedDiagnostics.measurements.find(m=>m.canonicalId===id).finalDegrees,Math.abs(angles[id]));
+  }
+  const end=run(200,explicitSeed(T));assertIntegratedFrame(end,200,[]);
+  for(const id of explicitLimbIds)assert.ok(1-Math.abs(avatar.getObjectByName(map[id]).quaternion.dot(rest.get(id)))<1e-7,id);
+  console.log("MI16E8B1_LIMB_SEED_FIXTURE",rel,JSON.stringify({canonicalCount:8,frameCount:3,samples:18,
+   measurements:out.limbSeedDiagnostics.measurements,rollback:invalid.restored}));
+ }
+});
+test("E.8B1 seed requests are complete, bounded and never silently ignored",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),
+  coordinated,surface:f.surface,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy};
+ assert.equal(Adapter.createHingeConstraintSession({...input,limbSolve:undefined,limbSeed:explicitSeedPolicy()}).code,"CANONICAL_LIMB_SEED_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,limbSeed:explicitSeedPolicy(180)}).code,"CANONICAL_LIMB_SEED_POLICY_INVALID");
+ const legacy=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy});
+ const root=rootWorld(T,avatar,legacy),q=request(T,legacy,neutral);
+ assert.equal(legacy.apply(q,[],undefined,rootTarget(root),undefined,undefined,explicitSeed(T)).code,"CANONICAL_LIMB_SEED_POLICY_REQUIRED");
+ legacy.dispose();
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,limbSeed:explicitSeedPolicy(30)});
+ const before=snapshot(avatar),run=seed=>session.apply(q,[],undefined,rootTarget(root),undefined,undefined,seed);
+ assert.equal(run(undefined).code,"CANONICAL_LIMB_SEED_REQUEST_INCOMPLETE");
+ const missing=explicitSeed(T);delete missing.rotations.LeftArm;
+ assert.equal(run(missing).code,"CANONICAL_LIMB_SEED_REQUEST_INCOMPLETE");
+ const wrong=explicitSeed(T);wrong.rotations.LeftArm=[0,0,0,2];
+ assert.equal(run(wrong).code,"CANONICAL_LIMB_SEED_ROTATION_INVALID");
+ assert.equal(run(explicitSeed(T,{LeftArm:40})).code,"CANONICAL_LIMB_SEED_LIMIT_EXCEEDED");
+ assert.deepEqual(snapshot(avatar),before);
+});
+test("E.8B1 individually bounded endpoint seeds can violate the sampled rest-relative envelope",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar);
+ f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-.3));
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,
+  limbSeed:explicitSeedPolicy(110),sequence:{...environmentSequence,maxStepDegrees:179,maxAngularSpeedDegreesPerSecond:2000}});
+ const root=rootWorld(T,avatar,session),run=(time,angle)=>session.apply(request(T,session,neutral),[],undefined,rootTarget(root),
+  undefined,seqFrame(time),explicitSeed(T,{LeftHand:angle}));
+ assert.equal(run(0,100).status,"ready");const before=snapshot(avatar),state=session.getSequenceState();
+ const bad=run(100,-100);
+ assert.equal(bad.code,"POSE_SEQUENCE_INTERPOLATED_LIMB_SEED_LIMIT",JSON.stringify(bad));
+ assert.equal(bad.detail.canonicalId,"LeftHand");assert.ok(bad.detail.degrees>110);
+ assert.equal(bad.restored,true);assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+ assert.equal(run(100,90).status,"ready");
+});
