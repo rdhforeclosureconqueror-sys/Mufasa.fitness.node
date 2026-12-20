@@ -817,12 +817,30 @@
         setBoneWorldQuaternion(THREE,proximal,proximalWorld);updateWorld();
         setBoneWorldQuaternion(THREE,terminal,endWorld);updateWorld();
         const corrections=[localAngle(proximal,seed[0]),localAngle(j,seed[1]),localAngle(terminal,seed[2])];
-        if(corrections.some((v,i)=>!Number.isFinite(v)||v>[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6))
+        if(corrections.some((v,i)=>!Number.isFinite(v)||v>[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6)){
+          // Diagnostic only: rotate the solved chain around its endpoint axis.
+          // Keep terminal world orientation fixed; never commit a candidate.
+          const savedProximal=proximal.quaternion.clone(),savedTerminal=terminal.quaternion.clone(),rows=[];
+          try{
+            for(const twist of [0,-5,5,-10,10,-15,15,-20,20,-30,30,-45,45,-60,60,-90,90,180]){
+              proximal.quaternion.copy(savedProximal);terminal.quaternion.copy(savedTerminal);updateWorld();
+              const rotated=new Q().setFromAxisAngle(direction,rad(twist)).multiply(proximalWorld).normalize();
+              setBoneWorldQuaternion(THREE,proximal,rotated);updateWorld();
+              setBoneWorldQuaternion(THREE,terminal,endWorld);updateWorld();
+              const values=[localAngle(proximal,seed[0]),localAngle(j,seed[1]),localAngle(terminal,seed[2])];
+              const residual=surfacePoint(c.id).distanceTo(anchor);
+              const normalResidual=deg(contact.normal.clone().applyQuaternion(worldQuaternion(THREE,contact.node)).normalize().angleTo(wantedNormal));
+              const withinBudget=values.every((v,i)=>Number.isFinite(v)&&v<=[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6);
+              rows.push(Object.freeze({twistDegrees:twist,correctionsDegrees:Object.freeze(values),residualWorldUnits:residual,normalResidualDegrees:normalResidual,withinBudget,endpointQualified:residual<=c.maxDrift&&normalResidual<=surfaceBinding.maxNormalError+1e-6}));
+            }
+          }finally{proximal.quaternion.copy(savedProximal);terminal.quaternion.copy(savedTerminal);updateWorld();}
           return reject("COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED",c.id,Object.freeze({
+            axialAlignmentDiagnostic:Object.freeze({candidates:Object.freeze(rows),diagnosticOnly:true,animationEligible:false}),
             correctionsDegrees:Object.freeze({proximal:corrections[0],hinge:corrections[1],terminal:corrections[2]}),
             budgetsDegrees:Object.freeze({proximal:limbPolicy.proximal,hinge:limbPolicy.hinge,terminal:limbPolicy.end}),
             exceeded:Object.freeze(["proximal","hinge","terminal"].filter((_,i)=>!Number.isFinite(corrections[i])||corrections[i]>[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6))
           }));
+        }
         const after=surfacePoint(c.id).distanceTo(anchor);
         if(!Number.isFinite(after)||after>c.maxDrift)return reject("COUPLED_LIMB_CONTACT_RESIDUAL",c.id,{after,maxDrift:c.maxDrift});
         reports.push(Object.freeze({id:c.id,beforeWorldUnits:before,afterWorldUnits:after,proximalCorrectionDegrees:corrections[0],

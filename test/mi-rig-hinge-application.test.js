@@ -1603,6 +1603,10 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   const d=evidence.detail.detail;
   assert.ok(d.exceeded.length>0);
   for(const key of ["proximal","hinge","terminal"]){assert.ok(Number.isFinite(d.correctionsDegrees[key]));assert.equal(d.budgetsDegrees[key],75);assert.equal(d.exceeded.includes(key),d.correctionsDegrees[key]>d.budgetsDegrees[key]+1e-6);}
+  const axial=d.axialAlignmentDiagnostic;assert.equal(axial.diagnosticOnly,true);assert.equal(axial.animationEligible,false);assert.equal(axial.candidates.length,18);
+  for(const row of axial.candidates){assert.ok(row.correctionsDegrees.every(Number.isFinite));assert.ok(Number.isFinite(row.residualWorldUnits));assert.ok(Number.isFinite(row.normalResidualDegrees));}
+  for(const [i,key] of ["proximal","hinge","terminal"].entries())near(axial.candidates[0].correctionsDegrees[i],d.correctionsDegrees[key]);
+  console.log("MI16E8B2_AXIAL_ALIGNMENT",JSON.stringify({id:evidence.detail.id,attempt:attempt.attempt,candidates:axial.candidates}));
   console.log("MI16E8B2_CORRECTION_BUDGET_EVIDENCE",JSON.stringify({attempt:attempt.attempt,...evidence.detail}));
  }
  console.log("MI16E8B2_REFERENCE_FOUR_CONTACT_EXECUTION",JSON.stringify({status:executed.status,code:executed.code,detail:executed.detail,root:executed.rootSolveDiagnostics,limbs:executed.limbSolveDiagnostics,surface:executed.surfaceValidation,convergence:executed.convergenceDiagnostics,restored:executed.restored,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
