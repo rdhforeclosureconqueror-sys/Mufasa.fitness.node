@@ -515,3 +515,74 @@ test("signed elbow correction reaches a declared palm anchor on both real rigs",
   }
  }
 });
+
+const sequencePolicy={source:"synthetic temporal engineering fixture",maxGapMs:250,maxSampleGapMs:10,maxStepDegrees:45,maxAngularSpeedDegreesPerSecond:400,maxRootLocalSpeedUnitsPerSecond:1};
+const seqFrame=(elapsedMs)=>({elapsedMs,evidenceId:"fixture-frame-"+elapsedMs});
+test("both real rigs qualify sampled shortest-arc interpolation between committed poses",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy});
+  const run=(time,angles)=>session.apply(request(T,session,angles),[],undefined,undefined,undefined,seqFrame(time));
+  assert.equal(run(0,{...neutral,left_elbow:20,right_knee:20}).status,"ready");
+  const out=run(100,{...neutral,left_elbow:40,right_knee:40});
+  assert.equal(out.status,"ready",JSON.stringify(out));const d=out.sequenceDiagnostics;
+  assert.equal(d.interpolationQualified,true);assert.equal(d.intermediateSampleCount,9);assert.equal(d.frameCount,2);
+  near(d.maxStepDegrees,20);near(d.maxAngularSpeedDegreesPerSecond,200);
+  assert.equal(d.continuousContactVerified,false);assert.equal(d.sweptCollisionVerified,false);assert.equal(out.animationEligible,false);
+  for(const id of ["left_elbow","right_knee"]){const ref=session.calibration.axes[id],n=avatar.getObjectByName(ref.nativeName);near(Core.measureHingeRotation(ref,n.quaternion.toArray()).restRelativeFlexionDegrees,40);}
+  console.log("POSE_SEQUENCE_FIXTURE",rel,JSON.stringify(d));
+ }
+});
+test("antipodal quaternion representation is not a temporal rotation jump",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy});
+  const q=request(T,session,{...neutral,left_elbow:20});
+  const stable=avatar.getObjectByName(session.calibration.canonicalMap.Head);
+  const saved=stable.quaternion.clone();
+  // Deliberately retain a slightly non-unit native quaternion inside the
+  // accepted norm tolerance, as can occur in imported GLTF data.
+  stable.quaternion.copy(saved.clone().normalize());
+  stable.quaternion.set(...stable.quaternion.toArray().map(x=>x*(1-1e-7)));
+  const exact=stable.quaternion.toArray();
+  assert.equal(session.apply(q,[],undefined,undefined,undefined,seqFrame(0)).status,"ready");
+  const opposite=Object.fromEntries(Object.entries(q).map(([id,v])=>[id,v.map(x=>-x)]));
+  const out=session.apply(opposite,[],undefined,undefined,undefined,seqFrame(100));
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.ok(out.sequenceDiagnostics.maxStepDegrees<.001,JSON.stringify(out.sequenceDiagnostics));
+  assert.deepEqual(stable.quaternion.toArray(),exact);
+  const genuine=session.apply(request(T,session,{...neutral,left_elbow:25}),[],undefined,undefined,undefined,seqFrame(200));
+  assert.equal(genuine.status,"ready",JSON.stringify(genuine));
+  near(genuine.sequenceDiagnostics.maxStepDegrees,5);
+  near(genuine.sequenceDiagnostics.maxAngularSpeedDegreesPerSecond,50);
+ }
+});
+test("temporal rate violations reject atomically and allow retry at the same timestamp",async()=>{
+ const {T,avatar}=await load(),session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy});
+ const run=(time,angles)=>session.apply(request(T,session,angles),[],undefined,undefined,undefined,seqFrame(time));
+ assert.equal(run(0,neutral).status,"ready");const before=snapshot(avatar),state=session.getSequenceState();
+ const rejected=run(20,{...neutral,left_elbow:30});
+ assert.equal(rejected.code,"POSE_SEQUENCE_ROTATION_DISCONTINUITY");assert.equal(rejected.restored,true);
+ assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+ assert.equal(run(20,{...neutral,left_elbow:5}).status,"ready");
+ assert.equal(run(300,neutral).code,"POSE_SEQUENCE_TRACKING_GAP");
+ assert.equal(run(20,neutral).code,"POSE_SEQUENCE_TIMESTAMP_INVALID");
+});
+test("local root velocity gate rolls back root correction and preserves sequence state",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy,sequence:{...sequencePolicy,maxRootLocalSpeedUnitsPerSecond:0}});
+ const target=rootWorld(T,avatar,session),run=(time,v)=>session.apply(request(T,session,neutral),[],undefined,rootTarget(v),undefined,seqFrame(time));
+ assert.equal(run(0,target).status,"ready");const before=snapshot(avatar),state=session.getSequenceState();
+ const out=run(100,target.clone().add(tangentShift(T,f,.02)));
+ assert.equal(out.code,"POSE_SEQUENCE_ROOT_DISCONTINUITY",JSON.stringify(out));assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+ assert.equal(run(100,target).status,"ready");
+});
+test("sequence policy requires coordinated geometry and synchronized lifecycle timestamps",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies()};
+ assert.equal(Adapter.createHingeConstraintSession({...input,sequence:sequencePolicy}).code,"POSE_SEQUENCE_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,coordinated,sequence:{...sequencePolicy,maxSampleGapMs:1}}).code,"POSE_SEQUENCE_POLICY_INVALID");
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy,sequence:sequencePolicy}),q=request(T,session,neutral);
+ assert.equal(session.apply(q,contactFrame(0),undefined,undefined,undefined,seqFrame(10)).code,"POSE_SEQUENCE_TIMESTAMP_INVALID");
+ assert.equal(session.apply(q,contactFrame(0),undefined,undefined,undefined,seqFrame(0)).status,"ready");
+ const state=session.getContactLifecycle(),seq=session.getSequenceState();
+ assert.equal(session.apply(q,contactFrame(100),undefined,undefined,undefined,seqFrame(90)).code,"POSE_SEQUENCE_CONTACT_TIMESTAMP_MISMATCH");
+ assert.deepEqual(session.getContactLifecycle(),state);assert.deepEqual(session.getSequenceState(),seq);
+ assert.equal(session.apply(q,contactFrame(100),undefined,undefined,undefined,{elapsedMs:100}).code,"POSE_SEQUENCE_EVIDENCE_REQUIRED");
+ assert.equal(session.apply(q,contactFrame(100),undefined,undefined,undefined,seqFrame(100)).status,"ready");
+});
