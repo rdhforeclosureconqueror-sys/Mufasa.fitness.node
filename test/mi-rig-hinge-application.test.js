@@ -670,3 +670,129 @@ test("environment intervals shorter than the maximum sampling gap still qualify 
   assert.deepEqual(snapshot(avatar),before);
  }
 });
+
+const collisionFixture=(proxies)=>({source:"synthetic canonical skeletal capsule fixture",maxOverlapWorldUnits:0,proxies});
+const capsule=(segmentId,radiusWorldUnits)=>({segmentId,radiusWorldUnits});
+test("declared canonical capsules on both actual rigs qualify endpoints and interior samples with adjacent exclusion",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=environmentSession(T,avatar,f,{sequenceCollision:collisionFixture([
+   capsule("LeftArm:LeftForeArm",.001),capsule("LeftForeArm:LeftHand",.001),capsule("RightArm:RightForeArm",.001)])});
+  const run=time=>session.apply(request(T,session,neutral),contactFrame(time),undefined,undefined,undefined,seqFrame(time));
+  const first=run(0);assert.equal(first.status,"ready",JSON.stringify(first));assert.equal(first.sequenceDiagnostics.collisionValidation.status,"ENDPOINT_ONLY");
+  const before=snapshot(avatar),out=run(100);assert.equal(out.status,"ready",JSON.stringify(out));
+  const d=out.sequenceDiagnostics.collisionValidation;
+  assert.equal(d.proxyCount,3);assert.equal(d.pairCount,2);assert.equal(d.excludedAdjacentPairCount,1);assert.equal(d.intermediateSampleCount,9);
+  assert.ok(d.minSignedClearanceWorldUnits>0);assert.equal(d.maxOverlapWorldUnits,0);assert.equal(d.sampledCollisionQualified,true);
+  assert.equal(out.sequenceDiagnostics.sampledSequenceQualified,true);assert.equal(d.sweptCollisionVerified,false);assert.equal(out.animationEligible,false);
+  assert.deepEqual(snapshot(avatar),before);
+  console.log("POSE_COLLISION_FIXTURE",rel,JSON.stringify(d));
+ }
+});
+test("collision policy rejects unknown, duplicate, adjacent-only and oversized canonical proxies",async()=>{
+ const {T,avatar}=await load(),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated,sequence:sequencePolicy};
+ const make=proxies=>Adapter.createHingeConstraintSession({...input,sequenceCollision:collisionFixture(proxies)});
+ const a=capsule("LeftArm:LeftForeArm",.001),b=capsule("LeftForeArm:LeftHand",.001);
+ assert.equal(make([a,b]).code,"POSE_SEQUENCE_COLLISION_NO_NONADJACENT_PAIRS");
+ assert.equal(make([a,a]).code,"POSE_SEQUENCE_COLLISION_PROXY_INVALID");
+ assert.equal(make([a,capsule("native_unknown",.001)]).code,"POSE_SEQUENCE_COLLISION_PROXY_INVALID");
+ assert.equal(make([a,capsule("RightArm:RightForeArm",100)]).code,"POSE_SEQUENCE_COLLISION_PROXY_INVALID");
+});
+test("overlapping nonadjacent capsules reject endpoint and preserve rig and sequence history",async()=>{
+ const {T,avatar}=await load(),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+ avatar.updateWorldMatrix(true,true);
+ const point=id=>avatar.getObjectByName(body.canonicalMap[id]).getWorldPosition(new T.Vector3());
+ // Choose two consecutive-but-not-adjacent torso segments; at most
+ // the intervening segment separates their nearest endpoints.
+ const chain=["Hips","Spine","Spine1","Spine2","Neck","Head"];
+ let selected=null;
+ for(let i=0;i<chain.length-3;i++){
+  const a=point(chain[i]),b=point(chain[i+1]),c=point(chain[i+2]),d=point(chain[i+3]);
+  const r1=a.distanceTo(b)*.95,r2=c.distanceTo(d)*.95;
+  if(r1>1e-8&&r2>1e-8&&r1+r2>b.distanceTo(c)+1e-6){
+   selected=[capsule(chain[i]+":"+chain[i+1],r1),capsule(chain[i+2]+":"+chain[i+3],r2)];break;
+  }
+ }
+ assert.ok(selected,"fixture needs overlapping nonadjacent torso capsules");
+ const session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy,sequenceCollision:collisionFixture(selected)});
+ const before=snapshot(avatar),state=session.getSequenceState();
+ const out=session.apply(request(T,session,neutral),[],undefined,undefined,undefined,seqFrame(0));
+ assert.equal(out.code,"POSE_SEQUENCE_ENDPOINT_COLLISION_INVALID",JSON.stringify(out));assert.equal(out.restored,true);
+ assert.ok(out.detail.firstFailure.overlapWorldUnits>0);assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+});
+
+test("clear endpoints with a sampled intermediate capsule collision reject atomically on actual rigs",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),baseline=setup(T,avatar),map=baseline.calibration.canonicalMap;
+  const arm=avatar.getObjectByName(map.LeftArm),elbow=avatar.getObjectByName(map.LeftForeArm);
+  const armRest=arm.quaternion.clone(),elbowRest=elbow.quaternion.clone();
+  const point=id=>avatar.getObjectByName(map[id]).getWorldPosition(new T.Vector3());
+  const moving=["LeftForeArm","LeftHand"];
+  const targets=[["Hips","Spine"],["Spine","Spine1"],["Spine1","Spine2"],["Spine2","Neck"],["Neck","Head"],
+   ["RightArm","RightForeArm"],["RightForeArm","RightHand"],["LeftUpLeg","LeftLeg"],["RightUpLeg","RightLeg"]].filter(pair=>pair.every(id=>map[id]));
+  // Independent bounded numerical distance: sample one axis against
+  // exact point-to-segment projections. The sampled minimum overstates
+  // the true distance by no more than axisLength/(2*subdivisions).
+  const bounds=(a,b,c,d)=>{
+   const v=d.clone().sub(c),len=v.lengthSq(),n=80;
+   if(len<=1e-18)return null;
+   let best=Infinity;
+   for(let k=0;k<=n;k++){
+    const p=a.clone().lerp(b,k/n),t=Math.max(0,Math.min(1,p.clone().sub(c).dot(v)/len));
+    best=Math.min(best,p.distanceTo(c.clone().addScaledVector(v,t)));
+   }
+   return {low:Math.max(0,best-a.distanceTo(b)/(2*n)),high:best};
+  };
+  const axes=[new T.Vector3(1,0,0),new T.Vector3(0,1,0),new T.Vector3(0,0,1),
+   new T.Vector3(1,1,0).normalize(),new T.Vector3(1,0,1).normalize(),new T.Vector3(0,1,1).normalize(),
+   new T.Vector3(1,-1,0).normalize(),new T.Vector3(1,0,-1).normalize(),new T.Vector3(0,1,-1).normalize()];
+  let selected=null;
+  avatar.updateWorldMatrix(true,true);
+  const movingLength=point(moving[0]).distanceTo(point(moving[1]));
+  // Search only a finite, deterministic engineering fixture space.
+  // No collision engine result is used to select the fixture.
+  try{
+   search:for(const axis of axes)for(const angle of [-180,-150,-120,-90,-60,-30,0,30,60,90,120,150,180]){
+    const q=armRest.clone().normalize().multiply(new T.Quaternion().setFromAxisAngle(axis,angle*Math.PI/180));
+    arm.quaternion.copy(q);
+    const poses=[0,45,90].map(flex=>{
+     elbow.quaternion.fromArray(request(T,baseline,{...neutral,left_elbow:flex}).left_elbow);
+     avatar.updateWorldMatrix(true,true);
+     return {a:point(moving[0]),b:point(moving[1]),targets:targets.map(pair=>pair.map(point))};
+    });
+    for(let i=0;i<targets.length;i++){
+     const pair=targets[i],dist=poses.map(p=>bounds(p.a,p.b,...p.targets[i]));
+     if(dist.some(d=>!d))continue;
+     const fixedLength=poses[0].targets[i][0].distanceTo(poses[0].targets[i][1]);
+     const low=dist[1].high,high=Math.min(dist[0].low,dist[2].low,movingLength+fixedLength);
+     if(high-low<.004||fixedLength<=1e-9)continue;
+     const sum=(low+high)/2,r1=sum*movingLength/(movingLength+fixedLength),r2=sum-r1;
+     selected={q:q.clone(),proxies:[capsule(moving.join(":"),r1),capsule(pair.join(":"),r2)],dist,sum};break search;
+    }
+   }
+  }finally{arm.quaternion.copy(armRest);elbow.quaternion.copy(elbowRest);avatar.updateWorldMatrix(true,true);baseline.dispose();}
+  assert.ok(selected,"no independently bounded mid-interval collision fixture on "+rel);
+  const policy={coordinated,sequence:environmentSequence,sequenceCollision:collisionFixture(selected.proxies)};
+  const session=setup(T,avatar,policies(),policy);
+  arm.quaternion.copy(selected.q);
+  const run=(time,flex)=>session.apply(request(T,session,{...neutral,left_elbow:flex}),[],undefined,undefined,undefined,seqFrame(time));
+  const first=run(0,0);assert.equal(first.status,"ready",JSON.stringify(first));
+  const before=snapshot(avatar),state=session.getSequenceState();
+  const failed=run(100,90);
+  assert.equal(failed.code,"POSE_SEQUENCE_INTERPOLATED_COLLISION_INVALID",JSON.stringify(failed));
+  assert.equal(failed.coordinatedValidation.status,"PASS");assert.equal(failed.restored,true);
+  assert.ok(failed.detail.elapsedMs>0&&failed.detail.elapsedMs<100);
+  assert.ok(failed.detail.firstFailure.overlapWorldUnits>0);
+  assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+  assert.equal(run(100,0).status,"ready");session.dispose();
+  // Recalibrate from exact rest and independently commit the other
+  // endpoint as the first pose, so no interval check can mask its result.
+  arm.quaternion.copy(armRest);elbow.quaternion.copy(elbowRest);avatar.updateWorldMatrix(true,true);
+  const other=setup(T,avatar,policies(),policy);arm.quaternion.copy(selected.q);
+  const end=other.apply(request(T,other,{...neutral,left_elbow:90}),[],undefined,undefined,undefined,seqFrame(0));
+  assert.equal(end.status,"ready",JSON.stringify(end));
+  assert.ok(end.sequenceDiagnostics.collisionValidation.minSignedClearanceWorldUnits>0);
+  console.log("POSE_COLLISION_INTERIOR_FIXTURE",rel,JSON.stringify({proxies:selected.proxies,independentDistanceBounds:selected.dist,
+   radiusSum:selected.sum,firstClearance:first.sequenceDiagnostics.collisionValidation.minSignedClearanceWorldUnits,
+   lastClearance:end.sequenceDiagnostics.collisionValidation.minSignedClearanceWorldUnits,failure:failed.detail}));
+ }
+});
