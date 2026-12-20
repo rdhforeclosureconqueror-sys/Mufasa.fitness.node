@@ -73,6 +73,7 @@ on:
       - feat/mi-16e8b2-reference-calibrated-contact
       - feat/mi-16e8b2-reference-contact-execution
       - feat/mi-16e8b2-correction-budget-evidence
+      - feat/mi-16e8b2-axial-alignment-diagnostic
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
