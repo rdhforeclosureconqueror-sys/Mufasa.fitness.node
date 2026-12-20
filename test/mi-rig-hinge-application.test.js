@@ -1587,3 +1587,12 @@ test("calibrated hinge reach includes interior extrema and nonzero rest offsets"
  assert.equal(Core.computeCalibratedHingeReach({...policy,A:13}).status,"REJECTED");
  assert.equal(Core.computeCalibratedHingeReach({...policy,minDegrees:100}).status,"REJECTED");
 });
+
+test("planar reach proposal preserves reserve, plane and unplanted contact authority",()=>{
+ const input={contactState:"unplanted",proximal:{x:0,y:3,z:0},target:{x:10,y:0,z:0},planeOrigin:{x:0,y:0,z:0},planeNormal:{x:0,y:1,z:0},reach:{status:"READY",minDistance:4,maxDistance:6},innerReserve:.1,outerReserve:1,maxShift:7};
+ const before=JSON.stringify(input),out=Core.proposePlanarReachTarget(input);
+ assert.equal(out.status,"PROPOSED");near(out.point.x,4);near(out.point.y,0);near(out.actualReach,5);near(out.outerReserve,1);assert.equal(JSON.stringify(input),before);
+ const inner=Core.proposePlanarReachTarget({...input,target:{x:1,y:0,z:0}});
+ assert.equal(inner.status,"PROPOSED");near(inner.actualReach,4.1);
+ for(const [patch,code] of [[{contactState:"planted"},"PLANAR_REACH_INPUT_INVALID"],[{maxShift:1},"PLANAR_REACH_SHIFT_BUDGET_EXCEEDED"],[{proximal:{x:0,y:7,z:0}},"PLANAR_REACH_PLANE_UNREACHABLE"],[{target:{x:0,y:0,z:0}},"PLANAR_REACH_DIRECTION_AMBIGUOUS"],[{outerReserve:0},"PLANAR_REACH_POLICY_INVALID"]])assert.equal(Core.proposePlanarReachTarget({...input,...patch}).code,code);
+});
