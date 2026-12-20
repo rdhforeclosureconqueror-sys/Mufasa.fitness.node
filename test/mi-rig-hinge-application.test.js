@@ -1341,6 +1341,32 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const dt=clip.duration/60;
  const speed=Object.fromEntries(Object.keys(map).map(id=>[id,bounds(frames.slice(1).map((f,i)=>new T.Quaternion().fromArray(f.bones[id].local).angleTo(new T.Quaternion().fromArray(frames[i].bones[id].local))*180/Math.PI/dt)).max]));
  console.log("MI16E8B2_REFERENCE_BIOMECHANICS",JSON.stringify({anatomy,contacts,pelvisHeight:bounds(frames.map(f=>f.pelvisHeight)),elbowAsymmetry:bounds(frames.map(f=>Math.abs(f.elbows[0]-f.elbows[1]))),maxLocalAngularSpeedDegreesPerSecond:speed,plane:"rest-rig reference plane, not independently verified physical floor",contactQualified:false,referenceOnly:true}));
+ // Independently loaded target; transfer only calibrated hinge components first.
+ const target=(await load()).avatar,session=setup(T,target),targetRest=snapshot(target);
+ const canonicalHinges={left_elbow:"LeftForeArm",right_elbow:"RightForeArm",left_knee:"LeftLeg",right_knee:"RightLeg"};
+ const rows=[];
+ for(const index of [0,top,frames.length-1]){
+  const frame=frames[index],before=snapshot(target),angles={},measurements={};
+  for(const id of ids){
+   const ref=session.calibration.axes[id],q=frame.bones[canonicalHinges[id]].local;
+   const m=Core.measureHingeRotation(ref,q);
+   assert.ok(Number.isFinite(m.restRelativeFlexionDegrees),JSON.stringify(m));
+   angles[id]=m.restRelativeFlexionDegrees;measurements[id]=m;
+  }
+  const out=session.apply(Object.fromEntries(ids.map(id=>[id,frame.bones[canonicalHinges[id]].local])));
+  if(out.status!=="ready")assert.deepEqual(snapshot(target),before);
+  else{
+   const names=new Set(Object.values(session.calibration.axes).map(a=>a.nativeName));
+   for(const [i,row] of snapshot(target).entries()){
+    assert.deepEqual(row[1],targetRest[i][1]);assert.deepEqual(row[3],targetRest[i][3]);
+    if(!names.has(row[0]))assert.deepEqual(row[2],targetRest[i][2]);
+   }
+  }
+  rows.push({index,time:frame.timeSeconds,angles,measurements,status:out.status,code:out.code??null,correctedCount:out.correctedCount??null});
+ }
+ assert.equal(rows.length,3);
+ console.log("MI16E8B2_REFERENCE_HINGE_TRANSFER",JSON.stringify({rows,accepted:rows.filter(r=>r.status==="ready").length,fullBodyReconstructed:false,referenceOnly:true}));
+ session.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
