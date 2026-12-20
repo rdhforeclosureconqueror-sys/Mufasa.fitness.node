@@ -923,7 +923,9 @@
         rootSpeed=position.distanceTo(prior.position)*1000/gap;
         if(!Number.isFinite(rootSpeed)||rootSpeed>sequencePolicy.maxRootSpeed+1e-8)
           return reject("POSE_SEQUENCE_ROOT_DISCONTINUITY",{rootLocalSpeedUnitsPerSecond:rootSpeed,gapMs:gap});
-        const divisions=Math.ceil(gap/sequencePolicy.maxSampleGapMs);
+        // Environmental qualification always requires an interior sample,
+        // including intervals shorter than the configured maximum sample gap.
+        const divisions=Math.max(environmentPolicy?2:1,Math.ceil(gap/sequencePolicy.maxSampleGapMs));
         // Retain the exact endpoint quaternion signs in the live rig.
         const endpoint=originalBones.map(n=>n.quaternion.clone());
         try{
