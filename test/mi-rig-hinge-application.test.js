@@ -1240,3 +1240,38 @@ test("E.8B2 transactional four-support plant and hold matches independent FK",as
   console.log("MI16E8B2_TRANSACTIONAL_PLANE",rel,JSON.stringify({spread:best.spread,first:first.surfaceValidation,held:held.sequenceDiagnostics.environmentValidation,physicalContactVerified:false}));
  }
 });
+
+test("E.8B2 analytical elevated plank targets preserve calibrated segment lengths on fixed floor",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true}),f=surfaceFixture(T,avatar);
+  const pos=id=>avatar.getObjectByName(body.canonicalMap[id]).getWorldPosition(new T.Vector3());
+  const up=f.normal.clone().normalize(),forward=new T.Vector3(body.worldBasis.z.x,body.worldBasis.z.y,body.worldBasis.z.z).normalize();
+  const lateral=new T.Vector3(body.worldBasis.x.x,body.worldBasis.x.y,body.worldBasis.x.z).normalize();
+  const floor=f.surface.plane.origin,origin=new T.Vector3(floor.x,floor.y,floor.z);
+  const refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}).references;
+  const results={};
+  for(const side of ["Left","Right"]){
+   const shoulder=pos(side+"Arm"),elbow=pos(side+"ForeArm"),wrist=pos(side+"Hand"),hip=pos(side+"UpLeg"),knee=pos(side+"Leg"),ankle=pos(side+"Foot");
+   const lengths=[ankle.distanceTo(knee),knee.distanceTo(hip),hip.distanceTo(shoulder),shoulder.distanceTo(elbow),elbow.distanceTo(wrist)];
+   assert.ok(lengths.every(x=>Number.isFinite(x)&&x>0));
+   const [shin,thigh,trunk,upper,lower]=lengths,total=shin+thigh+trunk;
+   const offset=id=>{const ref=refs[id],p=ref.pointBoneLocal,o=f.surface.offsets[id].pointOffsetBoneLocal;return avatar.getObjectByName(ref.nativeName).localToWorld(new T.Vector3(p.x+o.x,p.y+o.y,p.z+o.z));};
+   // Preserve measured terminal offset magnitudes as provisional positive clearances.
+   const ankleHeight=ankle.distanceTo(offset(side.toLowerCase()+"_foot")),wristHeight=wrist.distanceTo(offset(side.toLowerCase()+"_hand"));
+   const rise=wristHeight+upper+lower-ankleHeight;
+   assert.ok(rise>0&&rise<total,JSON.stringify({rel,side,rise,total}));
+   const pitch=Math.asin(rise/total),direction=forward.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(up,Math.sin(pitch));
+   const foot=origin.clone().addScaledVector(lateral,ankle.clone().sub(origin).dot(lateral));
+   const a=foot.clone().addScaledVector(up,ankleHeight),k=a.clone().addScaledVector(direction,shin),h=k.clone().addScaledVector(direction,thigh),s=h.clone().addScaledVector(direction,trunk);
+   const e=s.clone().addScaledVector(up,-upper),w=e.clone().addScaledVector(up,-lower),hand=w.clone().addScaledVector(up,-wristHeight);
+   const measured=[a.distanceTo(k),k.distanceTo(h),h.distanceTo(s),s.distanceTo(e),e.distanceTo(w)];
+   assert.ok(measured.every((v,i)=>Math.abs(v-lengths[i])<1e-8));
+   assert.ok(Math.abs(hand.clone().sub(origin).dot(up))<1e-8);
+   assert.ok(h.clone().sub(origin).dot(up)>0&&s.clone().sub(origin).dot(up)>0);
+   assert.ok(s.clone().sub(h).angleTo(h.clone().sub(a))<1e-6);
+   assert.ok(s.clone().sub(w).angleTo(up)<1e-6);
+   results[side]={lengths,pitchDegrees:pitch*180/Math.PI,ankleHeight,wristHeight,shoulderClearance:s.clone().sub(origin).dot(up),hipClearance:h.clone().sub(origin).dot(up),supportDistance:foot.distanceTo(hand),targets:{ankle:a.toArray(),knee:k.toArray(),hip:h.toArray(),shoulder:s.toArray(),elbow:e.toArray(),wrist:w.toArray(),hand:hand.toArray(),foot:foot.toArray()}};
+  }
+  console.log("MI16E8B2_ANALYTICAL_PLANK",rel,JSON.stringify({results,rigPoseApplied:false,physicalContactVerified:false}));
+ }
+});
