@@ -533,12 +533,26 @@ test("both real rigs qualify sampled shortest-arc interpolation between committe
  }
 });
 test("antipodal quaternion representation is not a temporal rotation jump",async()=>{
- const {T,avatar}=await load(),session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy});
- const q=request(T,session,{...neutral,left_elbow:20});
- assert.equal(session.apply(q,[],undefined,undefined,undefined,seqFrame(0)).status,"ready");
- const opposite=Object.fromEntries(Object.entries(q).map(([id,v])=>[id,v.map(x=>-x)]));
- const out=session.apply(opposite,[],undefined,undefined,undefined,seqFrame(100));
- assert.equal(out.status,"ready",JSON.stringify(out));assert.ok(out.sequenceDiagnostics.maxStepDegrees<.001);
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy});
+  const q=request(T,session,{...neutral,left_elbow:20});
+  const stable=avatar.getObjectByName(session.calibration.canonicalMap.Head);
+  const saved=stable.quaternion.clone();
+  // Deliberately retain a slightly non-unit native quaternion inside the
+  // accepted norm tolerance, as can occur in imported GLTF data.
+  stable.quaternion.copy(saved.clone().normalize());
+  stable.quaternion.set(...stable.quaternion.toArray().map(x=>x*(1-1e-7)));
+  const exact=stable.quaternion.toArray();
+  assert.equal(session.apply(q,[],undefined,undefined,undefined,seqFrame(0)).status,"ready");
+  const opposite=Object.fromEntries(Object.entries(q).map(([id,v])=>[id,v.map(x=>-x)]));
+  const out=session.apply(opposite,[],undefined,undefined,undefined,seqFrame(100));
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.ok(out.sequenceDiagnostics.maxStepDegrees<.001,JSON.stringify(out.sequenceDiagnostics));
+  assert.deepEqual(stable.quaternion.toArray(),exact);
+  const genuine=session.apply(request(T,session,{...neutral,left_elbow:25}),[],undefined,undefined,undefined,seqFrame(200));
+  assert.equal(genuine.status,"ready",JSON.stringify(genuine));
+  near(genuine.sequenceDiagnostics.maxStepDegrees,5);
+  near(genuine.sequenceDiagnostics.maxAngularSpeedDegreesPerSecond,50);
+ }
 });
 test("temporal rate violations reject atomically and allow retry at the same timestamp",async()=>{
  const {T,avatar}=await load(),session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy});
