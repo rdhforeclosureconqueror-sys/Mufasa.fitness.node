@@ -962,3 +962,35 @@ test("E.8B1 seed-only short intervals still sample and reject an invalid interme
  const good=run(1,90);assert.equal(good.status,"ready",JSON.stringify(good));
  assert.equal(good.sequenceDiagnostics.intermediateSampleCount,1);
 });
+
+test("E.8B2 prone orientation and bilateral elbow articulation prerequisite on both rigs",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  // Free-space diagnostic only: no ground or four-contact acceptance claim.
+  f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-3*body.torsoScaleWorld));
+  const session=environmentSession(T,avatar,f,{torso,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,
+   convergence:convergencePolicy,limbSeed:explicitSeedPolicy(),sequenceCollision:collisionFixture([
+    capsule("LeftArm:LeftForeArm",.001),capsule("LeftForeArm:LeftHand",.001),capsule("RightArm:RightForeArm",.001),
+    capsule("LeftUpLeg:LeftLeg",.001),capsule("RightUpLeg:RightLeg",.001)])});
+  const origin=rootWorld(T,avatar,session),map=body.canonicalMap;
+  const hips=avatar.getObjectByName(map.Hips),rest=hips.getWorldQuaternion(new T.Quaternion());
+  const axis=new T.Vector3(body.worldBasis.x.x,body.worldBasis.x.y,body.worldBasis.x.z);
+  const expected=new T.Quaternion().setFromAxisAngle(axis,Math.PI/2).multiply(rest);
+  const rows=[[0,0],[100,20],[200,0]];
+  for(const [time,flex] of rows){
+   const out=session.apply(request(T,session,{...neutral,left_elbow:flex,right_elbow:flex}),contactFrame(time),
+    turnTorso(T,body,body.worldBasis.x,90),rootTarget(origin),observe(origin),seqFrame(time),explicitSeed(T));
+   assertIntegratedFrame(out,time,[]);
+   assert.equal(out.limbSeedApplied,true);
+   assert.equal(out.surfaceValidation.activeContactCount,0);
+   assert.ok(1-Math.abs(hips.getWorldQuaternion(new T.Quaternion()).dot(expected))<1e-7);
+   for(const id of ["left_elbow","right_elbow"]){
+    const ref=session.calibration.axes[id],node=avatar.getObjectByName(ref.nativeName);
+    near(Core.measureHingeRotation(ref,node.quaternion.toArray()).restRelativeFlexionDegrees,flex);
+   }
+   console.log("MI16E8B2_PRONE_DIAGNOSTIC",rel,JSON.stringify({time,flex,supports:out.surfaceValidation.measurements,
+    intermediateSamples:out.sequenceDiagnostics.intermediateSampleCount,physicalContactVerified:false}));
+  }
+  assert.equal(session.getSequenceState().frameCount,3);
+ }
+});
