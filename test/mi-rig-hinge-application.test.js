@@ -586,3 +586,69 @@ test("sequence policy requires coordinated geometry and synchronized lifecycle t
  assert.equal(session.apply(q,contactFrame(100),undefined,undefined,undefined,{elapsedMs:100}).code,"POSE_SEQUENCE_EVIDENCE_REQUIRED");
  assert.equal(session.apply(q,contactFrame(100),undefined,undefined,undefined,seqFrame(100)).status,"ready");
 });
+
+const environmentPolicy={source:"synthetic interval environment fixture",transitionConvention:"release_at_interval_start_plant_at_interval_end"};
+const environmentSequence={...sequencePolicy,maxStepDegrees:100,maxAngularSpeedDegreesPerSecond:1000,maxRootLocalSpeedUnitsPerSecond:10000};
+function environmentSession(T,avatar,f,extra={}){
+ return setup(T,avatar,policies(),{coordinated,surface:f.surface,contactLifecycle:lifecyclePolicy,sequence:environmentSequence,sequenceEnvironment:environmentPolicy,...extra});
+}
+function turnTorso(T,body,axis,angle){
+ const rotation=new T.Quaternion().setFromAxisAngle(new T.Vector3(axis.x,axis.y,axis.z),angle*Math.PI/180);
+ const out=trunkRequest(body,{x:0,y:0,z:0},{x:0,y:0,z:0});
+ for(const [key,vector] of [["upDirection",body.worldBasis.y],["forwardDirection",body.worldBasis.z]]){
+  const v=new T.Vector3(vector.x,vector.y,vector.z).applyQuaternion(rotation);
+  out.orientation[key]={x:v.x,y:v.y,z:v.z};
+ }
+ return out;
+}
+test("both rigs sample stationary held contacts without altering the accepted endpoint",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=environmentSession(T,avatar,f),id=f.lowest;
+  const run=(time,action)=>session.apply(request(T,session,neutral),contactFrame(time,{[id]:action}),undefined,undefined,undefined,seqFrame(time));
+  const first=run(0,"plant");assert.equal(first.status,"ready",JSON.stringify(first));assert.equal(first.sequenceDiagnostics.environmentValidation.status,"ENDPOINT_ONLY");
+  const before=snapshot(avatar),out=run(100,"hold");assert.equal(out.status,"ready",JSON.stringify(out));
+  const d=out.sequenceDiagnostics.environmentValidation;assert.equal(d.sampledEnvironmentQualified,true);assert.equal(d.intermediateSampleCount,9);
+  assert.deepEqual(d.heldContactIds,[id]);assert.ok(d.maxHeldResidualWorldUnits<=lifecyclePolicy.maxDriftWorldUnits);assert.equal(d.continuousContactVerified,false);
+  assert.deepEqual(snapshot(avatar),before);
+  console.log("POSE_ENVIRONMENT_FIXTURE",rel,JSON.stringify(d));
+ }
+});
+test("held anchor drift between independently valid endpoint poses rejects and restores transaction",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true}),id=f.lowest;
+ const session=environmentSession(T,avatar,f,{torso,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:.5},contactLifecycle:{...lifecyclePolicy,maxDriftWorldUnits:.0001}});
+ const root=rootWorld(T,avatar,session),run=(time,action,yaw)=>session.apply(request(T,session,neutral),contactFrame(time,{[id]:action}),turnTorso(T,body,body.worldBasis.y,yaw),rootTarget(root),undefined,seqFrame(time));
+ assert.equal(run(0,"plant",0).status,"ready");const state=session.getContactLifecycle(),seq=session.getSequenceState(),before=snapshot(avatar);
+ const failed=run(100,"hold",35);
+ assert.equal(failed.code,"POSE_SEQUENCE_INTERPOLATED_CONTACT_INVALID",JSON.stringify(failed));assert.equal(failed.coordinatedValidation.status,"PASS");assert.equal(failed.surfaceValidation.status,"PASS");
+ assert.ok(failed.detail.elapsedMs>0&&failed.detail.elapsedMs<100);assert.equal(failed.detail.firstFailure.id,id);
+ assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getContactLifecycle(),state);assert.deepEqual(session.getSequenceState(),seq);
+ assert.equal(run(100,"hold",0).status,"ready");
+});
+test("release and plant interval convention allows travel without imposing a stale anchor",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),session=environmentSession(T,avatar,f,{rootSolve:rootSolvePolicy}),id=f.lowest;
+ const root=rootWorld(T,avatar,session),shift=root.clone().add(tangentShift(T,f,.025));
+ const run=(time,action,target)=>session.apply(request(T,session,neutral),contactFrame(time,{[id]:action}),undefined,rootTarget(target),undefined,seqFrame(time));
+ assert.equal(run(0,"plant",root).status,"ready");const old=stateFor(session,id).anchor;
+ const released=run(100,"release",shift);assert.equal(released.status,"ready",JSON.stringify(released));assert.deepEqual(released.sequenceDiagnostics.environmentValidation.heldContactIds,[]);
+ const planted=run(200,"plant",shift);assert.equal(planted.status,"ready",JSON.stringify(planted));assert.deepEqual(planted.sequenceDiagnostics.environmentValidation.heldContactIds,[]);
+ const next=stateFor(session,id).anchor;assert.ok(new T.Vector3(next.x,next.y,next.z).distanceTo(new T.Vector3(old.x,old.y,old.z))>.024);
+ assert.equal(run(300,"hold",shift).status,"ready");
+});
+test("free support penetration between above-plane endpoints fails sampled environment gate",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+ f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,.005));
+ const session=environmentSession(T,avatar,f,{torso}),run=(time,pitch)=>session.apply(request(T,session,neutral),contactFrame(time),turnTorso(T,body,body.worldBasis.x,pitch),undefined,undefined,seqFrame(time));
+ assert.equal(run(0,-40).status,"ready");const before=snapshot(avatar);
+ const failed=run(100,40);assert.equal(failed.code,"POSE_SEQUENCE_INTERPOLATED_SURFACE_INVALID",JSON.stringify(failed));
+ assert.equal(failed.surfaceValidation.status,"PASS");assert.equal(failed.detail.firstFailure.type,"SUPPORT_SURFACE_PENETRATION");
+ assert.deepEqual(snapshot(avatar),before);assert.equal(session.getSequenceState().frameCount,1);
+});
+test("environment gate requires explicit lifecycle convention and rejects external scene relocation",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated,surface:f.surface,sequence:environmentSequence};
+ assert.equal(Adapter.createHingeConstraintSession({...input,sequenceEnvironment:environmentPolicy}).code,"POSE_SEQUENCE_ENVIRONMENT_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,contactLifecycle:lifecyclePolicy,sequenceEnvironment:{...environmentPolicy,transitionConvention:"guess"}}).code,"POSE_SEQUENCE_ENVIRONMENT_POLICY_INVALID");
+ const session=environmentSession(T,avatar,f),run=time=>session.apply(request(T,session,neutral),contactFrame(time),undefined,undefined,undefined,seqFrame(time));
+ assert.equal(run(0).status,"ready");const old=avatar.position.clone();avatar.position.x+=.01;
+ assert.equal(run(100).code,"POSE_SEQUENCE_EXTERNAL_TRANSFORM_CHANGED");assert.equal(session.getSequenceState().frameCount,1);
+ avatar.position.copy(old);assert.equal(run(100).status,"ready");
+});
