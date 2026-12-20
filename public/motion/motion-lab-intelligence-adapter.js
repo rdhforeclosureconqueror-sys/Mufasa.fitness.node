@@ -1054,7 +1054,7 @@
           return reject("POSE_SEQUENCE_ROOT_DISCONTINUITY",{rootLocalSpeedUnitsPerSecond:rootSpeed,gapMs:gap});
         // Environmental qualification always requires an interior sample,
         // including intervals shorter than the configured maximum sample gap.
-        const divisions=Math.max((environmentPolicy||collisionPolicy)?2:1,Math.ceil(gap/sequencePolicy.maxSampleGapMs));
+        const divisions=Math.max((environmentPolicy||collisionPolicy||seedPolicy)?2:1,Math.ceil(gap/sequencePolicy.maxSampleGapMs));
         // Retain the exact endpoint quaternion signs in the live rig.
         const endpoint=originalBones.map(n=>n.quaternion.clone());
         try{
