@@ -57,6 +57,7 @@ on:
       - feat/mi-16e8b2-elevated-plank
       - feat/mi-16e8b2-reference-extraction
       - feat/mi-16e8b2-reference-biomechanics
+      - feat/mi-16e8b2-reference-phases
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

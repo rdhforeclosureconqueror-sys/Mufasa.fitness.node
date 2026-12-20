@@ -1317,6 +1317,20 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  assert.ok(range.every(r=>r.max-r.min>10),JSON.stringify(range));
  const bottom=frames.reduce((a,b)=>a.elbows[0]+a.elbows[1]<b.elbows[0]+b.elbows[1]?a:b);
  console.log("MI16E8B2_NATIVE_REFERENCE",JSON.stringify({clip:clip.name,duration:clip.duration,tracks:clip.tracks.length,frames:frames.length,canonicalBones:Object.keys(map).length,range,bottomTime:bottom.timeSeconds,first:frames[0].elbows,last:frames.at(-1).elbows,referenceOnly:true,animationApproved:false}));
+ const mean=f=>(f.elbows[0]+f.elbows[1])/2;
+ const top=frames.reduce((best,f,i)=>mean(f)>mean(frames[best])?i:best,0);
+ assert.ok(top>2&&top<frames.length-3);
+ const low=Math.min(...frames.map(mean)),high=mean(frames[top]),span=high-low;
+ const bottomThreshold=low+.1*span,topThreshold=high-.1*span;
+ const firstTop=frames.findIndex(f=>mean(f)>=topThreshold),lastTop=frames.findLastIndex(f=>mean(f)>=topThreshold);
+ const firstExit=frames.findIndex(f=>mean(f)>bottomThreshold),lastEntry=frames.findLastIndex(f=>mean(f)>bottomThreshold)+1;
+ assert.ok(firstExit>0&&firstExit<firstTop&&firstTop<=top&&top<=lastTop&&lastTop<lastEntry&&lastEntry<frames.length);
+ const phases=[["bottom_start",0,firstExit-1],["concentric",firstExit,firstTop-1],["top",firstTop,lastTop],["eccentric",lastTop+1,lastEntry-1],["bottom_return",lastEntry,frames.length-1]].map(([id,start,end])=>({id,start,end,startSeconds:frames[start].timeSeconds,endSeconds:frames[end].timeSeconds,meanElbowStart:mean(frames[start]),meanElbowEnd:mean(frames[end]),pelvisStart:frames[start].pelvisHeight,pelvisEnd:frames[end].pelvisHeight}));
+ assert.equal(phases.reduce((sum,p)=>sum+p.end-p.start+1,0),frames.length);
+ assert.ok(phases[1].meanElbowEnd>phases[1].meanElbowStart&&phases[3].meanElbowEnd<phases[3].meanElbowStart);
+ assert.ok(frames[top].pelvisHeight>frames[0].pelvisHeight&&frames[top].pelvisHeight>frames.at(-1).pelvisHeight);
+ const closure=Math.abs(mean(frames[0])-mean(frames.at(-1)));assert.ok(closure<1);
+ console.log("MI16E8B2_REFERENCE_PHASES",JSON.stringify({phases,topTime:frames[top].timeSeconds,topElbows:frames[top].elbows,thresholds:{bottomThreshold,topThreshold},closureDegrees:closure,referenceOnly:true,clinicalThresholds:false}));
  const bounds=values=>{assert.ok(values.length&&values.every(Number.isFinite));return {min:Math.min(...values),max:Math.max(...values)};};
  const anatomy=Object.fromEntries(["Left","Right"].map(side=>[side,Object.fromEntries(Object.keys(frames[0].anatomy[side]).map(k=>[k,bounds(frames.map(f=>f.anatomy[side][k]))]))]));
  const contacts=Object.fromEntries(Object.keys(frames[0].contacts).map(id=>{
