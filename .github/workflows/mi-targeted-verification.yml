@@ -44,6 +44,7 @@ on:
       - feat/mi-16e6b-coupled-limb-solve
       - feat/mi-16e6c-bounded-convergence
       - feat/mi-16e7a-temporal-validation
+      - feat/mi-16e7b-environment-continuity
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
