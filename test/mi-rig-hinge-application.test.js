@@ -1468,7 +1468,9 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   const desiredBody=delta.clone().multiply(basisQ);
   const relative=id=>desiredBody.clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].world).normalize()).multiply(restWorld.get(id).clone().invert()).multiply(basisQ).normalize();
   const trunkQ=relative("Spine2"),neckQ=trunkQ.clone().invert().multiply(relative("Neck")).normalize();
-  const tv=rotVector(trunkQ),nv=rotVector(neckQ);
+  const tv=rotVector(trunkQ),nv=rotVector(neckQ),requestedNeckDegrees=nv.length();
+  // Project into the existing neck envelope rather than weaken the policy.
+  if(requestedNeckDegrees>torso.maxRotationDegrees.Neck)nv.multiplyScalar(torso.maxRotationDegrees.Neck/requestedNeckDegrees);
   trunk.trunkRotationVectorDegrees={x:tv.x,y:tv.y,z:tv.z};trunk.neckRotationVectorDegrees={x:nv.x,y:nv.y,z:nv.z};
   const seed={source:"native reference rest-relative local rotation diagnostic",rotations:Object.fromEntries(explicitLimbIds.map(id=>[id,spinalRest.get(id).clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].local)).normalize().toArray()]))};
   const before=snapshot(spinalTarget),out=spinalSession.apply(request(T,spinalSession,projectionRows[index].angles),contactFrame(Math.round(frame.timeSeconds*1000)),trunk,rootTarget(target),observe(target),undefined,seed);
@@ -1477,7 +1479,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   assert.ok(positionResidual<.000001,JSON.stringify({index,positionResidual}));assert.ok(rotationResidual<.001,JSON.stringify({index,rotationResidual}));
   const spineResiduals=Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize().angleTo(new T.Quaternion().fromArray(frame.bones[id].world).normalize())*180/Math.PI]));
   spinalRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
-  assert.ok(spineResiduals.Spine2<.001 && spineResiduals.Neck<.001,JSON.stringify({index,spineResiduals}));
+  assert.ok(spineResiduals.Spine2<.001 && Math.abs(spineResiduals.Neck-Math.max(0,requestedNeckDegrees-torso.maxRotationDegrees.Neck))<.001,JSON.stringify({index,spineResiduals,requestedNeckDegrees}));
  }
  console.log("MI16E8B2_REFERENCE_SPINE_TRANSFER",JSON.stringify({accepted:spinalRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:spinalRows.filter(r=>r.status!=="ready"),maxPositionResidual:Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.positionResidual)),maxRotationResidual:Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.rotationResidual)),spineResiduals:Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.spineResiduals[id]))])),referenceOnly:true,fullBodyReconstructed:false}));
  assert.equal(spinalRows.filter(r=>r.status==="ready").length,frames.length);
