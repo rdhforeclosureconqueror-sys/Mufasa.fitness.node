@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence,sequenceEnvironment,sequenceCollision}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence,sequenceEnvironment,sequenceCollision,limbSeed}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -670,6 +670,65 @@
         }
       }
     }
+    // E.8B1: explicit canonical proximal/terminal pose seeds, captured
+    // against attested rest. A seed is a declared rotation, not measured
+    // shoulder/hip/wrist/ankle ROM. IK may correct it within its own budget.
+    const seedIds=["LeftArm","RightArm","LeftUpLeg","RightUpLeg","LeftHand","RightHand","LeftFoot","RightFoot"];
+    let seedPolicy=null;
+    const seedAngle=(q,r)=>{
+      const d=r.clone().invert().multiply(q).normalize();
+      return THREE.MathUtils.radToDeg(2*Math.atan2(Math.hypot(d.x,d.y,d.z),Math.abs(d.w)));
+    };
+    if(limbSeed!==undefined){
+      if(!limbPolicy||!limbSeed||typeof limbSeed.source!=="string"||!limbSeed.source.trim()||
+        limbSeed.coordinateSpace!=="rest_relative_local_quaternion"||
+        !limbSeed.maxRotationDegrees||Object.keys(limbSeed.maxRotationDegrees).length!==seedIds.length)
+        return fail("CANONICAL_LIMB_SEED_POLICY_INVALID");
+      const records=new Map();
+      for(const id of seedIds){
+        const node=canonicalNodes.get(id),limit=limbSeed.maxRotationDegrees[id];
+        if(!node||!own(limbSeed.maxRotationDegrees,id)||!Number.isFinite(limit)||limit<0||limit>=180||
+          !node.quaternion.toArray().every(Number.isFinite)||Math.abs(node.quaternion.lengthSq()-1)>1e-5)
+          return fail("CANONICAL_LIMB_SEED_POLICY_INVALID",id);
+        records.set(id,{node,rest:node.quaternion.clone().normalize(),limit});
+      }
+      seedPolicy={source:limbSeed.source,records};
+    }
+    function prepareLimbSeed(request){
+      if(!request||typeof request.source!=="string"||!request.source.trim()||
+        !request.rotations||typeof request.rotations!=="object"||Array.isArray(request.rotations)||
+        Object.keys(request.rotations).length!==seedIds.length)
+        return fail("CANONICAL_LIMB_SEED_REQUEST_INCOMPLETE");
+      const rotations=[];
+      for(const [id,r] of seedPolicy.records){
+        const v=request.rotations[id];
+        if(!own(request.rotations,id)||!Array.isArray(v)||v.length!==4||!v.every(Number.isFinite))
+          return fail("CANONICAL_LIMB_SEED_ROTATION_INVALID",id);
+        const delta=new THREE.Quaternion().fromArray(v);
+        if(Math.abs(delta.lengthSq()-1)>1e-5)return fail("CANONICAL_LIMB_SEED_ROTATION_INVALID",id);
+        delta.normalize();
+        const q=r.rest.clone().multiply(delta).normalize(),degrees=seedAngle(q,r.rest);
+        if(!Number.isFinite(degrees)||degrees>r.limit+1e-6)
+          return fail("CANONICAL_LIMB_SEED_LIMIT_EXCEEDED",{id,degrees,maxDegrees:r.limit});
+        rotations.push({id,node:r.node,q,degrees});
+      }
+      return {status:"ready",source:request.source,rotations};
+    }
+    function validateLimbSeedFinal(prepared){
+      const measurements=[];
+      for(const item of prepared.rotations){
+        const actual=item.node.quaternion,r=seedPolicy.records.get(item.id);
+        if(!actual.toArray().every(Number.isFinite)||Math.abs(actual.lengthSq()-1)>1e-5)
+          return fail("CANONICAL_LIMB_FINAL_ROTATION_INVALID",item.id);
+        const degrees=seedAngle(actual.clone().normalize(),r.rest);
+        if(!Number.isFinite(degrees)||degrees>r.limit+1e-6)
+          return fail("CANONICAL_LIMB_FINAL_LIMIT_EXCEEDED",{id:item.id,degrees,maxDegrees:r.limit});
+        measurements.push(Object.freeze({canonicalId:item.id,requestedDegrees:item.degrees,finalDegrees:degrees,
+          correctionDegrees:seedAngle(actual.clone().normalize(),item.q),maxDegrees:r.limit}));
+      }
+      return Object.freeze({status:"PASS",source:prepared.source,policySource:seedPolicy.source,
+        coordinateSpace:"rest_relative_local_quaternion",measurements:Object.freeze(measurements),anatomicalRomVerified:false});
+    }
     function fixedSupports(contacts,preparedLifecycle){
       return preparedLifecycle?[...preparedLifecycle.commands.values()].filter(c=>c.action==="hold").map(c=>({
         id:c.id,anchor:lifecycle.states.get(c.id).anchor,maxDrift:lifecycle.maxDrift
@@ -794,7 +853,7 @@
       return Object.freeze({status:measurements.every(m=>m.accepted)?"PASS":"FAILED",source:prepared.source,
         measurements:Object.freeze(measurements),targetCount:measurements.length});
     }
-    function searchCoupledPose(preparedRoot,contacts,preparedLifecycle,preparedTorso,observations,affected){
+    function searchCoupledPose(preparedRoot,contacts,preparedLifecycle,preparedTorso,observations,affected,preparedSeed){
       const seed=affected.map(n=>n.quaternion.clone()),seedRoot=root.position.clone(),attempts=[];
       const fractions=[1,0,.5,.25,.75,.125,.375,.625,.875];
       const reset=()=>{affected.forEach((n,i)=>n.quaternion.copy(seed[i]));root.position.copy(seedRoot);updateWorld();};
@@ -810,6 +869,7 @@
         }
         if(!failure&&bindings.some(b=>core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),{...policyCopies[b.id],mode:"reject"}).status!=="PASS"))
           failure="COUPLED_LIMB_FINAL_HINGE_INVALID";
+        if(!failure&&preparedSeed){const checked=validateLimbSeedFinal(preparedSeed);if(checked.status!=="PASS")failure=checked.code;}
         if(!failure&&preparedTorso){torsoResult=validateTorso(preparedTorso);if(torsoResult.status!=="PASS")failure=torsoResult.code;}
         let proposedContacts=contacts;
         if(!failure&&preparedLifecycle){
@@ -1184,7 +1244,7 @@
         g.node.name===g.name&&g.node.parent===g.parent&&g.node.scale.equals(g.scale)&&
         (g.node===root||g.node.position.equals(g.position)));
     };
-    function apply(request,contactConstraints,torsoRequest,rootRequest,observationRequest,sequenceRequest){
+    function apply(request,contactConstraints,torsoRequest,rootRequest,observationRequest,sequenceRequest,limbSeedRequest){
       if(disposed)return fail("HINGE_SESSION_DISPOSED");
       if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
       if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
@@ -1215,6 +1275,9 @@
       let preparedSequence=null,sequenceResult=null;
       if(sequencePolicy){preparedSequence=prepareSequence(sequenceRequest,preparedLifecycle);if(preparedSequence.status!=="ready")return preparedSequence;}
       else if(sequenceRequest!==undefined)return fail("POSE_SEQUENCE_POLICY_REQUIRED");
+      let preparedSeed=null,seedResult=null;
+      if(seedPolicy){preparedSeed=prepareLimbSeed(limbSeedRequest);if(preparedSeed.status!=="ready")return preparedSeed;}
+      else if(limbSeedRequest!==undefined)return fail("CANONICAL_LIMB_SEED_POLICY_REQUIRED");
       const results={},pending=[];
       // Preflight every joint before mutation. A failed request cannot leave
       // a partially corrected skeleton.
@@ -1231,6 +1294,7 @@
       const saved=affected.map(node=>node.quaternion.clone()),savedRoot=root.position.clone();
       try{
         for(const item of preparedTorso?.rotations||[])item.node.quaternion.copy(item.q);
+        for(const item of preparedSeed?.rotations||[])item.node.quaternion.copy(item.q);
         for(const {binding,out} of pending)binding.node.quaternion.fromArray(out.quaternion);
         avatar.updateMatrixWorld(true);
         for(const b of bindings){
@@ -1244,7 +1308,7 @@
           if(torsoResult.status!=="PASS")throw new Error(torsoResult.code);
         }
         if(convergencePolicy){
-          convergenceResult=searchCoupledPose(preparedRoot,contacts,preparedLifecycle,preparedTorso,observations,affected);
+          convergenceResult=searchCoupledPose(preparedRoot,contacts,preparedLifecycle,preparedTorso,observations,affected,preparedSeed);
           if(convergenceResult.status!=="ready")throw new Error(convergenceResult.code);
           rootResult=convergenceResult.rootResult;limbResult=convergenceResult.limbResult;
         }else if(preparedRoot){
@@ -1258,6 +1322,7 @@
             throw new Error("COUPLED_LIMB_FINAL_HINGE_INVALID");
           if(preparedTorso){torsoResult=validateTorso(preparedTorso);if(torsoResult.status!=="PASS")throw new Error(torsoResult.code);}
         }
+        if(preparedSeed){seedResult=validateLimbSeedFinal(preparedSeed);if(seedResult.status!=="PASS")throw new Error(seedResult.code);}
         if(preparedLifecycle){
           resolvedLifecycle=resolveLifecycle(preparedLifecycle);
           if(resolvedLifecycle.status!=="ready")throw new Error(resolvedLifecycle.code);
@@ -1284,13 +1349,14 @@
         affected.forEach((node,i)=>node.quaternion.copy(saved[i]));
         if(preparedRoot)root.position.copy(savedRoot);
         updateWorld();
-        return Object.freeze({...fail(sequenceResult?.status==="failed"?sequenceResult.code:convergenceResult?.status==="failed"?convergenceResult.code:limbResult?.status==="failed"?limbResult.code:rootResult?.status==="failed"?rootResult.code:resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
-          sequenceResult?.detail||convergenceResult?.detail||limbResult?.detail||rootResult?.detail||resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot(),rootSolveDiagnostics:rootResult,limbSolveDiagnostics:limbResult,convergenceDiagnostics:convergenceResult?.report??null,sequenceDiagnostics:sequenceResult?.report??null,sequenceState:getSequenceState()});
+        return Object.freeze({...fail(sequenceResult?.status==="failed"?sequenceResult.code:seedResult?.status==="failed"?seedResult.code:convergenceResult?.status==="failed"?convergenceResult.code:limbResult?.status==="failed"?limbResult.code:rootResult?.status==="failed"?rootResult.code:resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
+          sequenceResult?.detail||seedResult?.detail||convergenceResult?.detail||limbResult?.detail||rootResult?.detail||resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot(),rootSolveDiagnostics:rootResult,limbSolveDiagnostics:limbResult,convergenceDiagnostics:convergenceResult?.report??null,sequenceDiagnostics:sequenceResult?.report??null,sequenceState:getSequenceState()});
       }
       if(resolvedLifecycle){lifecycle.states=resolvedLifecycle.states;lifecycle.lastElapsedMs=preparedLifecycle.elapsedMs;}
       if(sequenceResult){lastSequenceFrame=sequenceResult.frame;sequenceCount++;}
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
         jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
+        limbSeedDiagnostics:seedResult,limbSeedApplied:seedResult?.status==="PASS",
         torsoValidation:torsoResult,torsoCoordinationApplied:torsoResult?.status==="PASS",
         coordinatedValidation:coordinatedResult,segmentRevalidated:coordinatedResult?.status==="PASS",
         contactRevalidated:coordinatedResult?.status==="PASS"&&contacts.length>0,
