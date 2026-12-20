@@ -1459,7 +1459,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const restWorld=new Map(spinalIds.map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize()]));
  const rotVector=q=>{q=q.clone().normalize();if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const s=Math.hypot(q.x,q.y,q.z);return s<1e-12?new T.Vector3():new T.Vector3(q.x,q.y,q.z).multiplyScalar(2*Math.atan2(s,q.w)*180/Math.PI/s);};
  const reconstructedRefs=Compat.calibrateSupportReferences(T,spinalTarget,{restPoseValid:true}).references;
- const supportRows=[],topReach=[];
+ const supportRows=[],topReach=[],adaptiveAnchors=[];
  const spinalRows=[];
  for(const [index,frame] of frames.entries()){
   const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restSpinalQ.clone().invert());
@@ -1503,6 +1503,23 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
     const min=Math.abs(a-b),max=a+b,reachable=distance>=min-1e-8&&distance<=max+1e-8;
     const requiredInterior=reachable?Math.acos(T.MathUtils.clamp((a*a+b*b-distance*distance)/(2*a*b),-1,1))*180/Math.PI:null;
     assert.ok([a,b,distance,min,max].every(Number.isFinite)&&a>0&&b>0);
+    // The corrected terminal offset translates with the anchor. Intersect the
+    // reachable end-joint sphere with the plane of possible end-joint targets.
+    const signedHeight=proximal.clone().sub(desiredEnd).dot(normal);
+    const radiusSquared=max*max-signedHeight*signedHeight;
+    const center=proximal.clone().addScaledVector(normal,-signedHeight);
+    const radial=desiredEnd.clone().sub(center),radialLength=radial.length();
+    if(radiusSquared<0){adaptiveAnchors.push({id,feasible:false,verticalDeficit:Math.abs(signedHeight)-max});}
+    else{
+     const outer=Math.sqrt(radiusSquared),inner=Math.sqrt(Math.max(0,min*min-signedHeight*signedHeight));
+     const radius=T.MathUtils.clamp(radialLength,inner,outer);
+     const direction=radialLength>1e-12?radial.clone().normalize():new T.Vector3(1,0,0).addScaledVector(normal,-normal.x).normalize();
+     const correctedEnd=center.clone().addScaledVector(direction,radius),shift=correctedEnd.clone().sub(desiredEnd),correctedAnchor=anchor.clone().add(shift);
+     const correctedDistance=proximal.distanceTo(correctedEnd);
+     assert.ok(correctedDistance<=max+1e-8&&correctedDistance>=min-1e-8);
+     assert.ok(Math.abs(correctedAnchor.clone().sub(origin).dot(normal))<1e-8);
+     adaptiveAnchors.push({id,feasible:true,anchor:correctedAnchor.toArray(),shift:shift.length(),correctedDistance,requiredInterior:Math.acos(T.MathUtils.clamp((a*a+b*b-correctedDistance*correctedDistance)/(2*a*b),-1,1))*180/Math.PI,extensionMargin:max-correctedDistance});
+    }
     topReach.push({id,anchor:anchor.toArray(),desiredEnd:desiredEnd.toArray(),segmentLengths:[a,b],distance,min,max,reachable,reachDeficit:Math.max(0,distance-max,min-distance),requiredInterior,normalCorrectionDegrees:supports[id].normalError});
    }
   }
@@ -1521,6 +1538,8 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  }));
  const topAnchors=Object.fromEntries(Object.keys(reconstructedRefs).map(id=>{const p=new T.Vector3().fromArray(supportRows[top][id].position);return [id,p.addScaledVector(normal,-p.clone().sub(origin).dot(normal)).toArray()];}));
  console.log("MI16E8B2_RECONSTRUCTED_CONTACT_BASELINE",JSON.stringify({frames:supportRows.length,supportSamples:supportRows.length*Object.keys(reconstructedRefs).length,supportMetrics,topAnchors,referencePlaneOnly:true,contactQualified:false}));
+ assert.equal(adaptiveAnchors.length,4);
+ console.log("MI16E8B2_REFERENCE_ADAPTIVE_ANCHORS",JSON.stringify({frame:top,contacts:adaptiveAnchors,feasibleCount:adaptiveAnchors.filter(r=>r.feasible).length,referencePlaneOnly:true,contactQualified:false}));
  assert.equal(topReach.length,4);
  console.log("MI16E8B2_REFERENCE_TOP_CONTACT_REACH",JSON.stringify({frame:top,contacts:topReach,allGeometricallyReachable:topReach.every(r=>r.reachable),referencePlaneOnly:true,contactQualified:false}));
  spinalSession.dispose();

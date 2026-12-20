@@ -65,6 +65,7 @@ on:
       - feat/mi-16e8b2-reference-spine
       - feat/mi-16e8b2-reference-contact-baseline
       - feat/mi-16e8b2-reference-contact-reach
+      - feat/mi-16e8b2-reference-adaptive-anchors
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
