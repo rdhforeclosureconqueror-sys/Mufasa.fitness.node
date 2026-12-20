@@ -1458,6 +1458,8 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const basisQ=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(...["x","y","z"].map(k=>new T.Vector3(spinalBody.worldBasis[k].x,spinalBody.worldBasis[k].y,spinalBody.worldBasis[k].z)))).normalize();
  const restWorld=new Map(spinalIds.map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize()]));
  const rotVector=q=>{q=q.clone().normalize();if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const s=Math.hypot(q.x,q.y,q.z);return s<1e-12?new T.Vector3():new T.Vector3(q.x,q.y,q.z).multiplyScalar(2*Math.atan2(s,q.w)*180/Math.PI/s);};
+ const reconstructedRefs=Compat.calibrateSupportReferences(T,spinalTarget,{restPoseValid:true}).references;
+ const supportRows=[];
  const spinalRows=[];
  for(const [index,frame] of frames.entries()){
   const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restSpinalQ.clone().invert());
@@ -1478,11 +1480,29 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   const positionResidual=rootWorld(T,spinalTarget,spinalSession).distanceTo(target),rotationResidual=spinalNode.getWorldQuaternion(new T.Quaternion()).normalize().angleTo(targetQ)*180/Math.PI;
   assert.ok(positionResidual<.000001,JSON.stringify({index,positionResidual}));assert.ok(rotationResidual<.001,JSON.stringify({index,rotationResidual}));
   const spineResiduals=Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,spinalTarget.getObjectByName(spinalMap[id]).getWorldQuaternion(new T.Quaternion()).normalize().angleTo(new T.Quaternion().fromArray(frame.bones[id].world).normalize())*180/Math.PI]));
+  const supports=Object.fromEntries(Object.entries(reconstructedRefs).map(([id,ref])=>{
+   const node=spinalTarget.getObjectByName(ref.nativeName),p=ref.pointBoneLocal,o=spinalSurface.surface.offsets[id].pointOffsetBoneLocal;
+   const point=node.localToWorld(new T.Vector3(p.x+o.x,p.y+o.y,p.z+o.z));
+   const outward=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z).applyQuaternion(node.getWorldQuaternion(new T.Quaternion())).normalize();
+   const native=new T.Vector3().fromArray(frame.contacts[id].position);
+   const row={position:point.toArray(),height:point.clone().sub(origin).dot(normal),nativeResidual:point.distanceTo(native),normalError:outward.angleTo(normal.clone().negate())*180/Math.PI};
+   assert.ok([...row.position,row.height,row.nativeResidual,row.normalError].every(Number.isFinite));return [id,row];
+  }));
+  supportRows.push(supports);
   spinalRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
   assert.ok(spineResiduals.Spine2<.001 && Math.abs(spineResiduals.Neck-Math.max(0,requestedNeckDegrees-torso.maxRotationDegrees.Neck))<.001,JSON.stringify({index,spineResiduals,requestedNeckDegrees}));
  }
  console.log("MI16E8B2_REFERENCE_SPINE_TRANSFER",JSON.stringify({accepted:spinalRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:spinalRows.filter(r=>r.status!=="ready"),maxPositionResidual:Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.positionResidual)),maxRotationResidual:Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.rotationResidual)),spineResiduals:Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,Math.max(0,...spinalRows.filter(r=>r.status==="ready").map(r=>r.spineResiduals[id]))])),referenceOnly:true,fullBodyReconstructed:false}));
  assert.equal(spinalRows.filter(r=>r.status==="ready").length,frames.length);
+ assert.equal(supportRows.length,frames.length);
+ const supportMetrics=Object.fromEntries(Object.keys(reconstructedRefs).map(id=>{
+  const first=new T.Vector3().fromArray(supportRows[0][id].position);
+  const drift=supportRows.map(row=>{const v=new T.Vector3().fromArray(row[id].position).sub(first);return v.addScaledVector(normal,-v.dot(normal)).length();});
+  const heights=supportRows.map(row=>row[id].height);
+  return [id,{height:bounds(heights),maxTangentialDrift:Math.max(...drift),maxNativeResidual:Math.max(...supportRows.map(row=>row[id].nativeResidual)),normalError:bounds(supportRows.map(row=>row[id].normalError))}];
+ }));
+ const topAnchors=Object.fromEntries(Object.keys(reconstructedRefs).map(id=>{const p=new T.Vector3().fromArray(supportRows[top][id].position);return [id,p.addScaledVector(normal,-p.clone().sub(origin).dot(normal)).toArray()];}));
+ console.log("MI16E8B2_RECONSTRUCTED_CONTACT_BASELINE",JSON.stringify({frames:supportRows.length,supportSamples:supportRows.length*Object.keys(reconstructedRefs).length,supportMetrics,topAnchors,referencePlaneOnly:true,contactQualified:false}));
  spinalSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
