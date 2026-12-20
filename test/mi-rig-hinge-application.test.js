@@ -994,3 +994,35 @@ test("E.8B2 prone orientation and bilateral elbow articulation prerequisite on b
   assert.equal(session.getSequenceState().frameCount,3);
  }
 });
+
+test("E.8B2 canonical terminal seeds align four support normals on both rigs",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  const refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}).references;
+  const map=body.canonicalMap,rest=new Map(explicitLimbIds.map(id=>[id,avatar.getObjectByName(map[id]).quaternion.clone().normalize()]));
+  f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-3*body.torsoScaleWorld));
+  const session=environmentSession(T,avatar,f,{torso,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,
+   convergence:convergencePolicy,limbSeed:explicitSeedPolicy(170)});
+  const origin=rootWorld(T,avatar,session),orientation=turnTorso(T,body,body.worldBasis.x,90);
+  const run=(time,seed)=>session.apply(request(T,session,neutral),contactFrame(time),orientation,rootTarget(origin),observe(origin),seqFrame(time),seed);
+  const first=run(0,explicitSeed(T));assert.equal(first.status,"ready",JSON.stringify(first));
+  const before=snapshot(avatar),seed=explicitSeed(T),wanted=f.normal.clone().negate();
+  for(const [id,ref] of Object.entries(refs)){
+   const canonical=(id.startsWith("left")?"Left":"Right")+(id.endsWith("hand")?"Hand":"Foot");
+   const node=avatar.getObjectByName(map[canonical]),world=node.getWorldQuaternion(new T.Quaternion());
+   const supportNode=avatar.getObjectByName(ref.nativeName);
+   const normal=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z).applyQuaternion(supportNode.getWorldQuaternion(new T.Quaternion())).normalize();
+   const target=new T.Quaternion().setFromUnitVectors(normal,wanted).multiply(world);
+   const local=node.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(target);
+   seed.rotations[canonical]=rest.get(canonical).clone().invert().multiply(local).normalize().toArray();
+  }
+  assert.deepEqual(snapshot(avatar),before);
+  const halfway=explicitSeed(T);
+  for(const id of explicitLimbIds)halfway.rotations[id]=new T.Quaternion().slerp(new T.Quaternion().fromArray(seed.rotations[id]),.5).normalize().toArray();
+  const mid=run(100,halfway);assert.equal(mid.status,"ready",JSON.stringify(mid));
+  const out=run(200,seed);assert.equal(out.status,"ready",JSON.stringify(out));
+  assert.equal(out.surfaceValidation.activeContactCount,0);
+  for(const m of out.surfaceValidation.measurements)assert.ok(m.normalErrorDegrees<.001,JSON.stringify(m));
+  console.log("MI16E8B2_SUPPORT_ALIGNMENT",rel,JSON.stringify(out.surfaceValidation.measurements));
+ }
+});
