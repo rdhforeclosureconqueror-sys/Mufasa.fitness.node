@@ -670,3 +670,52 @@ test("environment intervals shorter than the maximum sampling gap still qualify 
   assert.deepEqual(snapshot(avatar),before);
  }
 });
+
+const collisionFixture=(proxies)=>({source:"synthetic canonical skeletal capsule fixture",maxOverlapWorldUnits:0,proxies});
+const capsule=(segmentId,radiusWorldUnits)=>({segmentId,radiusWorldUnits});
+test("declared canonical capsules on both actual rigs qualify endpoints and interior samples with adjacent exclusion",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),session=environmentSession(T,avatar,f,{sequenceCollision:collisionFixture([
+   capsule("LeftArm:LeftForeArm",.001),capsule("LeftForeArm:LeftHand",.001),capsule("RightArm:RightForeArm",.001)])});
+  const run=time=>session.apply(request(T,session,neutral),contactFrame(time),undefined,undefined,undefined,seqFrame(time));
+  const first=run(0);assert.equal(first.status,"ready",JSON.stringify(first));assert.equal(first.sequenceDiagnostics.collisionValidation.status,"ENDPOINT_ONLY");
+  const before=snapshot(avatar),out=run(100);assert.equal(out.status,"ready",JSON.stringify(out));
+  const d=out.sequenceDiagnostics.collisionValidation;
+  assert.equal(d.proxyCount,3);assert.equal(d.pairCount,2);assert.equal(d.excludedAdjacentPairCount,1);assert.equal(d.intermediateSampleCount,9);
+  assert.ok(d.minSignedClearanceWorldUnits>0);assert.equal(d.maxOverlapWorldUnits,0);assert.equal(d.sampledCollisionQualified,true);
+  assert.equal(out.sequenceDiagnostics.sampledSequenceQualified,true);assert.equal(d.sweptCollisionVerified,false);assert.equal(out.animationEligible,false);
+  assert.deepEqual(snapshot(avatar),before);
+  console.log("POSE_COLLISION_FIXTURE",rel,JSON.stringify(d));
+ }
+});
+test("collision policy rejects unknown, duplicate, adjacent-only and oversized canonical proxies",async()=>{
+ const {T,avatar}=await load(),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated,sequence:sequencePolicy};
+ const make=proxies=>Adapter.createHingeConstraintSession({...input,sequenceCollision:collisionFixture(proxies)});
+ const a=capsule("LeftArm:LeftForeArm",.001),b=capsule("LeftForeArm:LeftHand",.001);
+ assert.equal(make([a,b]).code,"POSE_SEQUENCE_COLLISION_NO_NONADJACENT_PAIRS");
+ assert.equal(make([a,a]).code,"POSE_SEQUENCE_COLLISION_PROXY_INVALID");
+ assert.equal(make([a,capsule("native_unknown",.001)]).code,"POSE_SEQUENCE_COLLISION_PROXY_INVALID");
+ assert.equal(make([a,capsule("RightArm:RightForeArm",100)]).code,"POSE_SEQUENCE_COLLISION_PROXY_INVALID");
+});
+test("overlapping nonadjacent capsules reject endpoint and preserve rig and sequence history",async()=>{
+ const {T,avatar}=await load(),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+ avatar.updateWorldMatrix(true,true);
+ const point=id=>avatar.getObjectByName(body.canonicalMap[id]).getWorldPosition(new T.Vector3());
+ // Choose two consecutive-but-not-adjacent torso segments; at most
+ // the intervening segment separates their nearest endpoints.
+ const chain=["Hips","Spine","Spine1","Spine2","Neck","Head"];
+ let selected=null;
+ for(let i=0;i<chain.length-3;i++){
+  const a=point(chain[i]),b=point(chain[i+1]),c=point(chain[i+2]),d=point(chain[i+3]);
+  const r1=a.distanceTo(b)*.95,r2=c.distanceTo(d)*.95;
+  if(r1>1e-8&&r2>1e-8&&r1+r2>b.distanceTo(c)+1e-6){
+   selected=[capsule(chain[i]+":"+chain[i+1],r1),capsule(chain[i+2]+":"+chain[i+3],r2)];break;
+  }
+ }
+ assert.ok(selected,"fixture needs overlapping nonadjacent torso capsules");
+ const session=setup(T,avatar,policies(),{coordinated,sequence:sequencePolicy,sequenceCollision:collisionFixture(selected)});
+ const before=snapshot(avatar),state=session.getSequenceState();
+ const out=session.apply(request(T,session,neutral),[],undefined,undefined,undefined,seqFrame(0));
+ assert.equal(out.code,"POSE_SEQUENCE_ENDPOINT_COLLISION_INVALID",JSON.stringify(out));assert.equal(out.restored,true);
+ assert.ok(out.detail.firstFailure.overlapWorldUnits>0);assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+});
