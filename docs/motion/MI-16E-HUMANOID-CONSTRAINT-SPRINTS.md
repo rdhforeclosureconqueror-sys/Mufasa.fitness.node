@@ -121,3 +121,15 @@ Opt in to the E.7A sequence gate with calibrated support surfaces, explicit cont
 ## E.7C — sampled canonical skeletal collision proxies
 
 Opt in with a sequence policy and explicit canonical segment IDs and finite positive world-unit capsule radii bounded by each calibrated segment length. Reject duplicate, unknown, degenerate or adjacent-only declarations; automatically exclude pairs sharing a joint, check every other declared pair at each accepted endpoint and intermediate sample, and retain the exact endpoint and committed history on rejection. Validate stationary external ancestors for collision sequences. Require at least one intermediate sample even for short intervals. Report declared proxy/pair counts, signed clearance and maximum allowed overlap; sampledSequenceQualified requires both sampled environmental and collision gates. Capsule dimensions and overlap tolerance are caller-declared engineering inputs, not measured body volume. The initial scope is selected segment self-overlap, not complete anatomical coverage, mesh collision, swept collision or animation approval. Physical qualification and recorded motion integration remain open.
+
+## E.8 — staged multi-movement acceptance
+
+| Increment | Required evidence |
+|---|---|
+| E.8A | Integrated constraint regression: supported upper-body articulation, release/replant, free bilateral/asymmetric knee articulation on both actual rigs; joint, torso, geometry, support, root/limb, observation, temporal and collision gates together; rollback and retry |
+| E.8B | Declared full movement fixtures for squat, lunge and push-up; explicit phase-specific supports, independently expected body/root/limb targets and bounded residuals |
+| E.8C | Mountain, chair, warrior, downward dog, cobra and bridge; calibrated posture/support geometry, no invented axial orientation |
+| E.8D | Locomotion and rotation; alternating contacts, root trajectory and sequence rejection cases |
+| E.8E | Owner physical phone acceptance and recorded-motion integration boundary, documented replay and residual evidence; no default scoring/publication approval |
+
+E.8A exercises the existing opt-in pipeline without changing runtime or relaxing its policies. The support sequence includes plant, hold, release, translate and replant on a declared reference plane; a deliberately impossible observation must reject and preserve committed history. The free-knee fixture has zero active supports and explicitly does not qualify weight-bearing squat or lunge. Capsule radii, targets, planes and limits are synthetic engineering declarations. A solver invocation is not evidence that a nonzero IK correction was necessary. Separate full-motion fixtures and physical acceptance remain required. No synthetic pass substitutes for the owner phone test.
