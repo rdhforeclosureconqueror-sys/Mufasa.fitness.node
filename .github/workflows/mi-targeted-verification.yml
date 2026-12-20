@@ -53,6 +53,7 @@ on:
       - feat/mi-16e8b2-static-plane
       - feat/mi-16e8b2-adaptive-plane
       - feat/mi-16e8b2-transactional-plane
+      - feat/mi-16e8b2-anatomical-diagnostic
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
