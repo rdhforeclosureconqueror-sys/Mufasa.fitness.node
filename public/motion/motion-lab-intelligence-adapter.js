@@ -780,6 +780,17 @@
         if(amplitude<1e-12||Math.abs(wanted)>amplitude+1e-10)return reject("COUPLED_LIMB_REACH_UNREACHABLE",c.id,{desiredReach,l1,l2});
         const center=Math.atan2(B,A),spread=Math.acos(Math.max(-1,Math.min(1,wanted/amplitude)));
         const strict={...policyCopies[hinge.id],mode:"reject"};
+        // Use the same calibrated geometry and angular tolerance as the
+        // candidate solver. This is a preflight, not a replacement for IK.
+        const reach=core.computeCalibratedHingeReach({
+          coordinateSpace:"rest_relative_hinge_degrees",source:strict.source,
+          upperLength:l1,lowerLength:l2,A,B,C,
+          minDegrees:strict.minDegrees-1e-6,maxDegrees:strict.maxDegrees+1e-6
+        });
+        if(reach.status!=="READY")return reject("COUPLED_LIMB_CALIBRATED_REACH_INVALID",c.id,reach.code);
+        const reachTolerance=1e-8*Math.max(1,l1+l2);
+        if(desiredReach<reach.minDistance-reachTolerance||desiredReach>reach.maxDistance+reachTolerance)
+          return reject("COUPLED_LIMB_HINGE_BUDGET_OR_LIMIT",c.id,{desiredReach,minDistance:reach.minDistance,maxDistance:reach.maxDistance,reason:"CALIBRATED_REACH_OUTSIDE_LIMITS"});
         const candidates=[];
         for(const sign of [-1,1])for(let k=-1;k<=1;k++){
           const angle=deg(center+sign*spread+2*Math.PI*k);
