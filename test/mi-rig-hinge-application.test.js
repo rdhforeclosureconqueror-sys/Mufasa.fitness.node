@@ -1400,12 +1400,15 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const limbTarget=(await load()).avatar,limbBody=Compat.calibrateBodyFrame(T,limbTarget,{restPoseValid:true}),limbMap=limbBody.canonicalMap;
  const limbRest=new Map(explicitLimbIds.map(id=>[id,limbTarget.getObjectByName(limbMap[id]).quaternion.clone().normalize()]));
  const limbPolicy=explicitSeedPolicy(175),limbRows=[];
- const limbSession=setup(T,limbTarget,experimental,{limbSeed:limbPolicy});
+ const limbSurface=surfaceFixture(T,limbTarget);
+ limbSurface.surface.plane.origin=limbSurface.asPoint(limbSurface.points[limbSurface.lowest].clone().addScaledVector(limbSurface.normal,-3));
+ const limbSession=setup(T,limbTarget,experimental,{coordinated,surface:limbSurface.surface,contactLifecycle:lifecyclePolicy,torso,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,convergence:convergencePolicy,limbSeed:limbPolicy});
+ const limbOrigin=rootWorld(T,limbTarget,limbSession);
  for(const [index,frame] of frames.entries()){
   const rotations=Object.fromEntries(explicitLimbIds.map(id=>[id,limbRest.get(id).clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].local)).normalize().toArray()]));
   const seed={source:"native reference rest-relative local rotation diagnostic",rotations};
   const magnitudes=Object.fromEntries(explicitLimbIds.map(id=>[id,new T.Quaternion().angleTo(new T.Quaternion().fromArray(rotations[id]))*180/Math.PI]));
-  const before=snapshot(limbTarget),out=limbSession.apply(request(T,limbSession,projectionRows[index].angles),undefined,undefined,undefined,undefined,undefined,seed);
+  const before=snapshot(limbTarget),out=limbSession.apply(request(T,limbSession,projectionRows[index].angles),contactFrame(frame.timeSeconds*1000),trunkRequest(limbBody,{x:0,y:0,z:0},{x:0,y:0,z:0}),rootTarget(limbOrigin),observe(limbOrigin),undefined,seed);
   const residuals={};
   if(out.status==="ready"){
    for(const id of explicitLimbIds){
