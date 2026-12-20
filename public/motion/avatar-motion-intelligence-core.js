@@ -412,8 +412,34 @@
     return Object.freeze({status:"READY",minDistance:Math.sqrt(Math.max(0,Math.min(...values))),maxDistance:Math.sqrt(Math.max(0,Math.max(...values))),policySource:input.source,clinicalValidation:false,animationEligible:false});
   }
 
+  // Propose a nearest unplanted endpoint on a declared plane, inside
+  // an explicitly reserved calibrated reach interval. Never mutate anchors.
+  function proposePlanarReachTarget(input){
+    const reject=code=>Object.freeze({status:"REJECTED",code,animationEligible:false});
+    if(!input||input.contactState!=="unplanted"||![input.proximal,input.target,input.planeOrigin,input.planeNormal].every(strictPoint))return reject("PLANAR_REACH_INPUT_INVALID");
+    const {proximal,target,planeOrigin,planeNormal,reach,innerReserve,outerReserve,maxShift}=input;
+    if(!reach||reach.status!=="READY"||![reach.minDistance,reach.maxDistance,innerReserve,outerReserve,maxShift].every(Number.isFinite)||reach.minDistance<0||reach.maxDistance<reach.minDistance||innerReserve<0||outerReserve<=0||maxShift<0||Math.abs(magnitude(planeNormal)-1)>1e-6)return reject("PLANAR_REACH_POLICY_INVALID");
+    const lo=reach.minDistance+innerReserve,hi=reach.maxDistance-outerReserve;
+    if(lo>hi||hi<=0)return reject("PLANAR_REACH_RESERVE_INFEASIBLE");
+    const n=normalize(planeNormal),height=dot(subtract(proximal,planeOrigin),n);
+    if(Math.abs(height)>hi)return reject("PLANAR_REACH_PLANE_UNREACHABLE");
+    const center=subtract(proximal,scale(n,height));
+    const projected=subtract(target,scale(n,dot(subtract(target,planeOrigin),n)));
+    const radial=subtract(projected,center),length=magnitude(radial);
+    const inner=Math.sqrt(Math.max(0,(lo-Math.abs(height))*(lo+Math.abs(height))));
+    const outer=Math.sqrt(Math.max(0,(hi-Math.abs(height))*(hi+Math.abs(height))));
+    const radius=Math.max(inner,Math.min(outer,length));
+    if(radius>0&&length<1e-10)return reject("PLANAR_REACH_DIRECTION_AMBIGUOUS");
+    const point=radius===0?center:add(center,scale(radial,radius/length));
+    const shift=distance(point,target),actualReach=distance(point,proximal);
+    if(!strictPoint(point)||![shift,actualReach].every(Number.isFinite)||actualReach<lo-1e-8||actualReach>hi+1e-8||Math.abs(dot(subtract(point,planeOrigin),n))>1e-8)return reject("PLANAR_REACH_NUMERIC_INVALID");
+    if(shift>maxShift)return reject("PLANAR_REACH_SHIFT_BUDGET_EXCEEDED");
+    return Object.freeze({status:"PROPOSED",point:Object.freeze(point),shift,actualReach,innerReserve:actualReach-reach.minDistance,outerReserve:reach.maxDistance-actualReach,contactQualified:false,animationEligible:false});
+  }
+
   return Object.freeze({
     VERSION: '1.0.0-phase1',
+    proposePlanarReachTarget,
     computeCalibratedHingeReach,
     computeJointReachEnvelope,
     measureHingeRotation,
