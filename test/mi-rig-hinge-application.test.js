@@ -945,3 +945,20 @@ test("E.8B1 individually bounded endpoint seeds can violate the sampled rest-rel
  assert.equal(bad.restored,true);assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
  assert.equal(run(100,90).status,"ready");
 });
+
+test("E.8B1 seed-only short intervals still sample and reject an invalid intermediate rotation",async()=>{
+ const {T,avatar}=await load(),f=surfaceFixture(T,avatar);
+ f.surface.plane.origin=f.asPoint(f.points[f.lowest].clone().addScaledVector(f.normal,-.3));
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,
+  limbSeed:explicitSeedPolicy(110),sequence:{...environmentSequence,maxStepDegrees:179,maxAngularSpeedDegreesPerSecond:200000}});
+ const root=rootWorld(T,avatar,session),run=(time,angle)=>session.apply(request(T,session,neutral),[],undefined,rootTarget(root),
+  undefined,seqFrame(time),explicitSeed(T,{LeftHand:angle}));
+ assert.equal(run(0,100).status,"ready");
+ const before=snapshot(avatar),state=session.getSequenceState(),bad=run(1,-100);
+ assert.equal(bad.code,"POSE_SEQUENCE_INTERPOLATED_LIMB_SEED_LIMIT",JSON.stringify(bad));
+ assert.equal(bad.detail.canonicalId,"LeftHand");assert.equal(bad.detail.elapsedMs,.5);
+ assert.ok(bad.detail.degrees>110);assert.equal(bad.restored,true);
+ assert.deepEqual(snapshot(avatar),before);assert.deepEqual(session.getSequenceState(),state);
+ const good=run(1,90);assert.equal(good.status,"ready",JSON.stringify(good));
+ assert.equal(good.sequenceDiagnostics.intermediateSampleCount,1);
+});
