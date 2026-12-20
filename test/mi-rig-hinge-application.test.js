@@ -1367,6 +1367,35 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  assert.equal(rows.length,3);
  console.log("MI16E8B2_REFERENCE_HINGE_TRANSFER",JSON.stringify({rows,accepted:rows.filter(r=>r.status==="ready").length,fullBodyReconstructed:false,referenceOnly:true}));
  session.dispose();
+ // Separate diagnostic policy: expanded elbow flexion only, no change to default or production limits.
+ const projectedTarget=(await load()).avatar,experimental=policies();
+ for(const id of ["left_elbow","right_elbow"])experimental[id]={...experimental[id],maxDegrees:145,source:"reference-only experimental elbow flexion envelope; not clinical"};
+ const projected=setup(T,projectedTarget,experimental),projectedRest=snapshot(projectedTarget),projectionRows=[];
+ for(const [index,frame] of frames.entries()){
+  const angles={},residuals={};
+  for(const id of ids){
+   const ref=projected.calibration.axes[id],source=new T.Quaternion().fromArray(frame.bones[canonicalHinges[id]].local);
+   const m=Core.measureHingeRotation(ref,source.toArray());
+   assert.ok(Number.isFinite(m.restRelativeFlexionDegrees));
+   angles[id]=m.restRelativeFlexionDegrees;
+   const q=new T.Quaternion().fromArray(ref.restLocalQuaternion).multiply(new T.Quaternion().fromArray(m.hingeTwistQuaternion));
+   residuals[id]=source.angleTo(q)*180/Math.PI;
+   assert.ok(Number.isFinite(residuals[id]));
+  }
+  const before=snapshot(projectedTarget),out=projected.apply(request(T,projected,angles));
+  if(out.status==="ready"){
+   for(const id of ids){
+    const ref=projected.calibration.axes[id],n=projectedTarget.getObjectByName(ref.nativeName),m=Core.measureHingeRotation(ref,n.quaternion.toArray());
+    assert.ok(Math.abs(m.restRelativeFlexionDegrees-angles[id])<.001);
+    assert.ok(m.offAxisSwingDegrees<.001);
+   }
+   for(const [i,row] of snapshot(projectedTarget).entries()){assert.deepEqual(row[1],projectedRest[i][1]);assert.deepEqual(row[3],projectedRest[i][3]);}
+  }else assert.deepEqual(snapshot(projectedTarget),before);
+  projectionRows.push({index,status:out.status,code:out.code??null,angles,residuals});
+ }
+ const accepted=projectionRows.filter(r=>r.status==="ready").length;
+ console.log("MI16E8B2_REFERENCE_HINGE_PROJECTION",JSON.stringify({accepted,total:frames.length,rejected:projectionRows.filter(r=>r.status!=="ready"),ranges:Object.fromEntries(ids.map(id=>[id,{flexion:bounds(projectionRows.map(r=>r.angles[id])),removedSwing:bounds(projectionRows.map(r=>r.residuals[id]))}])),experimentalElbowMax:145,productionPolicyChanged:false,fullBodyReconstructed:false}));
+ projected.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
