@@ -818,7 +818,11 @@
         setBoneWorldQuaternion(THREE,terminal,endWorld);updateWorld();
         const corrections=[localAngle(proximal,seed[0]),localAngle(j,seed[1]),localAngle(terminal,seed[2])];
         if(corrections.some((v,i)=>!Number.isFinite(v)||v>[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6))
-          return reject("COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED",c.id,corrections);
+          return reject("COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED",c.id,Object.freeze({
+            correctionsDegrees:Object.freeze({proximal:corrections[0],hinge:corrections[1],terminal:corrections[2]}),
+            budgetsDegrees:Object.freeze({proximal:limbPolicy.proximal,hinge:limbPolicy.hinge,terminal:limbPolicy.end}),
+            exceeded:Object.freeze(["proximal","hinge","terminal"].filter((_,i)=>!Number.isFinite(corrections[i])||corrections[i]>[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6))
+          }));
         const after=surfacePoint(c.id).distanceTo(anchor);
         if(!Number.isFinite(after)||after>c.maxDrift)return reject("COUPLED_LIMB_CONTACT_RESIDUAL",c.id,{after,maxDrift:c.maxDrift});
         reports.push(Object.freeze({id:c.id,beforeWorldUnits:before,afterWorldUnits:after,proximalCorrectionDegrees:corrections[0],
@@ -895,6 +899,7 @@
         if(!failure){observationResult=validateObservations(observations);if(observationResult.status!=="PASS")failure="COUPLED_OBSERVATION_RESIDUAL_EXCEEDED";}
         attempts.push(Object.freeze({attempt:i+1,correctionFraction:fraction,failure,
           rootCorrectionWorldUnits:rootResult.correctionWorldUnits??null,
+          limbFailure:limbResult?.status==="failed"?Object.freeze({code:limbResult.code,detail:limbResult.detail}):null,
           maxContactResidualWorldUnits:coordinatedResult?.maxContactResidualWorldUnits??null,
           observationMeasurements:observationResult?.measurements??null}));
         if(!failure)return {status:"ready",rootResult,limbResult,report:Object.freeze({status:"PASS",source:convergencePolicy.source,
