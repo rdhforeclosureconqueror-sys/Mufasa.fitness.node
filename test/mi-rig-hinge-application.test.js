@@ -1061,3 +1061,65 @@ test("E.8B2 independent common-plane feasibility for four aligned support refere
   console.log("MI16E8B2_PLANE_FEASIBILITY",rel,JSON.stringify({baseline,best,commonPlaneFeasible:best.spread<=.002,physicalContactVerified:false}));
  }
 });
+
+test("E.8B2 adaptive proximal articulation reduces four-support plane residual",async()=>{
+ for(const rel of acceptanceRigs){
+  const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),body=Compat.calibrateBodyFrame(T,avatar,{restPoseValid:true});
+  const refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true}).references,map=body.canonicalMap;
+  const rest=new Map(explicitLimbIds.map(id=>[id,avatar.getObjectByName(map[id]).quaternion.clone()]));
+  // Independent FK fixture, not a committed adapter pose.
+  const hips=avatar.getObjectByName(map.Hips),axis=new T.Vector3(body.worldBasis.x.x,body.worldBasis.x.y,body.worldBasis.x.z);
+  const base=hips.getWorldQuaternion(new T.Quaternion()),parent=hips.parent.getWorldQuaternion(new T.Quaternion()).invert();
+  const proximal=["LeftArm","RightArm","LeftUpLeg","RightUpLeg"],angles=[0,0,0,0];
+  const evaluate=(degrees,adjust=angles)=>{
+   for(const id of explicitLimbIds)avatar.getObjectByName(map[id]).quaternion.copy(rest.get(id));
+   hips.quaternion.copy(parent.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,degrees*Math.PI/180).multiply(base)));
+   avatar.updateWorldMatrix(true,true);
+   for(let i=0;i<proximal.length;i++){
+    const node=avatar.getObjectByName(map[proximal[i]]);
+    const localAxis=axis.clone().applyQuaternion(node.getWorldQuaternion(new T.Quaternion()).invert());
+    node.quaternion.copy(rest.get(proximal[i])).multiply(new T.Quaternion().setFromAxisAngle(localAxis,adjust[i]*Math.PI/180));
+   }
+   avatar.updateWorldMatrix(true,true);
+   for(const [id,ref] of Object.entries(refs)){
+    const canonical=(id.startsWith("left")?"Left":"Right")+(id.endsWith("hand")?"Hand":"Foot");
+    const node=avatar.getObjectByName(map[canonical]),support=avatar.getObjectByName(ref.nativeName);
+    const normal=new T.Vector3(ref.normalBoneLocal.x,ref.normalBoneLocal.y,ref.normalBoneLocal.z).applyQuaternion(support.getWorldQuaternion(new T.Quaternion())).normalize();
+    const target=new T.Quaternion().setFromUnitVectors(normal,f.normal.clone().negate()).multiply(node.getWorldQuaternion(new T.Quaternion()));
+    node.quaternion.copy(node.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(target));avatar.updateWorldMatrix(true,true);
+   }
+   const heights=Object.fromEntries(Object.entries(refs).map(([id,ref])=>{
+    const p=ref.pointBoneLocal,o=f.surface.offsets[id].pointOffsetBoneLocal;
+    return [id,avatar.getObjectByName(ref.nativeName).localToWorld(new T.Vector3(p.x+o.x,p.y+o.y,p.z+o.z)).dot(f.normal)];
+   }));
+   const values=Object.values(heights),spread=Math.max(...values)-Math.min(...values);
+   return {degrees,heights,spread,minimumUniformTranslationResidual:spread/2};
+  };
+  const baseline=evaluate(90),rows=[];
+  for(let d=70;d<=110;d+=.25)rows.push(evaluate(d));
+  const pitch=rows.reduce((a,b)=>a.spread<b.spread?a:b);
+  let best=pitch;
+  for(const step of [4,2,1,.5,.25,.125,.0625]){
+   for(let sweep=0;sweep<12;sweep++){
+    let changed=false;
+    for(let i=0;i<angles.length;i++){
+     const old=angles[i];let selected=old;
+     for(const sign of [-1,1]){
+      const trial=old+sign*step;if(Math.abs(trial)>20)continue;
+      const candidate=angles.slice();candidate[i]=trial;
+      const out=evaluate(pitch.degrees,candidate);
+      if(out.spread<best.spread-1e-10){best=out;selected=trial;changed=true;}
+     }
+     angles[i]=selected;
+    }
+    if(!changed)break;
+   }
+  }
+  best=evaluate(pitch.degrees,angles);
+  assert.ok(best.spread<=pitch.spread+1e-8);
+  assert.ok(best.spread<=.002,JSON.stringify({pitch,best,angles}));
+  assert.ok(Number.isFinite(best.spread));assert.ok(best.spread<=baseline.spread+1e-8);
+  assert.ok(Math.abs(best.minimumUniformTranslationResidual*2-best.spread)<1e-12);
+  console.log("MI16E8B2_ADAPTIVE_PLANE",rel,JSON.stringify({baseline,pitch,best,angles,commonPlaneFeasible:best.spread<=.002,physicalContactVerified:false}));
+ }
+});
