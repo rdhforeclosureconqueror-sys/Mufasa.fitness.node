@@ -1423,6 +1423,31 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  assert.equal(limbRows.filter(r=>r.status==="ready").length,frames.length,JSON.stringify(limbRows.filter(r=>r.status!=="ready").map(r=>({index:r.index,code:r.code}))));
  console.log("MI16E8B2_REFERENCE_LIMB_TRANSFER",JSON.stringify({accepted:limbRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:limbRows.filter(r=>r.status!=="ready"),magnitudes:Object.fromEntries(explicitLimbIds.map(id=>[id,bounds(limbRows.map(r=>r.magnitudes[id]))])),maxResiduals:Object.fromEntries(explicitLimbIds.map(id=>[id,Math.max(0,...limbRows.filter(r=>r.status==='ready').map(r=>r.residuals[id]))])),experimentalSeedMax:175,fullBodyReconstructed:false,referenceOnly:true}));
  limbSession.dispose();
+ // Isolate native pelvis translation/orientation before fitting distributed spine.
+ const pelvisTarget=(await load()).avatar,pelvisBody=Compat.calibrateBodyFrame(T,pelvisTarget,{restPoseValid:true}),pelvisMap=pelvisBody.canonicalMap;
+ const pelvisNode=pelvisTarget.getObjectByName(pelvisMap.Hips),restPelvisQ=pelvisNode.getWorldQuaternion(new T.Quaternion()).normalize();
+ const pelvisRest=new Map(explicitLimbIds.map(id=>[id,pelvisTarget.getObjectByName(pelvisMap[id]).quaternion.clone().normalize()]));
+ const pelvisSurface=surfaceFixture(T,pelvisTarget);
+ pelvisSurface.surface.plane.origin=pelvisSurface.asPoint(pelvisSurface.points[pelvisSurface.lowest].clone().addScaledVector(pelvisSurface.normal,-3));
+ const pelvisSession=setup(T,pelvisTarget,experimental,{coordinated,surface:pelvisSurface.surface,contactLifecycle:lifecyclePolicy,torso,rootSolve:{...rootSolvePolicy,source:"reference-only pelvis excursion budget",maxCorrectionWorldUnits:3},limbSolve:limbSolvePolicy,convergence:convergencePolicy,limbSeed:limbPolicy});
+ const pelvisRows=[];
+ for(const [index,frame] of frames.entries()){
+  const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restPelvisQ.clone().invert());
+  const target=new T.Vector3().fromArray(frame.bones.Hips.position),trunk=trunkRequest(pelvisBody,{x:0,y:0,z:0},{x:0,y:0,z:0});
+  for(const [key,v] of [["upDirection",pelvisBody.worldBasis.y],["forwardDirection",pelvisBody.worldBasis.z]]){
+   const d=new T.Vector3(v.x,v.y,v.z).applyQuaternion(delta);trunk.orientation[key]={x:d.x,y:d.y,z:d.z};
+  }
+  const seed={source:"native reference rest-relative local rotation diagnostic",rotations:Object.fromEntries(explicitLimbIds.map(id=>[id,pelvisRest.get(id).clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].local)).normalize().toArray()]))};
+  const before=snapshot(pelvisTarget),out=pelvisSession.apply(request(T,pelvisSession,projectionRows[index].angles),contactFrame(Math.round(frame.timeSeconds*1000)),trunk,rootTarget(target),observe(target),undefined,seed);
+  if(out.status!=="ready"){assert.deepEqual(snapshot(pelvisTarget),before);pelvisRows.push({index,status:out.status,code:out.code,detail:out.detail});continue;}
+  const positionResidual=rootWorld(T,pelvisTarget,pelvisSession).distanceTo(target),rotationResidual=pelvisNode.getWorldQuaternion(new T.Quaternion()).normalize().angleTo(targetQ)*180/Math.PI;
+  assert.ok(positionResidual<.000001,JSON.stringify({index,positionResidual}));assert.ok(rotationResidual<.001,JSON.stringify({index,rotationResidual}));
+  const spineResiduals=Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,pelvisTarget.getObjectByName(pelvisMap[id]).getWorldQuaternion(new T.Quaternion()).normalize().angleTo(new T.Quaternion().fromArray(frame.bones[id].world).normalize())*180/Math.PI]));
+  pelvisRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
+ }
+ console.log("MI16E8B2_REFERENCE_PELVIS_TRANSFER",JSON.stringify({accepted:pelvisRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:pelvisRows.filter(r=>r.status!=="ready"),maxPositionResidual:Math.max(0,...pelvisRows.filter(r=>r.status==="ready").map(r=>r.positionResidual)),maxRotationResidual:Math.max(0,...pelvisRows.filter(r=>r.status==="ready").map(r=>r.rotationResidual)),spineResiduals:Object.fromEntries(["Spine","Spine1","Spine2","Neck"].map(id=>[id,Math.max(0,...pelvisRows.filter(r=>r.status==="ready").map(r=>r.spineResiduals[id]))])),referenceOnly:true,fullBodyReconstructed:false}));
+ assert.equal(pelvisRows.filter(r=>r.status==="ready").length,frames.length);
+ pelvisSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
