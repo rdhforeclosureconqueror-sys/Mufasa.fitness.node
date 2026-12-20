@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve,convergence,sequence}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -835,6 +835,85 @@
         attempts:snapshotAttempts(),attemptCount:attempts.length,searchMode:"bounded_root_fraction_candidates",fullBodyPoseVerified:false,animationEligible:false})});
     }
 
+    // E.7A: qualify the local skeletal interpolation between committed
+    // poses. Sampled joint/segment checks do not establish swept collision
+    // or continuous contact; those are separate subsequent gates.
+    let sequencePolicy=null,lastSequenceFrame=null,sequenceCount=0;
+    if(sequence!==undefined){
+      if(segmentTolerance===null||!sequence||typeof sequence.source!=="string"||!sequence.source.trim()||
+        !Number.isSafeInteger(sequence.maxGapMs)||sequence.maxGapMs<1||sequence.maxGapMs>500||
+        !Number.isSafeInteger(sequence.maxSampleGapMs)||sequence.maxSampleGapMs<4||sequence.maxSampleGapMs>50||
+        !Number.isFinite(sequence.maxStepDegrees)||sequence.maxStepDegrees<=0||sequence.maxStepDegrees>=180||
+        !Number.isFinite(sequence.maxAngularSpeedDegreesPerSecond)||sequence.maxAngularSpeedDegreesPerSecond<=0||
+        !Number.isFinite(sequence.maxRootLocalSpeedUnitsPerSecond)||sequence.maxRootLocalSpeedUnitsPerSecond<0)
+        return fail("POSE_SEQUENCE_POLICY_INVALID");
+      sequencePolicy={source:sequence.source,maxGapMs:sequence.maxGapMs,maxSampleGapMs:sequence.maxSampleGapMs,
+        maxStepDegrees:sequence.maxStepDegrees,maxAngularSpeed:sequence.maxAngularSpeedDegreesPerSecond,
+        maxRootSpeed:sequence.maxRootLocalSpeedUnitsPerSecond};
+    }
+    function prepareSequence(frame,preparedLifecycle){
+      if(!frame||typeof frame!=="object"||!Number.isSafeInteger(frame.elapsedMs)||frame.elapsedMs<0||frame.elapsedMs>15000||
+        (lastSequenceFrame?frame.elapsedMs<=lastSequenceFrame.elapsedMs:frame.elapsedMs!==0)||sequenceCount>=251)
+        return fail("POSE_SEQUENCE_TIMESTAMP_INVALID");
+      if(lastSequenceFrame&&frame.elapsedMs-lastSequenceFrame.elapsedMs>sequencePolicy.maxGapMs)
+        return fail("POSE_SEQUENCE_TRACKING_GAP");
+      if(preparedLifecycle&&preparedLifecycle.elapsedMs!==frame.elapsedMs)return fail("POSE_SEQUENCE_CONTACT_TIMESTAMP_MISMATCH");
+      if(typeof frame.evidenceId!=="string"||!frame.evidenceId.trim()||frame.evidenceId.length>160)
+        return fail("POSE_SEQUENCE_EVIDENCE_REQUIRED");
+      return {status:"ready",elapsedMs:frame.elapsedMs,evidenceId:frame.evidenceId};
+    }
+    function qualifySequenceFrame(prepared){
+      const rotations=originalBones.map(n=>n.quaternion.clone()),position=root.position.clone();
+      const reject=(code,detail)=>fail(code,detail);
+      const frame={elapsedMs:prepared.elapsedMs,evidenceId:prepared.evidenceId,rotations,position};
+      if(rotations.some(q=>!q.toArray().every(Number.isFinite)||Math.abs(q.lengthSq()-1)>1e-5)||
+        !position.toArray().every(Number.isFinite))return reject("POSE_SEQUENCE_TRANSFORM_INVALID");
+      const prior=lastSequenceFrame,gap=prior?frame.elapsedMs-prior.elapsedMs:0;
+      let maxStep=0,maxSpeed=0,rootSpeed=0,sampleCount=0;
+      if(prior){
+        for(let i=0;i<rotations.length;i++){
+          const q=rotations[i],prev=prior.rotations[i];
+          if(prev.dot(q)<0)q.set(-q.x,-q.y,-q.z,-q.w);
+          const step=THREE.MathUtils.radToDeg(prev.angleTo(q)),speed=step*1000/gap;
+          if(!Number.isFinite(step)||!Number.isFinite(speed)||step>sequencePolicy.maxStepDegrees+1e-6||speed>sequencePolicy.maxAngularSpeed+1e-6)
+            return reject("POSE_SEQUENCE_ROTATION_DISCONTINUITY",{nativeName:originalBones[i].name,stepDegrees:step,speedDegreesPerSecond:speed,gapMs:gap});
+          maxStep=Math.max(maxStep,step);maxSpeed=Math.max(maxSpeed,speed);
+        }
+        rootSpeed=position.distanceTo(prior.position)*1000/gap;
+        if(!Number.isFinite(rootSpeed)||rootSpeed>sequencePolicy.maxRootSpeed+1e-8)
+          return reject("POSE_SEQUENCE_ROOT_DISCONTINUITY",{rootLocalSpeedUnitsPerSecond:rootSpeed,gapMs:gap});
+        const divisions=Math.ceil(gap/sequencePolicy.maxSampleGapMs);
+        // Retain the exact endpoint quaternion signs in the live rig.
+        const endpoint=originalBones.map(n=>n.quaternion.clone());
+        try{
+          for(let k=1;k<divisions;k++){
+            const alpha=k/divisions;
+            originalBones.forEach((n,i)=>n.quaternion.copy(prior.rotations[i]).slerp(rotations[i],alpha));
+            root.position.copy(prior.position).lerp(position,alpha);
+            updateWorld();sampleCount++;
+            for(const b of bindings){
+              const result=core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),{...policyCopies[b.id],mode:"reject"});
+              if(result.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_HINGE_INVALID",{id:b.id,elapsedMs:prior.elapsedMs+gap*alpha,code:result.code});
+            }
+            const checked=validateCoordinated([]);
+            if(checked.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_GEOMETRY_INVALID",{elapsedMs:prior.elapsedMs+gap*alpha,firstFailure:checked.firstFailure});
+          }
+        }finally{
+          originalBones.forEach((n,i)=>n.quaternion.copy(endpoint[i]));root.position.copy(position);updateWorld();
+        }
+      }
+      return {status:"ready",frame,report:Object.freeze({status:"PASS",source:sequencePolicy.source,elapsedMs:frame.elapsedMs,
+        evidenceId:frame.evidenceId,frameCount:sequenceCount+1,intervalMs:gap,nativeBoneCount:rotations.length,
+        maxStepDegrees:maxStep,maxAngularSpeedDegreesPerSecond:maxSpeed,rootLocalSpeedUnitsPerSecond:rootSpeed,
+        intermediateSampleCount:sampleCount,maxSampleGapMs:sequencePolicy.maxSampleGapMs,
+        interpolationMethod:"local_quaternion_shortest_arc_slerp_and_root_local_linear",
+        interpolationQualified:!!prior,continuousContactVerified:false,sweptCollisionVerified:false,animationEligible:false})};
+    }
+    function getSequenceState(){
+      return sequencePolicy?Object.freeze({frameCount:sequenceCount,lastElapsedMs:lastSequenceFrame?.elapsedMs??null,
+        lastEvidenceId:lastSequenceFrame?.evidenceId??null}):null;
+    }
+
     // Optional central-chain policy uses the same transaction as the hinges.
     // The request is a declared rest-relative rotation vector in body axes,
     // not observed vertebral angles or independent anatomical Euler channels.
@@ -958,7 +1037,7 @@
         g.node.name===g.name&&g.node.parent===g.parent&&g.node.scale.equals(g.scale)&&
         (g.node===root||g.node.position.equals(g.position)));
     };
-    function apply(request,contactConstraints,torsoRequest,rootRequest,observationRequest){
+    function apply(request,contactConstraints,torsoRequest,rootRequest,observationRequest,sequenceRequest){
       if(disposed)return fail("HINGE_SESSION_DISPOSED");
       if(!sameGeometry())return fail("HINGE_RIG_GEOMETRY_CHANGED");
       if(!exactKeys(request))return fail("HINGE_REQUEST_INCOMPLETE");
@@ -986,6 +1065,9 @@
       let observations=null,convergenceResult=null;
       if(convergencePolicy){observations=prepareObservations(observationRequest);if(observations.status!=="ready")return observations;}
       else if(observationRequest!==undefined)return fail("COUPLED_CONVERGENCE_POLICY_REQUIRED");
+      let preparedSequence=null,sequenceResult=null;
+      if(sequencePolicy){preparedSequence=prepareSequence(sequenceRequest,preparedLifecycle);if(preparedSequence.status!=="ready")return preparedSequence;}
+      else if(sequenceRequest!==undefined)return fail("POSE_SEQUENCE_POLICY_REQUIRED");
       const results={},pending=[];
       // Preflight every joint before mutation. A failed request cannot leave
       // a partially corrected skeleton.
@@ -1047,14 +1129,19 @@
           if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
           if(surfaceBinding){surfaceResult=validateSurface(contacts);if(surfaceResult.status!=="PASS")throw new Error("SUPPORT_SURFACE_VALIDATION_FAILED");}
         }
+        if(preparedSequence){
+          sequenceResult=qualifySequenceFrame(preparedSequence);
+          if(sequenceResult.status!=="ready")throw new Error(sequenceResult.code);
+        }
       }catch(error){
         affected.forEach((node,i)=>node.quaternion.copy(saved[i]));
         if(preparedRoot)root.position.copy(savedRoot);
         updateWorld();
-        return Object.freeze({...fail(convergenceResult?.status==="failed"?convergenceResult.code:limbResult?.status==="failed"?limbResult.code:rootResult?.status==="failed"?rootResult.code:resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
-          convergenceResult?.detail||limbResult?.detail||rootResult?.detail||resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot(),rootSolveDiagnostics:rootResult,limbSolveDiagnostics:limbResult,convergenceDiagnostics:convergenceResult?.report??null});
+        return Object.freeze({...fail(sequenceResult?.status==="failed"?sequenceResult.code:convergenceResult?.status==="failed"?convergenceResult.code:limbResult?.status==="failed"?limbResult.code:rootResult?.status==="failed"?rootResult.code:resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
+          sequenceResult?.detail||convergenceResult?.detail||limbResult?.detail||rootResult?.detail||resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot(),rootSolveDiagnostics:rootResult,limbSolveDiagnostics:limbResult,convergenceDiagnostics:convergenceResult?.report??null,sequenceDiagnostics:sequenceResult?.report??null,sequenceState:getSequenceState()});
       }
       if(resolvedLifecycle){lifecycle.states=resolvedLifecycle.states;lifecycle.lastElapsedMs=preparedLifecycle.elapsedMs;}
+      if(sequenceResult){lastSequenceFrame=sequenceResult.frame;sequenceCount++;}
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
         jointResults:Object.freeze(results),canonicalMap:calibration.canonicalMap,hingeConstraintsApplied:true,
         torsoValidation:torsoResult,torsoCoordinationApplied:torsoResult?.status==="PASS",
@@ -1063,12 +1150,13 @@
         rootSolveDiagnostics:rootResult,rootSolveApplied:rootResult?.status==="ready",
         limbSolveDiagnostics:limbResult,limbSolveApplied:limbResult?.status==="ready",
         convergenceDiagnostics:convergenceResult?.report??null,observationTargetsValidated:convergenceResult?.report?.observationValidation?.status==="PASS",
+        sequenceDiagnostics:sequenceResult?.report??null,sequenceState:getSequenceState(),
         contactLifecycle:lifecycleSnapshot(),contactLifecycleApplied:!!resolvedLifecycle,
         surfaceValidation:surfaceResult,supportPlaneValidated:surfaceResult?.status==="PASS",
         contactAnchorKind:surfaceBinding?"offset_skeletal_reference":"joint_center",physicalSurfaceVerified:false,
         groundContactVerified:false,fullBodyPoseVerified:false,animationEligible:false,clinicalValidation:false});
     }
-    return Object.freeze({status:"ready",calibration,apply,getContactLifecycle:lifecycleSnapshot,dispose(){disposed=true;},
+    return Object.freeze({status:"ready",calibration,apply,getContactLifecycle:lifecycleSnapshot,getSequenceState,dispose(){disposed=true;},
       animationEligible:false,clinicalValidation:false});
   }
 
