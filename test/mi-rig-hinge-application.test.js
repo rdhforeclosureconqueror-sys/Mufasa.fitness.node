@@ -1070,7 +1070,9 @@ test("E.8B2 adaptive proximal articulation reduces four-support plane residual",
   // Independent FK fixture, not a committed adapter pose.
   const hips=avatar.getObjectByName(map.Hips),axis=new T.Vector3(body.worldBasis.x.x,body.worldBasis.x.y,body.worldBasis.x.z);
   const base=hips.getWorldQuaternion(new T.Quaternion()),parent=hips.parent.getWorldQuaternion(new T.Quaternion()).invert();
-  const proximal=["LeftArm","RightArm","LeftUpLeg","RightUpLeg"],angles=[0,0,0,0,0,0,0,0];
+  const proximal=["LeftArm","RightArm","LeftUpLeg","RightUpLeg"],angles=[0,0,0,0,0,0,0,0,0,0,0,0];
+  const hingeSession=setup(T,avatar);
+  const hingeIds=["left_elbow","right_elbow","left_knee","right_knee"];
   const evaluate=(degrees,adjust=angles)=>{
    for(const id of explicitLimbIds)avatar.getObjectByName(map[id]).quaternion.copy(rest.get(id));
    hips.quaternion.copy(parent.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,degrees*Math.PI/180).multiply(base)));
@@ -1082,6 +1084,10 @@ test("E.8B2 adaptive proximal articulation reduces four-support plane residual",
     const transverse=new T.Vector3(body.worldBasis.z.x,body.worldBasis.z.y,body.worldBasis.z.z).applyQuaternion(inverse);
     node.quaternion.copy(rest.get(proximal[i])).multiply(new T.Quaternion().setFromAxisAngle(localAxis,adjust[i]*Math.PI/180)).multiply(new T.Quaternion().setFromAxisAngle(transverse,adjust[i+4]*Math.PI/180));
    }
+   const hingeAngles={...neutral};
+   for(let i=0;i<4;i++)hingeAngles[hingeIds[i]]=adjust[i+8];
+   const hingeRequest=request(T,hingeSession,hingeAngles);
+   for(const id of hingeIds)avatar.getObjectByName(hingeSession.calibration.axes[id].nativeName).quaternion.fromArray(hingeRequest[id]);
    avatar.updateWorldMatrix(true,true);
    for(const [id,ref] of Object.entries(refs)){
     const canonical=(id.startsWith("left")?"Left":"Right")+(id.endsWith("hand")?"Hand":"Foot");
@@ -1108,7 +1114,7 @@ test("E.8B2 adaptive proximal articulation reduces four-support plane residual",
     for(let i=0;i<angles.length;i++){
      const old=angles[i];let selected=old;
      for(const sign of [-1,1]){
-      const trial=old+sign*step;if(Math.hypot(trial,angles[(i+4)%8])>20)continue;
+      const trial=old+sign*step;if(i<8?Math.hypot(trial,angles[(i+4)%8])>20:trial<0||trial>35)continue;
       const candidate=angles.slice();candidate[i]=trial;
       const out=evaluate(pitch.degrees,candidate);
       if(cost(out)<cost(best)-1e-14){best=out;selected=trial;changed=true;}
