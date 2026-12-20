@@ -41,6 +41,7 @@ on:
       - feat/mi-16e5b-support-planes
       - feat/mi-16e5c-contact-lifecycle
       - feat/mi-16e6a-coupled-root-solve
+      - feat/mi-16e6b-coupled-limb-solve
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:

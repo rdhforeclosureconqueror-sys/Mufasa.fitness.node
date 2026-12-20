@@ -380,3 +380,77 @@ test("root target is explicit, surface bound, and failed plane validation restor
  const failed=session.apply(request(T,session,neutral),[],undefined,rootTarget(target));
  assert.equal(failed.code,"SUPPORT_SURFACE_VALIDATION_FAILED",JSON.stringify(failed));assert.equal(failed.restored,true);assert.deepEqual(snapshot(avatar),before);
 });
+
+const limbSolvePolicy={source:"synthetic bounded limb fixture",maxProximalCorrectionDegrees:75,maxHingeCorrectionDegrees:75,maxEndCorrectionDegrees:75};
+async function limbFixture(rel,active=["right_foot"]){
+ const {T,avatar}=await load(rel),f=surfaceFixture(T,avatar),refs=Compat.calibrateSupportReferences(T,avatar,{restPoseValid:true});
+ const seedSession=setup(T,avatar),angles={...neutral};
+ const changes=[];
+ for(const id of active){
+  const side=id.split("_")[0],joint=side+"_"+(id.endsWith("foot")?"knee":"elbow");
+  const terminalId=(side==="left"?"Left":"Right")+(id.endsWith("foot")?"Foot":"Hand");
+  const terminal=avatar.getObjectByName(seedSession.calibration.canonicalMap[terminalId]),bone=avatar.getObjectByName(seedSession.calibration.axes[joint].nativeName);
+  changes.push({id,joint,bone,before:bone.quaternion.clone(),terminal,endBefore:terminal.quaternion.clone(),endWorld:terminal.getWorldQuaternion(new T.Quaternion())});
+  angles[joint]=35;
+ }
+ // Construct reachable targets by applying an attested signed hinge pose
+ // and preserving terminal world rotation. Return to rest before calibration.
+ for(const c of changes)c.bone.quaternion.fromArray(request(T,seedSession,angles)[c.joint]);
+ avatar.updateWorldMatrix(true,true);
+ for(const c of changes){
+  c.terminal.quaternion.copy(c.terminal.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(c.endWorld));avatar.updateWorldMatrix(true,true);
+ }
+ const contacts=changes.map(c=>{
+  const ref=refs.references[c.id],node=avatar.getObjectByName(ref.nativeName);
+  const base=new T.Vector3(ref.pointBoneLocal.x,ref.pointBoneLocal.y,ref.pointBoneLocal.z),offset=f.surface.offsets[c.id].pointOffsetBoneLocal;
+  return {id:c.id,anchor:f.asPoint(node.localToWorld(base.add(new T.Vector3(offset.x,offset.y,offset.z)))),maxDrift:.0002};
+ });
+ for(const c of changes){c.bone.quaternion.copy(c.before);c.terminal.quaternion.copy(c.endBefore);}
+ avatar.updateWorldMatrix(true,true);
+ // Explicit synthetic plane/tolerance: this qualifies endpoint reach and
+ // normals, not complete ground contact or balanced support.
+ f.surface.plane.origin=contacts[0].anchor;
+ f.surface.maxPenetrationWorldUnits=2;f.surface.maxSeparationWorldUnits=2;f.surface.maxNormalErrorDegrees=5;
+ const seedAngles={...neutral};for(const c of changes)seedAngles[c.joint]=20;
+ return {T,avatar,f,contacts,seedAngles};
+}
+test("both actual rigs correct signed knee reach at a fixed declared root",async()=>{
+ for(const rel of ["exercise-generation/source-assets/avaturn/avaturn-push-up-source.glb","public/motion/assets/phase-e/canonical-avatar.glb"]){
+  const {T,avatar,f,contacts,seedAngles}=await limbFixture(rel),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:limbSolvePolicy});
+  const root=rootWorld(T,avatar,session),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(root));
+  assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.limbSolveApplied,true);
+  assert.equal(out.limbSolveDiagnostics.limbCorrectionApplied,true);assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+  assert.ok(rootWorld(T,avatar,session).distanceTo(root)<1e-6);
+  const m=out.limbSolveDiagnostics.reports[0];assert.ok(m.beforeWorldUnits>contacts[0].maxDrift);assert.ok(m.afterWorldUnits<=contacts[0].maxDrift);
+  assert.equal(out.supportPlaneValidated,true);assert.equal(out.fullBodyPoseVerified,false);
+  console.log("COUPLED_LIMB_FIXTURE",rel,JSON.stringify(m));
+ }
+});
+test("shared root and independent bilateral limb corrections preserve both fixed anchors",async()=>{
+ const {T,avatar,f,contacts,seedAngles}=await limbFixture(undefined,["left_foot","right_foot"]);
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:.002},limbSolve:limbSolvePolicy});
+ const root=rootWorld(T,avatar,session).add(tangentShift(T,f,.005)),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(root));
+ assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.limbSolveDiagnostics.fixedContactCount,2);
+ assert.ok(out.rootSolveDiagnostics.correctionWorldUnits<=.002001);assert.ok(out.rootSolveDiagnostics.correctionWorldUnits>1e-6);
+ assert.ok(out.limbSolveDiagnostics.reports.every(m=>m.corrected&&m.afterWorldUnits<=.0002));
+ assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+});
+test("unreachable limb target rolls back root, proximal, hinge and terminal rotations",async()=>{
+ const {T,avatar,f,contacts,seedAngles}=await limbFixture(),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:.002},limbSolve:limbSolvePolicy});
+ contacts[0].anchor={...contacts[0].anchor,x:contacts[0].anchor.x+10};
+ const before=snapshot(avatar),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(rootWorld(T,avatar,session)));
+ assert.equal(out.code,"COUPLED_LIMB_REACH_UNREACHABLE",JSON.stringify(out));assert.equal(out.restored,true);assert.deepEqual(snapshot(avatar),before);
+});
+test("limb solve refuses corrections beyond signed hinge budget and leaves rig unchanged",async()=>{
+ const {T,avatar,f,contacts,seedAngles}=await limbFixture(),session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:{...limbSolvePolicy,maxHingeCorrectionDegrees:0}});
+ const before=snapshot(avatar),out=session.apply(request(T,session,seedAngles),contacts,undefined,rootTarget(rootWorld(T,avatar,session)));
+ assert.equal(out.code,"COUPLED_LIMB_HINGE_BUDGET_OR_LIMIT",JSON.stringify(out));assert.equal(out.restored,true);assert.deepEqual(snapshot(avatar),before);
+});
+test("limb correction is opt-in and never solves free or newly planted references",async()=>{
+ const {T,avatar,f}=await limbFixture(),input={THREE:T,avatar,compatibility:Compat,restPoseValid:true,policies:policies(),coordinated,surface:f.surface};
+ assert.equal(Adapter.createHingeConstraintSession({...input,limbSolve:limbSolvePolicy}).code,"COUPLED_LIMB_POLICY_INVALID");
+ assert.equal(Adapter.createHingeConstraintSession({...input,rootSolve:rootSolvePolicy,limbSolve:{...limbSolvePolicy,maxEndCorrectionDegrees:180}}).code,"COUPLED_LIMB_POLICY_INVALID");
+ const session=setup(T,avatar,policies(),{coordinated,surface:f.surface,rootSolve:rootSolvePolicy,limbSolve:limbSolvePolicy,contactLifecycle:lifecyclePolicy});
+ const root=rootWorld(T,avatar,session),out=session.apply(request(T,session,neutral),contactFrame(0,{[f.lowest]:"plant"}),undefined,rootTarget(root));
+ assert.equal(out.status,"ready",JSON.stringify(out));assert.equal(out.limbSolveDiagnostics.fixedContactCount,0);assert.equal(out.limbSolveDiagnostics.limbCorrectionApplied,false);
+});

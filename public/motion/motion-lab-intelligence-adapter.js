@@ -411,7 +411,7 @@
   // Explicit, opt-in rig binding. Calibrate at the attested rest pose once,
   // never recompute the reference from the pose being constrained.
   function createHingeConstraintSession(options={}){
-    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve}=options;
+    const {THREE,avatar,compatibility,restPoseValid,canonicalMap,toeMap,fingerMap,policies,coordinated,torso,surface,contactLifecycle,rootSolve,limbSolve}=options;
     const fail=(code,detail=null)=>Object.freeze({status:"failed",code,detail,animationEligible:false,clinicalValidation:false});
     if(!core?.enforceHingeRotation||!compatibility?.calibrateSignedHingeAxes||!compatibility?.qualifyCanonicalRig||
       !THREE?.Quaternion||!avatar||restPoseValid!==true)return fail("HINGE_SESSION_INPUT_REQUIRED");
@@ -648,6 +648,116 @@
         limbCorrectionApplied:false,fullBodyPoseVerified:false,animationEligible:false});
     }
 
+    // E.6B: analytic two-segment reach, constrained signed hinge and
+    // bounded proximal/end orientation corrections. Root remains at its
+    // E.6A solution; final validation owns all acceptance decisions.
+    let limbPolicy=null;
+    const limbBindings=new Map();
+    if(limbSolve!==undefined){
+      if(!rootPolicy||!core?.solveTwoBoneChain||!limbSolve||typeof limbSolve.source!=="string"||!limbSolve.source.trim()||
+        ![limbSolve.maxProximalCorrectionDegrees,limbSolve.maxHingeCorrectionDegrees,limbSolve.maxEndCorrectionDegrees].every(v=>Number.isFinite(v)&&v>=0&&v<180))
+        return fail("COUPLED_LIMB_POLICY_INVALID");
+      limbPolicy={source:limbSolve.source,proximal:limbSolve.maxProximalCorrectionDegrees,hinge:limbSolve.maxHingeCorrectionDegrees,end:limbSolve.maxEndCorrectionDegrees};
+      for(const side of ["left","right"]){
+        const prefix=side==="left"?"Left":"Right";
+        for(const [kind,prox,joint,end] of [["hand","Arm","elbow","Hand"],["foot","UpLeg","knee","Foot"]]){
+          const id=side+"_"+kind,hinge=bindings.find(b=>b.id===side+"_"+joint),proximal=canonicalNodes.get(prefix+prox),terminal=canonicalNodes.get(prefix+end);
+          const contact=surfaceBinding.points.get(id);
+          const desc=(n,a)=>{for(let p=n;p;p=p.parent)if(p===a)return true;return false;};
+          if(!hinge||!proximal||!terminal||!contact||!desc(hinge.node,proximal)||!desc(terminal,hinge.node)||!desc(contact.node,terminal))
+            return fail("COUPLED_LIMB_BINDING_INVALID",id);
+          limbBindings.set(id,{id,hinge,proximal,terminal,contact});
+        }
+      }
+    }
+    function fixedSupports(contacts,preparedLifecycle){
+      return preparedLifecycle?[...preparedLifecycle.commands.values()].filter(c=>c.action==="hold").map(c=>({
+        id:c.id,anchor:lifecycle.states.get(c.id).anchor,maxDrift:lifecycle.maxDrift
+      })):contacts;
+    }
+    function solveCoupledLimbs(contacts,preparedLifecycle){
+      const fixed=fixedSupports(contacts,preparedLifecycle),reports=[];
+      const rad=THREE.MathUtils.degToRad,deg=THREE.MathUtils.radToDeg,V=THREE.Vector3,Q=THREE.Quaternion;
+      const reject=(code,id,detail=null)=>Object.freeze({...fail(code,{id,detail}),reports:Object.freeze(reports)});
+      const position=n=>worldPosition(THREE,n);
+      const localAngle=(node,q)=>deg(node.quaternion.angleTo(q));
+      const basisQ=(first,second)=>{
+        const x=first.clone().normalize(),y=second.clone().addScaledVector(x,-second.dot(x));
+        if(y.length()<1e-8)return null;
+        y.normalize();const z=x.clone().cross(y).normalize();
+        return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+      };
+      for(const c of fixed){
+        const b=limbBindings.get(c.id),{proximal,hinge,terminal,contact}=b;
+        const j=hinge.node,ref=hinge.ref,anchor=toVector3(THREE,c.anchor);
+        updateWorld();
+        const before=surfacePoint(c.id).distanceTo(anchor);
+        const currentNormal=contact.normal.clone().applyQuaternion(worldQuaternion(THREE,contact.node)).normalize();
+        const normalError=deg(currentNormal.angleTo(surfaceBinding.normal.clone().negate()));
+        if(before<=c.maxDrift&&normalError<=surfaceBinding.maxNormalError+1e-6){
+          reports.push(Object.freeze({id:c.id,beforeWorldUnits:before,afterWorldUnits:before,proximalCorrectionDegrees:0,hingeCorrectionDegrees:0,endCorrectionDegrees:0,corrected:false}));continue;
+        }
+        const seed=[proximal.quaternion.clone(),j.quaternion.clone(),terminal.quaternion.clone()];
+        const seedJoint=position(j),rootPoint=position(proximal);
+        // Preserve the declared end orientation except the shortest necessary
+        // normal alignment; no inferred axial twist or arbitrary bend plane.
+        const wantedNormal=surfaceBinding.normal.clone().negate();
+        const endWorld=new Q().setFromUnitVectors(currentNormal,wantedNormal).multiply(worldQuaternion(THREE,terminal)).normalize();
+        setBoneWorldQuaternion(THREE,terminal,endWorld);updateWorld();
+        const offset=surfacePoint(c.id).sub(position(terminal));
+        const desiredEnd=anchor.clone().sub(offset),desiredReach=desiredEnd.distanceTo(rootPoint);
+        const seedMeasure=core.measureHingeRotation(ref,seed[1].toArray());
+        if(seedMeasure.status!=="MEASURED")return reject("COUPLED_LIMB_HINGE_SEED_INVALID",c.id);
+        const rest=new Q().fromArray(ref.restLocalQuaternion),axis=toVector3(THREE,ref.positiveAxisBoneLocal);
+        j.quaternion.copy(rest);updateWorld();
+        const first=position(j).sub(rootPoint),second=position(terminal).sub(position(j));
+        const l1=first.length(),l2=second.length(),axisWorld=axis.clone().applyQuaternion(worldQuaternion(THREE,j)).normalize();
+        if(![l1,l2,desiredReach].every(v=>Number.isFinite(v)&&v>1e-8))return reject("COUPLED_LIMB_REACH_INVALID",c.id);
+        // Squared reach = l1²+l2²+2 dot(first,R_axis(theta)second).
+        // Solve the signed hinge angle analytically in its calibrated plane.
+        const parallel=axisWorld.clone().multiplyScalar(second.dot(axisWorld)),perp=second.clone().sub(parallel);
+        const A=first.dot(perp),B=first.dot(axisWorld.clone().cross(perp)),C=first.dot(parallel),amplitude=Math.hypot(A,B);
+        const wanted=(desiredReach*desiredReach-l1*l1-l2*l2)/2-C;
+        if(amplitude<1e-12||Math.abs(wanted)>amplitude+1e-10)return reject("COUPLED_LIMB_REACH_UNREACHABLE",c.id,{desiredReach,l1,l2});
+        const center=Math.atan2(B,A),spread=Math.acos(Math.max(-1,Math.min(1,wanted/amplitude)));
+        const strict={...policyCopies[hinge.id],mode:"reject"};
+        const candidates=[];
+        for(const sign of [-1,1])for(let k=-1;k<=1;k++){
+          const angle=deg(center+sign*spread+2*Math.PI*k);
+          if(angle<strict.minDegrees-1e-6||angle>strict.maxDegrees+1e-6)continue;
+          const q=rest.clone().multiply(new Q().setFromAxisAngle(axis,rad(angle))).normalize();
+          const correction=deg(seed[1].angleTo(q));
+          if(correction>limbPolicy.hinge+1e-6||core.enforceHingeRotation(ref,q.toArray(),strict).status!=="PASS")continue;
+          candidates.push({q,angle,correction});
+        }
+        candidates.sort((a,b)=>a.correction-b.correction||a.angle-b.angle);
+        if(!candidates.length)return reject("COUPLED_LIMB_HINGE_BUDGET_OR_LIMIT",c.id);
+        const chosen=candidates[0];j.quaternion.copy(chosen.q);updateWorld();
+        const direction=desiredEnd.clone().sub(rootPoint).normalize();
+        const hint=seedJoint.clone().sub(rootPoint);hint.addScaledVector(direction,-hint.dot(direction));
+        if(hint.length()<1e-8)return reject("COUPLED_LIMB_BEND_EVIDENCE_REQUIRED",c.id);
+        const solved=core.solveTwoBoneChain(toPoint(rootPoint),toPoint(seedJoint),toPoint(desiredEnd),l1,l2,{bendHint:toPoint(seedJoint)});
+        if(solved.status!=="SOLVED")return reject("COUPLED_LIMB_CHAIN_UNREACHABLE",c.id,solved.status);
+        const targetJoint=toVector3(THREE,solved.point);
+        const nowFirst=position(j).sub(rootPoint),nowSecond=position(terminal).sub(position(j));
+        const wantedFirst=targetJoint.clone().sub(rootPoint),wantedSecond=desiredEnd.clone().sub(targetJoint);
+        const from=basisQ(nowFirst,nowSecond),to=basisQ(wantedFirst,wantedSecond);
+        if(!from||!to)return reject("COUPLED_LIMB_BEND_PLANE_DEGENERATE",c.id);
+        const proximalWorld=to.multiply(from.invert()).multiply(worldQuaternion(THREE,proximal)).normalize();
+        setBoneWorldQuaternion(THREE,proximal,proximalWorld);updateWorld();
+        setBoneWorldQuaternion(THREE,terminal,endWorld);updateWorld();
+        const corrections=[localAngle(proximal,seed[0]),localAngle(j,seed[1]),localAngle(terminal,seed[2])];
+        if(corrections.some((v,i)=>!Number.isFinite(v)||v>[limbPolicy.proximal,limbPolicy.hinge,limbPolicy.end][i]+1e-6))
+          return reject("COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED",c.id,corrections);
+        const after=surfacePoint(c.id).distanceTo(anchor);
+        if(!Number.isFinite(after)||after>c.maxDrift)return reject("COUPLED_LIMB_CONTACT_RESIDUAL",c.id,{after,maxDrift:c.maxDrift});
+        reports.push(Object.freeze({id:c.id,beforeWorldUnits:before,afterWorldUnits:after,proximalCorrectionDegrees:corrections[0],
+          hingeCorrectionDegrees:corrections[1],endCorrectionDegrees:corrections[2],signedHingeDegrees:chosen.angle,corrected:true}));
+      }
+      return Object.freeze({status:"ready",source:limbPolicy.source,reports:Object.freeze(reports),fixedContactCount:fixed.length,
+        limbCorrectionApplied:reports.some(r=>r.corrected),fullBodyPoseVerified:false,animationEligible:false});
+    }
+
     // Optional central-chain policy uses the same transaction as the hinges.
     // The request is a declared rest-relative rotation vector in body axes,
     // not observed vertebral angles or independent anatomical Euler channels.
@@ -807,6 +917,8 @@
         pending.push({binding:b,out});
       }
       const affected=[...bindings.map(b=>b.node),...(preparedTorso?.rotations.map(b=>b.node)||[])];
+      if(limbPolicy)for(const b of limbBindings.values())for(const n of [b.proximal,b.terminal])if(!affected.includes(n))affected.push(n);
+      let limbResult=null;
       const saved=affected.map(node=>node.quaternion.clone()),savedRoot=root.position.clone();
       try{
         for(const item of preparedTorso?.rotations||[])item.node.quaternion.copy(item.q);
@@ -826,6 +938,13 @@
           rootResult=solveCoupledRoot(preparedRoot,contacts,preparedLifecycle);
           if(rootResult.status!=="ready")throw new Error(rootResult.code);
         }
+        if(limbPolicy){
+          limbResult=solveCoupledLimbs(contacts,preparedLifecycle);
+          if(limbResult.status!=="ready")throw new Error(limbResult.code);
+          for(const b of bindings)if(core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),{...policyCopies[b.id],mode:"reject"}).status!=="PASS")
+            throw new Error("COUPLED_LIMB_FINAL_HINGE_INVALID");
+          if(preparedTorso){torsoResult=validateTorso(preparedTorso);if(torsoResult.status!=="PASS")throw new Error(torsoResult.code);}
+        }
         if(preparedLifecycle){
           resolvedLifecycle=resolveLifecycle(preparedLifecycle);
           if(resolvedLifecycle.status!=="ready")throw new Error(resolvedLifecycle.code);
@@ -838,7 +957,7 @@
             // the authoritative validator (including its strict tolerance).
             const measurements=new Map(coordinatedResult.contactMeasurements.map(c=>[c.id,c]));
             const residuals=Object.freeze(rootResult.residuals.map(c=>Object.freeze({...c,afterWorldUnits:measurements.get(c.id)?.residualWorldUnits??null})));
-            rootResult=Object.freeze({...rootResult,residuals,allFixedAnchorsWithinTolerance:residuals.every(c=>
+            rootResult=Object.freeze({...rootResult,residuals,limbCorrectionApplied:limbResult?.limbCorrectionApplied===true,allFixedAnchorsWithinTolerance:residuals.every(c=>
               Number.isFinite(c.afterWorldUnits)&&c.afterWorldUnits<=c.maxDriftWorldUnits)});
           }
           if(coordinatedResult.status!=="PASS")throw new Error("COORDINATED_POST_APPLY_FAILED");
@@ -848,8 +967,8 @@
         affected.forEach((node,i)=>node.quaternion.copy(saved[i]));
         if(preparedRoot)root.position.copy(savedRoot);
         updateWorld();
-        return Object.freeze({...fail(rootResult?.status==="failed"?rootResult.code:resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
-          rootResult?.detail||resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot(),rootSolveDiagnostics:rootResult});
+        return Object.freeze({...fail(limbResult?.status==="failed"?limbResult.code:rootResult?.status==="failed"?rootResult.code:resolvedLifecycle?.status==="failed"?resolvedLifecycle.code:surfaceResult?.status==="FAILED"?"SUPPORT_SURFACE_VALIDATION_FAILED":coordinatedResult?.status==="FAILED"?"COORDINATED_POST_APPLY_FAILED":torsoResult?.status==="failed"?torsoResult.code:"HINGE_POST_APPLY_VALIDATION_FAILED",
+          limbResult?.detail||rootResult?.detail||resolvedLifecycle?.detail||surfaceResult?.firstFailure||coordinatedResult?.firstFailure||torsoResult?.detail||String(error?.message||error)),applied:false,restored:true,coordinatedValidation:coordinatedResult,torsoValidation:torsoResult,surfaceValidation:surfaceResult,contactLifecycle:lifecycleSnapshot(),rootSolveDiagnostics:rootResult,limbSolveDiagnostics:limbResult});
       }
       if(resolvedLifecycle){lifecycle.states=resolvedLifecycle.states;lifecycle.lastElapsedMs=preparedLifecycle.elapsedMs;}
       return Object.freeze({status:"ready",applied:true,correctedCount:pending.filter(x=>x.out.status==="CORRECTED").length,
@@ -858,6 +977,7 @@
         coordinatedValidation:coordinatedResult,segmentRevalidated:coordinatedResult?.status==="PASS",
         contactRevalidated:coordinatedResult?.status==="PASS"&&contacts.length>0,
         rootSolveDiagnostics:rootResult,rootSolveApplied:rootResult?.status==="ready",
+        limbSolveDiagnostics:limbResult,limbSolveApplied:limbResult?.status==="ready",
         contactLifecycle:lifecycleSnapshot(),contactLifecycleApplied:!!resolvedLifecycle,
         surfaceValidation:surfaceResult,supportPlaneValidated:surfaceResult?.status==="PASS",
         contactAnchorKind:surfaceBinding?"offset_skeletal_reference":"joint_center",physicalSurfaceVerified:false,
