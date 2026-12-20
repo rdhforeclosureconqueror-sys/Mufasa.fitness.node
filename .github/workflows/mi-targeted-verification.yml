@@ -67,6 +67,7 @@ on:
       - feat/mi-16e8b2-reference-contact-reach
       - feat/mi-16e8b2-reference-adaptive-anchors
       - feat/mi-16e8b2-joint-reach-envelope
+      - feat/mi-16e8b2-calibrated-reach
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
