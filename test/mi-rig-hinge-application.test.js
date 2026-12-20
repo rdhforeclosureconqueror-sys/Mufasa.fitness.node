@@ -1070,15 +1070,17 @@ test("E.8B2 adaptive proximal articulation reduces four-support plane residual",
   // Independent FK fixture, not a committed adapter pose.
   const hips=avatar.getObjectByName(map.Hips),axis=new T.Vector3(body.worldBasis.x.x,body.worldBasis.x.y,body.worldBasis.x.z);
   const base=hips.getWorldQuaternion(new T.Quaternion()),parent=hips.parent.getWorldQuaternion(new T.Quaternion()).invert();
-  const proximal=["LeftArm","RightArm","LeftUpLeg","RightUpLeg"],angles=[0,0,0,0];
+  const proximal=["LeftArm","RightArm","LeftUpLeg","RightUpLeg"],angles=[0,0,0,0,0,0,0,0];
   const evaluate=(degrees,adjust=angles)=>{
    for(const id of explicitLimbIds)avatar.getObjectByName(map[id]).quaternion.copy(rest.get(id));
    hips.quaternion.copy(parent.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,degrees*Math.PI/180).multiply(base)));
    avatar.updateWorldMatrix(true,true);
    for(let i=0;i<proximal.length;i++){
     const node=avatar.getObjectByName(map[proximal[i]]);
-    const localAxis=axis.clone().applyQuaternion(node.getWorldQuaternion(new T.Quaternion()).invert());
-    node.quaternion.copy(rest.get(proximal[i])).multiply(new T.Quaternion().setFromAxisAngle(localAxis,adjust[i]*Math.PI/180));
+    const inverse=node.getWorldQuaternion(new T.Quaternion()).invert();
+    const localAxis=axis.clone().applyQuaternion(inverse);
+    const transverse=new T.Vector3(body.worldBasis.z.x,body.worldBasis.z.y,body.worldBasis.z.z).applyQuaternion(inverse);
+    node.quaternion.copy(rest.get(proximal[i])).multiply(new T.Quaternion().setFromAxisAngle(localAxis,adjust[i]*Math.PI/180)).multiply(new T.Quaternion().setFromAxisAngle(transverse,adjust[i+4]*Math.PI/180));
    }
    avatar.updateWorldMatrix(true,true);
    for(const [id,ref] of Object.entries(refs)){
@@ -1099,16 +1101,17 @@ test("E.8B2 adaptive proximal articulation reduces four-support plane residual",
   for(let d=70;d<=110;d+=.25)rows.push(evaluate(d));
   const pitch=rows.reduce((a,b)=>a.spread<b.spread?a:b);
   let best=pitch;
+  const cost=out=>{const v=Object.values(out.heights),mean=v.reduce((a,b)=>a+b,0)/v.length;return v.reduce((a,b)=>a+(b-mean)**2,0);};
   for(const step of [4,2,1,.5,.25,.125,.0625]){
    for(let sweep=0;sweep<12;sweep++){
     let changed=false;
     for(let i=0;i<angles.length;i++){
      const old=angles[i];let selected=old;
      for(const sign of [-1,1]){
-      const trial=old+sign*step;if(Math.abs(trial)>20)continue;
+      const trial=old+sign*step;if(Math.hypot(trial,angles[(i+4)%8])>20)continue;
       const candidate=angles.slice();candidate[i]=trial;
       const out=evaluate(pitch.degrees,candidate);
-      if(out.spread<best.spread-1e-10){best=out;selected=trial;changed=true;}
+      if(cost(out)<cost(best)-1e-14){best=out;selected=trial;changed=true;}
      }
      angles[i]=selected;
     }
