@@ -1596,6 +1596,15 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   for(const m of executed.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
   for(const [i,row] of snapshot(executionTarget).entries()){assert.deepEqual(row[1],initial[i][1]);assert.deepEqual(row[3],initial[i][3]);}
  }else{assert.equal(executed.restored,true);assert.deepEqual(snapshot(executionTarget),initial);assert.deepEqual(executionTarget.position.toArray(),rootBefore);}
+ for(const attempt of executed.convergenceDiagnostics?.attempts??[]){
+  if(attempt.failure!=="COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED")continue;
+  const evidence=attempt.limbFailure;
+  assert.equal(evidence.code,attempt.failure);assert.ok(calibratedContacts.some(c=>c.id===evidence.detail.id));
+  const d=evidence.detail.detail;
+  assert.ok(d.exceeded.length>0);
+  for(const key of ["proximal","hinge","terminal"]){assert.ok(Number.isFinite(d.correctionsDegrees[key]));assert.equal(d.budgetsDegrees[key],75);assert.equal(d.exceeded.includes(key),d.correctionsDegrees[key]>d.budgetsDegrees[key]+1e-6);}
+  console.log("MI16E8B2_CORRECTION_BUDGET_EVIDENCE",JSON.stringify({attempt:attempt.attempt,...evidence.detail}));
+ }
  console.log("MI16E8B2_REFERENCE_FOUR_CONTACT_EXECUTION",JSON.stringify({status:executed.status,code:executed.code,detail:executed.detail,root:executed.rootSolveDiagnostics,limbs:executed.limbSolveDiagnostics,surface:executed.surfaceValidation,convergence:executed.convergenceDiagnostics,restored:executed.restored,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
  executionSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
