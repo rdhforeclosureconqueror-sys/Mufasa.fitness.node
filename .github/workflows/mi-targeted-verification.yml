@@ -50,6 +50,7 @@ on:
       - feat/mi-16e8b1-canonical-limb-seeds
       - feat/mi-16e8b2-prone-fixture
       - feat/mi-16e8b2-support-alignment
+      - feat/mi-16e8b2-static-plane
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
