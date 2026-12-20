@@ -1408,7 +1408,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   const rotations=Object.fromEntries(explicitLimbIds.map(id=>[id,limbRest.get(id).clone().invert().multiply(new T.Quaternion().fromArray(frame.bones[id].local)).normalize().toArray()]));
   const seed={source:"native reference rest-relative local rotation diagnostic",rotations};
   const magnitudes=Object.fromEntries(explicitLimbIds.map(id=>[id,new T.Quaternion().angleTo(new T.Quaternion().fromArray(rotations[id]))*180/Math.PI]));
-  const before=snapshot(limbTarget),out=limbSession.apply(request(T,limbSession,projectionRows[index].angles),contactFrame(frame.timeSeconds*1000),trunkRequest(limbBody,{x:0,y:0,z:0},{x:0,y:0,z:0}),rootTarget(limbOrigin),observe(limbOrigin),undefined,seed);
+  const before=snapshot(limbTarget),out=limbSession.apply(request(T,limbSession,projectionRows[index].angles),contactFrame(Math.round(frame.timeSeconds*1000)),trunkRequest(limbBody,{x:0,y:0,z:0},{x:0,y:0,z:0}),rootTarget(limbOrigin),observe(limbOrigin),undefined,seed);
   const residuals={};
   if(out.status==="ready"){
    for(const id of explicitLimbIds){
@@ -1420,6 +1420,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   }else assert.deepEqual(snapshot(limbTarget),before);
   limbRows.push({index,status:out.status,code:out.code??null,magnitudes,residuals});
  }
+ assert.equal(limbRows.filter(r=>r.status==="ready").length,frames.length,JSON.stringify(limbRows.filter(r=>r.status!=="ready").map(r=>({index:r.index,code:r.code}))));
  console.log("MI16E8B2_REFERENCE_LIMB_TRANSFER",JSON.stringify({accepted:limbRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:limbRows.filter(r=>r.status!=="ready"),magnitudes:Object.fromEntries(explicitLimbIds.map(id=>[id,bounds(limbRows.map(r=>r.magnitudes[id]))])),maxResiduals:Object.fromEntries(explicitLimbIds.map(id=>[id,Math.max(0,...limbRows.filter(r=>r.status==='ready').map(r=>r.residuals[id]))])),experimentalSeedMax:175,fullBodyReconstructed:false,referenceOnly:true}));
  limbSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
