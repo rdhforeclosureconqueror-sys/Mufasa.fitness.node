@@ -46,6 +46,7 @@ on:
       - feat/mi-16e7a-temporal-validation
       - feat/mi-16e7b-environment-continuity
       - feat/mi-16e7c-collision-proxies
+      - feat/mi-16e8a-integrated-acceptance
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
