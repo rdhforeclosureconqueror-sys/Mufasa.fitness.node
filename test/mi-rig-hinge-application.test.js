@@ -1546,3 +1546,18 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
+
+test("universal joint reach envelope preserves segment geometry and explicit angular margins",()=>{
+ const policy={coordinateSpace:"joint_interior_degrees",source:"synthetic geometry regression",upperLength:3,lowerLength:4,minDegrees:0,maxDegrees:180};
+ const full=Core.computeJointReachEnvelope(policy);
+ assert.equal(full.status,"READY");assert.ok(Math.abs(full.minDistance-1)<1e-10);assert.ok(Math.abs(full.maxDistance-7)<1e-10);
+ const right=Core.computeJointReachEnvelope({...policy,minDegrees:90,maxDegrees:90});
+ assert.ok(Math.abs(right.minDistance-5)<1e-10);assert.ok(Math.abs(right.maxDistance-5)<1e-10);
+ for(const lengths of [[.26823,.28225],[.43076,.41776],[.4,.4]]){
+  const bounded=Core.computeJointReachEnvelope({...policy,upperLength:lengths[0],lowerLength:lengths[1],minDegrees:30,maxDegrees:175,flexionMarginDegrees:5,extensionMarginDegrees:5});
+  assert.equal(bounded.status,"READY");assert.equal(bounded.minInteriorDegrees,35);assert.equal(bounded.maxInteriorDegrees,170);
+  assert.ok(bounded.maxDistance<lengths[0]+lengths[1]);assert.ok(bounded.minDistance>Math.abs(lengths[0]-lengths[1]));
+  assert.equal(bounded.clinicalValidation,false);assert.equal(bounded.animationEligible,false);
+ }
+ for(const bad of [{upperLength:0},{lowerLength:NaN},{maxDegrees:181},{coordinateSpace:"rest_relative_hinge_degrees"},{source:""},{extensionMarginDegrees:181}])assert.equal(Core.computeJointReachEnvelope({...policy,...bad}).status,"REJECTED");
+});
