@@ -396,8 +396,25 @@
     return Object.freeze({status:"READY",minDistance,maxDistance,minInteriorDegrees:lo,maxInteriorDegrees:hi,policySource:input.source,clinicalValidation:false,animationEligible:false});
   }
 
+  // Exact reach extrema over a calibrated signed hinge interval.
+  // Coefficients come from rest geometry and the calibrated world axis.
+  function computeCalibratedHingeReach(input){
+    const reject=code=>Object.freeze({status:"REJECTED",code,clinicalValidation:false,animationEligible:false});
+    if(!input||input.coordinateSpace!=="rest_relative_hinge_degrees"||typeof input.source!=="string"||!input.source.trim())return reject("CALIBRATED_REACH_POLICY_INVALID");
+    const {upperLength:a,lowerLength:b,A,B,C,minDegrees,maxDegrees}=input;
+    if(![a,b,A,B,C,minDegrees,maxDegrees].every(Number.isFinite)||a<=0||b<=0||minDegrees<=-180||maxDegrees>=180||minDegrees>maxDegrees)return reject("CALIBRATED_REACH_POLICY_INVALID");
+    const amplitude=Math.hypot(A,B),product=a*b;
+    if(!Number.isFinite(product)||Math.abs(C)+amplitude>product+Math.max(1e-12,product*1e-8))return reject("CALIBRATED_REACH_GEOMETRY_INVALID");
+    const lo=minDegrees*Math.PI/180,hi=maxDegrees*Math.PI/180,center=Math.atan2(B,A),angles=[lo,hi];
+    for(let k=-2;k<=2;k++){const t=center+k*Math.PI;if(t>=lo&&t<=hi)angles.push(t);}
+    const values=angles.map(t=>a*a+b*b+2*(C+A*Math.cos(t)+B*Math.sin(t)));
+    if(values.some(v=>!Number.isFinite(v)||v< -1e-10))return reject("CALIBRATED_REACH_GEOMETRY_INVALID");
+    return Object.freeze({status:"READY",minDistance:Math.sqrt(Math.max(0,Math.min(...values))),maxDistance:Math.sqrt(Math.max(0,Math.max(...values))),policySource:input.source,clinicalValidation:false,animationEligible:false});
+  }
+
   return Object.freeze({
     VERSION: '1.0.0-phase1',
+    computeCalibratedHingeReach,
     computeJointReachEnvelope,
     measureHingeRotation,
     enforceHingeRotation,
