@@ -1220,6 +1220,19 @@ test("E.8B2 transactional four-support plant and hold matches independent FK",as
    const p=stateFor(session,id).anchor;
    assert.ok(new T.Vector3(p.x,p.y,p.z).distanceTo(expected[id])<.0001,JSON.stringify({id,p,expected:expected[id]}));
   }
+  // Measure the committed fixture independently of contact success.
+  const pos=id=>{const node=rig.getObjectByName(b.canonicalMap[id]);assert.ok(node,id);return node.getWorldPosition(new T.Vector3());};
+  const angle=(u,v)=>u.angleTo(v)*180/Math.PI;
+  const anatomy={};
+  for(const side of ["Left","Right"]){
+   const shoulder=pos(side+"Arm"),elbow=pos(side+"ForeArm"),wrist=pos(side+"Hand"),hip=pos(side+"UpLeg"),knee=pos(side+"Leg"),ankle=pos(side+"Foot");
+   const arm=shoulder.clone().sub(wrist),trunk=shoulder.clone().sub(hip),leg=hip.clone().sub(ankle);
+   const lateral=arm.clone().addScaledVector(g.normal,-arm.dot(g.normal));
+   const metrics={bodyAlignmentDegrees:angle(trunk,leg),elbowInteriorDegrees:angle(shoulder.clone().sub(elbow),wrist.clone().sub(elbow)),kneeInteriorDegrees:angle(hip.clone().sub(knee),ankle.clone().sub(knee)),armFromVerticalDegrees:angle(arm,g.normal),wristShoulderHorizontalOffsetRatio:lateral.length()/trunk.length(),shoulderClearance:shoulder.dot(g.normal)-midpoint,hipClearance:hip.dot(g.normal)-midpoint};
+   assert.ok(Object.values(metrics).every(Number.isFinite));
+   anatomy[side]=metrics;
+  }
+  console.log("MI16E8B2_ANATOMY_DIAGNOSTIC",rel,JSON.stringify({anatomy,anatomicalPushUpVerified:false}));
   const held=run(100,"hold");assert.equal(held.status,"ready",JSON.stringify(held));
   assert.equal(held.surfaceValidation.activeContactCount,4);
   assert.equal(held.sequenceDiagnostics.environmentValidation.sampledEnvironmentQualified,true);
