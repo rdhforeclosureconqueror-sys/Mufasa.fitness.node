@@ -1413,14 +1413,14 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   if(out.status==="ready"){
    for(const id of explicitLimbIds){
     const actual=limbTarget.getObjectByName(limbMap[id]).quaternion;
-    residuals[id]=actual.angleTo(new T.Quaternion().fromArray(frame.bones[id].local))*180/Math.PI;
+    residuals[id]=actual.clone().normalize().angleTo(new T.Quaternion().fromArray(frame.bones[id].local).normalize())*180/Math.PI;
     assert.ok(residuals[id]<.001,id+":"+residuals[id]);
    }
    for(const [i,row] of snapshot(limbTarget).entries()){assert.deepEqual(row[1],before[i][1]);assert.deepEqual(row[3],before[i][3]);}
   }else assert.deepEqual(snapshot(limbTarget),before);
   limbRows.push({index,status:out.status,code:out.code??null,magnitudes,residuals});
  }
- console.log("MI16E8B2_REFERENCE_LIMB_TRANSFER",JSON.stringify({accepted:limbRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:limbRows.filter(r=>r.status!=="ready"),magnitudes:Object.fromEntries(explicitLimbIds.map(id=>[id,bounds(limbRows.map(r=>r.magnitudes[id]))])),experimentalSeedMax:175,fullBodyReconstructed:false,referenceOnly:true}));
+ console.log("MI16E8B2_REFERENCE_LIMB_TRANSFER",JSON.stringify({accepted:limbRows.filter(r=>r.status==="ready").length,total:frames.length,rejected:limbRows.filter(r=>r.status!=="ready"),magnitudes:Object.fromEntries(explicitLimbIds.map(id=>[id,bounds(limbRows.map(r=>r.magnitudes[id]))])),maxResiduals:Object.fromEntries(explicitLimbIds.map(id=>[id,Math.max(0,...limbRows.filter(r=>r.status==='ready').map(r=>r.residuals[id]))])),experimentalSeedMax:175,fullBodyReconstructed:false,referenceOnly:true}));
  limbSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
