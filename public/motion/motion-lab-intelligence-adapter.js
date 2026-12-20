@@ -1067,8 +1067,14 @@
               const result=core.enforceHingeRotation(b.ref,b.node.quaternion.toArray(),{...policyCopies[b.id],mode:"reject"});
               if(result.status!=="PASS")return reject("POSE_SEQUENCE_INTERPOLATED_HINGE_INVALID",{id:b.id,elapsedMs:prior.elapsedMs+gap*alpha,code:result.code});
             }
-            const checked=validateCoordinated(held);
             const elapsedMs=prior.elapsedMs+gap*alpha;
+            if(seedPolicy)for(const [id,r] of seedPolicy.records){
+              const q=r.node.quaternion,degrees=seedAngle(q,r.rest);
+              if(!q.toArray().every(Number.isFinite)||Math.abs(q.lengthSq()-1)>1e-5||
+                !Number.isFinite(degrees)||degrees>r.limit+1e-6)
+                return reject("POSE_SEQUENCE_INTERPOLATED_LIMB_SEED_LIMIT",{canonicalId:id,elapsedMs,degrees,maxDegrees:r.limit});
+            }
+            const checked=validateCoordinated(held);
             if(checked.status!=="PASS"){
               const contactFailure=checked.failures.find(f=>held.some(c=>c.id===f.id));
               return reject(contactFailure?"POSE_SEQUENCE_INTERPOLATED_CONTACT_INVALID":"POSE_SEQUENCE_INTERPOLATED_GEOMETRY_INVALID",
