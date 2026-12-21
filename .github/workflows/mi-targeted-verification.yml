@@ -82,6 +82,7 @@ on:
       - feat/mi-16e8b2-calibrated-reach-intersection
       - feat/mi-16e8b2-calibrated-anchor-execution
       - feat/mi-16e8b2-rotation-budget-diagnostic
+      - feat/mi-16e8b2-fine-axial-search
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
