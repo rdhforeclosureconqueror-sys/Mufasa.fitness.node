@@ -79,6 +79,7 @@ on:
       - feat/mi-16e8b2-full-range-anchor-diagnostic
       - feat/mi-16e8b2-native-support-consistency
       - feat/mi-16e8b2-movement-reach-intersection
+      - feat/mi-16e8b2-calibrated-reach-intersection
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
