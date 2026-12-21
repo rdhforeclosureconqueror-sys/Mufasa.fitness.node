@@ -1523,6 +1523,20 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
     const height=anchorCenter.clone().sub(origin).dot(normal);
     const centerOnPlane=anchorCenter.clone().addScaledVector(normal,-height);
     (reachRegions[id]??=[]).push({index,center:centerOnPlane.toArray(),height,min,max});
+    // Reference-only diagnostic: use the same rest-relative geometry as active IK.
+    const hingeKey=side.toLowerCase()+"_"+(hand?"elbow":"knee"),refAxis=spinalSession.calibration.axes[hingeKey],joint=spinalTarget.getObjectByName(spinalMap[hingeId]);
+    const saved=joint.quaternion.clone(),policy=experimental[hingeKey],before=snapshot(spinalTarget);
+    let reach;
+    try{
+     joint.quaternion.fromArray(refAxis.restLocalQuaternion);spinalTarget.updateMatrixWorld(true);
+     const first=pos(hingeId).sub(pos(proximalId)),second=pos(endId).sub(pos(hingeId));
+     const axis=new T.Vector3(refAxis.positiveAxisBoneLocal.x,refAxis.positiveAxisBoneLocal.y,refAxis.positiveAxisBoneLocal.z).applyQuaternion(joint.getWorldQuaternion(new T.Quaternion())).normalize();
+     const parallel=axis.clone().multiplyScalar(second.dot(axis)),perp=second.clone().sub(parallel);
+     reach=Core.computeCalibratedHingeReach({coordinateSpace:policy.coordinateSpace,source:policy.source,upperLength:first.length(),lowerLength:second.length(),A:first.dot(perp),B:first.dot(axis.clone().cross(perp)),C:first.dot(parallel),minDegrees:policy.minDegrees,maxDegrees:policy.maxDegrees});
+    }finally{joint.quaternion.copy(saved);spinalTarget.updateMatrixWorld(true);}
+    assert.deepEqual(snapshot(spinalTarget),before);assert.equal(reach.status,"READY");
+    const region=reachRegions[id].at(-1);
+    region.calibratedMin=reach.minDistance;region.calibratedMax=reach.maxDistance;region.reserve=(a+b)*.005;
     if(index!==top)continue;
     // The corrected terminal offset translates with the anchor. Intersect the
     // reachable end-joint sphere with the plane of possible end-joint targets.
@@ -1541,18 +1555,6 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
      assert.ok(Math.abs(correctedAnchor.clone().sub(origin).dot(normal))<1e-8);
      adaptiveAnchors.push({id,feasible:true,anchor:correctedAnchor.toArray(),shift:shift.length(),correctedDistance,requiredInterior:Math.acos(T.MathUtils.clamp((a*a+b*b-correctedDistance*correctedDistance)/(2*a*b),-1,1))*180/Math.PI,extensionMargin:max-correctedDistance});
     }
-    // Reference-only diagnostic: use the same rest-relative geometry as active IK.
-    const hingeKey=side.toLowerCase()+"_"+(hand?"elbow":"knee"),refAxis=spinalSession.calibration.axes[hingeKey],joint=spinalTarget.getObjectByName(spinalMap[hingeId]);
-    const saved=joint.quaternion.clone(),policy=experimental[hingeKey],before=snapshot(spinalTarget);
-    let reach;
-    try{
-     joint.quaternion.fromArray(refAxis.restLocalQuaternion);spinalTarget.updateMatrixWorld(true);
-     const first=pos(hingeId).sub(pos(proximalId)),second=pos(endId).sub(pos(hingeId));
-     const axis=new T.Vector3(refAxis.positiveAxisBoneLocal.x,refAxis.positiveAxisBoneLocal.y,refAxis.positiveAxisBoneLocal.z).applyQuaternion(joint.getWorldQuaternion(new T.Quaternion())).normalize();
-     const parallel=axis.clone().multiplyScalar(second.dot(axis)),perp=second.clone().sub(parallel);
-     reach=Core.computeCalibratedHingeReach({coordinateSpace:policy.coordinateSpace,source:policy.source,upperLength:first.length(),lowerLength:second.length(),A:first.dot(perp),B:first.dot(axis.clone().cross(perp)),C:first.dot(parallel),minDegrees:policy.minDegrees,maxDegrees:policy.maxDegrees});
-    }finally{joint.quaternion.copy(saved);spinalTarget.updateMatrixWorld(true);}
-    assert.deepEqual(snapshot(spinalTarget),before);assert.equal(reach.status,"READY");
     const xyz=v=>({x:v.x,y:v.y,z:v.z}),reserve=(a+b)*.005;
     const proposal=Core.proposePlanarReachTarget({contactState:"unplanted",proximal:xyz(proximal),target:xyz(desiredEnd),planeOrigin:xyz(desiredEnd),planeNormal:xyz(normal),reach,innerReserve:0,outerReserve:reserve,maxShift:(a+b)*.5});
     let correctedAnchor=null;
@@ -1611,6 +1613,31 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   if(candidate){assert.ok(Math.abs(candidate.clone().sub(origin).dot(normal))<1e-8);assert.ok(disks.every(r=>candidate.distanceTo(r.c)<=r.radius+1e-8));}
   reachIntersection.push({id,frames:regions.length,verticalImpossible:impossible,outerIntersection:!!candidate,candidate:candidate?.toArray()??null,shift:candidate?.distanceTo(original)??null,baselineOutside:disks.filter(r=>Math.abs(r.height)>r.max+1e-9||original.distanceTo(r.c)>r.radius+1e-8).map(r=>r.index)});
  }
+ const calibratedIntersection=[];
+ for(const [id,regions] of Object.entries(reachRegions)){
+  const original=new T.Vector3().copy(calibratedContacts.find(c=>c.id===id).anchor);
+  const rings=regions.map(r=>({...r,c:new T.Vector3().fromArray(r.center),lo:r.calibratedMin,hi:r.calibratedMax-r.reserve}));
+  const impossible=rings.filter(r=>r.hi<r.lo||Math.abs(r.height)>r.hi+1e-9).map(r=>r.index);
+  const boundaries=rings.flatMap(r=>[r.lo,r.hi].filter(v=>v>=Math.abs(r.height)).map(v=>({c:r.c,radius:Math.sqrt(Math.max(0,v*v-r.height*r.height))})));
+  const candidates=[original.clone(),...rings.map(r=>r.c.clone())];
+  for(const r of boundaries){
+   const delta=original.clone().sub(r.c);
+   if(delta.length()>1e-12)candidates.push(r.c.clone().addScaledVector(delta.normalize(),r.radius));
+  }
+  for(let i=0;i<boundaries.length;i++)for(let j=i+1;j<boundaries.length;j++){
+   const a=boundaries[i],b=boundaries[j],delta=b.c.clone().sub(a.c),d=delta.length();
+   if(d<1e-10||d>a.radius+b.radius+1e-9||d<Math.abs(a.radius-b.radius)-1e-9)continue;
+   const u=delta.divideScalar(d),x=(a.radius*a.radius-b.radius*b.radius+d*d)/(2*d),h=Math.sqrt(Math.max(0,a.radius*a.radius-x*x));
+   const base=a.c.clone().addScaledVector(u,x),v=normal.clone().cross(u).normalize();
+   candidates.push(base.clone().addScaledVector(v,h),base.clone().addScaledVector(v,-h));
+  }
+  const qualifies=p=>!impossible.length&&rings.every(r=>{const d=Math.hypot(p.distanceTo(r.c),r.height);return d>=r.lo-1e-8&&d<=r.hi+1e-8;});
+  const feasible=candidates.filter(qualifies).sort((a,b)=>a.distanceToSquared(original)-b.distanceToSquared(original));
+  const candidate=feasible[0];
+  if(candidate){assert.ok(qualifies(candidate));assert.ok(Math.abs(candidate.clone().sub(origin).dot(normal))<1e-8);}
+  calibratedIntersection.push({id,frames:rings.length,impossible,candidate:candidate?.toArray()??null,shift:candidate?.distanceTo(original)??null,baselineQualified:qualifies(original),candidateCount:candidates.length});
+ }
+ console.log("MI16E8B2_CALIBRATED_REACH_INTERSECTION",JSON.stringify({contacts:calibratedIntersection,referenceOnly:true,rotationQualified:false,animationEligible:false}));
  console.log("MI16E8B2_MOVEMENT_REACH_INTERSECTION",JSON.stringify({contacts:reachIntersection,referenceOnly:true,outerReachOnly:true,animationEligible:false}));
  const executionTarget=(await load()).avatar,executionSurface=surfaceFixture(T,executionTarget);
  executionSurface.surface.plane={origin:executionSurface.asPoint(origin),normal:executionSurface.asPoint(normal)};
