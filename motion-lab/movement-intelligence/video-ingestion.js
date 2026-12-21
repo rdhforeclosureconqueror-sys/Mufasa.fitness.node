@@ -1,14 +1,14 @@
 (function(window,document){
   "use strict";
   const $=id=>document.getElementById(id), input=$("miVideoFile"), video=$("miVideoPreview"), view=$("miVideoView"), model=$("miVideoModel"),
-    start=$("miVideoStart"), length=$("miVideoLength"), process=$("miVideoProcess"), cancel=$("miVideoCancel"),
+    start=$("miVideoStart"), length=$("miVideoLength"), sampling=$("miVideoSampling"), process=$("miVideoProcess"), cancel=$("miVideoCancel"),
     save=$("miVideoSave"), use=$("miVideoUse"), clear=$("miVideoClear"), status=$("miVideoStatus"), progress=$("miVideoProgress");
   const api=window.PocketPTMIVideoEvidence;
   if(!input||!api||!window.PoseRuntime)return;
   let url=null, file=null, durationMs=0, take=null, saved=false, busy=false, controller=null, loadingTimer=null;
   const say=message=>status.textContent=message;
   function controls(){
-    input.disabled=busy;view.disabled=busy;model.disabled=busy;start.disabled=busy;length.disabled=busy;
+    input.disabled=busy;view.disabled=busy;model.disabled=busy;start.disabled=busy;length.disabled=busy;if(sampling)sampling.disabled=busy;
     process.disabled=busy||!durationMs||!file||!!(take&&!saved)||typeof video.requestVideoFrameCallback!=="function";
     cancel.disabled=!busy||!controller||controller.signal.aborted;
     save.disabled=busy||!take||saved;use.disabled=busy||!take;
@@ -52,7 +52,7 @@
   function abortError(){return new DOMException("Video processing canceled","AbortError");}
   // Snapshot the actual presented frame inside the browser callback; do not
   // substitute seek target or inference completion time for its media timestamp.
-  function sampleAttempt(target,previous,signal,canvas,playback){
+  function sampleAttempt(target,previous,signal,canvas,playback,allowDuplicate){
     return new Promise((resolve,reject)=>{
       if(signal.aborted){reject(abortError());return;}
       let callback=null,timer=null,finished=false;
@@ -70,6 +70,7 @@
           callback=null;
           if(signal.aborted){finish(abortError());return;}
           const timestamp=Math.round(metadata.mediaTime*1000);
+          if(allowDuplicate&&!playback&&timestamp===previous){finish(null,null);return;}
           // Never reuse an old frame, or infer a timestamp from currentTime.
           if(!Number.isSafeInteger(timestamp)||timestamp<=previous||Math.abs(timestamp-target)>250||
              (playback&&timestamp<target-50)){request();return;}
@@ -93,8 +94,8 @@
       }catch(error){finish(error);}
     });
   }
-  async function sample(target,previous,signal,canvas){
-    try{return await sampleAttempt(target,previous,signal,canvas,false);}
+  async function sample(target,previous,signal,canvas,allowDuplicate){
+    try{return await sampleAttempt(target,previous,signal,canvas,false,allowDuplicate);}
     catch(error){
       if(signal.aborted||error?.message!=="decoded_frame_timeout")throw error;
       say("Recovering stalled video frame at "+(target/1000).toFixed(1)+"s. Keep this page open…");
@@ -114,29 +115,32 @@
     let detector=null;
     try{
       const moveNetVariant=model.value;
+      const dense=sampling?.value==="dense";
+      const sampleMs=dense?api.DENSE_SAMPLE_MS:api.SAMPLE_MS;
       say("Loading "+(moveNetVariant==="blazepose"?"BlazePose Full":"MoveNet "+moveNetVariant)+" for video…");
       detector=await window.PoseRuntime.initMoveNetDetector({mobileDevice:true,miVideoModel:moveNetVariant});
       if(signal.aborted)throw abortError();
       const builder=api.create({startMs:begin,endMs:end,durationMs,captureView:view.value,
         recordingId:"mvr-video-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9),
-        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core,moveNetVariant});
+        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core,moveNetVariant,sampleMs});
       const canvas=document.createElement("canvas");
       let previous=-1,accepted=0;
-      // Interior samples avoid the end-of-file boundary and initial zero seek.
-      for(let target=begin+api.SAMPLE_MS;target<end;target+=api.SAMPLE_MS){
+      // Dense mode also tries the opening frame. A 1 ms seek avoids a no-op at zero.
+      for(let target=begin+(dense?1:sampleMs);target<end;target+=sampleMs){
         if(signal.aborted)throw abortError();
-        const frame=await sample(target,previous,signal,canvas);
-        if(frame.timestamp>=begin&&frame.timestamp<end&&frame.timestamp>previous){
+        if(target<=previous)continue;
+        const frame=await sample(target,previous,signal,canvas,dense);
+        if(frame&&frame.timestamp>=begin&&frame.timestamp<end&&frame.timestamp>previous){
           const poses=await detector.estimatePoses(canvas,{flipHorizontal:true},frame.timestamp);
           if(signal.aborted)throw abortError();
           builder.add({pose:poses?.[0]||null,width:frame.width,height:frame.height,mediaTimestampMs:frame.timestamp});
           previous=frame.timestamp;accepted++;
         }
         progress.value=Math.round(100*(target-begin)/span);
-        say("Processing video… "+progress.value+"% · "+accepted+" decoded samples");
+        say("Processing video… "+progress.value+"% · "+accepted+" decoded samples · "+sampleMs+" ms target");
       }
       take=builder.finish();progress.value=100;
-      say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence. Model: "+moveNetVariant+".");
+      say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence. Model: "+moveNetVariant+" · "+sampleMs+" ms target.");
     }catch(error){
       take=null;
       if(signal.aborted){progress.value=0;release();say("Video processing canceled.");}

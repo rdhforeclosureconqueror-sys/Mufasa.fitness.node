@@ -5,13 +5,13 @@ const fs=require("node:fs");
 const os=require("node:os");
 const path=require("node:path");
 const {spawnSync}=require("node:child_process");
-const {importReport,calibrateReport}=require("../public/motion/movement-analysis-report");
+const {importReport,calibrateReport,repetitionReport}=require("../public/motion/movement-analysis-report");
 async function main(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"mi-blaze-"));
  let browser;
  try{
   const file=path.join(dir,"fixture.webm");
-  const ff=spawnSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x240:rate=15","-t","4","-c:v","libvpx","-y",file],{encoding:"utf8"});
+  const ff=spawnSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x240:rate=30","-t","4","-c:v","libvpx","-y",file],{encoding:"utf8"});
   assert.equal(ff.status,0,ff.stderr);
   const html=fs.readFileSync(path.join(__dirname,"../motion-lab/movement-intelligence/index.html"),"utf8");
   const section=html.match(/<section id="miVideo"[\s\S]*?<\/section>/)[0];
@@ -37,7 +37,10 @@ async function main(){
    window.PoseRuntime={initMoveNetDetector:async options=>{
     window.selectedVariant=options.miVideoModel;
     return {estimatePoses:async(canvas,_config,time)=>{
-      const angle=time<650?155:time<1400?87:time<2100?155:68;
+      const phase=time%500;
+      const angle=window.fastRepFixture
+        ? (time>2590?115:phase<=76||phase>=460?65:phase>=213&&phase<=286?163:115)
+        : (time<650?155:time<1400?87:time<2100?155:68);
       const a=angle*Math.PI/360,y=.8-.3*Math.sin(a);
       const points=[["right_shoulder",.7,y],["right_elbow",.7+.15*Math.cos(a),(.8+y)/2],["right_wrist",.7,.8],["right_hip",.4,y],["right_knee",.2,y],["right_ankle",.1,y]];
       return [{score:.99,keypoints:points.map(([name,x,y])=>({name,x:x*canvas.height,y:y*canvas.height,score:.99})),keypoints3D:[{x:1,y:2,z:3}]}];
@@ -173,6 +176,32 @@ async function main(){
   assert.equal(await page.locator("#miStampGraph svg").count(),0);
   console.log("PASS experimental locked-side position stamping and separate JSON export");
   console.log("PASS isolated Chromium BlazePose video selection, native decoding, model provenance, calibration, save and transfer (synthetic detector)");
+  // Real 30 fps decoding with deterministic, synthetic landmarks for 0.5-second reps.
+  await page.evaluate(()=>{window.fastRepFixture=true;});
+  const ledgers=[];
+  for(const [mode,interval] of [["baseline",100],["dense",34]]){
+   await page.locator("#miVideoSampling").selectOption(mode);
+   const prior=await page.evaluate(()=>window.transferredTake.recordingId);
+   await page.locator("#miVideoProcess").click();
+   await page.waitForFunction(()=>/Video processed:|Video processing failed/.test(document.querySelector("#miVideoStatus").textContent),null,{timeout:90000});
+   assert.match(await page.locator("#miVideoStatus").textContent(),/^Video processed:/);
+   await page.locator("#miVideoUse").click();
+   const recording=await page.evaluate(()=>window.transferredTake);
+   assert.notEqual(recording.recordingId,prior);
+   assert.equal(recording.contract.media.requestedSampleIntervalMs,interval);
+   assert.ok(recording.frames.every((frame,index)=>!index||frame.t>recording.frames[index-1].t));
+   const ledger=repetitionReport(JSON.stringify(recording),{side:"right"});
+   ledgers.push(ledger);
+   await page.locator("#miVideoSave").click();
+   await page.waitForFunction(id=>window.savedTake.recordingId===id,recording.recordingId);
+  }
+  const [baseline,dense]=ledgers;
+  assert.deepEqual(dense.policy,baseline.policy);
+  assert.ok(dense.frameCount>baseline.frameCount*2);
+  assert.equal(baseline.candidateCount,0);
+  assert.equal(dense.candidateCount,5);
+  assert.ok(dense.repetitions.every(rep=>rep.durationMs>=440&&rep.durationMs<=580));
+  console.log("PASS 0.5-second synthetic push-ups: standard "+baseline.candidateCount+"/"+baseline.frameCount+" frames, dense "+dense.candidateCount+"/"+dense.frameCount+" frames, identical count policy");
  }finally{await browser?.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

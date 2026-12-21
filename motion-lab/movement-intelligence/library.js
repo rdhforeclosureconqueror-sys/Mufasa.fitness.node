@@ -31,7 +31,7 @@
     });
   }
   function encode(recording){
-    if(recording?.schemaVersion!==1||!Array.isArray(recording.frames)||!recording.frames.length||recording.frames.length>251||
+    if(recording?.schemaVersion!==1||!Array.isArray(recording.frames)||!recording.frames.length||recording.frames.length>window.PocketPTMovementAnalysisReport.frameLimit(recording)||
       recording.rawVideoStored!==false||typeof recording.recordingId!=="string"||!/^mvr-[a-z0-9-]{1,100}$/.test(recording.recordingId))throw Error("invalid_recording");
     const json=JSON.stringify(recording);
     if(new TextEncoder().encode(json).length>MAX_BYTES)throw Error("recording_too_large");

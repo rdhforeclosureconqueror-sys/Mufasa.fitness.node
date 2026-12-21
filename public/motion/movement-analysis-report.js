@@ -6,12 +6,19 @@
   'use strict';
   // 15 seconds at the recorder's minimum 60 ms interval, plus endpoint allowance.
   const MAX_FRAMES=251, MAX_DURATION_MS=15000, MAX_BYTES=2*1024*1024;
+  function frameLimit(recording){
+    const videoSource=['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source);
+    const media=recording.contract?.media;
+    if(videoSource&&media?.timebase==='decoded_media_ms'&&media.requestedSampleIntervalMs===34)
+      return Math.ceil(MAX_DURATION_MS/34);
+    return MAX_FRAMES;
+  }
   function parseRecording(text){
     if(typeof text!=='string'||text.length>MAX_BYTES||new TextEncoder().encode(text).length>MAX_BYTES)throw new TypeError('recording_too_large');
     let recording;
     try{recording=JSON.parse(text);}catch(_){throw new TypeError('invalid_json');}
     if(recording?.schemaVersion!==1||!Array.isArray(recording.frames)||!recording.frames.length)throw new TypeError('invalid_recording');
-    if(recording.frames.length>MAX_FRAMES)throw new TypeError('too_many_frames');
+    if(recording.frames.length>frameLimit(recording))throw new TypeError('too_many_frames');
     if(recording.frames.some(f=>!f||typeof f!=='object'||Array.isArray(f)||!Number.isFinite(f.t)||f.t<0||f.t>MAX_DURATION_MS))throw new TypeError('invalid_timestamp');
     return recording;
   }
@@ -104,5 +111,5 @@
   function planarTargetReport(text,options={}){
     return analyzer.buildPlanarTargets(parseRecording(text),options);
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,frameLimit,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
 });
