@@ -14898,6 +14898,28 @@
       "prNumber": 1662,
       "commitSha": null,
       "timestamp": "2026-12-19T01:41:52.875Z"
+    },
+    {
+      "operationId": "06c4024b-f9a8-41c4-b73f-3d5a434545c0",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-RC-01",
+      "files": [
+        "public/motion/recorded-movement-analysis.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/motion-lab-movement-import.js",
+        "motion-lab/movement-intelligence/index.html",
+        "src/motion-intelligence/routes.js",
+        "scripts/acceptance-mi-recording.js",
+        "scripts/acceptance-mi-blazepose-video.js",
+        "test/movement-analysis-report.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "66 local checks passed including synthetic 1/5/10/20 bottom-first cycles, gaps, side lock, calibrated windows, source timing and legacy compatibility. Targeted and release-security passed on 674b751. Authenticated Chromium passed with synthetic observations. Original video and owner five-rep physical acceptance remain open. Candidate evidence only.",
+      "prNumber": 1763,
+      "commitSha": "674b7510e0f762ad68e526cf9aa09fb880e91f38",
+      "timestamp": "2026-12-21T21:34:17.355Z"
     }
   ]
 }
