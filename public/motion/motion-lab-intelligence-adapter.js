@@ -822,7 +822,7 @@
           // Keep terminal world orientation fixed during bounded candidate evaluation.
           const savedProximal=proximal.quaternion.clone(),savedTerminal=terminal.quaternion.clone(),rows=[];
           try{
-            for(const twist of [0,-5,5,-10,10,-15,15,-20,20,-30,30,-45,45,-60,60,-90,90,180]){
+            for(const twist of [0,-5,5,-10,10,-15,15,-20,20,-30,30,-45,45,-60,60,-90,90,180,...Array.from({length:179},(_,i)=>i*2-178).filter(v=>v!==0&&![ -10,10,-20,20,-30,30,-60,60,-90,90].includes(v))]){
               proximal.quaternion.copy(savedProximal);terminal.quaternion.copy(savedTerminal);updateWorld();
               const rotated=new Q().setFromAxisAngle(direction,rad(twist)).multiply(proximalWorld).normalize();
               setBoneWorldQuaternion(THREE,proximal,rotated);updateWorld();
