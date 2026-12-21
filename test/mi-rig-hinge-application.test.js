@@ -1743,6 +1743,14 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
    assert.equal(out.animationEligible,false);
   }else{assert.equal(out.restored,true);assert.deepEqual(snapshot(optimizedTarget),prior);assert.deepEqual(optimizedTarget.position.toArray(),priorRoot);}
   const failure=out.convergenceDiagnostics?.attempts?.[0];
+  const detail=failure?.limbFailure?.detail?.detail;
+  if(failure?.failure==="COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED"){
+   assert.ok(detail?.budgetsDegrees&&detail?.axialAlignmentDiagnostic?.candidates?.length);
+   const budgets=Object.values(detail.budgetsDegrees);
+   const candidates=detail.axialAlignmentDiagnostic.candidates.filter(r=>r.endpointQualified);
+   const ranked=candidates.map(r=>({twist:r.twistDegrees,corrections:r.correctionsDegrees,excess:Math.max(...r.correctionsDegrees.map((v,i)=>v-budgets[i]))})).sort((a,b)=>a.excess-b.excess);
+   console.log("MI16E8B2_ROTATION_BUDGET_FRAME",JSON.stringify({index:frame.index,id:failure.limbFailure.detail.id,budgets,initial:detail.correctionsDegrees,endpointQualified:candidates.length,best:ranked[0]??null,hingeOverBudget:detail.correctionsDegrees.hinge>detail.budgetsDegrees.hinge,animationEligible:false}));
+  }
   optimizedRows.push({index:frame.index,status:out.status,code:out.code,failure:failure?.failure,limb:failure?.limbFailure?.detail?.id,maxResidual:out.coordinatedValidation?.maxContactResidualWorldUnits});
  }
  assert.equal(optimizedRows.length,frames.length);
