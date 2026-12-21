@@ -202,7 +202,40 @@ function calibrateRecording(recording) {
   });
 }
 // Experimental phase stamps are separate from the shared sequence template.
-function stampRecording(recording,{side,referenceTimestamps}={}){
+// Consume already qualified zones. The final stamp also opens the next cycle.
+function positionSequence(first,middle,policy,stamps,repetitions,incomplete){
+  let path=[],run=0,startMs,previous=null,shared=false;
+  const state=()=>path.length===2?'await_return_'+first:'await_'+(path.length?middle:first);
+  function interrupt(reason){
+    if(path.length&&!shared)incomplete.push({reason,state:state(),positions:path});
+    path=[];run=0;shared=false;previous=null;
+  }
+  function observe(sample){
+    const {segmentIndex,timestampMs,zone,...measurements}=sample;
+    if(previous!==null&&timestampMs-previous>policy.maximumGapMs)interrupt('tracking_gap');
+    if(zone==='rejected')return interrupt('invalid_alignment_or_measurement');
+    previous=timestampMs;
+    const expected=path.length===1?middle:first;
+    if(zone!==expected){run=0;return;}
+    if(!run)startMs=timestampMs;
+    if(++run<policy.minimumConsecutiveFrames)return;
+    run=0;
+    const stamp={segmentIndex,position:expected,startMs,timestampMs,...measurements};
+    stamps.push(stamp);
+    path.push(stamp);
+    shared=false;
+    if(path.length===3){
+      const start=path[0].startMs;
+      repetitions.push({segmentIndex,startMs:start,[middle+'Ms']:path[1].timestampMs,
+        endMs:timestampMs,durationMs:timestampMs-start,positions:path});
+      path=[stamp];shared=true;
+    }
+  }
+  return {state,interrupt,observe};
+}
+function stampRecording(recording,{side,referenceTimestamps,protocol='top-first',diagnostics=false}={}){
+  if(!['top-first','bottom-first'].includes(protocol))throw new TypeError('invalid_protocol');
+  const order=protocol==='bottom-first'?['bottom','top']:['top','bottom'];
   const result=analyzeAtThreshold(recording,{side,lockedSideOnly:true});
   if(result.sourceFailure)throw new TypeError(result.sourceFailure);
   const policy={topDegrees:163,bottomDegrees:65,toleranceDegrees:10,minimumConfidence:.75,
@@ -229,11 +262,13 @@ function stampRecording(recording,{side,referenceTimestamps}={}){
     references={source:'owner_selected_prerecorded_samples',selectedSide:result.selectedSide,top,bottom,minimumSeparationDegrees:30};
   }
   const stamps=[],repetitions=[],samples=[],segmentSummaries=[];
+  const incomplete=[];
   let segmentIndex=0;
   for(const segment of result.segments){
     segmentIndex++;
-    let state='await_top',run=0,runStart=null,top=null,bottom=null,previousTime=null;
-    const summary={segmentIndex,sampleCount:0,alignmentRejected:0,lastState:state,stampCount:0};
+    const sequence=positionSequence(...order,policy,stamps,repetitions,incomplete);
+    const before=stamps.length;
+    const summary={segmentIndex,sampleCount:0,alignmentRejected:0};
     for(const entry of segment.decisionEvidence){
       const angle=entry.measurements.find(m=>m.measurement==='elbow_angle')?.value;
       const alignment=entry.measurements.find(m=>m.measurement==='body_alignment')?.value;
@@ -243,28 +278,13 @@ function stampRecording(recording,{side,referenceTimestamps}={}){
       const zone=!valid?'rejected':inWindow(policy.topDegrees)?'top':inWindow(policy.bottomDegrees)?'bottom':'transition';
       samples.push({segmentIndex,timestampMs,elbowAngleDegrees:angle??null,alignmentDeviationDegrees:alignment??null,zone});
       summary.sampleCount++;
-      if(!valid||(previousTime!==null&&timestampMs-previousTime>policy.maximumGapMs)){
-        state='await_top';run=0;runStart=null;top=null;bottom=null;
-      }
-      previousTime=timestampMs;
-      if(!valid){summary.alignmentRejected++;continue;}
-      const expected=state==='await_bottom'?'bottom':'top';
-      if(zone!==expected){run=0;runStart=null;continue;}
-      if(run===0)runStart=timestampMs;
-      run++;
-      if(run<policy.minimumConsecutiveFrames)continue;
-      const stamp={segmentIndex,position:expected,startMs:runStart,timestampMs,elbowAngleDegrees:angle,alignmentDeviationDegrees:alignment};
-      stamps.push(stamp);summary.stampCount++;
-      run=0;runStart=null;
-      if(state==='await_top'){top=stamp;state='await_bottom';}
-      else if(state==='await_bottom'){bottom=stamp;state='await_return_top';}
-      else{
-        repetitions.push({segmentIndex,startMs:top.startMs,bottomMs:bottom.timestampMs,endMs:stamp.timestampMs,
-          durationMs:stamp.timestampMs-top.startMs,positions:[top,bottom,stamp]});
-        top=stamp;bottom=null;state='await_bottom';
-      }
+      if(!valid)summary.alignmentRejected++;
+      sequence.observe(samples.at(-1));
     }
-    summary.lastState=state;segmentSummaries.push(summary);
+    summary.lastState=sequence.state();
+    summary.stampCount=stamps.length-before;
+    segmentSummaries.push(summary);
+    sequence.interrupt(segmentIndex<result.segmentCount||!result.observationQuality.at(-1)?.usable?'tracking_interruption':'end_of_recording');
   }
   // Inspect all qualified position-window runs independently of the counting state.
   // This can reveal a bottom-first clip without awarding a partial repetition.
@@ -300,7 +320,8 @@ function stampRecording(recording,{side,referenceTimestamps}={}){
   };
   return {selectedSide:result.selectedSide,sideSelection:side?'manual_lock':'automatic_qualified_frame_count',
     policy,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,segmentCount:result.segmentCount,
-    stamps,repetitions,samples,segmentSummaries,positionDiagnostics,...(references?{references}: {})};
+    stamps,repetitions,samples,segmentSummaries,positionDiagnostics,
+    ...(diagnostics?{incomplete,interruptions:result.observationQuality.filter(f=>f.interrupted),evidenceQualification:result.evidenceQualification}:{}),...(references?{references}: {})};
 }
 // Replay only an independently requalified, complete candidate cycle.
 function reconstructCycle(recording,{side,referenceTimestamps,cycleIndex=0}={}){

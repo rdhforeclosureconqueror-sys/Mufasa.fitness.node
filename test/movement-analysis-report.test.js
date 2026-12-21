@@ -1,5 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {stampedTake,referenceVideo,cycleVideo,cycles}=require('./fixtures/mi-cycle-video');
 const api=require('../public/motion/movement-analysis-report');
 const {recording}=require('./fixtures/mi-side-capture');
 test('offline report is deterministic, ordered and never animation eligible',()=>{
@@ -71,14 +72,7 @@ test('calibration cannot bypass tracking authority or source validation',()=>{
  assert.throws(()=>api.calibrateReport('{'),/invalid_json/);
 });
 
-function stampedTake(angles){
-  const {capture}=require('./fixtures/mi-side-capture');
-  return structuredClone(capture({sides:['left'],width:800,edit(packet,i){
-    const a=angles[i]*Math.PI/360,y=.8-.3*Math.sin(a);
-    const geometry={shoulder:[.7,y],elbow:[.7+.15*Math.cos(a),(.8+y)/2],wrist:[.7,.8],hip:[.4,y],ankle:[.1,y]};
-    for(const p of packet.keypoints){const pair=geometry[p.name.replace('left_','')];p.x=pair[0]*800;p.y=pair[1]*800;}
-  }}));
-}
+
 const stampAngles=[163,163,150,100,65,65,100,163,163,150,100,65,65,100,163,163,163];
 test('position stamps count ordered same-side cycles once each and preserve the standard report',()=>{
   const text=JSON.stringify(stampedTake(stampAngles)),before=api.importReport(text),r=api.stampReport(text);
@@ -130,15 +124,7 @@ test('position diagnostic runs never merge across interrupted evidence',()=>{
  assert.equal(result.repetitions.length,1);
 });
 
-function referenceVideo(angles){
- const take=stampedTake(angles);
- take.source="PocketPT MoveNet / prerecorded-video";take.meta.source="movenet_prerecorded_video";
- take.contract.camera={facingMode:"unknown",previewMirrored:false,flipHorizontal:true};
- take.contract.media={timebase:"decoded_media_ms",startMs:2000,endMs:7000,durationMs:9000};
- take.frames.forEach(f=>f.sourceTimestamp=2000+f.t);
- delete take.startedAt;delete take.endedAt;
- return take;
-}
+
 const personalizedAngles=[153,152,144,110,87,94,120,152,157,142,110,68,70,90,110,130,140];
 test('personalized prerecorded comparison derives angle windows from exact qualified sample timestamps and leaves fixed report unchanged',()=>{
  const take=referenceVideo(personalizedAngles),text=JSON.stringify(take),fixed=api.stampReport(text,{side:'left'}),standard=api.importReport(text,{side:'left'});
@@ -218,4 +204,48 @@ test('planar target plan preserves time, normalized directions, provenance and m
  assert.throws(()=>api.planarTargetReport(text,{...options,cycleIndex:99}),/complete_candidate_cycle_required/);
  take.frames[5].intervalMinimum.left_elbow=.4;
  assert.throws(()=>api.planarTargetReport(JSON.stringify(take),options),/complete_candidate_cycle_required/);
+});
+
+
+const countVideo=(take,options)=>api.repetitionReport(JSON.stringify(take),options);
+
+for(const n of [1,5,10,20])test('bottom-first ledger counts '+n+' complete cycles',()=>{
+  const take=cycleVideo(cycles(n)),r=countVideo(take);
+  assert.equal(r.candidateCount,n);
+  assert.equal(r.stamps.length,n*2+1);
+  assert.equal(r.incomplete.length,0);
+  assert.deepEqual(r.repetitions[0].positions.map(p=>p.sourceTimestampMs),[2100,2400,2700]);
+  assert.equal(r.repetitions.at(-1).endMs,take.frames.at(-1).t);
+  assert.equal(r.officialScoring,false);
+  assert.equal(r.animationEligible,false);
+  assert.equal('officialCount' in r,false);
+  assert.equal(countVideo(take,{protocol:'top-first'}).candidateCount,n-1);
+});
+test('holds, partials and fixed symmetric limits',()=>{
+  for(const angles of [[163,163,65,65],[65,65,163,163],[65,65,163,65,65],[65,65,145,145,65,65],
+    [90,90,163,163,90,90],[50,50,163,163,50,50],[65,65,179,179,65,65]])
+    assert.equal(countVideo(cycleVideo(angles)).candidateCount,0);
+  assert.equal(countVideo(cycleVideo([65,65,65,163,163,163,65,65,65])).candidateCount,1);
+});
+test('tracking faults break only pending cycles',()=>{
+  for(const fault of [f=>f.interruptedBefore=true,f=>f.joints.left_elbow.trackingConfidence=.5,
+    f=>f.joints.left_elbow.provenance='TEMPORAL_PREDICTION',f=>f.joints.left_elbow.provenance='CACHED',
+    f=>f.joints.left_hip.y=.15]){
+    const take=cycleVideo(cycles(3));
+    fault(take.frames[11]);
+    const result=countVideo(take);
+    assert.equal(result.candidateCount,2);
+    assert.ok(result.incomplete.length);
+  }
+});
+test('stale frames fail closed and references are qualified',()=>{
+  const take=cycleVideo(cycles(1));
+  const r=countVideo(take,{referenceTimestamps:{bottomMs:0,topMs:300}});
+  assert.equal(r.references.source,'owner_selected_prerecorded_samples');
+  assert.equal(r.candidateCount,1);
+  assert.throws(()=>countVideo(take,{referenceTimestamps:{bottomMs:300,topMs:0}}),/separation/);
+  for(const delta of [0,-1]){
+    take.frames[3].t=take.frames[2].t+delta;
+    assert.throws(()=>countVideo(take),/invalid_timestamp/);
+  }
 });

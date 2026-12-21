@@ -235,6 +235,21 @@ async function main(){
     assert.equal(await file.inputValue(),"");
     assert.ok(await page.locator("#miDownload").isDisabled());
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    const {cycleVideo,cycles}=require('../test/fixtures/mi-cycle-video');
+    await file.setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(cycleVideo(cycles(5))))});
+    await page.locator('#miCount').click();
+    const [ledgerDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#miLedgerExport').click()]);
+    const ledger=JSON.parse(fs.readFileSync(await ledgerDownload.path(),'utf8'));
+    assert.equal(ledger.candidateCount,5);
+    assert.deepEqual(ledger.repetitions.map(r=>r.positions[2].sourceTimestampMs),[2700,3300,3900,4500,5100]);
+    await page.locator('#miProtocol').selectOption('top-first');
+    assert.ok(await page.locator('#miLedgerExport').isDisabled());
+    await page.locator('#miCount').click();
+    await page.waitForFunction(()=>document.querySelector('#miLedger').textContent.includes('Candidate repetitions: 4'));
+    await page.locator('#miReset').click();
+    assert.equal(await page.locator('#miLedger').textContent(),'');
+    assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    console.log('PASS owner synthetic bottom-first 5, legacy 4, original timestamps, offline export and reset');
     // Real browser camera/recorder lifecycle with a synthetic stream and detector.
     // This is not physical MoveNet accuracy or real model-download acceptance.
     const capturePage=await context.newPage();
@@ -357,6 +372,10 @@ async function main(){
     assert.ok(videoTake.frames.length>=10);
     assert.ok(videoTake.frames.every((f,i)=>f.sourceTimestamp===f.t&&(!i||f.sourceTimestamp>videoTake.frames[i-1].sourceTimestamp)));
     assert.notEqual(importReport(JSON.stringify(videoTake)).status,"invalid_input");
+    await capturePage.locator("#miCount").click();
+    await capturePage.waitForFunction(()=>!document.querySelector("#miLedgerExport").disabled);
+    assert.match(await capturePage.locator("#miLedger").textContent(),/Candidate repetitions:/);
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
     await capturePage.locator("#miVideoSave").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent==="Video evidence saved to My Recordings.");
     assert.equal(await capturePage.locator("#miLibrarySelect").inputValue(),videoTake.recordingId);
