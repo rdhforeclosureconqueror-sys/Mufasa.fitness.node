@@ -1559,7 +1559,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
    }
   }
   if(index===top)topExecution={target:target.clone(),trunk,seed,angles:projectionRows[index].angles};
-  if(index>top&&index<=top+3)neighborExecutions.push({index,target:target.clone(),trunk,seed,angles:projectionRows[index].angles});
+  if(index!==top)neighborExecutions.push({index,target:target.clone(),trunk,seed,angles:projectionRows[index].angles});
   supportRows.push(supports);
   spinalRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
   assert.ok(spineResiduals.Spine2<.001 && Math.abs(spineResiduals.Neck-Math.max(0,requestedNeckDegrees-torso.maxRotationDegrees.Neck))<.001,JSON.stringify({index,spineResiduals,requestedNeckDegrees}));
@@ -1621,7 +1621,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  }
  console.log("MI16E8B2_REFERENCE_FOUR_CONTACT_EXECUTION",JSON.stringify({status:executed.status,code:executed.code,detail:executed.detail,root:executed.rootSolveDiagnostics,limbs:executed.limbSolveDiagnostics,surface:executed.surfaceValidation,convergence:executed.convergenceDiagnostics,restored:executed.restored,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
  assert.equal(executed.status,"ready",JSON.stringify(executed));
- assert.equal(neighborExecutions.length,3);
+ assert.equal(neighborExecutions.length,frames.length-1);
  const retention=[];
  for(const frame of neighborExecutions){
   const prior=snapshot(executionTarget),priorRoot=executionTarget.position.toArray();
@@ -1633,9 +1633,10 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
    assert.equal(next.coordinatedValidation.contactMeasurements.length,4);
    for(const m of next.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
   }else{assert.equal(next.restored,true);assert.deepEqual(snapshot(executionTarget),prior);assert.deepEqual(executionTarget.position.toArray(),priorRoot);}
+  if(frame.index>top&&frame.index<=top+3)assert.equal(next.status,"ready",JSON.stringify(next));
   retention.push({index:frame.index,status:next.status,code:next.code,detail:next.detail,root:next.rootSolveDiagnostics,limbs:next.limbSolveDiagnostics,convergence:next.convergenceDiagnostics,restored:next.restored});
  }
- console.log("MI16E8B2_FIXED_ANCHOR_NEIGHBORS",JSON.stringify({frames:retention,accepted:retention.filter(r=>r.status==="ready").length,total:retention.length,referenceOnly:true,continuousContactVerified:false,animationEligible:false}));
+ console.log("MI16E8B2_FIXED_ANCHOR_FULL_RANGE",JSON.stringify({frames:retention,accepted:retention.filter(r=>r.status==="ready").length,total:retention.length,referenceOnly:true,continuousContactVerified:false,animationEligible:false}));
  executionSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
