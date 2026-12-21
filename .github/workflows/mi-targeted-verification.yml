@@ -76,6 +76,7 @@ on:
       - feat/mi-16e8b2-axial-alignment-diagnostic
       - feat/mi-16e8b2-adaptive-axial-selection
       - feat/mi-16e8b2-fixed-anchor-neighbor-frames
+      - feat/mi-16e8b2-full-range-anchor-diagnostic
       - fix/mi-11d-sequence-condition-integrity
   workflow_dispatch:
 permissions:
