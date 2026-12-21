@@ -1473,7 +1473,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const rotVector=q=>{q=q.clone().normalize();if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const s=Math.hypot(q.x,q.y,q.z);return s<1e-12?new T.Vector3():new T.Vector3(q.x,q.y,q.z).multiplyScalar(2*Math.atan2(s,q.w)*180/Math.PI/s);};
  const reconstructedRefs=Compat.calibrateSupportReferences(T,spinalTarget,{restPoseValid:true}).references;
  const supportRows=[],topReach=[],adaptiveAnchors=[],calibratedContacts=[];
- let topExecution=null;
+ let topExecution=null;const neighborExecutions=[];
  const spinalRows=[];
  for(const [index,frame] of frames.entries()){
   const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restSpinalQ.clone().invert());
@@ -1559,6 +1559,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
    }
   }
   if(index===top)topExecution={target:target.clone(),trunk,seed,angles:projectionRows[index].angles};
+  if(index>top&&index<=top+3)neighborExecutions.push({index,target:target.clone(),trunk,seed,angles:projectionRows[index].angles});
   supportRows.push(supports);
   spinalRows.push({index,status:out.status,positionResidual,rotationResidual,spineResiduals});
   assert.ok(spineResiduals.Spine2<.001 && Math.abs(spineResiduals.Neck-Math.max(0,requestedNeckDegrees-torso.maxRotationDegrees.Neck))<.001,JSON.stringify({index,spineResiduals,requestedNeckDegrees}));
@@ -1619,6 +1620,22 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   console.log("MI16E8B2_CORRECTION_BUDGET_EVIDENCE",JSON.stringify({attempt:attempt.attempt,...evidence.detail}));
  }
  console.log("MI16E8B2_REFERENCE_FOUR_CONTACT_EXECUTION",JSON.stringify({status:executed.status,code:executed.code,detail:executed.detail,root:executed.rootSolveDiagnostics,limbs:executed.limbSolveDiagnostics,surface:executed.surfaceValidation,convergence:executed.convergenceDiagnostics,restored:executed.restored,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
+ assert.equal(executed.status,"ready",JSON.stringify(executed));
+ assert.equal(neighborExecutions.length,3);
+ const retention=[];
+ for(const frame of neighborExecutions){
+  const prior=snapshot(executionTarget),priorRoot=executionTarget.position.toArray();
+  const next=executionSession.apply(request(T,executionSession,frame.angles),calibratedContacts,frame.trunk,rootTarget(frame.target),observe(frame.target),undefined,frame.seed);
+  if(next.status==="ready"){
+   assert.equal(next.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+   assert.equal(next.surfaceValidation.status,"PASS");
+   assert.ok(rootWorld(T,executionTarget,executionSession).distanceTo(frame.target)<1e-6);
+   assert.equal(next.coordinatedValidation.contactMeasurements.length,4);
+   for(const m of next.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
+  }else{assert.equal(next.restored,true);assert.deepEqual(snapshot(executionTarget),prior);assert.deepEqual(executionTarget.position.toArray(),priorRoot);}
+  retention.push({index:frame.index,status:next.status,code:next.code,detail:next.detail,root:next.rootSolveDiagnostics,limbs:next.limbSolveDiagnostics,convergence:next.convergenceDiagnostics,restored:next.restored});
+ }
+ console.log("MI16E8B2_FIXED_ANCHOR_NEIGHBORS",JSON.stringify({frames:retention,accepted:retention.filter(r=>r.status==="ready").length,total:retention.length,referenceOnly:true,continuousContactVerified:false,animationEligible:false}));
  executionSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
