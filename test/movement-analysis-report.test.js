@@ -249,3 +249,23 @@ test('stale frames fail closed and references are qualified',()=>{
     assert.throws(()=>countVideo(take),/invalid_timestamp/);
   }
 });
+
+test('dense video imports retain the frame and byte bounds for other sources',()=>{
+  const take=cycleVideo(cycles(1));
+  const frames=take.frames;
+  take.contract.media.requestedSampleIntervalMs=34;
+  take.frames=Array.from({length:442},(_,i)=>({
+    ...structuredClone(frames[i%frames.length]),t:i*34,sourceTimestamp:2000+i*34
+  }));
+  const text=JSON.stringify(take);
+  assert.ok(new TextEncoder().encode(text).length<=api.MAX_BYTES);
+  assert.equal(api.repetitionReport(text).frameCount,442);
+  take.frames.push({...take.frames.at(-1),t:14998,sourceTimestamp:16998});
+  assert.throws(()=>api.repetitionReport(JSON.stringify(take)),/too_many_frames/);
+  take.frames.pop();
+  take.contract.media.requestedSampleIntervalMs=100;
+  assert.throws(()=>api.importReport(JSON.stringify(take)),/too_many_frames/);
+  take.meta.source='movenet_pose_runtime';
+  take.contract.media.requestedSampleIntervalMs=34;
+  assert.throws(()=>api.importReport(JSON.stringify(take)),/too_many_frames/);
+});

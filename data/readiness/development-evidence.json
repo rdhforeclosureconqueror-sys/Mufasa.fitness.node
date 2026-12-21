@@ -14920,6 +14920,27 @@
       "prNumber": 1763,
       "commitSha": "674b7510e0f762ad68e526cf9aa09fb880e91f38",
       "timestamp": "2026-12-21T21:34:17.355Z"
+    },
+    {
+      "operationId": "ae2b613f-01fd-4a80-a82d-4a4758d722f8",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-RC-fast-sampling",
+      "files": [
+        "motion-lab/movement-intelligence/video-ingestion.js",
+        "motion-lab/movement-intelligence/video-evidence.js",
+        "motion-lab/movement-intelligence/library.js",
+        "public/motion/movement-analysis-report.js",
+        "motion-lab/movement-intelligence/index.html",
+        "test/mi-prerecorded-video.test.js",
+        "test/movement-analysis-report.test.js",
+        "scripts/acceptance-mi-blazepose-video.js",
+        ".github/workflows/mi-targeted-verification.yml"
+      ],
+      "automated": "PASS",
+      "evidence": "45 local checks pass. Private recorded-video comparison adds a bounded 34 ms sampling option beside the 100 ms default while preserving candidate rep qualification. Authenticated browser verification and human fast-rep qualification are separate.",
+      "timestamp": "2026-12-21T23:04:25.916Z"
     }
   ]
 }
