@@ -1719,6 +1719,35 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  assert.equal(nativeRows.length,frames.length);
  console.log("MI16E8B2_NATIVE_SUPPORT_COMPARISON",JSON.stringify({frames:nativeRows,accepted:nativeRows.filter(r=>r.status==="ready").length,total:nativeRows.length,baselineAccepted:1+retention.filter(r=>r.status==="ready").length,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
  nativeSession.dispose();
+ // Independent native geometry execution with movement-wide calibrated anchors.
+ assert.equal(calibratedIntersection.length,4);
+ assert.ok(calibratedIntersection.every(r=>r.candidate));
+ const optimizedContacts=calibratedIntersection.map(r=>({id:r.id,anchor:{x:r.candidate[0],y:r.candidate[1],z:r.candidate[2]},maxDrift:.0001}));
+ const optimizedTarget=(await load()).avatar,optimizedSurface=surfaceFixture(T,optimizedTarget);
+ optimizedSurface.surface.plane={origin:optimizedSurface.asPoint(origin),normal:optimizedSurface.asPoint(normal)};
+ optimizedSurface.surface.source="native reference plane; not physical floor";
+ for(const offset of Object.values(optimizedSurface.surface.offsets)){
+  offset.pointOffsetBoneLocal={x:0,y:0,z:0};offset.source="native reference point; zero additional offset";
+ }
+ const optimizedSession=setup(T,optimizedTarget,experimental,{coordinated,surface:optimizedSurface.surface,torso,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:limbSolvePolicy,convergence:convergencePolicy,limbSeed:limbPolicy});
+ const optimizedRows=[];
+ for(const frame of [{...topExecution,index:top},...neighborExecutions]){
+  const prior=snapshot(optimizedTarget),priorRoot=optimizedTarget.position.toArray();
+  const out=optimizedSession.apply(request(T,optimizedSession,frame.angles),optimizedContacts,frame.trunk,rootTarget(frame.target),observe(frame.target),undefined,frame.seed);
+  if(out.status==="ready"){
+   assert.equal(out.surfaceValidation.status,"PASS");
+   assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+   assert.ok(rootWorld(T,optimizedTarget,optimizedSession).distanceTo(frame.target)<1e-6);
+   assert.equal(out.coordinatedValidation.contactMeasurements.length,4);
+   for(const m of out.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
+   assert.equal(out.animationEligible,false);
+  }else{assert.equal(out.restored,true);assert.deepEqual(snapshot(optimizedTarget),prior);assert.deepEqual(optimizedTarget.position.toArray(),priorRoot);}
+  const failure=out.convergenceDiagnostics?.attempts?.[0];
+  optimizedRows.push({index:frame.index,status:out.status,code:out.code,failure:failure?.failure,limb:failure?.limbFailure?.detail?.id,maxResidual:out.coordinatedValidation?.maxContactResidualWorldUnits});
+ }
+ assert.equal(optimizedRows.length,frames.length);
+ console.log("MI16E8B2_OPTIMIZED_ANCHOR_EXECUTION",JSON.stringify({frames:optimizedRows,accepted:optimizedRows.filter(r=>r.status==="ready").length,total:optimizedRows.length,nativeBaselineAccepted:nativeRows.filter(r=>r.status==="ready").length,originalBaselineAccepted:1+retention.filter(r=>r.status==="ready").length,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
+ optimizedSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
