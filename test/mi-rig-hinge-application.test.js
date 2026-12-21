@@ -1473,7 +1473,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  const rotVector=q=>{q=q.clone().normalize();if(q.w<0)q.set(-q.x,-q.y,-q.z,-q.w);const s=Math.hypot(q.x,q.y,q.z);return s<1e-12?new T.Vector3():new T.Vector3(q.x,q.y,q.z).multiplyScalar(2*Math.atan2(s,q.w)*180/Math.PI/s);};
  const reconstructedRefs=Compat.calibrateSupportReferences(T,spinalTarget,{restPoseValid:true}).references;
  const supportRows=[],topReach=[],adaptiveAnchors=[],calibratedContacts=[];
- let topExecution=null;const neighborExecutions=[];
+ let topExecution=null;const neighborExecutions=[],reachRegions={};
  const spinalRows=[];
  for(const [index,frame] of frames.entries()){
   const targetQ=new T.Quaternion().fromArray(frame.bones.Hips.world).normalize(),delta=targetQ.clone().multiply(restSpinalQ.clone().invert());
@@ -1502,7 +1502,7 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
    const row={position:point.toArray(),height:point.clone().sub(origin).dot(normal),nativeResidual:point.distanceTo(native),normalError:outward.angleTo(normal.clone().negate())*180/Math.PI};
    assert.ok([...row.position,row.height,row.nativeResidual,row.normalError].every(Number.isFinite));return [id,row];
   }));
-  if(index===top){
+  {
    for(const [id,ref] of Object.entries(reconstructedRefs)){
     const side=id.startsWith("left")?"Left":"Right",hand=id.endsWith("hand");
     const [proximalId,hingeId,endId]=hand?[side+"Arm",side+"ForeArm",side+"Hand"]:[side+"UpLeg",side+"Leg",side+"Foot"];
@@ -1517,6 +1517,13 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
     const min=Math.abs(a-b),max=a+b,reachable=distance>=min-1e-8&&distance<=max+1e-8;
     const requiredInterior=reachable?Math.acos(T.MathUtils.clamp((a*a+b*b-distance*distance)/(2*a*b),-1,1))*180/Math.PI:null;
     assert.ok([a,b,distance,min,max].every(Number.isFinite)&&a>0&&b>0);
+    // Native support anchor plane: translate the proximal center by the aligned terminal offset.
+    const alignedOffset=point.clone().sub(end).applyQuaternion(correction);
+    const anchorCenter=proximal.clone().add(alignedOffset);
+    const height=anchorCenter.clone().sub(origin).dot(normal);
+    const centerOnPlane=anchorCenter.clone().addScaledVector(normal,-height);
+    (reachRegions[id]??=[]).push({index,center:centerOnPlane.toArray(),height,min,max});
+    if(index!==top)continue;
     // The corrected terminal offset translates with the anchor. Intersect the
     // reachable end-joint sphere with the plane of possible end-joint targets.
     const signedHeight=proximal.clone().sub(desiredEnd).dot(normal);
@@ -1583,6 +1590,28 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  // Independent rest-calibrated avatar: execute the four proposed anchors
  // against the reference plane, not the earlier synthetic clearance plane.
  assert.equal(calibratedContacts.length,4);assert.ok(topExecution);
+ // Necessary outer-reach intersection; no claim of hinge or rotational feasibility.
+ const reachIntersection=[];
+ for(const [id,regions] of Object.entries(reachRegions)){
+  assert.equal(regions.length,frames.length);
+  const disks=regions.map(r=>({...r,c:new T.Vector3().fromArray(r.center),radius:Math.sqrt(Math.max(0,r.max*r.max-r.height*r.height))}));
+  const impossible=disks.filter(r=>Math.abs(r.height)>r.max+1e-9).map(r=>r.index);
+  const candidates=disks.map(r=>r.c.clone());
+  for(let i=0;i<disks.length;i++)for(let j=i+1;j<disks.length;j++){
+   const a=disks[i],b=disks[j],delta=b.c.clone().sub(a.c),d=delta.length();
+   if(d<1e-10||d>a.radius+b.radius+1e-9||d<Math.abs(a.radius-b.radius)-1e-9)continue;
+   const u=delta.divideScalar(d),x=(a.radius*a.radius-b.radius*b.radius+d*d)/(2*d),h=Math.sqrt(Math.max(0,a.radius*a.radius-x*x));
+   const base=a.c.clone().addScaledVector(u,x),v=normal.clone().cross(u).normalize();
+   candidates.push(base.clone().addScaledVector(v,h),base.clone().addScaledVector(v,-h));
+  }
+  const feasible=candidates.filter(p=>!impossible.length&&disks.every(r=>p.distanceTo(r.c)<=r.radius+1e-8));
+  const original=new T.Vector3().copy(calibratedContacts.find(c=>c.id===id).anchor);
+  feasible.sort((a,b)=>a.distanceToSquared(original)-b.distanceToSquared(original));
+  const candidate=feasible[0];
+  if(candidate){assert.ok(Math.abs(candidate.clone().sub(origin).dot(normal))<1e-8);assert.ok(disks.every(r=>candidate.distanceTo(r.c)<=r.radius+1e-8));}
+  reachIntersection.push({id,frames:regions.length,verticalImpossible:impossible,outerIntersection:!!candidate,candidate:candidate?.toArray()??null,shift:candidate?.distanceTo(original)??null,baselineOutside:disks.filter(r=>Math.abs(r.height)>r.max+1e-9||original.distanceTo(r.c)>r.radius+1e-8).map(r=>r.index)});
+ }
+ console.log("MI16E8B2_MOVEMENT_REACH_INTERSECTION",JSON.stringify({contacts:reachIntersection,referenceOnly:true,outerReachOnly:true,animationEligible:false}));
  const executionTarget=(await load()).avatar,executionSurface=surfaceFixture(T,executionTarget);
  executionSurface.surface.plane={origin:executionSurface.asPoint(origin),normal:executionSurface.asPoint(normal)};
  executionSurface.surface.source="native reference plane; not physical floor";
