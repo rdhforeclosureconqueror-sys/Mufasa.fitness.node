@@ -1638,6 +1638,31 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
  }
  console.log("MI16E8B2_FIXED_ANCHOR_FULL_RANGE",JSON.stringify({frames:retention,accepted:retention.filter(r=>r.status==="ready").length,total:retention.length,referenceOnly:true,continuousContactVerified:false,animationEligible:false}));
  executionSession.dispose();
+ // Separate comparison: use exactly the native support points used to derive the anchors.
+ const nativeTarget=(await load()).avatar,nativeSurface=surfaceFixture(T,nativeTarget);
+ nativeSurface.surface.plane={origin:nativeSurface.asPoint(origin),normal:nativeSurface.asPoint(normal)};
+ nativeSurface.surface.source="native reference plane; not physical floor";
+ for(const offset of Object.values(nativeSurface.surface.offsets)){
+  offset.pointOffsetBoneLocal={x:0,y:0,z:0};offset.source="native reference point; zero additional offset";
+ }
+ const nativeSession=setup(T,nativeTarget,experimental,{coordinated,surface:nativeSurface.surface,torso,rootSolve:{...rootSolvePolicy,maxCorrectionWorldUnits:0},limbSolve:limbSolvePolicy,convergence:convergencePolicy,limbSeed:limbPolicy});
+ const nativeRows=[];
+ for(const frame of [{...topExecution,index:top},...neighborExecutions]){
+  const prior=snapshot(nativeTarget),priorRoot=nativeTarget.position.toArray();
+  const out=nativeSession.apply(request(T,nativeSession,frame.angles),calibratedContacts,frame.trunk,rootTarget(frame.target),observe(frame.target),undefined,frame.seed);
+  if(out.status==="ready"){
+   assert.equal(out.surfaceValidation.status,"PASS");
+   assert.equal(out.rootSolveDiagnostics.allFixedAnchorsWithinTolerance,true);
+   assert.ok(rootWorld(T,nativeTarget,nativeSession).distanceTo(frame.target)<1e-6);
+   assert.equal(out.coordinatedValidation.contactMeasurements.length,4);
+   for(const m of out.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
+  }else{assert.equal(out.restored,true);assert.deepEqual(snapshot(nativeTarget),prior);assert.deepEqual(nativeTarget.position.toArray(),priorRoot);}
+  const failure=out.convergenceDiagnostics?.attempts?.[0];
+  nativeRows.push({index:frame.index,status:out.status,code:out.code,failure:failure?.failure,limb:failure?.limbFailure?.detail?.id,maxResidual:out.coordinatedValidation?.maxContactResidualWorldUnits});
+ }
+ assert.equal(nativeRows.length,frames.length);
+ console.log("MI16E8B2_NATIVE_SUPPORT_COMPARISON",JSON.stringify({frames:nativeRows,accepted:nativeRows.filter(r=>r.status==="ready").length,total:nativeRows.length,baselineAccepted:1+retention.filter(r=>r.status==="ready").length,referenceOnly:true,physicalSurfaceVerified:false,animationEligible:false}));
+ nativeSession.dispose();
  mixer.stopAllAction();mixer.uncacheRoot(avatar);
  assert.equal(snapshot(avatar).length,rest.length);
 });
