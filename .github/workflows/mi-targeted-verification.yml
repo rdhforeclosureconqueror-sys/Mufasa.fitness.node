@@ -4,6 +4,7 @@ on:
     branches:
       - feat/mi-rc-01-universal-repetition-engine
       - feat/mi-rc-fast-rep-sampling
+      - fix/mi-sequential-dense-video
       - feat/mi-02a-recorded-analysis
       - feat/mi-15a-workspace-foundation
       - feat/mi-15b-camera-capture

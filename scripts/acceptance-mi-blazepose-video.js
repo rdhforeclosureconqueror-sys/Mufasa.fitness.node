@@ -37,6 +37,7 @@ async function main(){
    window.PoseRuntime={initMoveNetDetector:async options=>{
     window.selectedVariant=options.miVideoModel;
     return {estimatePoses:async(canvas,_config,time)=>{
+      if(window.slowInference)await new Promise(resolve=>setTimeout(resolve,85));
       const phase=time%500;
       const angle=window.fastRepFixture
         ? (time>2590?115:phase<=76||phase>=460?65:phase>=213&&phase<=286?163:115)
@@ -181,7 +182,16 @@ async function main(){
   const ledgers=[];
   for(const [mode,interval] of [["baseline",100],["dense",34]]){
    await page.locator("#miVideoSampling").selectOption(mode);
-   const prior=await page.evaluate(()=>window.transferredTake.recordingId);
+   const prior=await page.evaluate(isDense=>{
+    const preview=document.querySelector("#miVideoPreview");
+    window.videoSeeks=0;
+    window.videoPauses=0;
+    preview.onseeking=()=>window.videoSeeks++;
+    preview.onpause=()=>window.videoPauses++;
+    window.slowInference=isDense;
+    return window.transferredTake.recordingId;
+   },mode==="dense");
+   const started=Date.now();
    await page.locator("#miVideoProcess").click();
    await page.waitForFunction(()=>/Video processed:|Video processing failed/.test(document.querySelector("#miVideoStatus").textContent),null,{timeout:90000});
    assert.match(await page.locator("#miVideoStatus").textContent(),/^Video processed:/);
@@ -192,6 +202,13 @@ async function main(){
    assert.ok(recording.frames.every((frame,index)=>!index||frame.t>recording.frames[index-1].t));
    const ledger=repetitionReport(JSON.stringify(recording),{side:"right"});
    ledgers.push(ledger);
+   if(mode==="dense"){
+    const decoder=await page.evaluate(()=>({seeks:window.videoSeeks,pauses:window.videoPauses,rate:document.querySelector("#miVideoPreview").playbackRate}));
+    assert.ok(decoder.seeks<=1,JSON.stringify(decoder));
+    assert.ok(decoder.pauses>1,JSON.stringify(decoder));
+    assert.equal(decoder.rate,1);
+    console.log("Sequential dense decode completed in "+(Date.now()-started)+" ms with "+decoder.seeks+" seeks and "+decoder.pauses+" pauses");
+   }
    await page.locator("#miVideoSave").click();
    await page.waitForFunction(id=>window.savedTake.recordingId===id,recording.recordingId);
   }
