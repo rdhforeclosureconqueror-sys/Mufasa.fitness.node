@@ -1594,7 +1594,16 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   assert.equal(executed.surfaceValidation.status,"PASS");
   assert.equal(executed.coordinatedValidation.contactMeasurements.length,4);
   for(const m of executed.coordinatedValidation.contactMeasurements)assert.ok(m.residualWorldUnits<=m.maxDriftWorldUnits);
-  for(const [i,row] of snapshot(executionTarget).entries()){assert.deepEqual(row[1],initial[i][1]);assert.deepEqual(row[3],initial[i][3]);}
+  const hipsName=executionSession.calibration.canonicalMap.Hips;
+  for(const [i,row] of snapshot(executionTarget).entries()){
+   assert.equal(row[0],initial[i][0]);
+   if(row[0]!==hipsName)assert.deepEqual(row[1],initial[i][1]);
+   assert.deepEqual(row[3],initial[i][3]);
+  }
+  const right=executed.limbSolveDiagnostics.reports.find(r=>r.id==="right_foot");
+  assert.ok(right);assert.ok(Number.isFinite(right.selectedAxialDegrees));
+  assert.ok(right.proximalCorrectionDegrees<=75&&right.hingeCorrectionDegrees<=75&&right.endCorrectionDegrees<=75);
+  assert.equal(executed.animationEligible,false);
  }else{assert.equal(executed.restored,true);assert.deepEqual(snapshot(executionTarget),initial);assert.deepEqual(executionTarget.position.toArray(),rootBefore);}
  for(const attempt of executed.convergenceDiagnostics?.attempts??[]){
   if(attempt.failure!=="COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED")continue;
