@@ -52,7 +52,7 @@
   function abortError(){return new DOMException("Video processing canceled","AbortError");}
   // Snapshot the actual presented frame inside the browser callback; do not
   // substitute seek target or inference completion time for its media timestamp.
-  function sampleAttempt(target,previous,signal,canvas,playback,allowDuplicate){
+  function sampleAttempt(target,previous,signal,canvas,playback){
     return new Promise((resolve,reject)=>{
       if(signal.aborted){reject(abortError());return;}
       let callback=null,timer=null,finished=false;
@@ -70,7 +70,6 @@
           callback=null;
           if(signal.aborted){finish(abortError());return;}
           const timestamp=Math.round(metadata.mediaTime*1000);
-          if(allowDuplicate&&!playback&&timestamp===previous){finish(null,null);return;}
           // Never reuse an old frame, or infer a timestamp from currentTime.
           if(!Number.isSafeInteger(timestamp)||timestamp<=previous||Math.abs(timestamp-target)>250||
              (playback&&timestamp<target-50)){request();return;}
@@ -94,8 +93,8 @@
       }catch(error){finish(error);}
     });
   }
-  async function sample(target,previous,signal,canvas,allowDuplicate){
-    try{return await sampleAttempt(target,previous,signal,canvas,false,allowDuplicate);}
+  async function sample(target,previous,signal,canvas){
+    try{return await sampleAttempt(target,previous,signal,canvas,false);}
     catch(error){
       if(signal.aborted||error?.message!=="decoded_frame_timeout")throw error;
       say("Recovering stalled video frame at "+(target/1000).toFixed(1)+"s. Keep this page open…");
@@ -105,6 +104,104 @@
         throw Error((retryError?.message||"decoded_frame_timeout")+" at "+(target/1000).toFixed(1)+"s");
       }
     }
+  }
+  // Decode in presentation order. A small canvas pool lets inference run
+  // alongside playback, and pauses decoding when inference falls behind.
+  function sampleSequentially({begin,end,interval,signal,onFrame}){
+    return new Promise((resolve,reject)=>{
+      const available=Array.from({length:4},()=>document.createElement("canvas"));
+      const pending=[];
+      const originalRate=video.playbackRate;
+      let callback=null,timeout=null,processing=false,stopped=false,failure=null;
+      let previous=-1,nextTarget=begin;
+      const endVideo=()=>stop(),failVideo=()=>stop(Error("video_decode_failed")),abort=()=>stop(abortError());
+
+      function watchdog(){
+        window.clearTimeout(timeout);
+        if(!stopped)timeout=window.setTimeout(()=>stop(Error("decoded_frame_timeout")),8000);
+      }
+      function completeIfReady(){
+        if(!stopped||processing||pending.length)return;
+        signal.removeEventListener("abort",abort);
+        video.playbackRate=originalRate;
+        failure?reject(failure):resolve();
+      }
+      function stop(error){
+        if(stopped){
+          if(error){failure=error;pending.length=0;completeIfReady();}
+          return;
+        }
+        stopped=true;failure=error||null;
+        if(failure)pending.length=0;
+        video.pause();
+        if(callback!==null)video.cancelVideoFrameCallback?.(callback);
+        window.clearTimeout(timeout);
+        video.removeEventListener("ended",endVideo);
+        video.removeEventListener("error",failVideo);
+        completeIfReady();
+      }
+      function request(){
+        if(stopped||callback!==null||!available.length)return;
+        callback=video.requestVideoFrameCallback(presented);
+      }
+      function resume(){
+        if(stopped||!available.length)return;
+        watchdog();
+        request();
+        if(video.paused)Promise.resolve(video.play()).catch(error=>{
+          if(!stopped)stop(Error("decoded_frame_playback_failed:"+(error?.name||"unknown")));
+        });
+      }
+      async function drain(){
+        if(processing)return;
+        processing=true;
+        try{
+          while(pending.length&&!failure){
+            const frame=pending.shift();
+            await onFrame(frame);
+            available.push(frame.canvas);
+            resume();
+          }
+        }catch(error){stop(error);}
+        finally{processing=false;completeIfReady();}
+      }
+      function presented(_now,metadata){
+        callback=null;
+        if(stopped)return;
+        const timestamp=Math.round(metadata.mediaTime*1000);
+        if(!Number.isSafeInteger(timestamp)||video.seeking||timestamp<begin||timestamp<=previous){request();return;}
+        previous=timestamp;
+        watchdog();
+        if(timestamp>=end||nextTarget>=end){stop();return;}
+        // Quantize against media time with half an interval of rounding
+        // tolerance so 30 fps source frames are not sampled every other frame.
+        const limit=timestamp+interval/2;
+        if(limit>=nextTarget){
+          nextTarget+=interval*(Math.floor((limit-nextTarget)/interval)+1);
+          const canvas=available.pop();
+          try{
+            const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+            const width=Math.max(1,Math.round(video.videoWidth*scale)),height=Math.max(1,Math.round(video.videoHeight*scale));
+            if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+            canvas.getContext("2d").drawImage(video,0,0,width,height);
+            pending.push({canvas,width,height,timestamp});
+            if(!available.length)video.pause();
+            void drain();
+          }catch(error){stop(error);return;}
+        }
+        request();
+      }
+      signal.addEventListener("abort",abort,{once:true});
+      video.addEventListener("ended",endVideo,{once:true});
+      video.addEventListener("error",failVideo,{once:true});
+      if(signal.aborted){abort();return;}
+      try{
+        video.muted=true;
+        video.playbackRate=.5;
+        video.currentTime=begin/1000;
+        resume();
+      }catch(error){stop(error);}
+    });
   }
   process.addEventListener("click",async()=>{
     if(process.disabled||busy)return;
@@ -123,21 +220,30 @@
       const builder=api.create({startMs:begin,endMs:end,durationMs,captureView:view.value,
         recordingId:"mvr-video-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9),
         engineVersion:window.tf?.version?.tfjs||window.tf?.version_core,moveNetVariant,sampleMs});
-      const canvas=document.createElement("canvas");
-      let previous=-1,accepted=0;
-      // Dense mode also tries the opening frame. A 1 ms seek avoids a no-op at zero.
-      for(let target=begin+(dense?1:sampleMs);target<end;target+=sampleMs){
+      let accepted=0;
+      const onFrame=async({canvas,width,height,timestamp})=>{
         if(signal.aborted)throw abortError();
-        if(target<=previous)continue;
-        const frame=await sample(target,previous,signal,canvas,dense);
-        if(frame&&frame.timestamp>=begin&&frame.timestamp<end&&frame.timestamp>previous){
-          const poses=await detector.estimatePoses(canvas,{flipHorizontal:true},frame.timestamp);
-          if(signal.aborted)throw abortError();
-          builder.add({pose:poses?.[0]||null,width:frame.width,height:frame.height,mediaTimestampMs:frame.timestamp});
-          previous=frame.timestamp;accepted++;
-        }
-        progress.value=Math.round(100*(target-begin)/span);
+        const poses=await detector.estimatePoses(canvas,{flipHorizontal:true},timestamp);
+        if(signal.aborted)throw abortError();
+        builder.add({pose:poses?.[0]||null,width,height,mediaTimestampMs:timestamp});
+        accepted++;
+        progress.value=Math.round(100*(timestamp-begin)/span);
         say("Processing video… "+progress.value+"% · "+accepted+" decoded samples · "+sampleMs+" ms target");
+      };
+      if(dense){
+        await sampleSequentially({begin,end,interval:sampleMs,signal,onFrame});
+      }else{
+        const canvas=document.createElement("canvas");
+        let previous=-1;
+        for(let target=begin+sampleMs;target<end;target+=sampleMs){
+          if(signal.aborted)throw abortError();
+          if(target<=previous)continue;
+          const frame=await sample(target,previous,signal,canvas);
+          if(frame&&frame.timestamp>=begin&&frame.timestamp<end&&frame.timestamp>previous){
+            await onFrame({canvas,...frame});
+            previous=frame.timestamp;
+          }
+        }
       }
       take=builder.finish();progress.value=100;
       say("Video processed: "+take.summary.usableFrameCount+"/"+take.summary.frameCount+" usable skeletal frames. Save or analyze the evidence. Model: "+moveNetVariant+" · "+sampleMs+" ms target.");
