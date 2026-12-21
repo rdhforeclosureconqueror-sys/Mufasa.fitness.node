@@ -357,6 +357,10 @@ async function main(){
     assert.ok(videoTake.frames.length>=10);
     assert.ok(videoTake.frames.every((f,i)=>f.sourceTimestamp===f.t&&(!i||f.sourceTimestamp>videoTake.frames[i-1].sourceTimestamp)));
     assert.notEqual(importReport(JSON.stringify(videoTake)).status,"invalid_input");
+    await capturePage.locator("#miCount").click();
+    await capturePage.waitForFunction(()=>!document.querySelector("#miLedgerExport").disabled);
+    assert.match(await capturePage.locator("#miLedger").textContent(),/Candidate repetitions:/);
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
     await capturePage.locator("#miVideoSave").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent==="Video evidence saved to My Recordings.");
     assert.equal(await capturePage.locator("#miLibrarySelect").inputValue(),videoTake.recordingId);

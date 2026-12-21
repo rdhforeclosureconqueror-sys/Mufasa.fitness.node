@@ -219,3 +219,54 @@ test('planar target plan preserves time, normalized directions, provenance and m
  take.frames[5].intervalMinimum.left_elbow=.4;
  assert.throws(()=>api.planarTargetReport(JSON.stringify(take),options),/complete_candidate_cycle_required/);
 });
+
+function cycleVideo(angles){
+  const unique=[...new Set(angles)];
+  const take=referenceVideo([...unique,...Array(17).fill(100)].slice(0,17));
+  take.meta.requestedDurationMs=15000;
+  Object.assign(take.contract.media,{endMs:17000,durationMs:18000});
+  take.frames=angles.map((angle,i)=>({...structuredClone(take.frames[unique.indexOf(angle)]),t:i*100,sourceTimestamp:2000+i*100}));
+  return take;
+}
+const countVideo=(take,options)=>api.repetitionReport(JSON.stringify(take),options);
+const cycles=n=>[65,65,...Array(n).fill([110,163,163,110,65,65]).flat()];
+for(const n of [1,5,10,20])test('bottom-first ledger counts '+n+' complete cycles',()=>{
+  const take=cycleVideo(cycles(n)),r=countVideo(take);
+  assert.equal(r.candidateCount,n);
+  assert.equal(r.stamps.length,n*2+1);
+  assert.equal(r.incomplete.length,0);
+  assert.deepEqual(r.repetitions[0].positions.map(p=>p.sourceTimestampMs),[2100,2400,2700]);
+  assert.equal(r.repetitions.at(-1).endMs,take.frames.at(-1).t);
+  assert.equal(r.officialScoring,false);
+  assert.equal(r.animationEligible,false);
+  assert.equal('officialCount' in r,false);
+  assert.equal(countVideo(take,{protocol:'top-first'}).candidateCount,n-1);
+});
+test('holds, partials and fixed symmetric limits',()=>{
+  for(const angles of [[163,163,65,65],[65,65,163,163],[65,65,163,65,65],[65,65,145,145,65,65],
+    [90,90,163,163,90,90],[50,50,163,163,50,50],[65,65,179,179,65,65]])
+    assert.equal(countVideo(cycleVideo(angles)).candidateCount,0);
+  assert.equal(countVideo(cycleVideo([65,65,65,163,163,163,65,65,65])).candidateCount,1);
+});
+test('tracking faults break only pending cycles',()=>{
+  for(const fault of [f=>f.interruptedBefore=true,f=>f.joints.left_elbow.trackingConfidence=.5,
+    f=>f.joints.left_elbow.provenance='TEMPORAL_PREDICTION',f=>f.joints.left_elbow.provenance='CACHED',
+    f=>f.joints.left_hip.y=.15]){
+    const take=cycleVideo(cycles(3));
+    fault(take.frames[11]);
+    const result=countVideo(take);
+    assert.equal(result.candidateCount,2);
+    assert.ok(result.incomplete.length);
+  }
+});
+test('stale frames fail closed and references are qualified',()=>{
+  const take=cycleVideo(cycles(1));
+  const r=countVideo(take,{referenceTimestamps:{bottomMs:0,topMs:300}});
+  assert.equal(r.references.source,'owner_selected_prerecorded_samples');
+  assert.equal(r.candidateCount,1);
+  assert.throws(()=>countVideo(take,{referenceTimestamps:{bottomMs:300,topMs:0}}),/separation/);
+  for(const delta of [0,-1]){
+    take.frames[3].t=take.frames[2].t+delta;
+    assert.throws(()=>countVideo(take),/invalid_timestamp/);
+  }
+});

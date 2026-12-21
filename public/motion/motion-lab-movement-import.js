@@ -123,7 +123,62 @@
   }
   const refsEnabled=!!(refTop&&refBottom&&refRun&&refOutput&&refExport&&refPreviewTop&&refPreviewBottom);
   let generation=0,referenceGeneration=0,report=null,calibration=null,stampReport=null,referenceReport=null;
+  const count=document.getElementById('miCount'),ledger=document.getElementById('miLedger');
+  const protocol=document.getElementById('miProtocol'),saveLedger=document.getElementById('miLedgerExport');
+  let ledgerReport=null,ledgerGeneration=0;
+  function clearLedger(){
+    if(!count)return;
+    ledgerGeneration++;
+    ledgerReport=null;
+    ledger.textContent='';
+    saveLedger.disabled=true;
+    count.disabled=!api?.repetitionReport||!file.files?.length;
+  }
+  if(count){
+    for(const el of [refTop,refBottom,protocol])el.addEventListener('change',clearLedger);
+    reset.addEventListener('click',()=>{protocol.value='bottom-first';});
+    count.addEventListener('click',async()=>{
+      clearLedger();
+      const token=ledgerGeneration,selected=file.files?.[0];
+      if(!selected)return;
+      count.disabled=true;
+      try{
+        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        if(Boolean(refTop.value)!==Boolean(refBottom.value))throw new TypeError('Select both references or clear both.');
+        const referenceTimestamps=refTop.value?{topMs:Number(refTop.value),bottomMs:Number(refBottom.value)}:undefined;
+        const text=await selected.text();
+        if(token!==ledgerGeneration)return;
+        const release=document.getElementById('miReps').dataset.release;
+        const metadata=release&&release!=='MI_RELEASE'?JSON.parse(decodeURIComponent(release)):{};
+        const r=api.repetitionReport(text,{...metadata,side:side.value||undefined,protocol:protocol.value,referenceTimestamps});
+        const describe=p=>p.position+' '+p.sourceTimestampMs+' ms';
+        ledger.textContent=[
+          'Candidate repetitions: '+r.candidateCount+' · '+r.protocol+' · '+r.selectedSide+' side',
+          r.usableFrameCount+'/'+r.frameCount+' usable frames · '+r.calibrationSource,
+          'Top '+r.policy.topDegrees.toFixed(1)+'° · bottom '+r.policy.bottomDegrees.toFixed(1)+'° (±10°)',
+          'Source video timeline',
+          ...r.repetitions.map((rep,i)=>'#'+(i+1)+' '+rep.positions.map(describe).join(' → ')),
+          'Qualified stamps: '+r.stamps.map(describe).join(', '),
+          ...r.reasons,...r.incomplete.map(c=>c.reason+' · '+c.state+' after '+describe(c.positions.at(-1))),
+          ...r.interruptions.map(f=>'Tracking interruption at '+f.sourceTimestampMs+' ms'),
+          ...r.samples.filter(s=>s.zone==='rejected').map(s=>'Rejected at '+(r.media.startMs+s.timestampMs)+' ms'),
+          'Candidate evidence only. No official score.'
+        ].join('\n');
+        ledgerReport=r;
+        saveLedger.disabled=false;
+      }catch(error){if(token===ledgerGeneration)ledger.textContent='Rep analysis rejected: '+error.message;}
+      finally{if(token===ledgerGeneration)count.disabled=false;}
+    });
+    saveLedger.addEventListener('click',()=>{
+      if(!ledgerReport)return;
+      const url=window.URL.createObjectURL(new Blob([JSON.stringify(ledgerReport,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');
+      link.href=url;link.download='push-up-'+ledgerReport.sessionId+'.json';link.click();
+      setTimeout(()=>window.URL.revokeObjectURL(url),1000);
+    });
+  }
   function resetReferences(){
+    clearLedger();
     referenceGeneration++;referenceReport=null;clearReplay();
     if(!refsEnabled)return;
     for(const el of [refTop,refBottom]){el.replaceChildren(new Option('Select qualified frame',''));el.disabled=true;}

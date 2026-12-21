@@ -64,6 +64,33 @@
     return {schemaVersion:1,mode:'experimental_position_stamping',officialScoring:false,animationEligible:false,
       recordingId:recording.recordingId,model:recording.contract.model.id,referenceSelectionAvailable:['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source),...result};
   }
+  function repetitionReport(text,{side,referenceTimestamps,protocol='bottom-first',build=null,commit=null}={}){
+    const start=performance.now();
+    const recording=parseRecording(text);
+    if(!['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source))
+      throw new TypeError('prerecorded_video_required');
+    const result=analyzer.stampRecording(recording,{side,referenceTimestamps,protocol,diagnostics:true});
+    const media=recording.contract.media;
+    for(const stamp of result.stamps){
+      stamp.sourceStartMs=media.startMs+stamp.startMs;
+      stamp.sourceTimestampMs=media.startMs+stamp.timestampMs;
+    }
+    for(const frame of result.interruptions)frame.sourceTimestampMs=media.startMs+frame.timestampMs;
+    const reasons=[];
+    if(!result.usableFrameCount)reasons.push('no_qualified_frames');
+    if(result.samples.some(s=>s.zone==='rejected'))reasons.push('invalid_alignment_or_measurement');
+    for(const [position,window] of Object.entries(result.positionDiagnostics.windows)){
+      if(!window.persistentRuns)reasons.push(position+(window.matchingFrames?'_insufficient_persistence':'_outside_window'));
+    }
+    if(!result.repetitions.length)reasons.push('no_complete_ordered_cycle');
+    return {schemaVersion:1,mode:'candidate_repetitions',exercise:'standard_bilateral_push_up',exerciseVersion:1,
+      protocol,protocolVersion:1,sessionId:globalThis.crypto.randomUUID(),build,commit,
+      recordingId:recording.recordingId,model:recording.contract.model.id,media,
+      calibrationSource:result.references?.source||'fixed_symmetric_v1',
+      trackingCoverage:result.usableFrameCount/result.frameCount,reasons,...result,
+      candidateCount:result.repetitions.length,officialScoring:false,animationEligible:false,
+      processingMs:performance.now()-start};
+  }
   function compareReferenceReport(text,{side,topMs,bottomMs}={}){
     const recording=parseRecording(text);
     const baseline=stampReport(text,{side});
@@ -77,5 +104,5 @@
   function planarTargetReport(text,options={}){
     return analyzer.buildPlanarTargets(parseRecording(text),options);
   }
-  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,compareReferenceReport,reconstructReport,planarTargetReport});
+  return Object.freeze({MAX_BYTES,MAX_FRAMES,MAX_DURATION_MS,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
 });

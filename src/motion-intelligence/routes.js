@@ -27,7 +27,11 @@ function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, bui
       "Permissions-Policy":"camera=(self), microphone=()",
       "Referrer-Policy":"no-referrer"
     });
-    return res.sendFile(path.join(files,"index.html"));
+    const release=encodeURIComponent(JSON.stringify({build,commit}));
+    return require("node:fs").readFile(path.join(files,"index.html"),"utf8",(error,html)=>{
+      if(error)return res.sendStatus(500);
+      res.type("html").send(html.replace("MI_RELEASE",release));
+    });
   });
   app.get(ui+"/assets/:filename",gate,(req,res)=>{
     const {filename}=req.params;

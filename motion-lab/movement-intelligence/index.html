@@ -107,6 +107,15 @@
         <button id="miManualExport" type="button" disabled>Export reference comparison JSON</button>
       </div><p>Personalized windows use the selected angles ±10°, without changing confidence, consecutive-frame or continuity requirements. This is research, not a validated exercise standard.</p>
     </details>
+    <details open id="miReps" data-release="MI_RELEASE"><summary>Rep Counting · recorded push-ups</summary>
+      <p>Use a processed video. Run position stamps above to choose personal references, or leave both blank for fixed windows. Only complete cycles count. Results are experimental.</p>
+      <div class="mi-fields"><label for="miProtocol">Start and finish</label>
+        <select id="miProtocol"><option value="bottom-first">Bottom → Top → Bottom</option><option value="top-first">Top → Bottom → Top</option></select>
+        <button type="button" id="miCount" disabled>Count candidate reps</button>
+        <pre id="miLedger" role="status"></pre>
+        <button type="button" id="miLedgerExport" disabled>Export rep ledger JSON</button>
+      </div>
+    </details>
     <details id="miObservedReplay"><summary>Experimental observed skeletal replay</summary>
       <p>Reconstruct a complete personalized candidate cycle from its original observed image coordinates and timestamps. Playback uses measured samples only; no inferred depth, smoothing or missing-joint substitution.</p>
       <div class="mi-fields">

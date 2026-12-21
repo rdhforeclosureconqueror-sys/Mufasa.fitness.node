@@ -88,6 +88,14 @@ async function main(){
   assert.ok(top&&bottom);
   await page.locator("#miManualTop").selectOption(String(top.timestampMs));
   await page.locator("#miManualBottom").selectOption(String(bottom.timestampMs));
+  await page.locator("#miCount").click();
+  const [ledger]=await Promise.all([page.waitForEvent("download"),page.locator("#miLedgerExport").click()]);
+  const report=JSON.parse(fs.readFileSync(await ledger.path(),"utf8"));
+  assert.equal(report.calibrationSource,"owner_selected_prerecorded_samples");
+  assert.equal(report.protocol,"bottom-first");
+  assert.equal(report.candidateCount,report.repetitions.length);
+  assert.equal(report.officialScoring,false);
+  assert.equal(report.animationEligible,false);
   await page.locator("#miManualPreviewTop").click();
   await page.waitForFunction(t=>Math.abs(document.querySelector("#miVideoPreview").currentTime-t/1000)<.08,top.timestampMs);
   await page.locator("#miManualCompare").click();
@@ -151,6 +159,8 @@ async function main(){
   console.log("PASS real WebGL avatar preview, local generated clip playback, scrub, export, disposal and camera exclusion");
   console.log("PASS exact observed skeletal replay, local JSON export, timed playback and scrub");
   await page.locator("#miReset").click();
+  assert.equal(await page.locator("#miLedgerExport").isDisabled(),true);
+  assert.equal(await page.locator("#miLedger").textContent(),"");
   assert.ok(await page.locator("#miManualCompare").isDisabled());
   assert.ok(await page.locator("#miManualExport").isDisabled());
   assert.ok(await page.locator("#miReplayPlay").isDisabled());
