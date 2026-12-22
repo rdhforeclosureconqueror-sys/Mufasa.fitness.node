@@ -11,9 +11,11 @@
   const planBuild=document.getElementById('miPlanBuild'),planStatus=document.getElementById('miPlanStatus'),planExport=document.getElementById('miPlanExport');
   const planEnabled=!!(planBuild&&planStatus&&planExport);
   const squatBuild=document.getElementById('miSquatPlanBuild'),attemptBuild=document.getElementById('miAttemptPlanBuild');
+  const universalBuild=document.getElementById('miUniversalPlanBuild');
   let planarPlan=null,planGeneration=0;
   function clearPlan(){
     planGeneration++;planarPlan=null;window.PocketPTMIAvatarPreview?.setPlan(null);
+    if(universalBuild)universalBuild.disabled=!window.PocketPTMIUniversal||!file.files?.length;
     if(squatBuild)squatBuild.disabled=!api?.planarTargetReport||!file.files?.length;
     if(attemptBuild)attemptBuild.disabled=!api?.fullAttemptTargetReport||!file.files?.length;
     if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
@@ -77,6 +79,19 @@
           'Process a video with the Full 60-second push-up attempt option first.':
           'Attempt rejected: '+(error?.message||'invalid_plan');
       }finally{if(token===planGeneration){attemptBuild.disabled=false;planBuild.disabled=!replay;}}
+    });
+    universalBuild?.addEventListener('click',async()=>{
+      const selected=file.files?.[0];if(universalBuild.disabled||!selected)return;
+      clearPlan();const token=planGeneration;universalBuild.disabled=true;
+      try{
+        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        const recording=JSON.parse(await selected.text());if(token!==planGeneration)return;
+        const targets=window.PocketPTMIUniversal.buildFrontImportTargets(recording);
+        planarPlan={...targets,universalFront:true,recording};
+        planStatus.textContent='FRONTAL ARM EXPERIMENT · '+targets.sourceSampleCount+' samples · '+targets.durationMs+' ms. Generate avatar; upper arms only, no exercise recognition or scoring.';
+        window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
+      }catch(error){if(token===planGeneration)planStatus.textContent='Frontal motion rejected: '+error.message;}
+      finally{if(token===planGeneration)universalBuild.disabled=false;}
     });
     planExport.addEventListener('click',()=>{
       if(!planarPlan)return;
