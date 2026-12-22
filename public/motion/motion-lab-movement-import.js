@@ -24,7 +24,7 @@
       const token=++planGeneration,selected=file.files?.[0],source=referenceReport.personalized,cycleIndex=replay.cycleIndex;
       planarPlan=null;window.PocketPTMIAvatarPreview?.setPlan(null);planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Mapping observed samples to planar rig targets…';
       try{
-        if(!selected||selected.size>api.MAX_BYTES)throw new TypeError('recording_unavailable');
+        if(!selected||selected.size>(api.MAX_ATTEMPT_BYTES??api.MAX_BYTES))throw new TypeError('recording_unavailable');
         const text=await selected.text();
         if(token!==planGeneration)return;
         planarPlan=api.planarTargetReport(text,{side:source.selectedSide,cycleIndex,referenceTimestamps:{topMs:source.references.top.timestampMs,bottomMs:source.references.bottom.timestampMs}});
@@ -47,7 +47,7 @@
       clearPlan();const token=planGeneration;
       squatBuild.disabled=true;planStatus.textContent='Qualifying the first complete side-view squat…';
       try{
-        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        if(selected.size>(api.MAX_ATTEMPT_BYTES??api.MAX_BYTES))throw new TypeError('recording_too_large');
         const text=await selected.text();
         if(token!==planGeneration)return;
         planarPlan=api.planarTargetReport(text,{side:selectedSide,exerciseId:'bodyweight_squat'});
@@ -62,12 +62,13 @@
       if(attemptBuild.disabled||!selected)return;
       const selectedSide=side.value||undefined;
       clearPlan();const token=planGeneration;
-      attemptBuild.disabled=true;planStatus.textContent='Checking tracking across the 60-second recording…';
+      attemptBuild.disabled=true;planStatus.textContent='Checking tracking across the selected recording…';
       try{
         if(selected.size>api.MAX_ATTEMPT_BYTES)throw new TypeError('recording_too_large');
         const text=await selected.text();
         if(token!==planGeneration)return;
-        planarPlan=api.fullAttemptTargetReport(text,{side:selectedSide});
+        const input=JSON.parse(text);
+        planarPlan=input.contract?.media?.attemptKind?api.fullAttemptTargetReport(text,{side:selectedSide}):api.continuousTargetReport(text,{side:selectedSide});
         planStatus.textContent=planarPlan.frameCount+'/'+planarPlan.sourceSampleCount+
           ' samples have a visible side-view push-up pose. Generate the avatar to check which ranges can play.';
         planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
@@ -200,7 +201,7 @@
       if(!selected)return;
       count.disabled=true;
       try{
-        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        if(selected.size>(api.MAX_ATTEMPT_BYTES??api.MAX_BYTES))throw new TypeError('recording_too_large');
         if(Boolean(refTop.value)!==Boolean(refBottom.value))throw new TypeError('Select both references or clear both.');
         const referenceTimestamps=refTop.value?{topMs:Number(refTop.value),bottomMs:Number(refBottom.value)}:undefined;
         const text=await selected.text();
@@ -311,7 +312,7 @@
     const started=window.performance?.now();
     let diagnostic=null;
     try{
-      if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+      if(selected.size>(api.MAX_ATTEMPT_BYTES??api.MAX_BYTES))throw new TypeError('recording_too_large');
       const text=await selected.text();
       if(token!==generation)return;
       report=api.importReport(text,{side:side.value||undefined});
@@ -347,7 +348,7 @@
       if(!selected)return;
       calibration=null;calibrate.disabled=true;calibrationExport.disabled=true;calibrationOutput.textContent='Comparing confidence levels…';
       try{
-        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        if(selected.size>(api.MAX_ATTEMPT_BYTES??api.MAX_BYTES))throw new TypeError('recording_too_large');
         const text=await selected.text();
         if(token!==generation)return;
         calibration=api.calibrateReport(text);
@@ -428,7 +429,7 @@
       if(!selected)return;
       stampReport=null;resetReferences();stampGraph?.replaceChildren();stampButton.disabled=true;stampExport.disabled=true;stampOutput.textContent='Evaluating locked-side positions…';
       try{
-        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        if(selected.size>(api.MAX_ATTEMPT_BYTES??api.MAX_BYTES))throw new TypeError('recording_too_large');
         const text=await selected.text();
         if(token!==generation)return;
         stampReport=api.stampReport(text,{side:side.value||undefined});
