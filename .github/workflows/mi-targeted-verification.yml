@@ -2,6 +2,7 @@ name: Movement Intelligence targeted verification
 on:
   push:
     branches:
+      - fix/mi-um-02-direct-motion
       - feat/mi-um-02-owner-preview
       - feat/mi-um-01c-universal-targets
       - feat/mi-cm-02-pose-retention
