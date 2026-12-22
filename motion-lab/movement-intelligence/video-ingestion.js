@@ -62,7 +62,8 @@
   for(const event of ["loadedmetadata","durationchange","seeked"])video.addEventListener(event,readMetadata);
   sampling?.addEventListener("change",()=>{
     const full=sampling.value==="attempt";
-    length.value=full?"60":String(Math.min(15,Math.max(3,Number(length.value)||5)));
+    length.max=sampling.value==="dense"?"15":"60";
+    length.value=full?"60":String(Math.min(Number(length.max),Math.max(3,Number(length.value)||5)));
     say(full?"Choose the moment the attempt starts. Keep the athlete in a side view for the next 60 seconds.":"Choose the exercise segment and process the video.");
     controls();
   });
