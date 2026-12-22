@@ -26,9 +26,9 @@
   function controls(){
     const ready=!!active?.ready;
     build.disabled=!plan||!!active;
-    mode.disabled=!!active||plan?.exerciseId==="bodyweight_squat"||!!plan?.attemptKind;
+    mode.disabled=!!active||plan?.exerciseId==="bodyweight_squat"||!!(plan?.attemptKind||plan?.replayKind);
     chest.disabled=!!active;
-    chestField.hidden=mode.value!=="reconstructed"||!!plan?.attemptKind;
+    chestField.hidden=mode.value!=="reconstructed"||!!(plan?.attemptKind||plan?.replayKind);
     close.disabled=!active;
     for(const el of [play,restart,scrub])el.disabled=!ready;
     exportButton.disabled=!report;
@@ -52,7 +52,7 @@
     plan=next||null;
     if(plan){
       const exercise=plan.exerciseId??"push_up";
-      if(plan.attemptKind){
+      if(plan.attemptKind||plan.replayKind){
         mode.value="reconstructed";chest.value="down";
       }else if(exercise==="bodyweight_squat"){
         mode.value="reconstructed";
@@ -153,7 +153,7 @@
       (d?.acceptedFrameCount??0)+" accepted · "+(d?.rejectedFrameCount??0)+" rejected · "+(d?.unprocessedFrameCount??report.sourceSampleCount)+" unprocessed",
       "Animation eligibility: no · depth unobserved · chest direction: "+(d?.chestDirection??"unavailable")];
     if(d?.timelineRanges){
-      lines.push((d.timelineCoverageMs/1000).toFixed(1)+" of 60.0 seconds with playable motion");
+      lines.push((d.timelineCoverageMs/1000).toFixed(1)+" of "+(d.durationMs/1000).toFixed(1)+" seconds with playable motion");
       if(d.firstFailure)lines.push("First rejected pose: "+d.firstFailure.code+" at "+d.firstFailure.timestampMs+" ms");
     }
     if(d?.palm){
@@ -204,7 +204,7 @@
       const compile=reconstructed?window.PocketPTMIRecordedReconstruction.compile:
         current.mode==="supported"?compiler.compileObservedSupportedPlan:compiler.compileObservedPlan;
       let attemptResult=null;
-      if(current.plan.attemptKind){
+      if(current.plan.attemptKind||current.plan.replayKind){
         const s=current.session;
         s.avatar.visible=false;
         attemptResult=await window.PocketPTMIRecordedReconstruction.compileAttempt(
