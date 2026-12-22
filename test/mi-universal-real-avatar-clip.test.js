@@ -15,7 +15,12 @@ test('shipped avatar clips bind and animate only intended arm',async()=>{
  const target=left.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),.2));
  const frames=[0,2500,4900].map((elapsedMs,i)=>({elapsedMs,rotations:['left','right'].flatMap(side=>['upper','elbow'].map(key=>({side,key,quaternion:side==='left'&&key==='upper'&&i?target.toArray():bindings[side][key].quaternion.toArray()})))}));
  const {clip}=buildArmClip(T,bindings,{mode:'experimental_arm_pose_sequence',durationMs:5000,frames});
- const mixer=new T.AnimationMixer(avatar);mixer.clipAction(clip).play();mixer.setTime(2.5);
+ const {fromClip,toClip}=require('../motion-lab/movement-intelligence/motion-asset');
+ const map={LeftArm:bindings.left.upper.uuid,LeftForeArm:bindings.left.elbow.uuid,RightArm:bindings.right.upper.uuid,RightForeArm:bindings.right.elbow.uuid};
+ const calibrationId=rel.includes('avaturn')?'test-avaturn':'test-canonical';
+ const asset=JSON.parse(JSON.stringify(fromClip(clip,map,{recordingId:'mvr-fixture',rigCalibrationId:calibrationId,scope:'frontal-arms'})));
+ const restored=toClip(T,asset,map,calibrationId);
+ const mixer=new T.AnimationMixer(avatar);mixer.clipAction(restored).play();mixer.setTime(2.5);
  assert.ok(bindings.left.upper.quaternion.angleTo(target)<.001,rel);
  assert.ok(bindings.right.upper.quaternion.angleTo(right)<.001,rel);
  assert.equal(clip.duration,5);mixer.stopAllAction();
