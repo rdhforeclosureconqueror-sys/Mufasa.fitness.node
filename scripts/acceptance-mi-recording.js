@@ -358,6 +358,10 @@ async function main(){
     assert.deepEqual(attemptReport.diagnostics.timelineRanges,[{startMs:0,endMs:29900},{startMs:30900,endMs:59900}]);
     await page.locator("#miAvatarScrub").fill("30500");
     assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),true);
+    assert.match(await page.locator("#miAvatarTrackingGap").textContent(),/holding last qualified pose/);
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator("#miAvatarScrub").inputValue(),"30500");
+    assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:30 remaining");
     await page.locator("#miAvatarScrub").fill("31000");
     assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),false);
 
