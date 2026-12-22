@@ -71,13 +71,14 @@
     return {schemaVersion:1,mode:'experimental_position_stamping',officialScoring:false,animationEligible:false,
       recordingId:recording.recordingId,model:recording.contract.model.id,referenceSelectionAvailable:['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source),...result};
   }
-  function repetitionReport(text,{side,referenceTimestamps,protocol='bottom-first',build=null,commit=null,verifiedOpeningBottom=false}={}){
+  function repetitionReport(text,{side,referenceTimestamps,protocol='bottom-first',build=null,commit=null,verifiedOpeningBottom=false,allowObservedTurns=false}={}){
     const start=performance.now();
     const recording=parseRecording(text);
     if(!['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source))
       throw new TypeError('prerecorded_video_required');
     const result=analyzer.stampRecording(recording,{side,referenceTimestamps,protocol,diagnostics:true,
-      topMinimumOnly:protocol==='bottom-first',verifiedOpeningBottom:protocol==='bottom-first'&&verifiedOpeningBottom===true});
+      topMinimumOnly:protocol==='bottom-first',verifiedOpeningBottom:protocol==='bottom-first'&&verifiedOpeningBottom===true,
+      allowObservedTurns:protocol==='bottom-first'&&allowObservedTurns===true});
     const media=recording.contract.media;
     for(const stamp of result.stamps){
       stamp.sourceStartMs=media.startMs+stamp.startMs;
@@ -91,11 +92,12 @@
     if(!result.usableFrameCount)reasons.push('no_qualified_frames');
     if(result.samples.some(s=>s.zone==='rejected'))reasons.push('invalid_alignment_or_measurement');
     for(const [position,window] of Object.entries(result.positionDiagnostics.windows)){
-      if(!window.persistentRuns)reasons.push(position+(window.matchingFrames?'_insufficient_persistence':'_outside_window'));
+      if(!window.persistentRuns&&!result.stamps.some(stamp=>stamp.position===position&&stamp.confirmation==='observed_turn'))
+        reasons.push(position+(window.matchingFrames?'_insufficient_persistence':'_outside_window'));
     }
     if(!result.repetitions.length)reasons.push('no_complete_ordered_cycle');
     return {schemaVersion:1,mode:'candidate_repetitions',exercise:'standard_bilateral_push_up',exerciseVersion:1,
-      protocol,protocolVersion:protocol==='bottom-first'?3:1,sessionId:globalThis.crypto.randomUUID(),build,commit,
+      protocol,protocolVersion:result.policy.turnConfirmation?4:protocol==='bottom-first'?3:1,sessionId:globalThis.crypto.randomUUID(),build,commit,
       recordingId:recording.recordingId,model:recording.contract.model.id,media,
       calibrationSource:result.references?.source||'fixed_symmetric_v1',
       trackingCoverage:result.usableFrameCount/result.frameCount,reasons,...result,

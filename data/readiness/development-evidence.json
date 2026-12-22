@@ -14981,6 +14981,26 @@
       "automated": "PASS",
       "evidence": "Reproduced two false bottom-first counts before the patch. All 44 local movement tests pass afterward. An observed descent and a renewed qualified top now invalidate the earlier attempt before a later bottom can close it. The private ledger supplies a review timestamp. Physical retest remains open.",
       "timestamp": "2026-12-22T04:33:01.529Z"
+    },
+    {
+      "operationId": "bfb9c1fa-aec1-47e7-9ed7-674181bf305d",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-RC-observed-turn-trigger",
+      "files": [
+        "public/motion/recorded-movement-analysis.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/motion-lab-movement-import.js",
+        "motion-lab/movement-intelligence/index.html",
+        "test/movement-analysis-report.test.js",
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-evidence.json",
+        "scripts/acceptance-mi-recording.js"
+      ],
+      "automated": "PASS",
+      "evidence": "An isolated code replay of the reported 100.9, 90.1, 95.9-degree turn recovered a candidate using the same qualification window. Optional private-lab mode labels observed turns in the ledger, with regression coverage for shallow turns, continuity and stitched attempts. Human-video verification remains open.",
+      "timestamp": "2026-12-22T07:33:50.683Z"
     }
   ]
 }
