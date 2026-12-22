@@ -335,3 +335,41 @@ test('top jitter, one-frame spikes, and slow complete cycles do not break a pend
     assert.ok(result.incomplete.every(cycle=>cycle.reason!=='fresh_ascent_before_return_bottom'));
   }
 });
+
+test('a brief measured bottom can close a rep at the observed turn',()=>{
+  const take=cycleVideo([84,84,155,155,101,90,96,110]);
+  const calibrated={referenceTimestamps:{topMs:200,bottomMs:0}};
+  assert.equal(countVideo(take,calibrated).candidateCount,0);
+  const result=countVideo(take,{...calibrated,allowObservedTurns:true});
+  assert.equal(result.candidateCount,1);
+  assert.equal(result.repetitions[0].endMs,500);
+  assert.equal(result.repetitions[0].positions[2].confirmation,'observed_turn');
+  assert.equal(result.protocolVersion,4);
+  assert.equal(result.officialScoring,false);
+});
+
+test('a brief qualified top can count, while shallow turns and gaps cannot',()=>{
+  const options={allowObservedTurns:true};
+  const briefTop=cycleVideo([65,65,125,163,125,65,65]);
+  assert.equal(countVideo(briefTop).candidateCount,0);
+  const complete=countVideo(briefTop,options);
+  assert.equal(complete.candidateCount,1);
+  assert.equal(complete.repetitions[0].positions[1].confirmation,'observed_turn');
+  assert.equal(countVideo(cycleVideo([65,65,125,142,125,65,65]),options).candidateCount,0);
+  assert.equal(countVideo(cycleVideo([65,65,163,163,110,90,110]),options).candidateCount,0);
+  briefTop.frames.forEach((frame,index)=>{
+    if(index>=4){frame.t+=60;frame.sourceTimestamp+=60;}
+  });
+  assert.equal(countVideo(briefTop,options).candidateCount,0);
+  const interrupted=cycleVideo([65,65,125,163,125,65,65]);
+  interrupted.frames[4].interruptedBefore=true;
+  assert.equal(countVideo(interrupted,options).candidateCount,0);
+});
+
+test('a brief qualified new ascent cannot stitch an earlier attempt',()=>{
+  const take=cycleVideo([65,65,163,163,110,155,110,65,65,163,163,65,65]);
+  const r=countVideo(take,{allowObservedTurns:true});
+  assert.equal(r.candidateCount,1);
+  assert.equal(r.incomplete[0].reason,'fresh_ascent_before_return_bottom');
+  assert.equal(r.incomplete[0].reviewTimestampMs,500);
+});

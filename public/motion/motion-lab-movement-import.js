@@ -126,6 +126,7 @@
   const count=document.getElementById('miCount'),ledger=document.getElementById('miLedger');
   const protocol=document.getElementById('miProtocol'),saveLedger=document.getElementById('miLedgerExport');
   const openingBottom=document.getElementById('miVerifiedOpeningBottom');
+  const observedTurns=document.getElementById('miObservedTurns');
   let ledgerReport=null,ledgerGeneration=0;
   function clearLedger(){
     if(!count)return;
@@ -138,16 +139,19 @@
   if(count){
     for(const el of [refTop,refBottom,protocol])el.addEventListener('change',clearLedger);
     openingBottom?.addEventListener('change',clearLedger);
+    observedTurns?.addEventListener('change',clearLedger);
     const clearOpeningReview=()=>{if(openingBottom)openingBottom.checked=false;};
     file.addEventListener('change',clearOpeningReview);
     side.addEventListener('change',clearOpeningReview);
     protocol.addEventListener('change',()=>{
       clearOpeningReview();
       if(openingBottom)openingBottom.disabled=protocol.value!=='bottom-first';
+      if(observedTurns)observedTurns.disabled=protocol.value!=='bottom-first';
     });
     reset.addEventListener('click',()=>{
       protocol.value='bottom-first';
       if(openingBottom)openingBottom.disabled=false;
+      if(observedTurns){observedTurns.disabled=false;observedTurns.checked=false;}
       clearOpeningReview();
     });
     count.addEventListener('click',async()=>{
@@ -163,13 +167,15 @@
         if(token!==ledgerGeneration)return;
         const release=document.getElementById('miReps').dataset.release;
         const metadata=release&&release!=='MI_RELEASE'?JSON.parse(decodeURIComponent(release)):{};
-        const r=api.repetitionReport(text,{...metadata,side:side.value||undefined,protocol:protocol.value,referenceTimestamps,verifiedOpeningBottom:openingBottom?.checked===true});
-        const describe=p=>p.position+' '+p.sourceTimestampMs+' ms'+(p.evidenceSource?' (owner confirmed)':'');
+        const r=api.repetitionReport(text,{...metadata,side:side.value||undefined,protocol:protocol.value,referenceTimestamps,verifiedOpeningBottom:openingBottom?.checked===true,
+          allowObservedTurns:observedTurns?.checked===true});
+        const describe=p=>p.position+' '+p.sourceTimestampMs+' ms'+(p.evidenceSource?' (owner confirmed)':p.confirmation==='observed_turn'?' (turn confirmed)':'');
         ledger.textContent=[
           'Candidate repetitions: '+r.candidateCount+' · '+r.protocol+' · '+r.selectedSide+' side',
           r.usableFrameCount+'/'+r.frameCount+' usable frames · '+r.calibrationSource,
           'Top '+(r.policy.topMinimumDegrees===undefined?r.policy.topDegrees.toFixed(1)+'° (±10°)':'at least '+r.policy.topMinimumDegrees.toFixed(1)+'°')+' · bottom '+r.policy.bottomDegrees.toFixed(1)+'° (±10°)',
           ...(r.openingReview?[r.openingReview.applied?'Opening bottom supplied by owner review.':'Opening review unused. No qualifying top at the start of tracking.']:[]),
+          'Position confirmation: '+(r.policy.turnConfirmation?'two qualifying frames or an observed turn':'two qualifying frames'),
           'Source video timeline',
           ...r.repetitions.map((rep,i)=>'#'+(i+1)+' '+rep.positions.map(describe).join(' → ')),
           'Qualified stamps: '+r.stamps.map(describe).join(', '),

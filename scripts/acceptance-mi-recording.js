@@ -271,6 +271,18 @@ async function main(){
     assert.match(await page.locator('#miLedger').textContent(),/Candidate repetitions: 1/);
     await page.locator('#miReset').click();
     console.log('PASS reviewer sees the skipped stitched attempt and later clean rep');
+    const brief=cycleVideo([65,65,125,163,125,65,65]);
+    await file.setInputFiles({name:'brief-turn.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(brief))});
+    await page.locator('#miCount').click();
+    await page.waitForFunction(()=>document.querySelector('#miLedger').textContent.includes('Candidate repetitions: 0'));
+    await page.locator('#miObservedTurns').check();
+    await page.locator('#miCount').click();
+    await page.waitForFunction(()=>document.querySelector('#miLedger').textContent.includes('top 2300 ms (turn confirmed)'));
+    assert.match(await page.locator('#miLedger').textContent(),/Candidate repetitions: 1/);
+    assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    await page.locator('#miReset').click();
+    console.log('PASS same saved evidence recounted with observed turn confirmation and no camera');
+
     console.log('PASS minimum extension and clip-scoped reviewed opening bottom in owner lab');
     console.log('PASS owner synthetic bottom-first 5, legacy 4, original timestamps, offline export and reset');
     // Real browser camera/recorder lifecycle with a synthetic stream and detector.

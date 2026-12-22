@@ -7,6 +7,7 @@ on:
       - fix/mi-sequential-dense-video
       - feat/mi-extension-opening-rep
       - fix/mi-prevent-stitched-reps
+      - feat/mi-observed-turn-trigger
       - feat/mi-02a-recorded-analysis
       - feat/mi-15a-workspace-foundation
       - feat/mi-15b-camera-capture
