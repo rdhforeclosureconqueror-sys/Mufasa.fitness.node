@@ -125,6 +125,7 @@
   let generation=0,referenceGeneration=0,report=null,calibration=null,stampReport=null,referenceReport=null;
   const count=document.getElementById('miCount'),ledger=document.getElementById('miLedger');
   const protocol=document.getElementById('miProtocol'),saveLedger=document.getElementById('miLedgerExport');
+  const openingBottom=document.getElementById('miVerifiedOpeningBottom');
   let ledgerReport=null,ledgerGeneration=0;
   function clearLedger(){
     if(!count)return;
@@ -136,7 +137,19 @@
   }
   if(count){
     for(const el of [refTop,refBottom,protocol])el.addEventListener('change',clearLedger);
-    reset.addEventListener('click',()=>{protocol.value='bottom-first';});
+    openingBottom?.addEventListener('change',clearLedger);
+    const clearOpeningReview=()=>{if(openingBottom)openingBottom.checked=false;};
+    file.addEventListener('change',clearOpeningReview);
+    side.addEventListener('change',clearOpeningReview);
+    protocol.addEventListener('change',()=>{
+      clearOpeningReview();
+      if(openingBottom)openingBottom.disabled=protocol.value!=='bottom-first';
+    });
+    reset.addEventListener('click',()=>{
+      protocol.value='bottom-first';
+      if(openingBottom)openingBottom.disabled=false;
+      clearOpeningReview();
+    });
     count.addEventListener('click',async()=>{
       clearLedger();
       const token=ledgerGeneration,selected=file.files?.[0];
@@ -150,12 +163,13 @@
         if(token!==ledgerGeneration)return;
         const release=document.getElementById('miReps').dataset.release;
         const metadata=release&&release!=='MI_RELEASE'?JSON.parse(decodeURIComponent(release)):{};
-        const r=api.repetitionReport(text,{...metadata,side:side.value||undefined,protocol:protocol.value,referenceTimestamps});
-        const describe=p=>p.position+' '+p.sourceTimestampMs+' ms';
+        const r=api.repetitionReport(text,{...metadata,side:side.value||undefined,protocol:protocol.value,referenceTimestamps,verifiedOpeningBottom:openingBottom?.checked===true});
+        const describe=p=>p.position+' '+p.sourceTimestampMs+' ms'+(p.evidenceSource?' (owner confirmed)':'');
         ledger.textContent=[
           'Candidate repetitions: '+r.candidateCount+' · '+r.protocol+' · '+r.selectedSide+' side',
           r.usableFrameCount+'/'+r.frameCount+' usable frames · '+r.calibrationSource,
-          'Top '+r.policy.topDegrees.toFixed(1)+'° · bottom '+r.policy.bottomDegrees.toFixed(1)+'° (±10°)',
+          'Top '+(r.policy.topMinimumDegrees===undefined?r.policy.topDegrees.toFixed(1)+'° (±10°)':'at least '+r.policy.topMinimumDegrees.toFixed(1)+'°')+' · bottom '+r.policy.bottomDegrees.toFixed(1)+'° (±10°)',
+          ...(r.openingReview?[r.openingReview.applied?'Opening bottom supplied by owner review.':'Opening review unused. No qualifying top at the start of tracking.']:[]),
           'Source video timeline',
           ...r.repetitions.map((rep,i)=>'#'+(i+1)+' '+rep.positions.map(describe).join(' → ')),
           'Qualified stamps: '+r.stamps.map(describe).join(', '),
