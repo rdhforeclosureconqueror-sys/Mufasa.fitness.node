@@ -112,7 +112,7 @@
       required.every(key=>direction(segment(frame,key))));
   }
 
-  function compile(THREE,plan,avatar,rigProfile,chestDirection){
+  function compile(THREE,plan,avatar,rigProfile,chestDirection,{sharedPalmAnchor}={}){
     const diagnostics={rigProfile,exerciseId:isSquat(plan)?"bodyweight_squat":"push_up",selectedSide:plan?.selectedSide,oppositeSide:"unobserved_rest_local",
       frameCount:plan?.frameCount,durationMs:plan?.durationMs,trackCount:0,acceptedFrameCount:0,rejectedFrameCount:0,
       solverStatus:"not_run",contactSolvingStatus:"not_run_no_support_evidence",temporalValidationStatus:"not_run",
@@ -174,7 +174,7 @@
     const observedWristTravel=plan.contactDiagnostics?.wrist?.maxProjectedDisplacement;
     const anchorEligible=palm?.status==="ready"&&Number.isFinite(observedWristTravel)&&observedWristTravel<=wristStationarityLimit;
     const driven=[hips,...bindings.flatMap(b=>[b.proximal,b.hinged])];
-    let palmAnchor=null;
+    let palmAnchor=anchorEligible&&sharedPalmAnchor?vec(sharedPalmAnchor):null;
     if(palm?.status==="ready"){
       driven.push(palm.wrist,...palm.fingerSegments.map(({joint})=>joint));
       diagnostics.palm={orientation:"inferred_floor_facing",fingerTracks:palm.fingerSegments.length,
@@ -219,6 +219,7 @@
           if(anchorEligible){
             const point=palm.wrist.localToWorld(palm.point.clone());
             if(!palmAnchor)palmAnchor=point.clone();
+            diagnostics.palm.anchorWorldUnits={x:palmAnchor.x,y:palmAnchor.y,z:palmAnchor.z};
             const correction=core.solveRootAnchorCorrection([{current:point,anchor:palmAnchor}],
               {maxCorrection:rootCorrectionLimit*body.torsoScaleWorld});
             const delta=vec(correction.delta);
@@ -281,5 +282,117 @@
       update();
     }
   }
-  return Object.freeze({compile});
+
+  const ATTEMPT_MS=60000, MAX_ATTEMPT_SAMPLES=601, WINDOW_SAMPLES=31;
+
+  function replayWindows(frames){
+    const runs=[];
+    let start=0;
+    for(let i=1;i<=frames.length;i++){
+      if(i<frames.length&&!frames[i].interruptedBefore&&frames[i].elapsedMs-frames[i-1].elapsedMs<=500)continue;
+      if(i-start>=3)runs.push(frames.slice(start,i));
+      start=i;
+    }
+    return runs.flatMap(run=>{
+      const windows=[];
+      for(let i=0;i<run.length-2;){
+        const remaining=run.length-i;
+        const end=remaining<=WINDOW_SAMPLES+2?run.length:i+WINDOW_SAMPLES;
+        windows.push(run.slice(i,end));
+        if(end===run.length)break;
+        // One shared source pose lets us validate each seam.
+        i=end-1;
+      }
+      return windows;
+    });
+  }
+
+  function matchingSeam(tracks,segment){
+    return segment.tracks.every(incoming=>{
+      const existing=tracks.get(incoming.name);
+      const width=incoming.getValueSize(),start=existing.values.length-width;
+      if(width===4){
+        const dot=Array.from(incoming.values.slice(0,width))
+          .reduce((sum,value,i)=>sum+value*existing.values[start+i],0);
+        return Math.abs(dot)>1-1e-6;
+      }
+      return incoming.values.slice(0,width).every((value,i)=>Math.abs(value-existing.values[start+i])<=1e-5);
+    });
+  }
+
+  async function compileAttempt(THREE,plan,avatar,rigProfile,{isCanceled=()=>false,onProgress=()=>{},yieldTask=()=>{}}={}){
+    const diagnostics={rigProfile,exerciseId:"push_up",selectedSide:plan?.selectedSide,oppositeSide:"unobserved_rest_local",
+      durationMs:ATTEMPT_MS,frameCount:plan?.sourceSampleCount,acceptedFrameCount:0,rejectedFrameCount:0,
+      trackCount:0,attemptKind:"push_up_60_seconds",firstFailure:null,solverStatus:"not_run",timelineRanges:[],
+      timelineCoverageMs:0,sourceStartMs:plan?.sourceStartMs,depth:"unobserved",
+      animationEligible:false,officialScoring:false};
+    const fail=code=>({status:"failed",code,diagnostics});
+    if(plan?.attemptKind!==diagnostics.attemptKind||plan.durationMs!==ATTEMPT_MS||
+      !Number.isSafeInteger(plan.sourceStartMs)||plan.sourceStartMs<0||!Array.isArray(plan.frames)||
+      plan.frames.length<3||plan.frames.length>MAX_ATTEMPT_SAMPLES||plan.frameCount!==plan.frames.length||
+      !Number.isSafeInteger(plan.sourceSampleCount)||plan.sourceSampleCount<plan.frames.length||
+      plan.sourceSampleCount>MAX_ATTEMPT_SAMPLES||
+      plan.frames.some((f,i)=>!f||!Number.isSafeInteger(f.elapsedMs)||f.elapsedMs<0||f.elapsedMs>=ATTEMPT_MS||
+        f.timestampMs!==f.elapsedMs||f.sourceTimestamp!==plan.sourceStartMs+f.elapsedMs||
+        (i&&f.elapsedMs<=plan.frames[i-1].elapsedMs)))return fail("FULL_ATTEMPT_PLAN_INVALID");
+    const windows=replayWindows(plan.frames);
+    const tracks=new Map(),times=[],ranges=diagnostics.timelineRanges;
+    let sharedPalmAnchor=null;
+    function append(window,compiled){
+      const segment=compiled.clip;
+      if(tracks.size&&(segment.tracks.length!==tracks.size||segment.tracks.some(track=>!tracks.has(track.name))))return false;
+      const index=times.at(-1)===window[0].elapsedMs?1:0;
+      const joined=index===1&&matchingSeam(tracks,segment);
+      const startMs=joined?window[0].elapsedMs:window[index].elapsedMs;
+      const endMs=window.at(-1).elapsedMs;
+      for(const track of segment.tracks){
+        if(!tracks.has(track.name))tracks.set(track.name,{type:track.constructor,values:[]});
+        tracks.get(track.name).values.push(...track.values.slice(index*track.getValueSize()));
+      }
+      times.push(...window.slice(index).map(frame=>frame.elapsedMs));
+      if(joined)ranges.at(-1).endMs=endMs;
+      else ranges.push({startMs,endMs});
+      sharedPalmAnchor??=compiled.diagnostics.palm?.anchorWorldUnits;
+      diagnostics.contactSolvingStatus=compiled.diagnostics.contactSolvingStatus;
+      diagnostics.interpolationSampleCount=(diagnostics.interpolationSampleCount??0)+compiled.diagnostics.interpolationSampleCount;
+      return true;
+    }
+    // Reuse the usual short-window solver bounds. Preserve one world origin
+    // and the source attempt clock across windows and never bridge lost poses.
+    async function solveWindow(window,depth=0){
+      if(window.length<3||isCanceled())return;
+      const start=window[0].elapsedMs,durationMs=window.at(-1).elapsedMs-start;
+      const frames=window.map(frame=>({...frame,elapsedMs:frame.elapsedMs-start}));
+      const bottom=frames.reduce((best,f)=>f.elbowAngleDegrees<best.elbowAngleDegrees?f:best,frames[0]);
+      const compiled=compile(THREE,{...plan,frames,frameCount:frames.length,durationMs,
+        phaseAnchors:{bottomExtremumMs:bottom.elapsedMs}},avatar,rigProfile,"down",{sharedPalmAnchor});
+      await yieldTask();
+      if(isCanceled())return;
+      if(compiled.status==="ready"&&append(window,compiled))return;
+      const failure=compiled.diagnostics?.firstFailure;
+      diagnostics.firstFailure??={code:failure?.code??"FULL_ATTEMPT_TRACK_BINDING_CHANGED",
+        timestampMs:failure?.timestampMs??window[0].timestampMs};
+      if(depth>=2||window.length<=5)return;
+      const rejected=window.findIndex(f=>f.timestampMs===failure?.timestampMs);
+      const split=rejected<0?Math.floor(window.length/2):rejected;
+      await solveWindow(window.slice(0,split),depth+1);
+      await solveWindow(window.slice(split+1),depth+1);
+    }
+    for(const [index,window] of windows.entries()){
+      if(isCanceled())return fail("FULL_ATTEMPT_CANCELED");
+      await solveWindow(window);
+      onProgress(index+1,windows.length);
+    }
+    if(isCanceled())return fail("FULL_ATTEMPT_CANCELED");
+    if(!times.length)return fail("NO_RECONSTRUCTABLE_ATTEMPT_MOTION");
+    const seconds=times.map(ms=>ms/1000);
+    const output=[...tracks].map(([name,track])=>new track.type(name,seconds,track.values));
+    const coverage=ranges.reduce((sum,range)=>sum+range.endMs-range.startMs,0);
+    Object.assign(diagnostics,{acceptedFrameCount:times.length,rejectedFrameCount:plan.sourceSampleCount-times.length,
+      timelineCoverageMs:coverage,trackCount:output.length,unprocessedFrameCount:0,
+      solverStatus:ranges.length===1&&times.length===plan.sourceSampleCount?"accepted":"accepted_with_gaps",
+      temporalValidationStatus:"sampled_within_replay_ranges"});
+    return {status:"ready",clip:new THREE.AnimationClip("experimental-recorded-full-attempt",ATTEMPT_MS/1000,output),diagnostics};
+  }
+  return Object.freeze({compile,compileAttempt});
 });

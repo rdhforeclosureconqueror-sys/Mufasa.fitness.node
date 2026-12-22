@@ -57,7 +57,7 @@
       <label for="miVideoStart">Segment start (seconds)</label><input id="miVideoStart" type="number" min="0" step="0.1" value="0">
       <label for="miVideoLength">Segment length (3–15 seconds)</label><input id="miVideoLength" type="number" min="3" max="15" step="0.1" value="5">
       <label for="miVideoSampling">Video sampling</label>
-      <select id="miVideoSampling"><option value="baseline">Standard · about 10 samples/sec</option><option value="dense">Fast-rep experiment · up to 29 samples/sec</option></select>
+      <select id="miVideoSampling"><option value="baseline">Standard · about 10 samples/sec</option><option value="dense">Fast-rep experiment · up to 29 samples/sec</option><option value="attempt">Full 60-second push-up attempt</option></select>
       <button id="miVideoProcess" type="button" class="mi-action" disabled>Process video</button>
       <progress id="miVideoProgress" max="100" value="0" aria-label="Video processing progress"></progress>
       <p id="miVideoStatus" role="status" aria-live="polite">Choose a video to begin.</p>
@@ -136,6 +136,7 @@
         <button id="miPlanExport" type="button" disabled>Export planar rig targets JSON</button>
         <button id="miSquatPlanBuild" type="button" disabled>Build first side-view squat cycle</button>
         <p>For a squat, use a recording that starts and ends standing, with the shoulder, hip, knee and ankle visible from the side.</p>
+        <button id="miAttemptPlanBuild" type="button" disabled>Build 60-second attempt replay</button>
         <fieldset id="miAvatarPanel"><legend>Experimental 3D avatar preview</legend>
           <p>For recorded constraint reconstruction, select where the athlete’s chest points in the image at the start of the cycle. It checks skeletal motion and timing. All modes are experimental.</p>
           <label for="miAvatarMode">Preview mode</label><select id="miAvatarMode"><option value="reconstructed">Recorded constraint reconstruction (side view)</option><option value="supported">Inferred bilateral support constraints</option><option value="observed">Observed side only (diagnostic)</option></select>
@@ -143,6 +144,8 @@
             <select id="miAvatarChest"><option value="down">Down</option><option value="up">Up</option><option value="left">Left</option><option value="right">Right</option></select>
           </label>
           <button id="miAvatarBuild" type="button" disabled>Generate experimental 3D avatar</button>
+          <p id="miAvatarAttemptClock" hidden></p>
+          <p id="miAvatarTrackingGap" role="status" hidden>Avatar motion unavailable at this point in the recording.</p>
           <div id="miAvatarViewer" aria-label="Experimental avatar viewer"></div>
           <label for="miAvatarScrub">Avatar elapsed milliseconds</label><input id="miAvatarScrub" type="range" min="0" max="1" step="1" value="0" disabled>
           <button id="miAvatarPlay" type="button" disabled>Play avatar</button><button id="miAvatarRestart" type="button" disabled>Restart avatar</button><button id="miAvatarClose" type="button" disabled>Close avatar preview</button>
@@ -190,4 +193,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-recorded-support-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-recorded-support-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-recorded-support-v1" defer></script><script src="/runtime-state.js?v=mi-avatar-preview-v1" defer></script><script src="/pose-runtime.js?v=mi-avatar-preview-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js?v=mi-rep-sampling-v1" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-rep-sampling-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-sequential-video-v1" defer></script><script src="/dev/movement-intelligence/assets/avatar-preview.js?v=mi-recorded-support-v1" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-full-attempt-v1" defer></script><script src="/runtime-state.js?v=mi-avatar-preview-v1" defer></script><script src="/pose-runtime.js?v=mi-avatar-preview-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/avatar-preview.js?v=mi-full-attempt-v1" defer></script></body></html>

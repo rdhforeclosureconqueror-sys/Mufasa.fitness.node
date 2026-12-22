@@ -39,3 +39,27 @@ function sideViewSquatVideo(){
   return take;
 }
 module.exports={stampedTake,referenceVideo,cycleVideo,cycles,sideViewSquatVideo};
+
+// Prerecorded evidence with actual timestamps, varying rep cadence and rests.
+function fullMinuteVideo({lostTracking=true}={}){
+  const {create}=require('../../motion-lab/movement-intelligence/video-evidence');
+  const startMs=2400;
+  const builder=create({startMs,endMs:startMs+60000,durationMs:startMs+61000,captureView:'side',
+    recordingId:'mvr-video-practice-minute',engineVersion:'4.14.0',fullAttempt:true});
+  const reps=[[0,2400],[2600,4700],[4800,7200],[8000,10900],[11200,13800],
+    [20000,22600],[23100,25500],[26500,29000],[29600,32800],[35000,37900],
+    [40300,42900],[45100,48000],[51200,54400],[56500,59700]];
+  for(let t=0;t<60000;t+=100){
+    const range=reps.find(([begin,end])=>t>=begin&&t<end);
+    const phase=range?(t-range[0])/(range[1]-range[0]):0;
+    const angle=160-70*(1-Math.cos(phase*2*Math.PI))/2;
+    const a=angle*Math.PI/360,y=.8-.3*Math.sin(a);
+    const geometry={shoulder:[.7,y],elbow:[.7+.15*Math.cos(a),(.8+y)/2],wrist:[.7,.8],
+      hip:[.4,y],knee:[.24,y],ankle:[.1,y]};
+    const keypoints=Object.entries(geometry).map(([name,[x,y]])=>({name:'left_'+name,x:x*800,y:y*800,score:.99}));
+    builder.add({pose:lostTracking&&t>=30000&&t<30900?null:{score:.99,keypoints},
+      width:800,height:800,mediaTimestampMs:startMs+t});
+  }
+  return builder.finish();
+}
+module.exports.fullMinuteVideo=fullMinuteVideo;

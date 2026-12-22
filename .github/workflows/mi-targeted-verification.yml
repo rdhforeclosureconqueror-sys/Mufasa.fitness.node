@@ -2,6 +2,7 @@ name: Movement Intelligence targeted verification
 on:
   push:
     branches:
+      - feat/mi-ar-03-full-attempt
       - feat/mi-ar-02-palm-and-squat
       - feat/mi-ar-01-recorded-reconstruction
       - feat/mi-rc-01-universal-repetition-engine

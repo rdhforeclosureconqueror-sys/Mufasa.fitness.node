@@ -10,11 +10,12 @@
   const replayEnabled=!!(replaySelect&&replayBuild&&replayPlay&&replayScrub&&replayOutput&&replayGraph&&replayExport);
   const planBuild=document.getElementById('miPlanBuild'),planStatus=document.getElementById('miPlanStatus'),planExport=document.getElementById('miPlanExport');
   const planEnabled=!!(planBuild&&planStatus&&planExport);
-  const squatBuild=document.getElementById('miSquatPlanBuild');
+  const squatBuild=document.getElementById('miSquatPlanBuild'),attemptBuild=document.getElementById('miAttemptPlanBuild');
   let planarPlan=null,planGeneration=0;
   function clearPlan(){
     planGeneration++;planarPlan=null;window.PocketPTMIAvatarPreview?.setPlan(null);
     if(squatBuild)squatBuild.disabled=!api?.planarTargetReport||!file.files?.length;
+    if(attemptBuild)attemptBuild.disabled=!api?.fullAttemptTargetReport||!file.files?.length;
     if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
   }
   if(planEnabled){
@@ -55,6 +56,26 @@
         planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
       }catch(error){if(token===planGeneration)planStatus.textContent='Squat targets rejected: '+(error?.message||'invalid_plan');}
       finally{if(token===planGeneration){squatBuild.disabled=false;planBuild.disabled=!replay;}}
+    });
+    attemptBuild?.addEventListener('click',async()=>{
+      const selected=file.files?.[0];
+      if(attemptBuild.disabled||!selected)return;
+      const selectedSide=side.value||undefined;
+      clearPlan();const token=planGeneration;
+      attemptBuild.disabled=true;planStatus.textContent='Checking tracking across the 60-second recording…';
+      try{
+        if(selected.size>api.MAX_ATTEMPT_BYTES)throw new TypeError('recording_too_large');
+        const text=await selected.text();
+        if(token!==planGeneration)return;
+        planarPlan=api.fullAttemptTargetReport(text,{side:selectedSide});
+        planStatus.textContent=planarPlan.frameCount+'/'+planarPlan.sourceSampleCount+
+          ' samples have a visible side-view push-up pose. Generate the avatar to check which ranges can play.';
+        planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
+      }catch(error){
+        if(token===planGeneration)planStatus.textContent=error?.message==='full_side_view_attempt_required'?
+          'Process a video with the Full 60-second push-up attempt option first.':
+          'Attempt rejected: '+(error?.message||'invalid_plan');
+      }finally{if(token===planGeneration){attemptBuild.disabled=false;planBuild.disabled=!replay;}}
     });
     planExport.addEventListener('click',()=>{
       if(!planarPlan)return;

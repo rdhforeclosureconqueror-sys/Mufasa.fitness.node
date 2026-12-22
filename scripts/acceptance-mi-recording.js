@@ -283,7 +283,7 @@ async function main(){
     await page.locator('#miReset').click();
     console.log('PASS same saved evidence recounted with observed turn confirmation and no camera');
 
-    const {referenceVideo,sideViewSquatVideo}=require("../test/fixtures/mi-cycle-video");
+    const {referenceVideo,sideViewSquatVideo,fullMinuteVideo}=require("../test/fixtures/mi-cycle-video");
     const reconstructionTake=referenceVideo([153,152,144,110,87,94,120,152,157,142,110,68,70,90,110,130,140]);
     await file.setInputFiles({name:"recorded-side-cycle.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(reconstructionTake))});
     await page.locator("#miStamp").click();
@@ -344,6 +344,40 @@ async function main(){
     assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
     console.log("PASS first complete side-view squat reaches the private avatar with the shared compiler");
+    const previousAttempt=fullMinuteVideo();
+    await file.setInputFiles({name:"previous-attempt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(previousAttempt))});
+    await page.locator("#miAttemptPlanBuild").click();
+    await page.locator("#miAvatarBuild").click();
+    await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
+    assert.match(await page.locator("#miAvatarStatus").textContent(),/ME VS ME · PREVIOUS ATTEMPT REPLAY · experimental preview/);
+    assert.equal(await page.locator("#miAvatarScrub").getAttribute("max"),"60000");
+    const [attemptDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#miAvatarExport").click()]);
+    const attemptReport=JSON.parse(fs.readFileSync(await attemptDownload.path(),"utf8"));
+    assert.equal(attemptReport.diagnostics.clipDuration,60);
+    assert.equal(attemptReport.sourceSampleCount,600);
+    assert.deepEqual(attemptReport.diagnostics.timelineRanges,[{startMs:0,endMs:29900},{startMs:30900,endMs:59900}]);
+    await page.locator("#miAvatarScrub").fill("30500");
+    assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),true);
+    await page.locator("#miAvatarScrub").fill("31000");
+    assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),false);
+
+    // Advance only performance time. A single late display frame must
+    // still seek to the deadline rather than stretching the practice clock.
+    await page.evaluate(()=>{
+      const now=performance.now.bind(performance);
+      window.miTestAttemptOffset=0;
+      Object.defineProperty(performance,"now",{configurable:true,value:()=>now()+window.miTestAttemptOffset});
+    });
+    await page.locator("#miAvatarRestart").click();
+    await page.evaluate(()=>{window.miTestAttemptOffset=60000;});
+    await page.waitForFunction(()=>document.querySelector("#miAvatarScrub").value==="60000");
+    assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
+    assert.equal(await page.locator("#miAvatarPlay").textContent(),"Play avatar");
+    await page.evaluate(()=>{delete performance.now;delete window.miTestAttemptOffset;});
+    await page.locator("#miReset").click();
+    assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
+    assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    console.log("PASS full-minute playback uses one clock, marks missing motion and stops at 60 seconds");
 
     console.log('PASS minimum extension and clip-scoped reviewed opening bottom in owner lab');
     console.log('PASS owner synthetic bottom-first 5, legacy 4, original timestamps, offline export and reset');
@@ -360,7 +394,20 @@ async function main(){
       const names=["nose","left_eye","right_eye","left_ear","right_ear","left_shoulder","right_shoulder","left_elbow","right_elbow","left_wrist","right_wrist","left_hip","right_hip","left_knee","right_knee","left_ankle","right_ankle"];
       const positions=[[310,60],[300,55],[320,55],[290,65],[330,65],[270,120],[350,120],[250,180],[370,180],[240,240],[380,240],[290,250],[330,250],[285,330],[335,330],[280,420],[340,420]];
       window.poseDetection={SupportedModels:{MoveNet:"MoveNet"},movenet:{modelType:{SINGLEPOSE_LIGHTNING:"lightning",SINGLEPOSE_THUNDER:"thunder"}},
-        createDetector:async(_model,config)=>{window.miSelectedModel=config.modelType;return {estimatePoses:async()=>window.syntheticVisible?[{score:.95,keypoints:names.map((name,i)=>({name,x:positions[i][0],y:positions[i][1],score:.95}))}]:[],dispose(){}};}};
+        createDetector:async(_model,config)=>{
+          window.miSelectedModel=config.modelType;
+          return {estimatePoses:async(canvas,_options,timestamp)=>{
+            if(window.miTestFullAttempt){
+              const a=(125+35*Math.cos(2*Math.PI*timestamp/2500))*Math.PI/360;
+              const y=.8-.3*Math.sin(a);
+              const geometry={shoulder:[.7,y],elbow:[.7+.15*Math.cos(a),(.8+y)/2],wrist:[.7,.8],
+                hip:[.4,y],knee:[.24,y],ankle:[.1,y]};
+              return [{score:.99,keypoints:Object.entries(geometry).map(([name,[x,y]])=>
+                ({name:"left_"+name,x:x*canvas.width,y:y*canvas.height,score:.99}))}];
+            }
+            return window.syntheticVisible?[{score:.95,keypoints:names.map((name,i)=>({name,x:positions[i][0],y:positions[i][1],score:.95}))}]:[];
+          },dispose(){}};
+        }};
       navigator.mediaDevices.getUserMedia=async constraints=>{
         if(constraints.audio!==false)throw Error("unexpected microphone request");
         window.cameraRequests++;
@@ -438,6 +485,10 @@ async function main(){
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Choose a nonempty"));
     await videoFile.setInputFiles(videoPath);
     await capturePage.waitForFunction(()=>!document.querySelector("#miVideoProcess").disabled);
+    await capturePage.locator("#miVideoSampling").selectOption("attempt");
+    await capturePage.locator("#miVideoProcess").click();
+    assert.match(await capturePage.locator("#miVideoStatus").textContent(),/full 60 seconds/);
+    await capturePage.locator("#miVideoSampling").selectOption("baseline");
     await capturePage.locator("#miVideoLength").fill("3");
     await capturePage.evaluate(()=>window.syntheticVisible=true);
     // Reproduce a paused-seek callback that never arrives midway through decoding.
@@ -483,6 +534,37 @@ async function main(){
     assert.deepEqual(await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text())),videoTake);
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
     console.log("PASS prerecorded video decode, missing frame callback recovery, media timestamps, local save and reopen without camera");
+    // Decode a whole native WebM from the upload picker and reopen the saved
+    // evidence. Use a slightly short MediaRecorder-style tail.
+    const minutePath=path.join(dir,"mi-previous-attempt.webm");
+    const minute=require("node:child_process").spawnSync("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi",
+      "-i","color=c=black:size=160x120:rate=15","-t","59.8","-c:v","libvpx","-y",minutePath],{encoding:"utf8"});
+    assert.equal(minute.status,0,minute.stderr||String(minute.error||"ffmpeg failed"));
+    await videoFile.setInputFiles(minutePath);
+    await capturePage.waitForFunction(()=>!document.querySelector("#miVideoProcess").disabled);
+    await capturePage.evaluate(()=>{window.miTestFullAttempt=true;});
+    await capturePage.locator("#miVideoSampling").selectOption("attempt");
+    await capturePage.locator("#miVideoProcess").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Video processed:"),null,{timeout:150000});
+    await capturePage.locator("#miVideoUse").click();
+    const minuteTake=await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text()));
+    assert.equal(minuteTake.contract.media.attemptKind,"push_up_60_seconds");
+    assert.ok(minuteTake.frames.length>500);
+    assert.ok(minuteTake.frames.at(-1).sourceTimestamp>59000);
+    await capturePage.locator("#miVideoSave").click();
+    await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent==="Video evidence saved to My Recordings.");
+    await capturePage.reload({waitUntil:"domcontentloaded"});
+    await capturePage.waitForFunction(()=>!document.querySelector("#miLibrarySelect").disabled);
+    await capturePage.locator("#miLibrarySelect").selectOption(minuteTake.recordingId);
+    await capturePage.locator("#miLibraryAnalyze").click();
+    assert.equal(await capturePage.locator("#miObservedReplay").getAttribute("open"),"");
+    await capturePage.locator("#miAttemptPlanBuild").click();
+    await capturePage.locator("#miAvatarBuild").click();
+    await capturePage.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
+    assert.match(await capturePage.locator("#miAvatarStatus").textContent(),/ME VS ME · PREVIOUS ATTEMPT REPLAY · experimental preview/);
+    assert.equal(await capturePage.locator("#miAvatarScrub").getAttribute("max"),"60000");
+    assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    console.log("PASS uploaded one-minute WebM decodes, saves and reopens as an avatar attempt");
     await capturePage.close();
     console.log("PASS record-first synthetic camera lifecycle, tracking readiness, JSON transfer/export and repeated camera shutdown");
     console.log("PASS authenticated assets, import, malformed recovery, download, reset, offline camera isolation, owner-only history, feedback, export and deletion");

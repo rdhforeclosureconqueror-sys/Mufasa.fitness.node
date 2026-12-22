@@ -18,6 +18,14 @@ function observedJoint(p,minimum){
     {x:p.x,y:p.y,confidence:p.confidence,trackingConfidence:p.trackingConfidence}:null;
 }
 const unit = value => Number.isFinite(value) && value >= 0 && value <= 1;
+const ATTEMPT_MS=60000;
+function isFullAttempt(recording){
+  const media=recording?.contract?.media,meta=recording?.meta;
+  return media?.attemptKind==='push_up_60_seconds'&&media.timebase==='decoded_media_ms'&&
+    media.requestedSampleIntervalMs===100&&media.endMs-media.startMs===ATTEMPT_MS&&
+    meta?.requestedDurationMs===ATTEMPT_MS&&meta.captureView==='side'&&
+    ['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(meta.source);
+}
 const version = value => typeof value === 'string' && /^\d+\.\d+\.\d+$/.test(value);
 
 function verifySource(recording, geometry) {
@@ -47,13 +55,15 @@ function verifySource(recording, geometry) {
     const duration = recording.meta.requestedDurationMs;
     if (!media || media.timebase !== 'decoded_media_ms' ||
         ![media.startMs,media.endMs,media.durationMs,duration].every(Number.isSafeInteger) ||
-        media.startMs < 0 || media.endMs > media.durationMs || duration < 3000 || duration > 15000 ||
+        media.startMs < 0 ||
+        (media.attemptKind!==undefined?!isFullAttempt(recording)||media.endMs>media.durationMs+1000:
+          media.endMs>media.durationMs||duration<3000||duration>15000) ||
         media.endMs-media.startMs !== duration || camera.facingMode !== 'unknown' ||
         camera.previewMirrored !== false) return 'invalid_video_window';
     let previous = -1;
     for (const {t,sourceTimestamp} of recording.frames) {
       if (!Number.isSafeInteger(sourceTimestamp) || sourceTimestamp < media.startMs ||
-          sourceTimestamp >= media.endMs || sourceTimestamp-media.startMs !== t ||
+          sourceTimestamp >= media.endMs || sourceTimestamp >= media.durationMs || sourceTimestamp-media.startMs !== t ||
           sourceTimestamp <= previous) return 'invalid_video_timestamp';
       previous = sourceTimestamp;
     }
@@ -455,9 +465,52 @@ function reconstructSquat(recording,{side,cycleIndex=0}={}){
 
 // Coordinate conversion only. Rig binding, IK, contact solving and bone rotations
 // remain the responsibility of the existing Motion Lab compiler/solver.
+function buildFullAttemptTargets(recording,{side}={}){
+  if(!isFullAttempt(recording))throw new TypeError('full_side_view_attempt_required');
+  const result=analyzeAtThreshold(recording,{side});
+  if(result.sourceFailure)throw new TypeError(result.sourceFailure);
+  const requiredConfidence=result.evidenceQualification.minimumLandmarkConfidence;
+  const prefix=result.selectedSide+'_',aspect=result.geometry.imageAspectRatio;
+  const frames=[];
+  let interrupted=true;
+  for(const [i,frame] of recording.frames.entries()){
+    const quality=result.observationQuality[i];
+    const joints=Object.fromEntries(capturedJoints.map(name=>[name,observedJoint(frame.joints?.[prefix+name],requiredConfidence)]));
+    if(!quality.usable||capturedJoints.some(name=>!joints[name])){
+      interrupted=true;continue;
+    }
+    const {hip,shoulder,knee,ankle,elbow,wrist}=joints;
+    const horizontal=Math.abs((shoulder.x-hip.x)*aspect),vertical=Math.abs(shoulder.y-hip.y);
+    const span=(a,b)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y);
+    // The current avatar model supports the prone side-view practice posture.
+    // Standing, missing joints and tracking cuts stay on the source clock as gaps.
+    if(horizontal<=vertical||span(hip,knee)<1e-6||span(knee,ankle)<1e-6){
+      interrupted=true;continue;
+    }
+    const incomingX=(shoulder.x-elbow.x)*aspect,incomingY=shoulder.y-elbow.y;
+    const outgoingX=(wrist.x-elbow.x)*aspect,outgoingY=wrist.y-elbow.y;
+    const cosine=(incomingX*outgoingX+incomingY*outgoingY)/(span(shoulder,elbow)*span(wrist,elbow));
+    const elbowAngleDegrees=Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI;
+    frames.push({timestampMs:frame.t,sourceTimestamp:frame.sourceTimestamp,elapsedMs:frame.t,joints,elbowAngleDegrees,
+      interruptedBefore:interrupted||quality.interrupted});
+    interrupted=false;
+  }
+  if(frames.length<3)throw new TypeError('insufficient_full_attempt_tracking');
+  const projected=projectPlanarReplay({
+    recordingId:recording.recordingId,model:recording.contract.model.id,selectedSide:result.selectedSide,
+    width:result.geometry.width,height:result.geometry.height,durationMs:ATTEMPT_MS,frames
+  },false,true);
+  return {...projected,attemptKind:'push_up_60_seconds',sourceSampleCount:recording.frames.length,
+    sourceStartMs:recording.contract.media.startMs};
+}
+
 function buildPlanarTargets(recording,options={}){
   const squat=options.exerciseId===sideViewSquat.exerciseId;
   const replay=squat?reconstructSquat(recording,options):reconstructCycle(recording,options);
+  return projectPlanarReplay(replay,squat);
+}
+
+function projectPlanarReplay(replay,squat,attempt=false){
   const angle=squat?'kneeAngleDegrees':'elbowAngleDegrees';
   const requiredDirections=squat?['torso','thigh','lowerLeg']:['torso','upperArm','forearm'];
   const aspect=replay.width/replay.height;
@@ -481,7 +534,8 @@ function buildPlanarTargets(recording,options={}){
     const landmarkConfidence=Object.fromEntries(Object.entries(f.joints).map(([name,p])=>
       [name,p?{detector:p.confidence,tracking:p.trackingConfidence}:null]));
     return {timestampMs:f.timestampMs,sourceTimestamp:f.sourceTimestamp,elapsedMs:f.elapsedMs,[angle]:f[angle],
-      alignmentDeviationDegrees:f.alignmentDeviationDegrees,rootTarget:joints.hip,joints,segments,landmarkConfidence};
+      alignmentDeviationDegrees:f.alignmentDeviationDegrees,rootTarget:joints.hip,joints,segments,landmarkConfidence,
+      ...(attempt?{interruptedBefore:f.interruptedBefore}:{})};
   });
   const segmentDiagnostics=Object.fromEntries(chains.map(([id])=>{
     const values=frames.map(f=>f.segments[id]?.projectedLength).filter(Number.isFinite);
@@ -500,9 +554,9 @@ function buildPlanarTargets(recording,options={}){
     durationMs:replay.durationMs,frameCount:frames.length,frames,
     coordinateSystem:{x:'mirrored_image_right',y:'image_up',z:'assumed_zero_plane',origin:'initial_observed_hip',units:'median_projected_torso_length',imageAspectRatio:aspect,projectedTorsoLengthImageHeights:scale},
     provenance:{xy:'derived_observed_2d',z:'inferred_planar_constraint',oppositeSide:'unobserved',axialTwist:'unobserved',metricScale:'unknown'},
-    phaseAnchors:{startMs:0,bottomExtremumMs:bottom.elapsedMs,bottomStampMs:replay.cycle.bottomMs-replay.cycle.startMs,endMs:replay.durationMs},
+    phaseAnchors:{startMs:0,bottomExtremumMs:bottom.elapsedMs,bottomStampMs:attempt?null:replay.cycle.bottomMs-replay.cycle.startMs,endMs:replay.durationMs},
     segmentDiagnostics,contactDiagnostics,rigBinding:{status:'not_bound',boneRotationsGenerated:false,contactSolverApplied:false},
     officialScoring:false,animationEligible:false};
 }
-return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, buildPlanarTargets, measurementDefinitions:pushUp.measurements });
+return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, buildPlanarTargets, buildFullAttemptTargets, isFullAttempt, ATTEMPT_MS, measurementDefinitions:pushUp.measurements });
 });
