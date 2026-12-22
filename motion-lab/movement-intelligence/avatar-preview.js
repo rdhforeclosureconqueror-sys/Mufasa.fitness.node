@@ -18,7 +18,8 @@
     ["motion-support-operator-policy.js","PocketPTMotionSupportOperatorPolicy"],
     ["recorded-reconstruction.js","PocketPTMIRecordedReconstruction"]
   ];
-  let plan=null,active=null,generation=0,report=null,loading=null;
+  let plan=null,active=null,generation=0,report=null;
+  const dependencyLoads=new Map();
   const say=value=>{status.textContent=value;};
   function controls(){
     const ready=!!active?.ready;
@@ -47,21 +48,27 @@
     plan=next||null;
     stop(plan?"Choose a preview mode and generate an experimental avatar.":"Build planar rig targets first.");
   }
-  async function loadDependencies(mode){
-    if(loading)await loading;
-    loading=(async()=>{
-      for(const [name,global] of mode==="reconstructed"?[...dependencies,...reconstructionDependencies]:dependencies){
+  function loadScripts(list){
+    if(dependencyLoads.has(list))return dependencyLoads.get(list);
+    const pending=(async()=>{
+      for(const [name,global] of list){
         if(window[global])continue;
         await new Promise((resolve,reject)=>{
           const script=document.createElement("script");
-          script.src=base+name+"?v=mi-avatar-preview-v1";
-          script.onload=()=>window[global]?resolve():reject(Error("dependency_missing:"+name));
-          script.onerror=()=>{script.remove();reject(Error("dependency_failed:"+name));};
+          const rejectLoad=reason=>{script.remove();reject(Error(reason+":"+name));};
+          script.src=base+name+"?v=mi-recorded-reconstruction-v1";
+          script.onload=()=>window[global]?resolve():rejectLoad("dependency_missing");
+          script.onerror=()=>rejectLoad("dependency_failed");
           document.head.appendChild(script);
         });
       }
-    })();
-    try{await loading;}finally{loading=null;}
+    })().catch(error=>{dependencyLoads.delete(list);throw error;});
+    dependencyLoads.set(list,pending);
+    return pending;
+  }
+  async function loadDependencies(mode){
+    await loadScripts(dependencies);
+    if(mode==="reconstructed")await loadScripts(reconstructionDependencies);
   }
   function poseAt(session,seconds){
     const action=session.action;
