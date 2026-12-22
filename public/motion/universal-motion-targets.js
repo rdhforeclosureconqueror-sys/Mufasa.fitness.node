@@ -10,7 +10,30 @@ function observed(p) {
     unit(p.confidence) && p.confidence === p.detectorConfidence &&
     unit(p.trackingConfidence) && Math.min(p.confidence,p.trackingConfidence) >= .75;
 }
-function buildUniversalTargets(recording) {
+// Production-shaped import boundary; synthetic engineering fixtures use the lower-level builder.
+function verifyFrontSource(recording) {
+  const c=recording?.contract, m=recording?.meta;
+  const blaze=m?.source==='blazepose_prerecorded_video';
+  const version=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
+  if(!c||!m||m.schemaVersion!==1||m.captureView!=='front'||
+    recording.source!==(blaze?'PocketPT BlazePose / prerecorded-video':'PocketPT MoveNet / prerecorded-video')||
+    (!blaze&&m.source!=='movenet_prerecorded_video')||
+    recording.rawVideoStored!==false||recording.threeDimensionalBoneRotations!==false||
+    recording.stopReason!=='duration_complete'||typeof recording.recordingId!=='string'||
+    !/^mvr-[a-z0-9-]{1,120}$/.test(recording.recordingId)||
+    c.schema?.id!==observation.SCHEMA_ID||c.schema?.version!==observation.SCHEMA_VERSION||
+    c.ruleset?.id!==observation.RULESET_VERSION||c.ruleset?.version!==1||
+    c.engine?.id!=='tensorflow-js'||!version(c.engine.version)||!version(c.model?.version)||
+    !(blaze?c.model.detector==='BlazePose'&&c.model.id==='BlazePose.Full':
+      c.model.detector==='MoveNet'&&['MoveNet.SinglePose.Lightning','MoveNet.SinglePose.Thunder'].includes(c.model.id))||
+    c.coordinates?.space!=='image-normalized'||c.coordinates.origin!=='top-left'||
+    c.coordinates.xAxis!=='image-right'||c.coordinates.yAxis!=='image-down'||c.coordinates.depth!=='unsupported'||
+    c.camera?.facingMode!=='unknown'||c.camera.previewMirrored!==false||c.camera.flipHorizontal!==true||
+    ![34,100].includes(c.media?.requestedSampleIntervalMs))
+    throw new TypeError('invalid_universal_front_source');
+}
+function buildUniversalTargets(recording,{strictFrontSource=false}={}) {
+  if(strictFrontSource)verifyFrontSource(recording);
   const durationMs = recording?.meta?.requestedDurationMs;
   const frames = recording?.frames;
   const media = recording?.contract?.media;
@@ -26,19 +49,24 @@ function buildUniversalTargets(recording) {
     throw new TypeError('invalid_universal_recording');
   const aspect = width/height;
   if(aspect < .01 || aspect > 100) throw new TypeError('invalid_universal_geometry');
-  let previous = -1;
+  let previous = -1, priorRejected=false;
   const targets = frames.map(frame => {
     if(!Number.isSafeInteger(frame?.t) || frame.t <= previous || frame.t >= durationMs ||
       frame.sourceTimestamp !== media.startMs+frame.t ||
       frame.imageGeometry?.width !== width || frame.imageGeometry?.height !== height ||
       frame.imageGeometry?.coordinateSpace !== 'mirrored-image-normalized')
       throw new TypeError('invalid_universal_frame');
-    const interruptedBefore = previous >= 0 && frame.t-previous > 250;
+    const quality=frame.quality;
+    const frameAccepted=!strictFrontSource||(observation.isObserved(frame)&&observation.isObserved(quality)&&
+      quality?.usable===true&&quality.bodyDetected===true&&unit(quality.overallConfidence)&&quality.overallConfidence>=.35&&
+      typeof frame.interruptedBefore==='boolean'&&frame.intervalMinimum&&typeof frame.intervalMinimum==='object'&&!Array.isArray(frame.intervalMinimum));
+    const interruptedBefore = frame.interruptedBefore===true || priorRejected || (previous >= 0 && frame.t-previous > 250);
+    priorRejected=!frameAccepted;
     previous = frame.t;
     const joints = {};
     for(const side of sides) for(const name of names) {
       const key = side+'_'+name, p = frame.joints?.[key];
-      joints[key] = observed(p) ? {x:p.x*aspect,y:1-p.y,z:null,
+      joints[key] = frameAccepted && observed(p) ? {x:p.x*aspect,y:1-p.y,z:null,
         confidence:p.confidence,trackingConfidence:p.trackingConfidence} : null;
     }
     const segments = {};
@@ -51,16 +79,17 @@ function buildUniversalTargets(recording) {
       segments[side+'_'+name] = length > 1e-6 ? {x:dx/length,y:dy/length,z:null} : null;
     }
     return {elapsedMs:frame.t,sourceTimestamp:frame.sourceTimestamp,joints,segments,interruptedBefore,
-      missingLandmarks:Object.keys(joints).filter(key=>joints[key]===null)};
+      frameAccepted,missingLandmarks:Object.keys(joints).filter(key=>joints[key]===null)};
   });
   if(targets.filter(f=>Object.values(f.segments).some(Boolean)).length < 3)
     throw new TypeError('insufficient_universal_tracking');
   return {schemaVersion:1,mode:'experimental_universal_2d_targets',durationMs,
     recordingId:recording.recordingId,frames:targets,sourceSampleCount:frames.length,
     coordinateSystem:{x:'mirrored_image_right',y:'image_up',depth:'unobserved',units:'image_height'},
-    trackingDiagnostics:{framesWithMissingLandmarks:targets.filter(f=>f.missingLandmarks.length>0).length,
+    trackingDiagnostics:{rejectedCaptureFrames:targets.filter(f=>!f.frameAccepted).length,framesWithMissingLandmarks:targets.filter(f=>f.missingLandmarks.length>0).length,
       timestampGapCount:targets.filter(f=>f.interruptedBefore).length,
       observedSegmentFrames:Object.fromEntries(Object.keys(targets[0].segments).map(key=>[key,targets.filter(f=>f.segments[key]!==null).length]))},
     officialScoring:false,animationEligible:false};
 }
-module.exports = Object.freeze({buildUniversalTargets});
+function buildFrontImportTargets(recording){return buildUniversalTargets(recording,{strictFrontSource:true});}
+module.exports = Object.freeze({buildUniversalTargets,buildFrontImportTargets});
