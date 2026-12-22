@@ -15116,6 +15116,61 @@
       "prNumber": null,
       "commitSha": null,
       "timestamp": "2026-12-22T08:24:32.485Z"
+    },
+    {
+      "operationId": "10d6435c-0646-4bb4-aaba-62496accfecc",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-03",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T15:14:43.446Z"
+    },
+    {
+      "operationId": "353be712-c8e5-4ea1-b08d-ef98e57371c4",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-03",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T15:14:43.696Z"
+    },
+    {
+      "operationId": "67db4e25-949b-44f5-90bb-2c1fcc6a1af1",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-03",
+      "files": [
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-evidence.json",
+        "motion-lab/movement-intelligence/avatar-preview.js",
+        "motion-lab/movement-intelligence/index.html",
+        "motion-lab/movement-intelligence/library.js",
+        "motion-lab/movement-intelligence/recorded-reconstruction.js",
+        "motion-lab/movement-intelligence/video-evidence.js",
+        "motion-lab/movement-intelligence/video-ingestion.js",
+        "public/motion/motion-lab-movement-import.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/recorded-movement-analysis.js",
+        "scripts/acceptance-mi-recording.js",
+        "test/fixtures/mi-cycle-video.js",
+        "test/mi-prerecorded-video.test.js",
+        "test/mi-recorded-reconstruction.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Owner confirmed palm and chest down with slight residual jitter. Added private 60-second prerecorded attempt import, bounded compilation against the original timeline, visible tracking gaps, local save and reopen, and a monotonic replay clock. 226 focused tests passed. Chromium verified the fixture attempt timeline through 60 seconds, including a lost-tracking gap, and passed short replay regressions. Human full-attempt and Arena live-opponent acceptance remain pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T15:22:55.439Z"
     }
   ]
 }

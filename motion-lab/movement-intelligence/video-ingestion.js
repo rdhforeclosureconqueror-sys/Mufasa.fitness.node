@@ -5,13 +5,14 @@
     save=$("miVideoSave"), use=$("miVideoUse"), clear=$("miVideoClear"), status=$("miVideoStatus"), progress=$("miVideoProgress");
   const api=window.PocketPTMIVideoEvidence;
   if(!input||!api||!window.PoseRuntime)return;
-  let url=null, file=null, durationMs=0, take=null, saved=false, busy=false, controller=null, loadingTimer=null;
+  let url=null, file=null, durationMs=0, take=null, saved=false, busy=false, controller=null, loadingTimer=null,probedDuration=false;
   const say=message=>status.textContent=message;
   function controls(){
-    input.disabled=busy;view.disabled=busy;model.disabled=busy;start.disabled=busy;length.disabled=busy;if(sampling)sampling.disabled=busy;
+    input.disabled=busy;view.disabled=busy;model.disabled=busy;start.disabled=busy;length.disabled=busy||sampling?.value==="attempt";if(sampling)sampling.disabled=busy;
     process.disabled=busy||!durationMs||!file||!!(take&&!saved)||typeof video.requestVideoFrameCallback!=="function";
     cancel.disabled=!busy||!controller||controller.signal.aborted;
     save.disabled=busy||!take||saved;use.disabled=busy||!take;
+    use.textContent=take?.contract?.media?.attemptKind==="push_up_60_seconds"?"Use for attempt replay":"Use in analysis";
     clear.disabled=busy||(!file&&!take);
     video.controls=!busy;
     video.classList.toggle('mi-decoding',busy&&!!controller);
@@ -19,7 +20,7 @@
   function release(){
     window.clearTimeout(loadingTimer);loadingTimer=null;
     video.pause();video.removeAttribute("src");video.load();
-    if(url)URL.revokeObjectURL(url);url=null;file=null;durationMs=0;input.value="";
+    if(url)URL.revokeObjectURL(url);url=null;file=null;durationMs=0;probedDuration=false;input.value="";
   }
   function reset(){
     release();take=null;saved=false;progress.value=0;controls();
@@ -38,14 +39,31 @@
     }catch(_){reset();say("Choose a nonempty MP4, MOV or WebM video no larger than 100 MiB.");}
     controls();
   });
-  video.addEventListener("loadedmetadata",()=>{
-    if(!file||busy)return;
+  function readMetadata(){
+    if(!file||busy||durationMs)return;
+    if(video.duration===Infinity){
+      // Some Arena MediaRecorder WebM files reveal their duration only on seek.
+      if(!probedDuration){
+        probedDuration=true;
+        try{video.currentTime=1e6;}catch(_){reset();say("Video duration could not be read. Try a supported MP4, MOV or WebM.");}
+      }
+      return;
+    }
+    if(!video.videoWidth||!video.videoHeight)return;
     window.clearTimeout(loadingTimer);loadingTimer=null;
     if(!Number.isFinite(video.duration)||video.duration<3||!video.videoWidth||!video.videoHeight){reset();say("Video must contain at least three seconds of decodable footage.");return;}
     durationMs=Math.floor(video.duration*1000);
+    if(probedDuration)video.currentTime=0;
     start.max=String(Math.max(0,(durationMs-3000)/1000));start.value="0";
-    length.value=String(Math.min(5,Math.floor(durationMs/1000)));
+    length.value=sampling?.value==="attempt"?"60":String(Math.min(5,Math.floor(durationMs/1000)));
     say(typeof video.requestVideoFrameCallback==="function"?"Preview ready. Choose the exercise segment and process the video.":"This browser cannot provide decoded-frame timestamps. Use a current compatible browser.");
+    controls();
+  }
+  for(const event of ["loadedmetadata","durationchange","seeked"])video.addEventListener(event,readMetadata);
+  sampling?.addEventListener("change",()=>{
+    const full=sampling.value==="attempt";
+    length.value=full?"60":String(Math.min(15,Math.max(3,Number(length.value)||5)));
+    say(full?"Choose the moment the attempt starts. Keep the athlete in a side view for the next 60 seconds.":"Choose the exercise segment and process the video.");
     controls();
   });
   video.addEventListener("error",()=>{if(file&&!busy){reset();say("Unsupported or damaged video. Try a compatible MP4, MOV or WebM.");}});
@@ -107,7 +125,7 @@
   }
   // Decode in presentation order. A small canvas pool lets inference run
   // alongside playback, and pauses decoding when inference falls behind.
-  function sampleSequentially({begin,end,interval,signal,onFrame}){
+  function sampleSequentially({begin,end,interval,signal,onFrame,rate=.5}){
     return new Promise((resolve,reject)=>{
       const available=Array.from({length:4},()=>document.createElement("canvas"));
       const pending=[];
@@ -197,7 +215,7 @@
       if(signal.aborted){abort();return;}
       try{
         video.muted=true;
-        video.playbackRate=.5;
+        video.playbackRate=rate;
         video.currentTime=begin/1000;
         resume();
       }catch(error){stop(error);}
@@ -205,8 +223,11 @@
   }
   process.addEventListener("click",async()=>{
     if(process.disabled||busy)return;
-    const begin=Math.round(Number(start.value)*1000), span=Math.round(Number(length.value)*1000), end=begin+span;
-    try{api.validateWindow({startMs:begin,endMs:end,durationMs});}catch(_){say("Choose a 3–15 second segment within the video.");return;}
+    const fullAttempt=sampling?.value==="attempt";
+    const begin=Math.round(Number(start.value)*1000), span=fullAttempt?api.ATTEMPT_MS:Math.round(Number(length.value)*1000), end=begin+span;
+    if(fullAttempt&&view.value!=="side"){say("Full attempts require a side-view recording.");return;}
+    try{api.validateWindow({startMs:begin,endMs:end,durationMs,fullAttempt});}
+    catch(_){say(fullAttempt?"Choose a start followed by a full 60 seconds of footage.":"Choose a 3–15 second segment within the video.");return;}
     if(!window.PocketPTMICapture?.acquireExternal()){say("Finish, save or discard the current live-camera take and turn off its camera first.");return;}
     busy=true;controller=new AbortController();const signal=controller.signal;take=null;saved=false;progress.value=0;video.pause();controls();
     let detector=null;
@@ -219,7 +240,7 @@
       if(signal.aborted)throw abortError();
       const builder=api.create({startMs:begin,endMs:end,durationMs,captureView:view.value,
         recordingId:"mvr-video-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9),
-        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core,moveNetVariant,sampleMs});
+        engineVersion:window.tf?.version?.tfjs||window.tf?.version_core,moveNetVariant,sampleMs,fullAttempt});
       let accepted=0;
       const onFrame=async({canvas,width,height,timestamp})=>{
         if(signal.aborted)throw abortError();
@@ -230,8 +251,8 @@
         progress.value=Math.round(100*(timestamp-begin)/span);
         say("Processing video… "+progress.value+"% · "+accepted+" decoded samples · "+sampleMs+" ms target");
       };
-      if(dense){
-        await sampleSequentially({begin,end,interval:sampleMs,signal,onFrame});
+      if(dense||fullAttempt){
+        await sampleSequentially({begin,end,interval:sampleMs,signal,onFrame,rate:fullAttempt ? .75 : .5});
       }else{
         const canvas=document.createElement("canvas");
         let previous=-1;
@@ -265,7 +286,7 @@
     finally{busy=false;controls();}
   });
   use.addEventListener("click",()=>{
-    if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId);}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}
+    if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId,{fullAttempt:take.contract.media.attemptKind==="push_up_60_seconds"});}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}
   });
   window.PocketPTMIVideoPreview=Object.freeze({
     seek(recordingId,relativeMs){

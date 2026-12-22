@@ -3,6 +3,7 @@
   const $=id=>document.getElementById(id);
   const build=$("miAvatarBuild"),mode=$("miAvatarMode"),play=$("miAvatarPlay"),restart=$("miAvatarRestart"),close=$("miAvatarClose"),scrub=$("miAvatarScrub"),viewer=$("miAvatarViewer"),status=$("miAvatarStatus"),exportButton=$("miAvatarExport");
   const chest=$("miAvatarChest"),chestField=$("miAvatarChestField");
+  const attemptClock=$("miAvatarAttemptClock"),trackingGap=$("miAvatarTrackingGap");
   if(![build,mode,chest,chestField,play,restart,close,scrub,viewer,status,exportButton].every(Boolean))return;
   const base="/dev/movement-intelligence/assets/";
   const dependencies=[
@@ -21,16 +22,17 @@
   let plan=null,active=null,generation=0,report=null,lastExercise=null;
   const dependencyLoads=new Map();
   const say=value=>{status.textContent=value;};
+  const isPlaying=current=>current?.ranges?current.attemptStartedAt!=null:current?.session?.action?.isRunning();
   function controls(){
     const ready=!!active?.ready;
     build.disabled=!plan||!!active;
-    mode.disabled=!!active||plan?.exerciseId==="bodyweight_squat";
+    mode.disabled=!!active||plan?.exerciseId==="bodyweight_squat"||!!plan?.attemptKind;
     chest.disabled=!!active;
-    chestField.hidden=mode.value!=="reconstructed";
+    chestField.hidden=mode.value!=="reconstructed"||!!plan?.attemptKind;
     close.disabled=!active;
     for(const el of [play,restart,scrub])el.disabled=!ready;
     exportButton.disabled=!report;
-    play.textContent=ready&&active.session.action?.isRunning()?"Pause":"Play avatar";
+    play.textContent=ready&&isPlaying(active)?"Pause":"Play avatar";
   }
   function release(current){
     if(!current||current.released)return;
@@ -42,13 +44,17 @@
     generation++;const current=active;active=null;release(current);
     if(!keepReport)report=null;
     viewer.replaceChildren();scrub.value="0";scrub.max="1";
+    if(attemptClock)attemptClock.hidden=true;
+    if(trackingGap)trackingGap.hidden=true;
     say(message||"Build planar rig targets first.");controls();
   }
   function setPlan(next){
     plan=next||null;
     if(plan){
       const exercise=plan.exerciseId??"push_up";
-      if(exercise==="bodyweight_squat"){
+      if(plan.attemptKind){
+        mode.value="reconstructed";chest.value="down";
+      }else if(exercise==="bodyweight_squat"){
         mode.value="reconstructed";
         if(chest.value==="down"||chest.value==="up")chest.value="left";
       }else if(lastExercise==="bodyweight_squat"){
@@ -66,7 +72,7 @@
         await new Promise((resolve,reject)=>{
           const script=document.createElement("script");
           const rejectLoad=reason=>{script.remove();reject(Error(reason+":"+name));};
-          script.src=base+name+"?v=mi-recorded-support-v1";
+          script.src=base+name+"?v=mi-full-attempt-v1";
           script.onload=()=>window[global]?resolve():rejectLoad("dependency_missing");
           script.onerror=()=>rejectLoad("dependency_failed");
           document.head.appendChild(script);
@@ -103,6 +109,29 @@
     session.camera.near=fit.near;session.camera.far=fit.far;
     session.camera.lookAt(center);session.camera.updateProjectionMatrix();
   }
+  function updateAttemptFrame(current){
+    if(current.attemptStartedAt==null)return;
+    const elapsedMs=Math.min(current.plan.durationMs,window.performance.now()-current.attemptStartedAt);
+    poseAt(current.session,elapsedMs/1000);
+    if(elapsedMs>=current.plan.durationMs)current.attemptStartedAt=null;
+  }
+  function startAttempt(current,elapsedMs){
+    current.attemptStartedAt=window.performance.now()-elapsedMs;
+    poseAt(current.session,elapsedMs/1000);
+    updateAttemptView(current,elapsedMs);
+  }
+  function updateAttemptView(current,elapsedMs){
+    if(!current.ranges)return;
+    const visible=current.ranges.some(range=>elapsedMs>=range.startMs&&elapsedMs<=range.endMs);
+    current.session.avatar.visible=visible;
+    if(trackingGap)trackingGap.hidden=visible;
+    if(attemptClock){
+      attemptClock.hidden=false;
+      const remaining=Math.max(0,Math.ceil((current.plan.durationMs-elapsedMs)/1000));
+      const text=String(Math.floor(remaining/60))+":"+String(remaining%60).padStart(2,"0")+" remaining";
+      if(attemptClock.textContent!==text)attemptClock.textContent=text;
+    }
+  }
   function diagnosticText(d){
     const lines=["EXPERIMENTAL 3D AVATAR · "+(d.supportJointConstraintsPassed?"inferred support-joint constraints passed":"observed side only — no contact solve"),
       d.frameCount+" source samples · "+d.durationMs+" ms · "+d.trackCount+" tracks",
@@ -114,7 +143,7 @@
   }
   function reconstructionStatus(report){
     const d=report.diagnostics;
-    const lines=["RECORDED CONSTRAINT RECONSTRUCTION · "+(report.status==="rejected"?"rejected":"experimental preview"),
+    const lines=[(report.attemptKind?"ME VS ME · PREVIOUS ATTEMPT REPLAY":"RECORDED CONSTRAINT RECONSTRUCTION")+" · "+(report.status==="rejected"?"rejected":"experimental preview"),
       "Build "+(report.build??"unknown")+" · "+(report.commit??"unknown"),
       "Recording "+report.recordingId+" · "+(d?.rigProfile??"avaturn-native-v1"),
       report.sourceSampleCount+" source samples · "+(d?.trackCount??0)+" tracks",
@@ -123,6 +152,10 @@
       "Temporal validation: "+(d?.temporalValidationStatus??"not_run"),
       (d?.acceptedFrameCount??0)+" accepted · "+(d?.rejectedFrameCount??0)+" rejected · "+(d?.unprocessedFrameCount??report.sourceSampleCount)+" unprocessed",
       "Animation eligibility: no · depth unobserved · chest direction: "+(d?.chestDirection??"unavailable")];
+    if(d?.timelineRanges){
+      lines.push((d.timelineCoverageMs/1000).toFixed(1)+" of 60.0 seconds with playable motion");
+      if(d.firstFailure)lines.push("First rejected pose: "+d.firstFailure.code+" at "+d.firstFailure.timestampMs+" ms");
+    }
     if(d?.palm){
       lines.push(d.palm.fingerTracks+" finger tracks · inferred palm down");
       if(d.palm.anchorEligible)lines.push("Remaining palm drift: "+d.palm.maximumRemainingDriftWorldUnits.toFixed(4)+" rig units");
@@ -143,7 +176,8 @@
     let releaseInfo={};
     try{if(releaseValue&&releaseValue!=="MI_RELEASE")releaseInfo=JSON.parse(decodeURIComponent(releaseValue))||{};}catch(_){}
     const metadata={schemaVersion:1,mode:current.mode,recordingId:current.plan.recordingId,
-      observedSide:current.plan.selectedSide,sourceSampleCount:current.plan.frameCount,build:releaseInfo.build??null,
+      observedSide:current.plan.selectedSide,sourceSampleCount:current.plan.sourceSampleCount??current.plan.frameCount,
+      ...(current.plan.attemptKind?{attemptKind:current.plan.attemptKind}:{}),build:releaseInfo.build??null,
       commit:releaseInfo.commit??null,officialScoring:false,animationEligible:false};
     active=current;report=null;controls();say("Loading existing 3D avatar viewer…");
     const valid=()=>active===current&&current.token===generation;
@@ -154,8 +188,11 @@
         if(valid())stop("Avatar viewer stopped: "+(error?.code||"runtime_failed"),true);
       },onFrame:session=>{
         if(!valid()||!current.ready)return;
-        scrub.value=String(Math.round((session.action?.time||0)*1000));
-        play.textContent=session.action?.isRunning()?"Pause":"Play avatar";
+        if(current.ranges)updateAttemptFrame(current);
+        const elapsedMs=Math.round((session.action?.time||0)*1000);
+        scrub.value=String(elapsedMs);
+        updateAttemptView(current,elapsedMs);
+        play.textContent=isPlaying(current)?"Pause":"Play avatar";
       }});
       const started=await current.session.start(viewer);if(!valid())return;
       if(started.status!=="ready")throw Error(started.code||"viewer_start_failed");
@@ -166,14 +203,32 @@
       const reconstructed=current.mode==="reconstructed";
       const compile=reconstructed?window.PocketPTMIRecordedReconstruction.compile:
         current.mode==="supported"?compiler.compileObservedSupportedPlan:compiler.compileObservedPlan;
-      const out=current.session.loadMotionSpec(spec,{compile:(THREE,_spec,rig)=>compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
+      let attemptResult=null;
+      if(current.plan.attemptKind){
+        const s=current.session;
+        s.avatar.visible=false;
+        attemptResult=await window.PocketPTMIRecordedReconstruction.compileAttempt(
+          s.THREE,current.plan,s.avatar,s.avatarProfile.skeletonProfile,{
+            isCanceled:()=>!valid(),
+            yieldTask:()=>new Promise(resolve=>window.setTimeout(resolve,0)),
+            onProgress:(done,total)=>{if(valid())say("Reconstructing attempt… "+done+" of "+total+" sections");}
+          });
+        if(!valid())return;
+      }
+      const out=current.session.loadMotionSpec(spec,{compile:(THREE,_spec,rig)=>
+        attemptResult??compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
       if(out.status!=="ready"){
         report={...metadata,status:"rejected",code:out.code,diagnostics:out.diagnostics||null};
         stop(reconstructed?reconstructionStatus(report):"Avatar reconstruction rejected: "+(out.code||"compile_failed")+". Export diagnostics.",true);return;
       }
       current.session.setLoop(false);current.session.action.clampWhenFinished=true;
       scrub.max=String(current.plan.durationMs);
-      fitCycle(current.session,current.plan.frames.map(f=>f.elapsedMs/1000));
+      current.ranges=out.diagnostics.timelineRanges??null;
+      const fitTimes=current.ranges?
+        current.ranges.flatMap(({startMs,endMs})=>[startMs,(startMs+endMs)/2,endMs]).map(ms=>ms/1000):
+        current.plan.frames.map(f=>f.elapsedMs/1000);
+      fitCycle(current.session,fitTimes);
+      updateAttemptView(current,0);
       report={...metadata,status:"experimental_preview_ready",diagnostics:out.diagnostics};
       current.ready=true;say(reconstructed?reconstructionStatus(report):diagnosticText(out.diagnostics));controls();
     }catch(error){
@@ -185,13 +240,26 @@
   });
   play.addEventListener("click",()=>{
     const s=active?.ready&&active.session;if(!s)return;
-    if(s.action.isRunning())s.pause();
+    if(active.ranges){
+      if(isPlaying(active)){updateAttemptFrame(active);active.attemptStartedAt=null;}
+      else startAttempt(active,s.action.time>=s.sessionClip.duration-.0001?0:s.action.time*1000);
+    }else if(s.action.isRunning())s.pause();
     else if(s.action.time>=s.sessionClip.duration-.0001)s.restart();
     else s.play();
     controls();
   });
-  restart.addEventListener("click",()=>{if(active?.ready){active.session.restart();controls();}});
-  scrub.addEventListener("input",()=>{if(active?.ready){poseAt(active.session,Number(scrub.value)/1000);controls();}});
+  restart.addEventListener("click",()=>{
+    if(!active?.ready)return;
+    if(active.ranges)startAttempt(active,0);
+    else active.session.restart();
+    controls();
+  });
+  scrub.addEventListener("input",()=>{
+    if(!active?.ready)return;
+    active.attemptStartedAt=null;
+    const elapsedMs=Number(scrub.value);
+    poseAt(active.session,elapsedMs/1000);updateAttemptView(active,elapsedMs);controls();
+  });
   close.addEventListener("click",()=>stop("Avatar preview closed. Generate again to inspect another mode.",true));
   function selectionChanged(){
     report=null;controls();say(plan?"Generate the selected experimental preview.":"Build planar rig targets first.");

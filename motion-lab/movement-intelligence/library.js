@@ -4,7 +4,7 @@
   const select=$("miLibrarySelect"), name=$("miLibraryName"), category=$("miLibraryCategory"), info=$("miLibraryInfo"), status=$("miLibraryStatus"),
     edit=$("miLibraryUpdate"), analyze=$("miLibraryAnalyze"), exportBtn=$("miLibraryExport"), remove=$("miLibraryDelete");
   if(!select||!window.PocketPTMovementAnalysisReport)return;
-  const MAX_RECORDINGS=50, MAX_BYTES=window.PocketPTMovementAnalysisReport.MAX_BYTES;
+  const MAX_RECORDINGS=50;
   const categories=["unclassified","upper_push","upper_pull","squat","lunge","hinge","jump","rotation","locomotion","balance","custom"];
   let opening=null, entries=[], busy=false, generation=0;
   const say=message=>status.textContent=message;
@@ -34,11 +34,12 @@
     if(recording?.schemaVersion!==1||!Array.isArray(recording.frames)||!recording.frames.length||recording.frames.length>window.PocketPTMovementAnalysisReport.frameLimit(recording)||
       recording.rawVideoStored!==false||typeof recording.recordingId!=="string"||!/^mvr-[a-z0-9-]{1,100}$/.test(recording.recordingId))throw Error("invalid_recording");
     const json=JSON.stringify(recording);
-    if(new TextEncoder().encode(json).length>MAX_BYTES)throw Error("recording_too_large");
+    if(new TextEncoder().encode(json).length>window.PocketPTMovementAnalysisReport.byteLimit(recording))throw Error("recording_too_large");
     return json;
   }
   async function save(recording){
     const json=encode(recording), id=recording.recordingId;
+    const fullAttempt=recording.contract?.media?.attemptKind==="push_up_60_seconds";
     await transaction("readwrite",(store,done,fail)=>{
       const existing=store.get(id);
       existing.onsuccess=()=>{
@@ -47,7 +48,8 @@
         count.onsuccess=()=>{
           if(count.result>=MAX_RECORDINGS){fail(Error("library_full"));return;}
           const put=store.add({id,json,name:"Untitled movement",category:"unclassified",createdAt:Date.now(),
-            view:recording.meta?.captureView||"unknown",durationMs:recording.summary?.durationMs||0,frames:recording.frames.length});
+            view:recording.meta?.captureView||"unknown",durationMs:fullAttempt?60000:(recording.summary?.durationMs||0),
+            fullAttempt,frames:recording.frames.length});
           put.onsuccess=()=>done(id);
         };
       };
@@ -63,6 +65,7 @@
   function show(){
     const item=selected();name.value=item?.name||"";category.value=item?.category||"unclassified";
     info.textContent=item?item.view+" view · "+(item.durationMs/1000).toFixed(1)+" seconds · "+item.frames+" frames":"No recording selected.";
+    analyze.textContent=item?.fullAttempt?"Open saved attempt replay":"Analyze saved recording";
     controls();
   }
   async function refresh(prefer=select.value){
@@ -83,11 +86,17 @@
     try{await action();}catch(error){say(error?.message==="library_full"?"Library full. Export and delete an existing take first.":"Could not complete library action. Your original recording has not been changed.");}
     finally{busy=false;controls();}
   }
-  function transfer(json,id){
+  function transfer(json,id,{fullAttempt=false}={}){
     const input=$("miImportFile"), data=new DataTransfer();
     data.items.add(new File([json],id+".json",{type:"application/json"}));
     input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));
-    $("miOfflineImport").scrollIntoView({block:"start"});$("miAnalyze").focus({preventScroll:true});
+    if(fullAttempt&&$("miAttemptPlanBuild")){
+      $("miObservedReplay").open=true;
+      $("miAttemptPlanBuild").scrollIntoView({block:"center"});
+      $("miAttemptPlanBuild").focus({preventScroll:true});
+    }else{
+      $("miOfflineImport").scrollIntoView({block:"start"});$("miAnalyze").focus({preventScroll:true});
+    }
   }
   function download(json,id){
     const url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
@@ -108,7 +117,7 @@
     });
     await refresh(item.id);say("Movement details saved. Original skeletal evidence unchanged.");
   }));
-  analyze.addEventListener("click",()=>{const item=selected();if(item)try{transfer(item.json,item.id);}catch(_){say("Unable to transfer. Export JSON and import manually.");}});
+  analyze.addEventListener("click",()=>{const item=selected();if(item)try{transfer(item.json,item.id,{fullAttempt:item.fullAttempt});}catch(_){say("Unable to transfer. Export JSON and import manually.");}});
   exportBtn.addEventListener("click",()=>{const item=selected();if(item)try{download(item.json,item.id);}catch(_){say("Export failed. Recording remains saved.");}});
   remove.addEventListener("click",()=>run(async()=>{
     const item=selected();if(!item||!window.confirm("Delete this recording from this browser?"))return;

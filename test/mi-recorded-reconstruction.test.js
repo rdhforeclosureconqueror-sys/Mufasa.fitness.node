@@ -3,10 +3,10 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const test=require("node:test");
-const {referenceVideo,sideViewSquatVideo}=require("./fixtures/mi-cycle-video");
-const {planarTargetReport}=require("../public/motion/movement-analysis-report");
+const {referenceVideo,sideViewSquatVideo,fullMinuteVideo}=require("./fixtures/mi-cycle-video");
+const {planarTargetReport,fullAttemptTargetReport}=require("../public/motion/movement-analysis-report");
 const {calibrateBodyFrame,calibrateSupportReferences}=require("../public/motion/personal-avatar-compatibility");
-const {compile}=require("../motion-lab/movement-intelligence/recorded-reconstruction");
+const {compile,compileAttempt}=require("../motion-lab/movement-intelligence/recorded-reconstruction");
 
 const recordings=()=>planarTargetReport(JSON.stringify(referenceVideo(
   [153,152,144,110,87,94,120,152,157,142,110,68,70,90,110,130,140])),
@@ -160,4 +160,40 @@ test("small directional jitter is damped without moving source keys or the botto
   assert.equal(unsmoothed.status,"ready",JSON.stringify(unsmoothed.diagnostics));
   assert.deepEqual(smoothed.clip.tracks[0].values.slice(12,16),unsmoothed.clip.tracks[0].values.slice(12,16));
   assert.ok(smoothed.clip.tracks.every(track=>track.times.every((t,i)=>Math.abs(t-i/10)<1e-6)));
+});
+
+test("a full minute retains several different reps, stillness and a tracking gap on the original clock",async()=>{
+  const {THREE,avatar}=await rig(rigs.avaturn),before=snapshot(avatar);
+  const plan=fullAttemptTargetReport(JSON.stringify(fullMinuteVideo()));
+  const out=await compileAttempt(THREE,plan,avatar,"avaturn");
+  assert.equal(out.status,"ready",JSON.stringify(out.diagnostics));
+  assert.equal(out.clip.duration,60);
+  assert.ok(out.diagnostics.timelineCoverageMs>=58000,JSON.stringify(out.diagnostics));
+  assert.equal(out.diagnostics.acceptedFrameCount,591);
+  assert.equal(out.diagnostics.rejectedFrameCount,9);
+  assert.deepEqual(out.diagnostics.timelineRanges,[{startMs:0,endMs:29900},{startMs:30900,endMs:59900}]);
+  assert.ok(out.clip.tracks.every(track=>track.times.at(-1)>59&&track.times.every((time,i)=>!i||time>track.times[i-1])));
+  const foreArm=avatar.getObjectByName("LeftForeArm");
+  const arm=out.clip.tracks.find(t=>t.name===foreArm.uuid+".quaternion").createInterpolant();
+  const pose=t=>new THREE.Quaternion().fromArray(arm.evaluate(t));
+  assert.ok(pose(14.3).angleTo(pose(19.5))<.002,"the early pause stays still");
+  assert.ok(pose(20).angleTo(pose(21.3))>.3,"the later rep occurs at its recorded time");
+  assert.ok(pose(56.5).angleTo(pose(58.1))>.3,"the last rep occurs near the end");
+  assert.deepEqual(snapshot(avatar),before);
+
+  const clean=await compileAttempt(THREE,fullAttemptTargetReport(JSON.stringify(fullMinuteVideo({lostTracking:false}))),avatar,"avaturn");
+  assert.equal(clean.status,"ready",JSON.stringify(clean.diagnostics));
+  assert.equal(clean.diagnostics.acceptedFrameCount,600);
+  assert.deepEqual(clean.diagnostics.timelineRanges,[{startMs:0,endMs:59900}]);
+  assert.equal(clean.clip.duration,60);
+});
+
+test("full minute assembly cancels between windows and leaves the rig unchanged",async()=>{
+  const {THREE,avatar}=await rig(rigs.avaturn),before=snapshot(avatar);
+  const plan=fullAttemptTargetReport(JSON.stringify(fullMinuteVideo()));
+  let canceled=false;
+  const out=await compileAttempt(THREE,plan,avatar,"avaturn",{isCanceled:()=>canceled,yieldTask:()=>{canceled=true;}});
+  assert.equal(out.code,"FULL_ATTEMPT_CANCELED");
+  assert.equal(out.clip,undefined);
+  assert.deepEqual(snapshot(avatar),before);
 });

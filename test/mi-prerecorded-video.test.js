@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 const {capture}=require("./fixtures/mi-side-capture");
-const {importReport}=require("../public/motion/movement-analysis-report");
+const {importReport,fullAttemptTargetReport,frameLimit}=require("../public/motion/movement-analysis-report");
 const {sanitize}=require("../src/motion-intelligence/diagnostics");
 const api=require("../motion-lab/movement-intelligence/video-evidence");
 const report=r=>importReport(JSON.stringify(r));
@@ -104,4 +104,22 @@ test("BlazePose evidence carries its own model provenance and excludes estimated
  assert.notEqual(take.frames[0].joints.right_wrist.z,99);
  assert.notEqual(take.frames[0].joints.left_wrist?.authoritative,true);
  assert.notEqual(report(take).status,"invalid_input");
+});
+
+test("full attempt is explicitly marked, bounded and separate from short reports",()=>{
+  const {fullMinuteVideo}=require("./fixtures/mi-cycle-video");
+  const take=fullMinuteVideo();
+  assert.equal(frameLimit(take),601);
+  assert.throws(()=>report(take),/use_full_attempt_replay/);
+  assert.throws(()=>fullAttemptTargetReport(JSON.stringify(videoFixture())),/full_side_view_attempt_required/);
+  const plan=fullAttemptTargetReport(JSON.stringify(take));
+  assert.equal(plan.sourceStartMs,2400);
+  assert.equal(plan.frames.at(-1).elapsedMs,59900);
+  assert.deepEqual(plan.frames.filter(f=>f.interruptedBefore).map(f=>f.elapsedMs),[0,30900]);
+  take.frames[20].sourceTimestamp++;
+  assert.throws(()=>fullAttemptTargetReport(JSON.stringify(take)),/invalid_video_timestamp/);
+  assert.throws(()=>api.validateWindow({startMs:0,endMs:60000,durationMs:58999,fullAttempt:true}),/invalid_video_window/);
+  assert.doesNotThrow(()=>api.validateWindow({startMs:0,endMs:60000,durationMs:59500,fullAttempt:true}));
+  assert.throws(()=>api.create({startMs:0,endMs:60000,durationMs:60000,captureView:"front",recordingId:"mvr-test-60",
+    engineVersion:"4.14.0",fullAttempt:true}),/invalid_attempt_capture/);
 });
