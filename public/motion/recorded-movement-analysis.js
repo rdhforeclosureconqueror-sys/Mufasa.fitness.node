@@ -465,8 +465,9 @@ function reconstructSquat(recording,{side,cycleIndex=0}={}){
 
 // Coordinate conversion only. Rig binding, IK, contact solving and bone rotations
 // remain the responsibility of the existing Motion Lab compiler/solver.
-function buildFullAttemptTargets(recording,{side}={}){
-  if(!isFullAttempt(recording))throw new TypeError('full_side_view_attempt_required');
+function buildFullAttemptTargets(recording,{side,continuous=false}={}){
+  const full=isFullAttempt(recording);
+  if(!full&&(!continuous||recording?.contract?.media?.attemptKind!==undefined||recording?.contract?.media?.timebase!=='decoded_media_ms'))throw new TypeError('full_side_view_attempt_required');
   const result=analyzeAtThreshold(recording,{side});
   if(result.sourceFailure)throw new TypeError(result.sourceFailure);
   const requiredConfidence=result.evidenceQualification.minimumLandmarkConfidence;
@@ -498,9 +499,9 @@ function buildFullAttemptTargets(recording,{side}={}){
   if(frames.length<3)throw new TypeError('insufficient_full_attempt_tracking');
   const projected=projectPlanarReplay({
     recordingId:recording.recordingId,model:recording.contract.model.id,selectedSide:result.selectedSide,
-    width:result.geometry.width,height:result.geometry.height,durationMs:ATTEMPT_MS,frames
+    width:result.geometry.width,height:result.geometry.height,durationMs:recording.meta.requestedDurationMs,frames
   },false,true);
-  return {...projected,attemptKind:'push_up_60_seconds',sourceSampleCount:recording.frames.length,
+  return {...projected,...(full?{attemptKind:'push_up_60_seconds'}:{replayKind:'continuous_prone_v1'}),sourceSampleCount:recording.frames.length,
     sourceStartMs:recording.contract.media.startMs};
 }
 
