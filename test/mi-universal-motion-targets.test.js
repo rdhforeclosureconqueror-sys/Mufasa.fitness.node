@@ -45,3 +45,14 @@ test('insufficient observed tracking rejected',()=>{
   const input=recording();for(const f of input.frames)f.joints={};
   assert.throws(()=>buildUniversalTargets(input),/insufficient_universal_tracking/);
 });
+
+test('tracking diagnostics preserve gaps and independent segment availability',()=>{
+  const input=recording();input.frames.splice(1,3);input.frames[1].joints.left_wrist.predicted=true;
+  const r=buildUniversalTargets(input);
+  assert.equal(r.frames[1].interruptedBefore,true);
+  assert.deepEqual(r.frames[1].missingLandmarks,['left_wrist']);
+  assert.equal(r.trackingDiagnostics.timestampGapCount,1);
+  assert.equal(r.trackingDiagnostics.framesWithMissingLandmarks,1);
+  assert.equal(r.trackingDiagnostics.observedSegmentFrames.left_forearm,46);
+  assert.equal(r.trackingDiagnostics.observedSegmentFrames.right_forearm,47);
+});
