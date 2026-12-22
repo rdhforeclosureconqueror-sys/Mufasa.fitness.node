@@ -579,6 +579,11 @@ async function main(){
     await capturePage.locator("#miVideoProcess").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Video processed:"),null,{timeout:90000});
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    // Direct action must be available immediately after processing, even before JSON transfer.
+    assert.equal(await capturePage.locator("#miVideoMirror").isEnabled(),true);
+    await capturePage.locator("#miVideoMirror").click();
+    assert.match(await capturePage.locator("#miVideoStatus").textContent(),/camera angle must be Front/);
+    assert.equal(await capturePage.locator("#miImportFile").evaluate(input=>input.files.length),0);
     await capturePage.locator("#miVideoUse").click();
     const videoTake=await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text()));
     assert.equal(await capturePage.evaluate(()=>window.miDroppedFrameCallbacks),1);
