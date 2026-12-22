@@ -4,7 +4,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const test=require("node:test");
 const {referenceVideo,sideViewSquatVideo,fullMinuteVideo}=require("./fixtures/mi-cycle-video");
-const {planarTargetReport,fullAttemptTargetReport}=require("../public/motion/movement-analysis-report");
+const {planarTargetReport,fullAttemptTargetReport,continuousTargetReport}=require("../public/motion/movement-analysis-report");
 const {calibrateBodyFrame,calibrateSupportReferences}=require("../public/motion/personal-avatar-compatibility");
 const {compile,compileAttempt}=require("../motion-lab/movement-intelligence/recorded-reconstruction");
 
@@ -186,6 +186,24 @@ test("a full minute retains several different reps, stillness and a tracking gap
   assert.equal(clean.diagnostics.acceptedFrameCount,600);
   assert.deepEqual(clean.diagnostics.timelineRanges,[{startMs:0,endMs:59900}]);
   assert.equal(clean.clip.duration,60);
+});
+
+test("variable-duration prone replay preserves the selected clock without competition identity",async()=>{
+  const {THREE,avatar}=await rig(rigs.avaturn),before=snapshot(avatar);
+  for(const durationMs of [3000,10000,25000,45000,59800,60000]){
+    const take=fullMinuteVideo({durationMs,fullAttempt:false,lostTracking:false});
+    const plan=continuousTargetReport(JSON.stringify(take));
+    assert.equal(plan.replayKind,"continuous_prone_v1");
+    assert.equal(plan.attemptKind,undefined);
+    assert.equal(plan.durationMs,durationMs);
+    const out=await compileAttempt(THREE,plan,avatar,"avaturn");
+    assert.equal(out.status,"ready",JSON.stringify(out.diagnostics));
+    assert.equal(out.clip.duration,durationMs/1000);
+    assert.equal(out.diagnostics.officialScoring,false);
+    assert.equal(out.diagnostics.animationEligible,false);
+    assert.ok(out.diagnostics.timelineCoverageMs>=durationMs-1000);
+    assert.deepEqual(snapshot(avatar),before);
+  }
 });
 
 test("full minute assembly cancels between windows and leaves the rig unchanged",async()=>{
