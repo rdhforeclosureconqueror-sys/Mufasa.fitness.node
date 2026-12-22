@@ -3,6 +3,7 @@
   const $=id=>document.getElementById(id), input=$("miVideoFile"), video=$("miVideoPreview"), view=$("miVideoView"), model=$("miVideoModel"),
     start=$("miVideoStart"), length=$("miVideoLength"), sampling=$("miVideoSampling"), process=$("miVideoProcess"), cancel=$("miVideoCancel"),
     save=$("miVideoSave"), use=$("miVideoUse"), clear=$("miVideoClear"), status=$("miVideoStatus"), progress=$("miVideoProgress");
+  const mirror=$("miVideoMirror"),directStart=$("miDirectMotionStart");
   const api=window.PocketPTMIVideoEvidence;
   if(!input||!api||!window.PoseRuntime)return;
   let url=null, file=null, durationMs=0, take=null, saved=false, busy=false, controller=null, loadingTimer=null,probedDuration=false;
@@ -13,6 +14,8 @@
     cancel.disabled=!busy||!controller||controller.signal.aborted;
     save.disabled=busy||!take||saved;use.disabled=busy||!take;
     use.textContent=take?.contract?.media?.attemptKind==="push_up_60_seconds"?"Use for attempt replay":"Use in analysis";
+    if(mirror)mirror.disabled=busy||!take||!window.PocketPTMIUniversalImport;
+    if(directStart)directStart.disabled=busy;
     clear.disabled=busy||(!file&&!take);
     video.controls=!busy;
     video.classList.toggle('mi-decoding',busy&&!!controller);
@@ -28,6 +31,13 @@
   function abandon(){
     return !take||saved||window.confirm("Discard the unsaved video evidence?");
   }
+  directStart?.addEventListener("click",()=>{
+    if(busy)return;
+    view.value="front";sampling.value="baseline";sampling.dispatchEvent(new Event("change"));
+    length.value="5";start.value="0";
+    $("miVideo").scrollIntoView({block:"start"});input.focus({preventScroll:true});
+    say("Movement reconstruction: choose a front-facing video, process 5–10 seconds, then Build movement avatar directly.");
+  });
   input.addEventListener("change",()=>{
     const next=input.files?.[0];
     if(!abandon()){input.value="";return;}
@@ -56,7 +66,7 @@
     if(probedDuration)video.currentTime=0;
     start.max=String(Math.max(0,(durationMs-3000)/1000));start.value="0";
     length.value=sampling?.value==="attempt"?"60":String(Math.min(5,Math.floor(durationMs/1000)));
-    say(typeof video.requestVideoFrameCallback==="function"?"Preview ready. Choose the exercise segment and process the video.":"This browser cannot provide decoded-frame timestamps. Use a current compatible browser.");
+    say(typeof video.requestVideoFrameCallback==="function"?"Preview ready. Choose the movement segment and process the video.":"This browser cannot provide decoded-frame timestamps. Use a current compatible browser.");
     controls();
   }
   for(const event of ["loadedmetadata","durationchange","seeked"])video.addEventListener(event,readMetadata);
@@ -64,7 +74,7 @@
     const full=sampling.value==="attempt";
     length.max=sampling.value==="dense"?"15":"60";
     length.value=full?"60":String(Math.min(Number(length.max),Math.max(3,Number(length.value)||5)));
-    say(full?"Choose the moment the attempt starts. Keep the athlete in a side view for the next 60 seconds.":"Choose the exercise segment and process the video.");
+    say(full?"Choose the moment the attempt starts. Keep the athlete in a side view for the next 60 seconds.":"Choose the movement segment and process the video.");
     controls();
   });
   video.addEventListener("error",()=>{if(file&&!busy){reset();say("Unsupported or damaged video. Try a compatible MP4, MOV or WebM.");}});
@@ -286,6 +296,13 @@
     try{await window.PocketPTMILibrary.save(take);saved=true;say("Video evidence saved to My Recordings.");$("miLibrary").scrollIntoView({block:"start"});}
     catch(_){say("Could not save locally. The processed evidence remains available.");}
     finally{busy=false;controls();}
+  });
+  mirror?.addEventListener("click",()=>{
+    if(!take||busy)return;
+    try{
+      window.PocketPTMIUniversalImport.build(take);
+      say("Movement targets ready. Generate the avatar in the preview below.");
+    }catch(error){say("Movement reconstruction blocked: "+(error?.message||"invalid_recording"));}
   });
   use.addEventListener("click",()=>{
     if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId,{fullAttempt:take.contract.media.attemptKind==="push_up_60_seconds",frontMotion:take.meta.captureView==="front"&&take.meta.requestedDurationMs>=5000&&take.meta.requestedDurationMs<=10000});}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}

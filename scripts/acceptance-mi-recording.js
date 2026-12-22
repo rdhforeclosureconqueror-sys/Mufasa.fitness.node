@@ -366,6 +366,12 @@ async function main(){
       frontBuilder.add({pose:{score:.99,keypoints},width:640,height:480,mediaTimestampMs:i*100});
     }
     const frontTake=frontBuilder.finish();
+    await page.locator("#miDirectMotionStart").click();
+    assert.equal(await page.locator("#miVideoView").inputValue(),"front");
+    assert.equal(await page.locator("#miVideoLength").inputValue(),"5");
+    await page.evaluate(take=>window.PocketPTMIUniversalImport.build(take),frontTake);
+    assert.equal(await page.locator("#miAvatarBuild").isEnabled(),true);
+    await page.locator("#miVideoView").selectOption("side");
     await file.setInputFiles({name:"front-motion.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(frontTake))});
     await page.locator("#miUniversalPlanBuild").click();
     await page.locator("#miAvatarBuild").click();
@@ -573,6 +579,11 @@ async function main(){
     await capturePage.locator("#miVideoProcess").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miVideoStatus").textContent.startsWith("Video processed:"),null,{timeout:90000});
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),0);
+    // Direct action must be available immediately after processing, even before JSON transfer.
+    assert.equal(await capturePage.locator("#miVideoMirror").isEnabled(),true);
+    await capturePage.locator("#miVideoMirror").click();
+    assert.match(await capturePage.locator("#miVideoStatus").textContent(),/camera angle must be Front/);
+    assert.equal(await capturePage.locator("#miImportFile").evaluate(input=>input.files.length),0);
     await capturePage.locator("#miVideoUse").click();
     const videoTake=await capturePage.locator("#miImportFile").evaluate(async input=>JSON.parse(await input.files[0].text()));
     assert.equal(await capturePage.evaluate(()=>window.miDroppedFrameCallbacks),1);

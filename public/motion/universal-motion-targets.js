@@ -13,8 +13,10 @@ function observed(p) {
 // Production-shaped import boundary; synthetic engineering fixtures use the lower-level builder.
 function verifyFrontSource(recording) {
   const c=recording?.contract, m=recording?.meta;
+  if(m?.captureView!=='front')throw new TypeError('invalid_universal_front_source: camera angle must be Front; reprocess the video with Front selected');
   const blaze=m?.source==='blazepose_prerecorded_video';
   const version=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
+  if(!version(c?.engine?.version)||!version(c?.model?.version))throw new TypeError('invalid_universal_front_source: tracking engine or model version missing or unsupported');
   if(!c||!m||m.schemaVersion!==1||m.captureView!=='front'||
     recording.source!==(blaze?'PocketPT BlazePose / prerecorded-video':'PocketPT MoveNet / prerecorded-video')||
     (!blaze&&m.source!=='movenet_prerecorded_video')||
@@ -30,7 +32,7 @@ function verifyFrontSource(recording) {
     c.coordinates.xAxis!=='image-right'||c.coordinates.yAxis!=='image-down'||c.coordinates.depth!=='unsupported'||
     c.camera?.facingMode!=='unknown'||c.camera.previewMirrored!==false||c.camera.flipHorizontal!==true||
     ![34,100].includes(c.media?.requestedSampleIntervalMs))
-    throw new TypeError('invalid_universal_front_source');
+    throw new TypeError('invalid_universal_front_source: recording provenance or camera contract mismatch; export the original JSON for diagnosis');
 }
 function buildUniversalTargets(recording,{strictFrontSource=false}={}) {
   if(strictFrontSource)verifyFrontSource(recording);

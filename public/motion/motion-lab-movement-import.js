@@ -18,8 +18,21 @@
     if(universalBuild)universalBuild.disabled=!window.PocketPTMIUniversal||!file.files?.length;
     if(squatBuild)squatBuild.disabled=!api?.planarTargetReport||!file.files?.length;
     if(attemptBuild)attemptBuild.disabled=!api?.fullAttemptTargetReport||!file.files?.length;
-    if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
+  if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
   }
+  function buildDirectMotion(recording){
+    clearPlan();
+    if(!window.PocketPTMIUniversal)throw new TypeError("Movement engine unavailable. Reload the authorized lab.");
+    const targets=window.PocketPTMIUniversal.buildFrontImportTargets(recording);
+    planarPlan={...targets,universalFront:true,recording};
+    planStatus.textContent="FRONTAL ARM EXPERIMENT · "+targets.sourceSampleCount+" samples · "+targets.durationMs+" ms. Upper arms only; no exercise recognition or scoring.";
+    window.PocketPTMIAvatarPreview.setPlan(planarPlan);
+    document.getElementById("miObservedReplay").open=true;
+    const button=document.getElementById("miAvatarBuild");
+    button.scrollIntoView({block:"center"});button.focus({preventScroll:true});
+    return targets;
+  }
+  window.PocketPTMIUniversalImport=Object.freeze({build:buildDirectMotion});
   if(planEnabled){
     planBuild.addEventListener('click',async()=>{
       if(planBuild.disabled||!replay||!referenceReport)return;
