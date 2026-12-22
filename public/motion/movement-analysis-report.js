@@ -83,6 +83,9 @@
       stamp.sourceStartMs=media.startMs+stamp.startMs;
       stamp.sourceTimestampMs=media.startMs+stamp.timestampMs;
     }
+    for(const cycle of result.incomplete){
+      if(cycle.reviewTimestampMs!==undefined)cycle.reviewSourceTimestampMs=media.startMs+cycle.reviewTimestampMs;
+    }
     for(const frame of result.interruptions)frame.sourceTimestampMs=media.startMs+frame.timestampMs;
     const reasons=[];
     if(!result.usableFrameCount)reasons.push('no_qualified_frames');
@@ -92,7 +95,7 @@
     }
     if(!result.repetitions.length)reasons.push('no_complete_ordered_cycle');
     return {schemaVersion:1,mode:'candidate_repetitions',exercise:'standard_bilateral_push_up',exerciseVersion:1,
-      protocol,protocolVersion:protocol==='bottom-first'?2:1,sessionId:globalThis.crypto.randomUUID(),build,commit,
+      protocol,protocolVersion:protocol==='bottom-first'?3:1,sessionId:globalThis.crypto.randomUUID(),build,commit,
       recordingId:recording.recordingId,model:recording.contract.model.id,media,
       calibrationSource:result.references?.source||'fixed_symmetric_v1',
       trackingCoverage:result.usableFrameCount/result.frameCount,reasons,...result,

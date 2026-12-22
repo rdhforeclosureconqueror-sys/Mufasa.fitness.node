@@ -263,6 +263,14 @@ async function main(){
     await file.setInputFiles({name:'another-take.json',mimeType:'application/json',buffer:reviewInput});
     assert.equal(await page.locator('#miVerifiedOpeningBottom').isChecked(),false);
     await page.locator('#miReset').click();
+    const stitched=cycleVideo([163,163,120,100,114,163,163,65,65,163,163,65,65]);
+    await file.setInputFiles({name:'stitched-attempt.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(stitched))});
+    await page.locator('#miVerifiedOpeningBottom').check();
+    await page.locator('#miCount').click();
+    await page.waitForFunction(()=>document.querySelector('#miLedger').textContent.includes('Review 2600 ms'));
+    assert.match(await page.locator('#miLedger').textContent(),/Candidate repetitions: 1/);
+    await page.locator('#miReset').click();
+    console.log('PASS reviewer sees the skipped stitched attempt and later clean rep');
     console.log('PASS minimum extension and clip-scoped reviewed opening bottom in owner lab');
     console.log('PASS owner synthetic bottom-first 5, legacy 4, original timestamps, offline export and reset');
     // Real browser camera/recorder lifecycle with a synthetic stream and detector.

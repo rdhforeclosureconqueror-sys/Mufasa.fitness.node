@@ -275,7 +275,7 @@ test('bottom-first accepts higher extension while legacy top-first stays symmetr
   const result=countVideo(take);
   assert.equal(result.candidateCount,2);
   assert.equal(result.policy.topMinimumDegrees,153);
-  assert.equal(result.protocolVersion,2);
+  assert.equal(result.protocolVersion,3);
   assert.equal(countVideo(take,{protocol:'top-first'}).candidateCount,0);
   assert.equal(countVideo(cycleVideo([65,65,179,145,65,65])).candidateCount,0);
 });
@@ -304,4 +304,34 @@ test('opening review cannot attach to a delayed first top or a later segment',()
   const gap=cycleVideo([115,115,179,179,65,65]);
   gap.frames[2].interruptedBefore=true;
   assert.equal(countVideo(gap,{verifiedOpeningBottom:true}).candidateCount,0);
+});
+
+test('a reviewed opening rep cannot borrow a bottom after a fresh ascent',()=>{
+  const take=cycleVideo([163,163,120,100,114,163,163,65,65,163,163,65,65]);
+  const result=countVideo(take,{verifiedOpeningBottom:true});
+  assert.equal(result.candidateCount,1);
+  assert.equal(result.repetitions[0].positions[0].timestampMs,800);
+  assert.equal(result.incomplete[0].reason,'fresh_ascent_before_return_bottom');
+  assert.equal(result.incomplete[0].reviewSourceTimestampMs,2600);
+  assert.equal(result.incomplete[0].positions[0].evidenceSource,'owner_confirmed_opening_bottom');
+});
+
+test('a fresh ascent also breaks a measured start when the previous bottom was brief',()=>{
+  const take=cycleVideo([65,65,163,163,116,65,113,163,163,65,65]);
+  const result=countVideo(take);
+  assert.equal(result.candidateCount,0);
+  assert.equal(result.incomplete[0].reason,'fresh_ascent_before_return_bottom');
+  assert.equal(result.incomplete[0].reviewTimestampMs,800);
+});
+
+test('top jitter, one-frame spikes, and slow complete cycles do not break a pending rep',()=>{
+  for(const angles of [
+    [65,65,163,163,145,163,163,110,65,65],
+    [65,65,163,163,110,163,110,65,65],
+    [65,65,163,163,...Array(20).fill(110),65,65]
+  ]){
+    const result=countVideo(cycleVideo(angles));
+    assert.equal(result.candidateCount,1);
+    assert.ok(result.incomplete.every(cycle=>cycle.reason!=='fresh_ascent_before_return_bottom'));
+  }
 });

@@ -173,7 +173,9 @@
           'Source video timeline',
           ...r.repetitions.map((rep,i)=>'#'+(i+1)+' '+rep.positions.map(describe).join(' → ')),
           'Qualified stamps: '+r.stamps.map(describe).join(', '),
-          ...r.reasons,...r.incomplete.map(c=>c.reason+' · '+c.state+' after '+describe(c.positions.at(-1))),
+          ...r.reasons,...r.incomplete.map(c=>c.reason==='fresh_ascent_before_return_bottom'
+            ?'Review '+c.reviewSourceTimestampMs+' ms · New ascent before a confirmed bottom. Earlier attempt omitted.'
+            :c.reason+' · '+c.state+' after '+describe(c.positions.at(-1))),
           ...r.interruptions.map(f=>'Tracking interruption at '+f.sourceTimestampMs+' ms'),
           ...r.samples.filter(s=>s.zone==='rejected').map(s=>'Rejected at '+(r.media.startMs+s.timestampMs)+' ms'),
           'Candidate evidence only. No official score.'
