@@ -366,6 +366,12 @@ async function main(){
       frontBuilder.add({pose:{score:.99,keypoints},width:640,height:480,mediaTimestampMs:i*100});
     }
     const frontTake=frontBuilder.finish();
+    await page.locator("#miDirectMotionStart").click();
+    assert.equal(await page.locator("#miVideoView").inputValue(),"front");
+    assert.equal(await page.locator("#miVideoLength").inputValue(),"5");
+    await page.evaluate(take=>window.PocketPTMIUniversalImport.build(take),frontTake);
+    assert.equal(await page.locator("#miAvatarBuild").isEnabled(),true);
+    await page.locator("#miVideoView").selectOption("side");
     await file.setInputFiles({name:"front-motion.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(frontTake))});
     await page.locator("#miUniversalPlanBuild").click();
     await page.locator("#miAvatarBuild").click();
