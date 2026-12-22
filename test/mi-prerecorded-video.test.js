@@ -66,7 +66,8 @@ test("bounded file selection and media segment validation",()=>{
   assert.throws(()=>api.validateFile({size:api.MAX_BYTES+1,type:"video/mp4"}),/invalid_video_file/);
   assert.throws(()=>api.validateFile({size:10,type:"image/png"}),/invalid_video_file/);
   assert.throws(()=>api.validateWindow({startMs:0,endMs:2000,durationMs:5000}),/invalid_video_window/);
-  assert.throws(()=>api.validateWindow({startMs:0,endMs:16000,durationMs:20000}),/invalid_video_window/);
+  assert.equal(api.validateWindow({startMs:0,endMs:16000,durationMs:20000}),16000);
+  assert.throws(()=>api.validateWindow({startMs:0,endMs:61000,durationMs:70000}),/invalid_video_window/);
 });
 
 test("Thunder provenance is restricted to prerecorded evidence",()=>{
