@@ -15277,6 +15277,26 @@
       "prNumber": 1775,
       "commitSha": "73353359e413bde84945194090a0a565162d9777",
       "timestamp": "2026-12-22T21:48:57.486Z"
+    },
+    {
+      "operationId": "2cddca10-73f4-4cc4-b52d-90d8b6a3e57b",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-universal-motion",
+      "sourceType": "implementation",
+      "taskId": "MI-UM-02F",
+      "files": [
+        "motion-lab/movement-intelligence/index.html",
+        "motion-lab/movement-intelligence/video-ingestion.js",
+        "public/motion/motion-lab-movement-import.js",
+        "public/motion/universal-motion-targets.js",
+        ".github/workflows/mi-targeted-verification.yml",
+        "scripts/acceptance-mi-recording.js"
+      ],
+      "automated": null,
+      "evidence": "Owner acceptance failure corrective increment: explicit movement entry, direct in-memory handoff, source error guidance, browser entry assertions. CI and physical acceptance pending.",
+      "prNumber": 1776,
+      "commitSha": "06f6bb2e458135b4a7db9da9157c91aefb73ea5d",
+      "timestamp": "2026-12-22T23:46:24.346Z"
     }
   ]
 }
