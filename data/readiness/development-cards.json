@@ -1976,6 +1976,20 @@
       "createdAt": "2026-12-18T07:05:59.865Z",
       "source": "readiness:update",
       "taskId": "MI-14E"
+    },
+    {
+      "id": "avatar-development-mi-universal-motion",
+      "board": "avatar",
+      "canonical": false,
+      "title": "Universal recorded movement reconstruction",
+      "category": "DEVELOPMENT",
+      "description": "Private owner-only 5–10 second non-exercise-specific reconstruction; begin with frontal bilateral arms. Preserve push-up scoring and playback. Human acceptance required.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-22T20:42:52.955Z",
+      "source": "readiness:update",
+      "taskId": "MI-UM-01"
     }
   ]
 }

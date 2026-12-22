@@ -2,6 +2,7 @@ name: Movement Intelligence targeted verification
 on:
   push:
     branches:
+      - feat/mi-um-01c-universal-targets
       - feat/mi-cm-02-pose-retention
       - feat/mi-cm-01-duration-contract
       - feat/mi-ar-03-full-attempt
@@ -109,7 +110,7 @@ jobs:
           node-version: '22'
       - name: Run targeted movement tests
         run: |
-          node --test test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
+          node --test test/mi-universal-elbow-qualification.test.js test/mi-universal-arm-clip.test.js test/mi-universal-arm-sequence.test.js test/mi-universal-reconstruction.test.js test/mi-universal-hinge-request.test.js test/mi-universal-arm-execution.test.js test/mi-universal-arm-binding.test.js test/mi-universal-planar-rotation.test.js test/mi-universal-arm-directions.test.js test/mi-universal-motion-targets.test.js test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
       - name: Shared anatomical contract and existing biomechanics core
         run: node --test test/mi-anatomical-contract.test.js test/avatar-motion-intelligence-core-phase1.test.js
       - name: Existing capture and competition regressions
@@ -130,7 +131,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify observed rig binding and existing animation compiler
-        run: node --test test/mi-recorded-reconstruction.test.js test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/mi-body-frame-calibration.test.js test/mi-hinge-constraints.test.js test/mi-rig-hinge-application.test.js test/mi-torso-orientation.test.js test/mi-support-references.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
+        run: node --test test/mi-universal-front-limb-candidate.test.js test/mi-universal-front-sequence.test.js test/mi-universal-front-arm-calibration.test.js test/mi-universal-real-avatar-clip.test.js test/mi-recorded-reconstruction.test.js test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/mi-body-frame-calibration.test.js test/mi-hinge-constraints.test.js test/mi-rig-hinge-application.test.js test/mi-torso-orientation.test.js test/mi-support-references.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
       - name: Install deterministic video fixture encoder
         run: |
           sudo apt-get update -qq
