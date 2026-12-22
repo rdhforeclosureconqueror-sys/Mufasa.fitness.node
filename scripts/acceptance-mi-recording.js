@@ -47,7 +47,7 @@ async function main(){
       }
       assert.equal((await request.get(origin+"/motion/pose-observation-v2.js")).status(),200);
     }
-    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui+"/assets/library.js",base+ui+"/assets/video-evidence.js",base+ui+"/assets/video-ingestion.js",base+ui+"/assets/recorded-reconstruction.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
+    for(const url of [...assets,base+ui+"/assets/workspace.css",base+ui+"/assets/capture.js",base+ui+"/assets/library.js",base+ui+"/assets/video-evidence.js",base+ui+"/assets/video-ingestion.js",base+ui+"/assets/recorded-reconstruction.js",base+ui+"/assets/universal-browser.js",base+ui,base+api])assert.equal((await context.request.get(url)).status(),404,url);
     await checkStaticAliases(context.request,base);
     for (const app of [alternate,disabled]) {
       const origin="http://127.0.0.1:"+app.address().port;
@@ -61,7 +61,7 @@ async function main(){
       const ordinaryLab=await other.request.get(origin+"/dev/motion-lab");
       assert.equal(ordinaryLab.status(),200);
       assert.doesNotMatch(await ordinaryLab.text(),/Open private Movement Intelligence/);
-      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js",ui+"/assets/library.js",ui+"/assets/video-evidence.js",ui+"/assets/video-ingestion.js",ui+"/assets/recorded-reconstruction.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
+      for(const url of [ui,api,api+"/missing",ui+"/assets/history.js",ui+"/assets/workspace.css",ui+"/assets/capture.js",ui+"/assets/library.js",ui+"/assets/video-evidence.js",ui+"/assets/video-ingestion.js",ui+"/assets/recorded-reconstruction.js",ui+"/assets/universal-browser.js", ...MI_PRIVATE_MOTION_FILES.flatMap(name=>[ui+"/assets/"+name,"/dev/motion-lab-assets/"+name])])
         assert.equal((await other.request.get(origin+url)).status(),404,url);
       await checkStaticAliases(other.request,origin);
       for(const [method,route] of [["POST",api],["PUT",api+"/missing/feedback"],["DELETE",api+"/missing"]])
@@ -354,6 +354,45 @@ async function main(){
       };
       window.miRestoreContinuityProbe=()=>{proto.loadMotionSpec=original;delete window.miContinuityTestSession;delete window.miRestoreContinuityProbe;};
     });
+    const {create:makeFrontEvidence}=require("../motion-lab/movement-intelligence/video-evidence");
+    const frontBuilder=makeFrontEvidence({startMs:0,endMs:5000,durationMs:5000,captureView:"front",recordingId:"mvr-front-browser",engineVersion:"4.14.0"});
+    for(let i=0;i<50;i++){
+      const keypoints=[],a=Math.PI/2*Math.sin(Math.PI*i/49);
+      for(const [side,x,sign] of [["left",.35,-1],["right",.65,1]]){
+        const angle=side==="left"?a:0;
+        for(const [name,px,py] of [["shoulder",x,.2],["elbow",x+sign*.10*Math.sin(angle),.2+.133333*Math.cos(angle)],["wrist",x+sign*.18*Math.sin(angle),.2+.24*Math.cos(angle)],["hip",x,.5],["knee",x,.7],["ankle",x,.9]])
+          keypoints.push({name:side+"_"+name,x:px*640,y:py*480,score:.99});
+      }
+      frontBuilder.add({pose:{score:.99,keypoints},width:640,height:480,mediaTimestampMs:i*100});
+    }
+    const frontTake=frontBuilder.finish();
+    await file.setInputFiles({name:"front-motion.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(frontTake))});
+    await page.locator("#miUniversalPlanBuild").click();
+    await page.locator("#miAvatarBuild").click();
+    await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
+    assert.match(await page.locator("#miAvatarStatus").textContent(),/FRONTAL ARM EXPERIMENT · upper arms only/);
+    assert.equal(await page.locator("#miAvatarViewer canvas").count(),1);
+    assert.equal(await page.locator("#miAvatarScrub").getAttribute("max"),"5000");
+    const [frontDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#miAvatarExport").click()]);
+    const frontReport=JSON.parse(fs.readFileSync(await frontDownload.path(),"utf8"));
+    assert.equal(frontReport.diagnostics.scope,"frontal_upper_arms_only");
+    assert.equal(frontReport.animationEligible,false);
+    const movement=await page.evaluate(()=>{
+      const s=window.miContinuityTestSession;
+      s.action.paused=true;s.action.time=0;s.mixer.update(0);s.avatar.updateMatrixWorld(true);
+      const tracks=s.sessionClip.tracks;
+      const upper=tracks[0].name.split(".")[0],bone=s.avatar.getObjectByProperty("uuid",upper);
+      const q=bone.quaternion.clone();
+      s.action.time=2.4;s.mixer.update(0);s.avatar.updateMatrixWorld(true);
+      return q.angleTo(bone.quaternion);
+    });
+    assert.ok(movement>.5,"frontal upper arm must actually rotate");
+    await page.locator("#miAvatarPlay").click();
+    await page.waitForFunction(()=>Number(document.querySelector("#miAvatarScrub").value)>2450);
+    await page.locator("#miAvatarClose").click();
+    assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
+    assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    console.log("PASS owner frontal evidence reaches visible avatar and moves a real upper-arm bone");
     const previousAttempt=fullMinuteVideo();
     await file.setInputFiles({name:"previous-attempt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(previousAttempt))});
     await page.locator("#miAttemptPlanBuild").click();
