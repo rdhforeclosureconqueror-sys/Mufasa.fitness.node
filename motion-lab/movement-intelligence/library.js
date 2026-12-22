@@ -86,11 +86,15 @@
     try{await action();}catch(error){say(error?.message==="library_full"?"Library full. Export and delete an existing take first.":"Could not complete library action. Your original recording has not been changed.");}
     finally{busy=false;controls();}
   }
-  function transfer(json,id,{fullAttempt=false}={}){
+  function transfer(json,id,{fullAttempt=false,frontMotion=false}={}){
     const input=$("miImportFile"), data=new DataTransfer();
     data.items.add(new File([json],id+".json",{type:"application/json"}));
     input.files=data.files;input.dispatchEvent(new Event("change",{bubbles:true}));
-    if(fullAttempt&&$("miAttemptPlanBuild")){
+    if(frontMotion&&$("miUniversalPlanBuild")){
+      $("miObservedReplay").open=true;
+      $("miUniversalPlanBuild").scrollIntoView({block:"center"});
+      $("miUniversalPlanBuild").focus({preventScroll:true});
+    }else if(fullAttempt&&$("miAttemptPlanBuild")){
       $("miObservedReplay").open=true;
       $("miAttemptPlanBuild").scrollIntoView({block:"center"});
       $("miAttemptPlanBuild").focus({preventScroll:true});
