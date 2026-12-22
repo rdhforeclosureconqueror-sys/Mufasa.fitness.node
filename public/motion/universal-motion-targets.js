@@ -25,6 +25,7 @@ function buildUniversalTargets(recording) {
     !Number.isSafeInteger(media.durationMs) || media.endMs > media.durationMs)
     throw new TypeError('invalid_universal_recording');
   const aspect = width/height;
+  if(aspect < .01 || aspect > 100) throw new TypeError('invalid_universal_geometry');
   let previous = -1;
   const targets = frames.map(frame => {
     if(!Number.isSafeInteger(frame?.t) || frame.t <= previous || frame.t >= durationMs ||
@@ -32,6 +33,7 @@ function buildUniversalTargets(recording) {
       frame.imageGeometry?.width !== width || frame.imageGeometry?.height !== height ||
       frame.imageGeometry?.coordinateSpace !== 'mirrored-image-normalized')
       throw new TypeError('invalid_universal_frame');
+    const interruptedBefore = previous >= 0 && frame.t-previous > 250;
     previous = frame.t;
     const joints = {};
     for(const side of sides) for(const name of names) {
@@ -48,13 +50,17 @@ function buildUniversalTargets(recording) {
       const length = Math.hypot(dx,dy);
       segments[side+'_'+name] = length > 1e-6 ? {x:dx/length,y:dy/length,z:null} : null;
     }
-    return {elapsedMs:frame.t,sourceTimestamp:frame.sourceTimestamp,joints,segments};
+    return {elapsedMs:frame.t,sourceTimestamp:frame.sourceTimestamp,joints,segments,interruptedBefore,
+      missingLandmarks:Object.keys(joints).filter(key=>joints[key]===null)};
   });
   if(targets.filter(f=>Object.values(f.segments).some(Boolean)).length < 3)
     throw new TypeError('insufficient_universal_tracking');
   return {schemaVersion:1,mode:'experimental_universal_2d_targets',durationMs,
     recordingId:recording.recordingId,frames:targets,sourceSampleCount:frames.length,
     coordinateSystem:{x:'mirrored_image_right',y:'image_up',depth:'unobserved',units:'image_height'},
+    trackingDiagnostics:{framesWithMissingLandmarks:targets.filter(f=>f.missingLandmarks.length>0).length,
+      timestampGapCount:targets.filter(f=>f.interruptedBefore).length,
+      observedSegmentFrames:Object.fromEntries(Object.keys(targets[0].segments).map(key=>[key,targets.filter(f=>f.segments[key]!==null).length]))},
     officialScoring:false,animationEligible:false};
 }
 module.exports = Object.freeze({buildUniversalTargets});
