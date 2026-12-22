@@ -26,9 +26,9 @@
   function controls(){
     const ready=!!active?.ready;
     build.disabled=!plan||!!active;
-    mode.disabled=!!active||plan?.exerciseId==="bodyweight_squat"||!!(plan?.attemptKind||plan?.replayKind);
+    mode.disabled=!!active||!!plan?.universalFront||plan?.exerciseId==="bodyweight_squat"||!!(plan?.attemptKind||plan?.replayKind);
     chest.disabled=!!active;
-    chestField.hidden=mode.value!=="reconstructed"||!!(plan?.attemptKind||plan?.replayKind);
+    chestField.hidden=!!plan?.universalFront||mode.value!=="reconstructed"||!!(plan?.attemptKind||plan?.replayKind);
     close.disabled=!active;
     for(const el of [play,restart,scrub])el.disabled=!ready;
     exportButton.disabled=!report;
@@ -52,7 +52,8 @@
     plan=next||null;
     if(plan){
       const exercise=plan.exerciseId??"push_up";
-      if(plan.attemptKind||plan.replayKind){
+      if(plan.universalFront){mode.value="reconstructed";}
+      else if(plan.attemptKind||plan.replayKind){
         mode.value="reconstructed";chest.value="down";
       }else if(exercise==="bodyweight_squat"){
         mode.value="reconstructed";
@@ -138,6 +139,29 @@
       if(attemptClock.textContent!==text)attemptClock.textContent=text;
     }
   }
+  function compileUniversal(T,plan,rig){
+    const api=window.PocketPTMIUniversal,compat=window.PocketPTPersonalAvatarCompatibility;
+    const bindings=api.resolveArmBindings(rig,compat.calibrateBodyFrame(T,rig,{restPoseValid:true}));
+    const plane={provenance:"explicit_frontal_plane_prior",imageRight:[1,0,0],imageUp:[0,1,0]};
+    const targets=new Map(plan.frames.map(f=>[f.elapsedMs,f]));
+    const sequence=api.compileFrontImportSequence(T,rig,bindings,plan.recording,plane,({frame})=>{
+      const target=targets.get(frame.elapsedMs);
+      for(const side of ["left","right"]){
+        const b=bindings[side],direction=target?.segments[side+"_upperArm"];
+        if(!b.upper.quaternion.toArray().every(Number.isFinite)||Math.abs(b.upper.quaternion.length()-1)>1e-5)return false;
+        if(direction){
+          const actual=b.elbow.getWorldPosition(new T.Vector3()).sub(b.upper.getWorldPosition(new T.Vector3()));
+          if(actual.length()<1e-6||actual.normalize().angleTo(new T.Vector3(direction.x,direction.y,0))>.01)return false;
+        }
+      }
+      return true;
+    });
+    const {clip}=api.buildArmClip(T,bindings,sequence);
+    return {status:"ready",clip,diagnostics:{scope:sequence.scope,durationMs:sequence.durationMs,frameCount:sequence.frames.length,trackingDiagnostics:sequence.trackingDiagnostics,depth:"unobserved",animationEligible:false,officialScoring:false}};
+  }
+  function universalStatus(d){
+    return ["FRONTAL ARM EXPERIMENT · upper arms only",d.frameCount+" samples · "+d.durationMs+" ms","Missing observations hold prior local rotation. Elbows, torso, legs, depth and anatomical accuracy are not qualified. No scoring or animation approval."].join("\\n");
+  }
   function diagnosticText(d){
     const lines=["EXPERIMENTAL 3D AVATAR · "+(d.supportJointConstraintsPassed?"inferred support-joint constraints passed":"observed side only — no contact solve"),
       d.frameCount+" source samples · "+d.durationMs+" ms · "+d.trackCount+" tracks",
@@ -221,7 +245,7 @@
         if(!valid())return;
       }
       const out=current.session.loadMotionSpec(spec,{compile:(THREE,_spec,rig)=>
-        attemptResult??compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
+        current.plan.universalFront?compileUniversal(THREE,current.plan,rig):attemptResult??compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
       if(out.status!=="ready"){
         report={...metadata,status:"rejected",code:out.code,diagnostics:out.diagnostics||null};
         stop(reconstructed?reconstructionStatus(report):"Avatar reconstruction rejected: "+(out.code||"compile_failed")+". Export diagnostics.",true);return;
@@ -235,7 +259,7 @@
       fitCycle(current.session,fitTimes);
       updateAttemptView(current,0);
       report={...metadata,status:"experimental_preview_ready",diagnostics:out.diagnostics};
-      current.ready=true;say(reconstructed?reconstructionStatus(report):diagnosticText(out.diagnostics));controls();
+      current.ready=true;say(current.plan.universalFront?universalStatus(out.diagnostics):reconstructed?reconstructionStatus(report):diagnosticText(out.diagnostics));controls();
     }catch(error){
       if(valid()){
         report={...metadata,status:"rejected",code:error?.message||"preview_failed"};
