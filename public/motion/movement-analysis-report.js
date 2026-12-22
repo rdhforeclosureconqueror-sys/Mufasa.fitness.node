@@ -127,5 +127,6 @@
   function fullAttemptTargetReport(text,options={}){
     return analyzer.buildFullAttemptTargets(parseRecording(text,true),options);
   }
-  return Object.freeze({MAX_BYTES,MAX_ATTEMPT_BYTES,MAX_FRAMES,MAX_DURATION_MS,frameLimit,byteLimit,fullAttemptTargetReport,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
+  function continuousTargetReport(text,options={}){return analyzer.buildFullAttemptTargets(parseRecording(text),{...options,continuous:true});}
+  return Object.freeze({continuousTargetReport,MAX_BYTES,MAX_ATTEMPT_BYTES,MAX_FRAMES,MAX_DURATION_MS,frameLimit,byteLimit,fullAttemptTargetReport,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
 });
