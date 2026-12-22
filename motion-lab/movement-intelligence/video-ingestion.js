@@ -288,7 +288,7 @@
     finally{busy=false;controls();}
   });
   use.addEventListener("click",()=>{
-    if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId,{fullAttempt:take.contract.media.attemptKind==="push_up_60_seconds"});}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}
+    if(take&&!busy)try{window.PocketPTMILibrary.transfer(JSON.stringify(take),take.recordingId,{fullAttempt:take.contract.media.attemptKind==="push_up_60_seconds",frontMotion:take.meta.captureView==="front"&&take.meta.requestedDurationMs>=5000&&take.meta.requestedDurationMs<=10000});}catch(_){say("Could not transfer recording. Save it and export from My Recordings.");}
   });
   window.PocketPTMIVideoPreview=Object.freeze({
     seek(recordingId,relativeMs){
