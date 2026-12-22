@@ -55,7 +55,7 @@
       <p>Thunder and BlazePose may be slower. Save a separate take for each model using the same clip and segment.</p>
       <label for="miVideoView">Actual camera angle</label><select id="miVideoView"><option value="side">Side — first push-up test</option><option value="front">Front</option></select>
       <label for="miVideoStart">Segment start (seconds)</label><input id="miVideoStart" type="number" min="0" step="0.1" value="0">
-      <label for="miVideoLength">Segment length (3–15 seconds)</label><input id="miVideoLength" type="number" min="3" max="15" step="0.1" value="5">
+      <label for="miVideoLength">Segment length (3–60 seconds)</label><input id="miVideoLength" type="number" min="3" max="60" step="0.1" value="5">
       <label for="miVideoSampling">Video sampling</label>
       <select id="miVideoSampling"><option value="baseline">Standard · about 10 samples/sec</option><option value="dense">Fast-rep experiment · up to 29 samples/sec</option><option value="attempt">Full 60-second push-up attempt</option></select>
       <button id="miVideoProcess" type="button" class="mi-action" disabled>Process video</button>
