@@ -15,6 +15,12 @@
     <p>Capture a movement, review the evidence and develop an exercise.</p>
     <nav aria-label="Workspace navigation"><a href="https://milelefit.com/admin-home.html">Admin Home</a><a href="/dev/motion-lab">Motion Lab</a><a href="#miVideo">Upload Video</a><a href="#miLibrary">My Recordings</a><a href="#miOfflineImport">Analyze</a><a href="#miAdvanced">Advanced tools</a></nav>
   </header>
+  <section id="miDirectMotion" aria-labelledby="miDirectMotionTitle">
+    <p class="eyebrow">MOVEMENT RECONSTRUCTION · NO EXERCISE CLASSIFICATION</p>
+    <h2 id="miDirectMotionTitle">Mirror a movement</h2>
+    <p>Upload a video to reproduce observed movement, not count repetitions. Current experimental scope: 5–10 seconds, front-facing straight-arm movement. Full-body reconstruction is not yet supported.</p>
+    <button id="miDirectMotionStart" type="button" class="mi-action">Upload movement video</button>
+  </section>
   <section id="miCapture" aria-labelledby="miCaptureTitle">
     <p class="eyebrow">STEP 1 · CAPTURE</p>
     <h2 id="miCaptureTitle">Record a movement</h2><a class="mi-action" href="#miVideo">Upload existing video instead</a>
@@ -46,7 +52,7 @@
   </section>
   <section id="miVideo" aria-labelledby="miVideoTitle">
     <p class="eyebrow">STEP 1 · ALTERNATIVE CAPTURE</p><h2 id="miVideoTitle">Upload video</h2>
-    <p>Choose an existing exercise clip. Video stays on this device; only skeletal evidence is saved. No camera access required.</p>
+    <p>Choose an existing movement or exercise clip. Video stays on this device; only skeletal evidence is saved. No camera access required.</p>
     <div class="mi-fields">
       <label for="miVideoFile">Choose MP4, MOV or WebM (up to 100 MiB)</label>
       <input id="miVideoFile" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm">
@@ -61,7 +67,7 @@
       <button id="miVideoProcess" type="button" class="mi-action" disabled>Process video</button>
       <progress id="miVideoProgress" max="100" value="0" aria-label="Video processing progress"></progress>
       <p id="miVideoStatus" role="status" aria-live="polite">Choose a video to begin.</p>
-      <div class="mi-actions"><button id="miVideoCancel" type="button" disabled>Cancel</button><button id="miVideoSave" type="button" disabled>Save video evidence</button><button id="miVideoUse" type="button" disabled>Use in analysis</button><button id="miVideoClear" type="button" disabled>Clear video</button></div>
+      <div class="mi-actions"><button id="miVideoCancel" type="button" disabled>Cancel</button><button id="miVideoSave" type="button" disabled>Save video evidence</button><button id="miVideoMirror" type="button" disabled>Build movement avatar directly</button><button id="miVideoUse" type="button" disabled>Use in analysis</button><button id="miVideoClear" type="button" disabled>Clear video</button></div>
     </div>
   </section>
   <section id="miLibrary" aria-labelledby="miLibraryTitle">
@@ -83,7 +89,7 @@
   <section id="miOfflineImport" aria-labelledby="miAnalysisTitle">
     <p class="eyebrow">STEP 2 · ANALYZE</p>
     <h2 id="miAnalysisTitle">Analyze a saved recording</h2>
-    <p>Currently supports a standard push-up candidate from fresh live or prerecorded-video skeletal evidence. No raw recording is uploaded.</p>
+    <p>Exercise-specific analysis currently supports a standard push-up candidate from fresh live or prerecorded-video skeletal evidence. No raw recording is uploaded.</p>
     <div class="mi-fields">
       <label for="miImportFile">Choose recording JSON</label>
       <input id="miImportFile" type="file" accept=".json,application/json">
@@ -194,4 +200,4 @@
       <a href="https://milelefit.com/workout.html">Open existing Workout tools</a>
     </details>
   </section>
-</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/universal-browser.js?v=mi-um-02" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-um-02" defer></script><script src="/runtime-state.js?v=mi-avatar-preview-v1" defer></script><script src="/pose-runtime.js?v=mi-avatar-preview-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/avatar-preview.js?v=mi-um-02" defer></script></body></html>
+</main><script src="/generic-exercise-sequence-engine.js" defer></script><script src="/exercise-sequence-definitions.js" defer></script><script src="/dev/movement-intelligence/assets/pose-observation-v2.js?v=mi-avatar-preview-v1" defer></script><script src="/dev/movement-intelligence/assets/recorded-movement-analysis.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/movement-analysis-report.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/history.js" defer></script><script src="/dev/movement-intelligence/assets/universal-browser.js?v=mi-direct-motion-v1" defer></script><script src="/dev/movement-intelligence/assets/motion-lab-movement-import.js?v=mi-direct-motion-v1" defer></script><script src="/runtime-state.js?v=mi-avatar-preview-v1" defer></script><script src="/pose-runtime.js?v=mi-avatar-preview-v1" defer></script><script src="/motion/normalized-pose.js" defer></script><script src="/motion/movement-recorder.js" defer></script><script src="/dev/movement-intelligence/assets/library.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/capture.js?v=mi-reference-v1" defer></script><script src="/dev/movement-intelligence/assets/video-evidence.js?v=mi-full-attempt-v1" defer></script><script src="/dev/movement-intelligence/assets/video-ingestion.js?v=mi-direct-motion-v1" defer></script><script src="/dev/movement-intelligence/assets/avatar-preview.js?v=mi-um-02" defer></script></body></html>
