@@ -221,9 +221,9 @@ for(const n of [1,5,10,20])test('bottom-first ledger counts '+n+' complete cycle
   assert.equal('officialCount' in r,false);
   assert.equal(countVideo(take,{protocol:'top-first'}).candidateCount,n-1);
 });
-test('holds, partials and fixed symmetric limits',()=>{
+test('holds, partials and minimum extension',()=>{
   for(const angles of [[163,163,65,65],[65,65,163,163],[65,65,163,65,65],[65,65,145,145,65,65],
-    [90,90,163,163,90,90],[50,50,163,163,50,50],[65,65,179,179,65,65]])
+    [90,90,163,163,90,90],[50,50,163,163,50,50]])
     assert.equal(countVideo(cycleVideo(angles)).candidateCount,0);
   assert.equal(countVideo(cycleVideo([65,65,65,163,163,163,65,65,65])).candidateCount,1);
 });
@@ -268,4 +268,40 @@ test('dense video imports retain the frame and byte bounds for other sources',()
   take.meta.source='movenet_pose_runtime';
   take.contract.media.requestedSampleIntervalMs=34;
   assert.throws(()=>api.importReport(JSON.stringify(take)),/too_many_frames/);
+});
+
+test('bottom-first accepts higher extension while legacy top-first stays symmetric',()=>{
+  const take=cycleVideo([65,65,179,179,65,65,179,179,65,65]);
+  const result=countVideo(take);
+  assert.equal(result.candidateCount,2);
+  assert.equal(result.policy.topMinimumDegrees,153);
+  assert.equal(result.protocolVersion,2);
+  assert.equal(countVideo(take,{protocol:'top-first'}).candidateCount,0);
+  assert.equal(countVideo(cycleVideo([65,65,179,145,65,65])).candidateCount,0);
+});
+test('reviewed opening bottom counts once with a tracked top and return',()=>{
+  const take=cycleVideo([179,179,65,65,179,179,65,65]);
+  assert.equal(countVideo(take).candidateCount,1);
+  const result=countVideo(take,{verifiedOpeningBottom:true});
+  assert.equal(result.candidateCount,2);
+  assert.equal(result.repetitions[0].positions[0].evidenceSource,'owner_confirmed_opening_bottom');
+  assert.equal(result.repetitions[0].positions[0].sourceTimestampMs,2000);
+  assert.equal(result.stamps.some(stamp=>stamp.evidenceSource),false);
+  assert.equal(result.officialScoring,false);
+  assert.equal(countVideo(cycleVideo([179,179,115,115]),{verifiedOpeningBottom:true}).candidateCount,0);
+  const interrupted=structuredClone(take);
+  interrupted.frames[2].interruptedBefore=true;
+  assert.equal(countVideo(interrupted,{verifiedOpeningBottom:true}).candidateCount,1);
+  const observed=cycleVideo(cycles(1));
+  assert.equal(countVideo(observed,{verifiedOpeningBottom:true}).openingReview.applied,false);
+});
+test('opening review cannot attach to a delayed first top or a later segment',()=>{
+  const take=cycleVideo([179,179,65,65]);
+  for(const frame of take.frames){frame.t+=1600;frame.sourceTimestamp+=1600;}
+  const result=countVideo(take,{verifiedOpeningBottom:true});
+  assert.equal(result.candidateCount,0);
+  assert.equal(result.openingReview.applied,false);
+  const gap=cycleVideo([115,115,179,179,65,65]);
+  gap.frames[2].interruptedBefore=true;
+  assert.equal(countVideo(gap,{verifiedOpeningBottom:true}).candidateCount,0);
 });

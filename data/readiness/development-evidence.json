@@ -14941,6 +14941,26 @@
       "automated": "PASS",
       "evidence": "45 local checks pass. Private recorded-video comparison adds a bounded 34 ms sampling option beside the 100 ms default while preserving candidate rep qualification. Authenticated browser verification and human fast-rep qualification are separate.",
       "timestamp": "2026-12-21T23:04:25.916Z"
+    },
+    {
+      "operationId": "a82f7117-c12b-48f4-9bc1-ae546fd71d82",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-RC-extension-opening",
+      "files": [
+        "public/motion/recorded-movement-analysis.js",
+        "public/motion/movement-analysis-report.js",
+        "public/motion/motion-lab-movement-import.js",
+        "motion-lab/movement-intelligence/index.html",
+        "test/movement-analysis-report.test.js",
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-evidence.json",
+        "scripts/acceptance-mi-recording.js"
+      ],
+      "automated": "PASS",
+      "evidence": "41 local movement checks pass. Private bottom-first ledger uses a one-sided extension threshold and supports an explicit owner-confirmed clip opening only with early measured top and measured return. Legacy replay, captured stamp provenance, and competition scoring boundaries remain intact.",
+      "timestamp": "2026-12-22T02:22:13.516Z"
     }
   ]
 }

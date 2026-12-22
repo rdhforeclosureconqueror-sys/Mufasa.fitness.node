@@ -249,6 +249,21 @@ async function main(){
     await page.locator('#miReset').click();
     assert.equal(await page.locator('#miLedger').textContent(),'');
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    const reviewInput=Buffer.from(JSON.stringify(cycleVideo([179,179,65,65,179,179,65,65])));
+    await file.setInputFiles({name:'reviewed-opening.json',mimeType:'application/json',buffer:reviewInput});
+    await page.locator('#miCount').click();
+    await page.waitForFunction(()=>document.querySelector('#miLedger').textContent.includes('Candidate repetitions: 1'));
+    await page.locator('#miVerifiedOpeningBottom').check();
+    await page.locator('#miCount').click();
+    const [reviewedDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#miLedgerExport').click()]);
+    const reviewed=JSON.parse(fs.readFileSync(await reviewedDownload.path(),'utf8'));
+    assert.equal(reviewed.candidateCount,2);
+    assert.equal(reviewed.repetitions[0].positions[0].evidenceSource,'owner_confirmed_opening_bottom');
+    assert.match(await page.locator('#miLedger').textContent(),/owner confirmed/);
+    await file.setInputFiles({name:'another-take.json',mimeType:'application/json',buffer:reviewInput});
+    assert.equal(await page.locator('#miVerifiedOpeningBottom').isChecked(),false);
+    await page.locator('#miReset').click();
+    console.log('PASS minimum extension and clip-scoped reviewed opening bottom in owner lab');
     console.log('PASS owner synthetic bottom-first 5, legacy 4, original timestamps, offline export and reset');
     // Real browser camera/recorder lifecycle with a synthetic stream and detector.
     // This is not physical MoveNet accuracy or real model-download acceptance.

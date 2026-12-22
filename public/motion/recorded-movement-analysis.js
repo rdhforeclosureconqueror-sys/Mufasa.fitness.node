@@ -203,8 +203,8 @@ function calibrateRecording(recording) {
 }
 // Experimental phase stamps are separate from the shared sequence template.
 // Consume already qualified zones. The final stamp also opens the next cycle.
-function positionSequence(first,middle,policy,stamps,repetitions,incomplete){
-  let path=[],run=0,startMs,previous=null,shared=false;
+function positionSequence(first,middle,policy,stamps,repetitions,incomplete,openingBottom){
+  let path=openingBottom?[openingBottom]:[],run=0,startMs,previous=null,shared=false;
   const state=()=>path.length===2?'await_return_'+first:'await_'+(path.length?middle:first);
   function interrupt(reason){
     if(path.length&&!shared)incomplete.push({reason,state:state(),positions:path});
@@ -233,7 +233,7 @@ function positionSequence(first,middle,policy,stamps,repetitions,incomplete){
   }
   return {state,interrupt,observe};
 }
-function stampRecording(recording,{side,referenceTimestamps,protocol='top-first',diagnostics=false}={}){
+function stampRecording(recording,{side,referenceTimestamps,protocol='top-first',diagnostics=false,topMinimumOnly=false,verifiedOpeningBottom=false}={}){
   if(!['top-first','bottom-first'].includes(protocol))throw new TypeError('invalid_protocol');
   const order=protocol==='bottom-first'?['bottom','top']:['top','bottom'];
   const result=analyzeAtThreshold(recording,{side,lockedSideOnly:true});
@@ -262,11 +262,15 @@ function stampRecording(recording,{side,referenceTimestamps,protocol='top-first'
     references={source:'owner_selected_prerecorded_samples',selectedSide:result.selectedSide,top,bottom,minimumSeparationDegrees:30};
   }
   const stamps=[],repetitions=[],samples=[],segmentSummaries=[];
+  const topMinimumDegrees=policy.topDegrees-policy.toleranceDegrees;
+  if(topMinimumOnly)policy.topMinimumDegrees=topMinimumDegrees;
+  const openingTopDeadlineMs=1500;
+  let openingBottom=null;
   const incomplete=[];
   let segmentIndex=0;
   for(const segment of result.segments){
     segmentIndex++;
-    const sequence=positionSequence(...order,policy,stamps,repetitions,incomplete);
+    const segmentSamples=[];
     const before=stamps.length;
     const summary={segmentIndex,sampleCount:0,alignmentRejected:0};
     for(const entry of segment.decisionEvidence){
@@ -275,11 +279,28 @@ function stampRecording(recording,{side,referenceTimestamps,protocol='top-first'
       const timestampMs=entry.timestamp;
       const valid=Number.isFinite(angle)&&Number.isFinite(alignment)&&alignment<=policy.maximumAlignmentDeviationDegrees;
       const inWindow=target=>Math.abs(angle-target)<=policy.toleranceDegrees;
-      const zone=!valid?'rejected':inWindow(policy.topDegrees)?'top':inWindow(policy.bottomDegrees)?'bottom':'transition';
-      samples.push({segmentIndex,timestampMs,elbowAngleDegrees:angle??null,alignmentDeviationDegrees:alignment??null,zone});
+      const qualifiesTop=topMinimumOnly?angle>=topMinimumDegrees&&angle<=180:inWindow(policy.topDegrees);
+      const zone=!valid?'rejected':qualifiesTop?'top':inWindow(policy.bottomDegrees)?'bottom':'transition';
+      segmentSamples.push({segmentIndex,timestampMs,elbowAngleDegrees:angle??null,alignmentDeviationDegrees:alignment??null,zone});
       summary.sampleCount++;
       if(!valid)summary.alignmentRejected++;
-      sequence.observe(samples.at(-1));
+    }
+    // A reviewer can supply the starting bottom only when the clip opens
+    // with a tracked top. A normal observed bottom remains the default.
+    const initialFrames=segmentSamples.slice(0,policy.minimumConsecutiveFrames);
+    if(verifiedOpeningBottom&&protocol==='bottom-first'&&segmentIndex===1&&
+      initialFrames.length===policy.minimumConsecutiveFrames&&
+      initialFrames.every(frame=>frame.zone==='top')&&
+      initialFrames.at(-1).timestampMs<=openingTopDeadlineMs&&
+      initialFrames.at(-1).timestampMs-initialFrames[0].timestampMs<=policy.maximumGapMs){
+      const sourceStartMs=recording.contract.media.startMs;
+      openingBottom={segmentIndex,position:'bottom',startMs:0,timestampMs:0,sourceStartMs,
+        sourceTimestampMs:sourceStartMs,evidenceSource:'owner_confirmed_opening_bottom'};
+    }
+    const sequence=positionSequence(...order,policy,stamps,repetitions,incomplete,segmentIndex===1?openingBottom:null);
+    for(const sample of segmentSamples){
+      samples.push(sample);
+      sequence.observe(sample);
     }
     summary.lastState=sequence.state();
     summary.stampCount=stamps.length-before;
@@ -321,6 +342,7 @@ function stampRecording(recording,{side,referenceTimestamps,protocol='top-first'
   return {selectedSide:result.selectedSide,sideSelection:side?'manual_lock':'automatic_qualified_frame_count',
     policy,frameCount:result.frameCount,usableFrameCount:result.usableFrameCount,segmentCount:result.segmentCount,
     stamps,repetitions,samples,segmentSummaries,positionDiagnostics,
+    ...(verifiedOpeningBottom?{openingReview:{applied:!!openingBottom,topDeadlineMs:openingTopDeadlineMs}}:{}),
     ...(diagnostics?{incomplete,interruptions:result.observationQuality.filter(f=>f.interrupted),evidenceQualification:result.evidenceQualification}:{}),...(references?{references}: {})};
 }
 // Replay only an independently requalified, complete candidate cycle.
