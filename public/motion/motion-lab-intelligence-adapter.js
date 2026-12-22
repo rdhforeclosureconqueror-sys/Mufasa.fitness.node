@@ -1176,7 +1176,10 @@
     let torsoBinding=null;
     const validQuat=q=>q.toArray().every(Number.isFinite)&&Math.abs(q.length()-1)<=1e-5;
     const exactFields=(o,keys)=>!!o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>own(o,k));
-    const angular=(a,b)=>THREE.MathUtils.radToDeg(a.angleTo(b));
+    const angular=(a,b)=>{
+      const delta=a.clone().invert().multiply(b).normalize();
+      return THREE.MathUtils.radToDeg(2*Math.atan2(Math.hypot(delta.x,delta.y,delta.z),Math.abs(delta.w)));
+    };
     if(torso!==undefined){
       if(segmentTolerance===null||!torso||typeof torso.source!=="string"||!torso.source.trim()||
         !exactFields(torso.weights,spineIds)||!spineIds.every(id=>Number.isFinite(torso.weights[id])&&torso.weights[id]>=0)||

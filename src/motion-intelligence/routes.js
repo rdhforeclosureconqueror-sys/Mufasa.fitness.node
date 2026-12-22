@@ -4,8 +4,8 @@ const express = require("express");
 const {createDiagnosticHistory} = require("./diagnostics");
 const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
 
-const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES, "shared3d-loader.js", "disposable-motion-session.js", "avatar-motion-intelligence-core.js", "motion-lab-intelligence-adapter.js", "lower-body-spatial-policy.js", "motion-spec-clip.js"]);
-const privateAssets = new Set(["history.js", "workspace.css", "capture.js", "library.js", "video-evidence.js", "video-ingestion.js", "avatar-preview.js"]);
+const sharedAssets = new Set(["pose-observation-v2.js", ...MI_PRIVATE_MOTION_FILES, "shared3d-loader.js", "disposable-motion-session.js", "avatar-motion-intelligence-core.js", "motion-lab-intelligence-adapter.js", "lower-body-spatial-policy.js", "motion-spec-clip.js", "personal-avatar-compatibility.js", "motion-support-operator-policy.js"]);
+const privateAssets = new Set(["history.js", "workspace.css", "capture.js", "library.js", "video-evidence.js", "video-ingestion.js", "avatar-preview.js", "recorded-reconstruction.js"]);
 const ui = "/dev/movement-intelligence";
 const api = "/api/dev/movement-intelligence";
 

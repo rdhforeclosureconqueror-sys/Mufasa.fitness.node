@@ -15001,6 +15001,70 @@
       "automated": "PASS",
       "evidence": "An isolated code replay of the reported 100.9, 90.1, 95.9-degree turn recovered a candidate using the same qualification window. Optional private-lab mode labels observed turns in the ledger, with regression coverage for shallow turns, continuity and stitched attempts. Human-video verification remains open.",
       "timestamp": "2026-12-22T07:33:50.683Z"
+    },
+    {
+      "operationId": "92e365a6-2249-4ec4-8eee-6e356a5337f1",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-01",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T07:51:59.106Z"
+    },
+    {
+      "operationId": "ff674150-6860-4589-b702-56922bf5b92e",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-01",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T07:51:59.463Z"
+    },
+    {
+      "operationId": "be94dda1-2c20-4944-913c-457eeaef3f51",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-01",
+      "files": [
+        ".github/workflows/mi-targeted-verification.yml",
+        "motion-lab/movement-intelligence/avatar-preview.js",
+        "motion-lab/movement-intelligence/index.html",
+        "motion-lab/movement-intelligence/recorded-reconstruction.js",
+        "src/motion-intelligence/routes.js",
+        "public/motion/motion-lab-intelligence-adapter.js",
+        "public/motion/recorded-movement-analysis.js",
+        "test/mi-recorded-reconstruction.test.js",
+        "scripts/acceptance-mi-recording.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Recorded targets now reach the calibrated torso and hinge session. 220 local focused tests pass, including both rigs and rollback. Authenticated Chromium played an imported recording with no camera request, surfaced rejection, disposed the viewer and denied non-owner access. Contact and owner replay of the original video are pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T08:00:26.974Z"
+    },
+    {
+      "operationId": "cd5aaf30-0b57-4846-9a69-56b9df419941",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-01",
+      "files": [
+        "motion-lab/movement-intelligence/avatar-preview.js"
+      ],
+      "automated": null,
+      "evidence": "AI-assisted technical review of PR 1769 shared one on-demand dependency load per group and retained retries after script load failure. Owner video acceptance and contact validation remain pending.",
+      "prNumber": 1769,
+      "commitSha": "5f38f905dd1d739c17a0e5b17a28834164d62202",
+      "timestamp": "2026-12-22T08:02:27.885Z"
     }
   ]
 }
