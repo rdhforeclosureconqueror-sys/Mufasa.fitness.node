@@ -6,6 +6,7 @@ on:
       - feat/mi-rc-fast-rep-sampling
       - fix/mi-sequential-dense-video
       - feat/mi-extension-opening-rep
+      - fix/mi-prevent-stitched-reps
       - feat/mi-02a-recorded-analysis
       - feat/mi-15a-workspace-foundation
       - feat/mi-15b-camera-capture

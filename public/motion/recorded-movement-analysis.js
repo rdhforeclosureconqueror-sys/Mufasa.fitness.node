@@ -205,16 +205,28 @@ function calibrateRecording(recording) {
 // Consume already qualified zones. The final stamp also opens the next cycle.
 function positionSequence(first,middle,policy,stamps,repetitions,incomplete,openingBottom){
   let path=openingBottom?[openingBottom]:[],run=0,startMs,previous=null,shared=false;
+  let descended=false,freshTopFrames=0;
   const state=()=>path.length===2?'await_return_'+first:'await_'+(path.length?middle:first);
-  function interrupt(reason){
-    if(path.length&&!shared)incomplete.push({reason,state:state(),positions:path});
+  function interrupt(reason,details){
+    if(path.length&&!shared)incomplete.push({reason,state:state(),positions:path,...details});
     path=[];run=0;shared=false;previous=null;
+    descended=false;freshTopFrames=0;
   }
   function observe(sample){
     const {segmentIndex,timestampMs,zone,...measurements}=sample;
     if(previous!==null&&timestampMs-previous>policy.maximumGapMs)interrupt('tracking_gap');
     if(zone==='rejected')return interrupt('invalid_alignment_or_measurement');
     previous=timestampMs;
+    // Once a confirmed top is followed by a meaningful descent, another
+    // sustained top without a confirmed bottom breaks the pending attempt.
+    if(path.length===2&&policy.returnReversalBelowDegrees!==undefined){
+      if(measurements.elbowAngleDegrees<=policy.returnReversalBelowDegrees)descended=true;
+      freshTopFrames=descended&&zone===middle?freshTopFrames+1:0;
+      if(freshTopFrames>=policy.minimumConsecutiveFrames){
+        interrupt('fresh_ascent_before_return_bottom',{reviewTimestampMs:timestampMs});
+        return;
+      }
+    }
     const expected=path.length===1?middle:first;
     if(zone!==expected){run=0;return;}
     if(!run)startMs=timestampMs;
@@ -228,7 +240,7 @@ function positionSequence(first,middle,policy,stamps,repetitions,incomplete,open
       const start=path[0].startMs;
       repetitions.push({segmentIndex,startMs:start,[middle+'Ms']:path[1].timestampMs,
         endMs:timestampMs,durationMs:timestampMs-start,positions:path});
-      path=[stamp];shared=true;
+      path=[stamp];shared=true;descended=false;freshTopFrames=0;
     }
   }
   return {state,interrupt,observe};
@@ -263,7 +275,15 @@ function stampRecording(recording,{side,referenceTimestamps,protocol='top-first'
   }
   const stamps=[],repetitions=[],samples=[],segmentSummaries=[];
   const topMinimumDegrees=policy.topDegrees-policy.toleranceDegrees;
-  if(topMinimumOnly)policy.topMinimumDegrees=topMinimumDegrees;
+  if(topMinimumOnly){
+    policy.topMinimumDegrees=topMinimumDegrees;
+    if(protocol==='bottom-first'){
+      // The midpoint between accepted top and bottom boundaries separates
+      // a clear descent from ordinary movement around the top threshold.
+      const bottomMaximumDegrees=policy.bottomDegrees+policy.toleranceDegrees;
+      policy.returnReversalBelowDegrees=(topMinimumDegrees+bottomMaximumDegrees)/2;
+    }
+  }
   const openingTopDeadlineMs=1500;
   let openingBottom=null;
   const incomplete=[];
