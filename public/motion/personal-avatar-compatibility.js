@@ -355,7 +355,10 @@
       const palmCenter=index.clone().add(middle).add(pinky).multiplyScalar(1/3).lerp(origin,.5);
       const palm=record(prefix+"_hand",hand,palmCenter,normal,"skeletal_palm_center_proxy",fingers.map(n=>n.name));
       if(!palm)return fail("SUPPORT_PALM_TRANSFORM_INVALID",side);
-      refs[palm.id]=palm;
+      const ring=find(side+"HandRing1");
+      const fingerRoots=ring&&!used.has(ring.name)&&descendant(ring,hand)&&rigid(ring)?
+        [...palm.evidence,ring.name]:palm.evidence;
+      refs[palm.id]=Object.freeze({...palm,fingerRoots:Object.freeze(fingerRoots)});
       const toeName=body.forwardEvidence.find(e=>e.id===side+"ToeBase")?.nativeName,toe=byName.get(toeName)?.[0];
       if(!toe||!descendant(toe,foot)||!rigid(foot)||!rigid(toe))return fail("SUPPORT_TOE_REFERENCE_UNQUALIFIED",side);
       const toePoint=point(toe),footAxis=toePoint.clone().sub(point(foot));

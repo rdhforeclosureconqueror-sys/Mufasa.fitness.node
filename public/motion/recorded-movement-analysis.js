@@ -5,7 +5,18 @@
 })(typeof window!=='undefined'?window:globalThis,function(engineApi,definitions,observation){
 'use strict';
 const {ExerciseSequenceEngine}=engineApi;
-const {pushUp}=definitions;
+const {pushUp,squatFixture}=definitions;
+const sideViewSquat={
+  ...squatFixture,exerciseId:'bodyweight_squat',sequenceId:'recorded_side_view_squat_v1',
+  confidence:pushUp.confidence,challenge:{...squatFixture.challenge,camera:pushUp.challenge.camera},requiredLandmarks:['shoulder','hip','knee','ankle']
+};
+const capturedJoints=['shoulder','elbow','wrist','hip','knee','ankle'];
+function observedJoint(p,minimum){
+  return p?.authoritative===true&&p.provenance==='OBSERVED_MODEL'&&observation.isObserved(p)&&
+    unit(p.x)&&unit(p.y)&&unit(p.confidence)&&p.confidence===p.detectorConfidence&&
+    unit(p.trackingConfidence)&&Math.min(p.confidence,p.trackingConfidence)>=minimum?
+    {x:p.x,y:p.y,confidence:p.confidence,trackingConfidence:p.trackingConfidence}:null;
+}
 const unit = value => Number.isFinite(value) && value >= 0 && value <= 1;
 const version = value => typeof value === 'string' && /^\d+\.\d+\.\d+$/.test(value);
 
@@ -63,8 +74,8 @@ function verifySource(recording, geometry) {
   return null;
 }
 
-function analyzeAtThreshold(recording, { side, imageAspectRatio, lockedSideOnly=false } = {}, minimum = pushUp.confidence.minimumLandmark) {
-  const definition = minimum === pushUp.confidence.minimumLandmark ? pushUp : {...pushUp,confidence:{...pushUp.confidence,minimumLandmark:minimum}};
+function analyzeAtThreshold(recording, { side, imageAspectRatio, lockedSideOnly=false } = {}, minimum = pushUp.confidence.minimumLandmark, exercise=pushUp) {
+  const definition = minimum === exercise.confidence.minimumLandmark ? exercise : {...exercise,confidence:{...exercise.confidence,minimumLandmark:minimum}};
   if (recording?.schemaVersion !== 1 || !Array.isArray(recording.frames) || !recording.frames.length) throw new TypeError('invalid_recording');
   if (side !== undefined && !['left','right'].includes(side)) throw new TypeError('invalid_side');
   if (imageAspectRatio !== undefined && (!Number.isFinite(imageAspectRatio) || imageAspectRatio <= 0 || imageAspectRatio > 100 || imageAspectRatio < .01)) throw new TypeError('invalid_aspect_ratio');
@@ -84,7 +95,7 @@ function analyzeAtThreshold(recording, { side, imageAspectRatio, lockedSideOnly=
     previous = frame.t;
   }
   const sourceFailure = verifySource(recording, first);
-  const names = pushUp.requiredLandmarks;
+  const names = exercise.requiredLandmarks;
   const frameReason = frame => {
     const quality = frame.quality;
     if (sourceFailure) return 'source_rejected';
@@ -101,10 +112,13 @@ function analyzeAtThreshold(recording, { side, imageAspectRatio, lockedSideOnly=
     if (p.confidence < minimum || p.trackingConfidence < minimum) return 'low_confidence';
     return null;
   };
+  const segmentsForGeometry=exercise===sideViewSquat?
+    [['shoulder','hip'],['hip','knee'],['knee','ankle']]:
+    [['shoulder','elbow'],['elbow','wrist'],['shoulder','hip'],['hip','ankle']];
   const geometryReason = (frame,side) => {
     const joint = n => frame.joints[side+'_'+n];
     if (Math.hypot(joint('shoulder').x-joint('ankle').x, joint('shoulder').y-joint('ankle').y) < .1) return 'body_span';
-    return [['shoulder','elbow'],['elbow','wrist'],['shoulder','hip'],['hip','ankle']].every(([a,b]) => {
+    return segmentsForGeometry.every(([a,b]) => {
       const u=joint(a),v=joint(b);
       const distance=Math.hypot((u.x-v.x)*aspect,u.y-v.y);
       return Number.isFinite(distance) && distance > 1e-8;
@@ -175,7 +189,7 @@ function analyzeAtThreshold(recording, { side, imageAspectRatio, lockedSideOnly=
   if (lastUsable !== null) closeSegment();
   const diagnostics = segments.reduce((best, current) => current.completedSequenceRepetitions > best.completedSequenceRepetitions ? current : best, segments[0] || engine.diagnostics());
   // Report the strongest contiguous segment, not a stitched repetition count.
-  return {sourceFailure,maxObservedGapMs,observationQuality,evidenceQualification,exerciseId:pushUp.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
+  return {sourceFailure,maxObservedGapMs,observationQuality,evidenceQualification,exerciseId:exercise.exerciseId, selectedSide, frameCount:frames.length, usableFrameCount:counts[selectedSide], durationMs:frames.at(-1).t-frames[0].t, geometry: { width:first?.width ?? null, height:first?.height ?? null, coordinateSpace:'normalized_2d', imageAspectRatio:recordedAspect ?? imageAspectRatio ?? null, aspectCorrection:recordedAspect !== undefined ? 'recorded_dimensions' : imageAspectRatio === undefined ? 'unknown_unverified' : 'caller_supplied', animationEligible:false }, maxGapMs, segmentCount:segments.length, segments, status:diagnostics.completedSequenceRepetitions > 0 ? 'sequence_matched' : 'insufficient_sequence_evidence', diagnostics };
 }
 function analyzeRecording(recording, options) { return analyzeAtThreshold(recording, options); }
 function calibrateRecording(recording) {
@@ -393,16 +407,12 @@ function reconstructCycle(recording,{side,referenceTimestamps,cycleIndex=0}={}){
   const cycle=result.repetitions[cycleIndex],lockedSide=result.selectedSide;
   const samples=result.samples.filter(p=>p.segmentIndex===cycle.segmentIndex&&p.timestampMs>=cycle.startMs&&p.timestampMs<=cycle.endMs);
   const raw=new Map(recording.frames.map(f=>[f.t,f]));
-  const names=['shoulder','elbow','wrist','hip','knee','ankle'];
-  const observed=p=>p?.authoritative===true&&p.provenance==='OBSERVED_MODEL'&&observation.isObserved(p)&&unit(p.x)&&unit(p.y)&&unit(p.confidence)&&p.confidence===p.detectorConfidence&&unit(p.trackingConfidence)&&Math.min(p.confidence,p.trackingConfidence)>=result.policy.minimumConfidence;
   const frames=samples.map(p=>{
     const frame=raw.get(p.timestampMs);
     if(!frame||p.zone==='rejected')throw new TypeError('cycle_evidence_interrupted');
-    const joints=Object.fromEntries(names.map(name=>{
-      const j=frame.joints?.[lockedSide+'_'+name];
-      return [name,observed(j)?{x:j.x,y:j.y,confidence:j.confidence,trackingConfidence:j.trackingConfidence}:null];
-    }));
-    if(names.filter(n=>n!=='knee').some(n=>!joints[n]))throw new TypeError('cycle_landmark_missing');
+    const joints=Object.fromEntries(capturedJoints.map(name=>
+      [name,observedJoint(frame.joints?.[lockedSide+'_'+name],result.policy.minimumConfidence)]));
+    if(capturedJoints.some(n=>n!=='knee'&&!joints[n]))throw new TypeError('cycle_landmark_missing');
     return {timestampMs:p.timestampMs,sourceTimestamp:frame.sourceTimestamp,elapsedMs:p.timestampMs-cycle.startMs,
       elbowAngleDegrees:p.elbowAngleDegrees,alignmentDeviationDegrees:p.alignmentDeviationDegrees,zone:p.zone,joints};
   });
@@ -415,10 +425,41 @@ function reconstructCycle(recording,{side,referenceTimestamps,cycleIndex=0}={}){
     playbackMode:'observed_sample_hold',durationMs:cycle.durationMs,frameCount:frames.length,frames,
     optionalKneeFrames:frames.filter(f=>f.joints.knee).length,depth:'unsupported',officialScoring:false,animationEligible:false};
 }
+// The owner explicitly selects a side-view squat. The fixture's knee-angle
+// phases qualify a complete cycle for playback, with the same source and
+// continuity checks used for push-up evidence.
+function reconstructSquat(recording,{side,cycleIndex=0}={}){
+  const result=analyzeAtThreshold(recording,{side},sideViewSquat.confidence.minimumLandmark,sideViewSquat);
+  if(result.sourceFailure)throw new TypeError(result.sourceFailure);
+  const candidates=result.segments.flatMap(segment=>segment.repetitionEvents);
+  const rep=Number.isSafeInteger(cycleIndex)&&cycleIndex>=0?candidates[cycleIndex]:null;
+  if(!rep)throw new TypeError('complete_side_view_squat_required');
+  const startMs=rep.evidence[0].timestamp,endMs=rep.timestamp;
+  const bottomMs=rep.evidence.find(e=>e.phaseId==='depth')?.timestamp;
+  if(!Number.isSafeInteger(bottomMs))throw new TypeError('squat_depth_evidence_required');
+  const sidePrefix=result.selectedSide+'_',aspect=result.geometry.imageAspectRatio;
+  const frames=recording.frames.filter(f=>f.t>=startMs&&f.t<=endMs).map(frame=>{
+    const joints=Object.fromEntries(capturedJoints.map(name=>[name,
+      observedJoint(frame.joints?.[sidePrefix+name],sideViewSquat.confidence.minimumLandmark)]));
+    if(sideViewSquat.requiredLandmarks.some(name=>!joints[name]))throw new TypeError('cycle_landmark_missing');
+    const {hip,knee,ankle}=joints;
+    const ax=(hip.x-knee.x)*aspect,ay=hip.y-knee.y,bx=(ankle.x-knee.x)*aspect,by=ankle.y-knee.y;
+    const cosine=(ax*bx+ay*by)/(Math.hypot(ax,ay)*Math.hypot(bx,by));
+    const kneeAngleDegrees=Math.acos(Math.max(-1,Math.min(1,cosine)))*180/Math.PI;
+    return {timestampMs:frame.t,sourceTimestamp:frame.sourceTimestamp,elapsedMs:frame.t-startMs,joints,kneeAngleDegrees};
+  });
+  return {exerciseId:sideViewSquat.exerciseId,recordingId:recording.recordingId,model:recording.contract.model.id,
+    selectedSide:result.selectedSide,cycleIndex,cycle:{startMs,bottomMs,endMs},width:result.geometry.width,height:result.geometry.height,
+    durationMs:endMs-startMs,frameCount:frames.length,frames};
+}
+
 // Coordinate conversion only. Rig binding, IK, contact solving and bone rotations
 // remain the responsibility of the existing Motion Lab compiler/solver.
 function buildPlanarTargets(recording,options={}){
-  const replay=reconstructCycle(recording,options);
+  const squat=options.exerciseId===sideViewSquat.exerciseId;
+  const replay=squat?reconstructSquat(recording,options):reconstructCycle(recording,options);
+  const angle=squat?'kneeAngleDegrees':'elbowAngleDegrees';
+  const requiredDirections=squat?['torso','thigh','lowerLeg']:['torso','upperArm','forearm'];
   const aspect=replay.width/replay.height;
   const first=replay.frames[0],origin=first.joints.hip;
   const length=(a,b)=>Math.hypot((b.x-a.x)*aspect,b.y-a.y);
@@ -436,10 +477,10 @@ function buildPlanarTargets(recording,options={}){
       const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);
       return [id,len>1e-6?{from,to,direction:{x:dx/len,y:dy/len,z:0},projectedLength:len}:null];
     }));
-    if(['torso','upperArm','forearm'].some(id=>!segments[id]))throw new TypeError('planar_direction_degenerate');
+    if(requiredDirections.some(id=>!segments[id]))throw new TypeError('planar_direction_degenerate');
     const landmarkConfidence=Object.fromEntries(Object.entries(f.joints).map(([name,p])=>
       [name,p?{detector:p.confidence,tracking:p.trackingConfidence}:null]));
-    return {timestampMs:f.timestampMs,sourceTimestamp:f.sourceTimestamp,elapsedMs:f.elapsedMs,elbowAngleDegrees:f.elbowAngleDegrees,
+    return {timestampMs:f.timestampMs,sourceTimestamp:f.sourceTimestamp,elapsedMs:f.elapsedMs,[angle]:f[angle],
       alignmentDeviationDegrees:f.alignmentDeviationDegrees,rootTarget:joints.hip,joints,segments,landmarkConfidence};
   });
   const segmentDiagnostics=Object.fromEntries(chains.map(([id])=>{
@@ -449,11 +490,12 @@ function buildPlanarTargets(recording,options={}){
   }));
   const contactDiagnostics=Object.fromEntries(['wrist','ankle'].map(name=>{
     const anchor=frames[0].joints[name];
+    if(!anchor||frames.some(f=>!f.joints[name]))return [name,{initialProjectedPosition:null,maxProjectedDisplacement:null,endProjectedDisplacement:null,contactVerified:false}];
     const distances=frames.map(f=>Math.hypot(f.joints[name].x-anchor.x,f.joints[name].y-anchor.y));
     return [name,{initialProjectedPosition:anchor,maxProjectedDisplacement:Math.max(...distances),endProjectedDisplacement:distances.at(-1),contactVerified:false}];
   }));
-  const bottom=frames.reduce((best,f)=>f.elbowAngleDegrees<best.elbowAngleDegrees?f:best,frames[0]);
-  return {schemaVersion:1,mode:'experimental_planar_rig_targets',recordingId:replay.recordingId,model:replay.model,
+  const bottom=frames.reduce((best,f)=>f[angle]<best[angle]?f:best,frames[0]);
+  return {schemaVersion:1,mode:'experimental_planar_rig_targets',exerciseId:squat?sideViewSquat.exerciseId:pushUp.exerciseId,recordingId:replay.recordingId,model:replay.model,
     selectedSide:replay.selectedSide,cycleIndex:replay.cycleIndex,cycle:replay.cycle,references:replay.references,
     durationMs:replay.durationMs,frameCount:frames.length,frames,
     coordinateSystem:{x:'mirrored_image_right',y:'image_up',z:'assumed_zero_plane',origin:'initial_observed_hip',units:'median_projected_torso_length',imageAspectRatio:aspect,projectedTorsoLengthImageHeights:scale},

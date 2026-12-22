@@ -3,9 +3,9 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const test=require("node:test");
-const {referenceVideo}=require("./fixtures/mi-cycle-video");
+const {referenceVideo,sideViewSquatVideo}=require("./fixtures/mi-cycle-video");
 const {planarTargetReport}=require("../public/motion/movement-analysis-report");
-const {calibrateBodyFrame}=require("../public/motion/personal-avatar-compatibility");
+const {calibrateBodyFrame,calibrateSupportReferences}=require("../public/motion/personal-avatar-compatibility");
 const {compile}=require("../motion-lab/movement-intelligence/recorded-reconstruction");
 
 const recordings=()=>planarTargetReport(JSON.stringify(referenceVideo(
@@ -43,11 +43,17 @@ for(const [profile,file] of Object.entries(rigs)){
     assert.deepEqual(snapshot(avatar),before);
     assert.equal(out.diagnostics.acceptedFrameCount,plan.frameCount);
     assert.equal(out.diagnostics.animationEligible,false);
-    assert.equal(out.diagnostics.contactSolvingStatus,"not_run_no_support_evidence");
+    assert.equal(out.diagnostics.contactSolvingStatus,"inferred_palm_anchor_bounded");
+    assert.ok(out.diagnostics.palm.fingerTracks>0);
+    assert.ok(out.diagnostics.palm.maximumNormalErrorDegrees<.1);
+    assert.ok(out.diagnostics.palm.maximumRootCorrectionWorldUnits>0);
+    assert.ok(out.diagnostics.palm.maximumRootCorrectionWorldUnits<=body.torsoScaleWorld*.18+1e-9);
     assert.equal(out.diagnostics.temporalValidationStatus,"sampled_skeleton_passed");
     assert.ok(out.diagnostics.interpolationSampleCount>0);
-    assert.equal(out.diagnostics.trackCount,4);
+    assert.equal(out.diagnostics.trackCount,5+out.diagnostics.palm.fingerTracks);
     assert.ok(out.clip.tracks.every(track=>track.times.every((t,i)=>Math.abs(t-plan.frames[i].elapsedMs/1000)<1e-6)));
+    const support=calibrateSupportReferences(THREE,avatar,{restPoseValid:true}).references.left_hand;
+    const wrist=avatar.getObjectByName(support.nativeName);
     const mixer=new THREE.AnimationMixer(avatar);
     mixer.clipAction(out.clip).play();
     mixer.update(0);
@@ -59,6 +65,8 @@ for(const [profile,file] of Object.entries(rigs)){
     const opening=elbow.quaternion.clone();
     mixer.update(.6);
     assert.ok(elbow.quaternion.angleTo(opening)>.1);
+    const normal=vec(support.normalBoneLocal).applyQuaternion(wrist.getWorldQuaternion(new THREE.Quaternion()));
+    assert.ok(normal.angleTo(new THREE.Vector3(0,-1,0))<.02);
     mixer.stopAllAction();
 
     const upright=recordings();
@@ -101,5 +109,55 @@ test("a straight observed knee uses the calibrated side-view plane on the opposi
   assert.equal(out.diagnostics.hingePlaneSources.right_knee,"calibrated_side_view_prior");
   assert.equal(out.diagnostics.cameraFacingSide,"left");
   assert.equal(out.diagnostics.observedLegBound,true);
-  assert.equal(out.diagnostics.trackCount,6);
+  assert.equal(out.diagnostics.trackCount,7+out.diagnostics.palm.fingerTracks);
+});
+
+test("side-view squat uses its own qualified phases and the same calibrated renderer tracks",async()=>{
+  const take=sideViewSquatVideo();
+  const plan=planarTargetReport(JSON.stringify(take),{exerciseId:"bodyweight_squat"});
+  assert.equal(plan.exerciseId,"bodyweight_squat");
+  assert.equal(plan.selectedSide,"left");
+  assert.ok(plan.frames.some(f=>f.kneeAngleDegrees<120));
+  assert.ok(plan.frames.every(f=>f.segments.forearm===null&&f.landmarkConfidence.knee.detector===.99));
+  for(const [profile,file] of Object.entries(rigs)){
+    const {THREE,avatar}=await rig(file);
+    const out=compile(THREE,plan,avatar,profile,"left");
+    assert.equal(out.status,"ready",JSON.stringify(out.diagnostics));
+    assert.equal(out.diagnostics.temporalValidationStatus,"sampled_skeleton_passed");
+    assert.equal(out.diagnostics.trackCount,4);
+    assert.ok(out.diagnostics.drivenBones.some(name=>name.endsWith("LeftLeg")));
+    assert.equal(out.diagnostics.palm,undefined);
+    assert.equal(out.diagnostics.acceptedFrameCount,plan.frameCount);
+  }
+  take.frames[8].quality.usable=false;
+  assert.throws(()=>planarTargetReport(JSON.stringify(take),{exerciseId:"bodyweight_squat"}),/complete_side_view_squat_required/);
+});
+
+test("a moving wrist keeps the inferred palm orientation without anchoring the root",async()=>{
+  const {THREE,avatar}=await rig(rigs.avaturn),plan=recordings();
+  plan.contactDiagnostics.wrist.maxProjectedDisplacement=.2;
+  const out=compile(THREE,plan,avatar,"avaturn","down");
+  assert.equal(out.status,"ready",JSON.stringify(out.diagnostics));
+  assert.equal(out.diagnostics.contactSolvingStatus,"palm_orientation_only");
+  assert.equal(out.diagnostics.palm.maximumRootCorrectionWorldUnits,0);
+});
+
+test("small directional jitter is damped without moving source keys or the bottom reversal",async()=>{
+  const {THREE,avatar}=await rig(rigs.avaturn),plan=recordings();
+  const source=plan.frames[2],start=source.timestampMs;
+  plan.frames=Array.from({length:9},(_,i)=>{
+    const frame=structuredClone(source),theta=i%2?Math.PI/90:0;
+    frame.segments.torso.direction={x:Math.cos(theta),y:Math.sin(theta),z:0};
+    return {...frame,timestampMs:start+i*100,elapsedMs:i*100};
+  });
+  plan.frameCount=9;plan.durationMs=800;plan.phaseAnchors.bottomExtremumMs=300;
+  const smoothed=compile(THREE,plan,avatar,"avaturn","down");
+  assert.equal(smoothed.status,"ready",JSON.stringify(smoothed.diagnostics));
+  assert.ok(smoothed.diagnostics.smoothing.adjustedDirections>0);
+  assert.ok(smoothed.diagnostics.smoothing.maximumChangeDegrees<3);
+  const unsmoothed=compile(THREE,{...plan,frames:plan.frames.map((f,i)=>({...f,timestampMs:f.timestampMs+i*40,
+    elapsedMs:f.elapsedMs+i*40})),durationMs:1120},avatar,"avaturn","down");
+  assert.equal(unsmoothed.status,"ready",JSON.stringify(unsmoothed.diagnostics));
+  assert.deepEqual(smoothed.clip.tracks[0].values.slice(12,16),unsmoothed.clip.tracks[0].values.slice(12,16));
+  assert.ok(smoothed.clip.tracks.every(track=>track.times.every((t,i)=>Math.abs(t-i/10)<1e-6)));
 });
