@@ -56,3 +56,32 @@ test('tracking diagnostics preserve gaps and independent segment availability',(
   assert.equal(r.trackingDiagnostics.observedSegmentFrames.left_forearm,46);
   assert.equal(r.trackingDiagnostics.observedSegmentFrames.right_forearm,47);
 });
+
+const {buildFrontImportTargets}=require('../public/motion/universal-motion-targets');
+const videoEvidence=require('../motion-lab/movement-intelligence/video-evidence');
+function frontVideo(){
+  const builder=videoEvidence.create({startMs:0,endMs:5000,durationMs:5000,captureView:'front',recordingId:'mvr-front-import',engineVersion:'4.14.0'});
+  const keypoints=[];
+  for(const [side,x] of [['left',.35],['right',.65]])for(const [name,y] of [['shoulder',.2],['elbow',.35],['wrist',.45],['hip',.5],['knee',.7],['ankle',.9]])
+    keypoints.push({name:side+'_'+name,x:x*640,y:y*480,score:.99});
+  for(let i=0;i<50;i++)builder.add({pose:{score:.99,keypoints},width:640,height:480,mediaTimestampMs:i*100});
+  return builder.finish();
+}
+test('strict frontal import accepts canonical prerecorded evidence',()=>{
+  const r=buildFrontImportTargets(frontVideo());
+  assert.equal(r.frames.length,50);assert.equal(r.trackingDiagnostics.rejectedCaptureFrames,0);
+  assert.equal(r.trackingDiagnostics.observedSegmentFrames.left_upperArm,50);
+});
+test('strict frontal import rejects wrong view, source, and camera metadata',()=>{
+  for(const corrupt of [r=>r.meta.captureView='side',r=>r.rawVideoStored=true,r=>r.contract.camera.flipHorizontal=false,r=>r.contract.model.id='unknown']){
+    const r=frontVideo();corrupt(r);assert.throws(()=>buildFrontImportTargets(r),/invalid_universal_front_source/);
+  }
+});
+test('strict frontal import preserves rejected frames and marks recovery',()=>{
+  const r=frontVideo();r.frames[1].quality.usable=false;r.frames[3].interruptedBefore=true;
+  const p=buildFrontImportTargets(r);
+  assert.equal(p.frames[1].frameAccepted,false);assert.equal(p.frames[1].segments.left_upperArm,null);
+  assert.equal(p.frames[2].interruptedBefore,true);assert.equal(p.frames[3].interruptedBefore,true);
+  assert.equal(p.trackingDiagnostics.rejectedCaptureFrames,1);
+  assert.equal(p.frames[49].elapsedMs,4900);
+});
