@@ -60,7 +60,7 @@ test('reset and file replacement invalidate pending reads',async()=>{
 });
 test('oversized file rejected before reading; unavailable dependency stays disabled',async()=>{
   const h=harness();let reads=0;
-  h.select(valid,{size:api.MAX_BYTES+1,text:async()=>{reads++;return valid;}});
+  h.select(valid,{size:api.MAX_ATTEMPT_BYTES+1,text:async()=>{reads++;return valid;}});
   await h.e.miAnalyze.fire('click');
   assert.equal(reads,0);assert.match(h.e.miStatus.textContent,/recording_too_large/);
   assert.equal(h.e.miDownload.disabled,true);

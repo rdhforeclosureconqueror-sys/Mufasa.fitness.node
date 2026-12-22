@@ -41,15 +41,15 @@ function sideViewSquatVideo(){
 module.exports={stampedTake,referenceVideo,cycleVideo,cycles,sideViewSquatVideo};
 
 // Prerecorded evidence with actual timestamps, varying rep cadence and rests.
-function fullMinuteVideo({lostTracking=true}={}){
+function fullMinuteVideo({lostTracking=true,durationMs=60000,fullAttempt=true}={}){
   const {create}=require('../../motion-lab/movement-intelligence/video-evidence');
   const startMs=2400;
-  const builder=create({startMs,endMs:startMs+60000,durationMs:startMs+61000,captureView:'side',
-    recordingId:'mvr-video-practice-minute',engineVersion:'4.14.0',fullAttempt:true});
+  const builder=create({startMs,endMs:startMs+durationMs,durationMs:startMs+durationMs+1000,captureView:'side',
+    recordingId:'mvr-video-practice-minute',engineVersion:'4.14.0',fullAttempt});
   const reps=[[0,2400],[2600,4700],[4800,7200],[8000,10900],[11200,13800],
     [20000,22600],[23100,25500],[26500,29000],[29600,32800],[35000,37900],
     [40300,42900],[45100,48000],[51200,54400],[56500,59700]];
-  for(let t=0;t<60000;t+=100){
+  for(let t=0;t<durationMs;t+=100){
     const range=reps.find(([begin,end])=>t>=begin&&t<end);
     const phase=range?(t-range[0])/(range[1]-range[0]):0;
     const angle=160-70*(1-Math.cos(phase*2*Math.PI))/2;

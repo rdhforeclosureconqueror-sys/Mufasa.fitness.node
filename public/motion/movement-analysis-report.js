@@ -6,9 +6,10 @@
   'use strict';
   // 15 seconds at the recorder's minimum 60 ms interval, plus endpoint allowance.
   const MAX_FRAMES=251, MAX_DURATION_MS=15000, MAX_BYTES=2*1024*1024, MAX_ATTEMPT_BYTES=8*1024*1024;
-  const byteLimit=recording=>analyzer.isFullAttempt(recording)?MAX_ATTEMPT_BYTES:MAX_BYTES;
+  const standardVideo=recording=>['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording?.meta?.source)&&recording?.contract?.media?.timebase==='decoded_media_ms'&&recording.contract.media.requestedSampleIntervalMs===100&&recording.contract.media.endMs-recording.contract.media.startMs>MAX_DURATION_MS&&recording.contract.media.endMs-recording.contract.media.startMs<=analyzer.ATTEMPT_MS;
+  const byteLimit=recording=>analyzer.isFullAttempt(recording)||standardVideo(recording)?MAX_ATTEMPT_BYTES:MAX_BYTES;
   function frameLimit(recording){
-    if(analyzer.isFullAttempt(recording))return 601;
+    if(analyzer.isFullAttempt(recording)||standardVideo(recording))return 601;
     const videoSource=['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source);
     const media=recording.contract?.media;
     if(videoSource&&media?.timebase==='decoded_media_ms'&&media.requestedSampleIntervalMs===34)
@@ -16,15 +17,16 @@
     return MAX_FRAMES;
   }
   function parseRecording(text,fullAttempt=false){
-    const maxBytes=fullAttempt?MAX_ATTEMPT_BYTES:MAX_BYTES;
+    const maxBytes=MAX_ATTEMPT_BYTES;
     if(typeof text!=='string'||text.length>maxBytes||new TextEncoder().encode(text).length>maxBytes)throw new TypeError('recording_too_large');
     let recording;
-    try{recording=JSON.parse(text);}catch(_){throw new TypeError('invalid_json');}
+    try{recording=JSON.parse(text);}catch(_){throw new TypeError(text.length>MAX_BYTES?'recording_too_large':'invalid_json');}
     if(recording?.schemaVersion!==1||!Array.isArray(recording.frames)||!recording.frames.length)throw new TypeError('invalid_recording');
+    if(new TextEncoder().encode(text).length>byteLimit(recording))throw new TypeError('recording_too_large');
     if(fullAttempt!==analyzer.isFullAttempt(recording))
       throw new TypeError(fullAttempt?'full_side_view_attempt_required':'use_full_attempt_replay');
     if(recording.frames.length>frameLimit(recording))throw new TypeError('too_many_frames');
-    if(recording.frames.some(f=>!f||typeof f!=='object'||Array.isArray(f)||!Number.isFinite(f.t)||f.t<0||f.t>(fullAttempt?analyzer.ATTEMPT_MS:MAX_DURATION_MS)))throw new TypeError('invalid_timestamp');
+    if(recording.frames.some(f=>!f||typeof f!=='object'||Array.isArray(f)||!Number.isFinite(f.t)||f.t<0||f.t>(fullAttempt||standardVideo(recording)?analyzer.ATTEMPT_MS:MAX_DURATION_MS)))throw new TypeError('invalid_timestamp');
     return recording;
   }
   function importReport(text,{side}={}){
@@ -125,5 +127,6 @@
   function fullAttemptTargetReport(text,options={}){
     return analyzer.buildFullAttemptTargets(parseRecording(text,true),options);
   }
-  return Object.freeze({MAX_BYTES,MAX_ATTEMPT_BYTES,MAX_FRAMES,MAX_DURATION_MS,frameLimit,byteLimit,fullAttemptTargetReport,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
+  function continuousTargetReport(text,options={}){return analyzer.buildFullAttemptTargets(parseRecording(text),{...options,continuous:true});}
+  return Object.freeze({continuousTargetReport,MAX_BYTES,MAX_ATTEMPT_BYTES,MAX_FRAMES,MAX_DURATION_MS,frameLimit,byteLimit,fullAttemptTargetReport,importReport,calibrateReport,stampReport,repetitionReport,compareReferenceReport,reconstructReport,planarTargetReport});
 });

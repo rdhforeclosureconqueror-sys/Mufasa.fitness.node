@@ -9,7 +9,7 @@
   function validateWindow({startMs,endMs,durationMs,fullAttempt=false}){
     const length=endMs-startMs;
     if(![startMs,endMs,durationMs].every(Number.isSafeInteger)||startMs<0||
-      (fullAttempt?length!==ATTEMPT_MS||endMs>durationMs+1000:endMs>durationMs||length<3000||length>15000))throw Error("invalid_video_window");
+      (fullAttempt?length!==ATTEMPT_MS||endMs>durationMs+1000:endMs>durationMs||length<3000||length>ATTEMPT_MS))throw Error("invalid_video_window");
   }
   function validateFile(file){
     if(!file||!Number.isSafeInteger(file.size)||file.size<=0||file.size>MAX_BYTES||
@@ -19,11 +19,12 @@
   }
   function create({startMs,endMs,durationMs,captureView,recordingId,engineVersion,modelVersion="2.1.3",moveNetVariant="lightning",sampleMs=SAMPLE_MS,fullAttempt=false}){
     validateWindow({startMs,endMs,durationMs,fullAttempt});
+    if(!fullAttempt&&sampleMs===DENSE_SAMPLE_MS&&endMs-startMs>15000)throw Error("dense_video_window_limit");
     if(fullAttempt&&(sampleMs!==SAMPLE_MS||captureView!=="side"))throw Error("invalid_attempt_capture");
     if(!["lightning","thunder","blazepose"].includes(moveNetVariant))throw Error("invalid_video_model");
     if(!["side","front"].includes(captureView)||!/^mvr-[a-z0-9-]{1,100}$/.test(recordingId)||!/^\d+\.\d+\.\d+$/.test(engineVersion))throw Error("invalid_video_contract");
     if(![SAMPLE_MS,DENSE_SAMPLE_MS].includes(sampleMs))throw Error("invalid_sampling_interval");
-    const frameLimit=fullAttempt?601:sampleMs===DENSE_SAMPLE_MS?DENSE_MAX_FRAMES:251;
+    const frameLimit=fullAttempt?601:sampleMs===DENSE_SAMPLE_MS?DENSE_MAX_FRAMES:601;
     const blaze=moveNetVariant==="blazepose";
     const frames=[];let contract=null;
     function add({pose,width,height,mediaTimestampMs}){

@@ -62,7 +62,8 @@
   for(const event of ["loadedmetadata","durationchange","seeked"])video.addEventListener(event,readMetadata);
   sampling?.addEventListener("change",()=>{
     const full=sampling.value==="attempt";
-    length.value=full?"60":String(Math.min(15,Math.max(3,Number(length.value)||5)));
+    length.max=sampling.value==="dense"?"15":"60";
+    length.value=full?"60":String(Math.min(Number(length.max),Math.max(3,Number(length.value)||5)));
     say(full?"Choose the moment the attempt starts. Keep the athlete in a side view for the next 60 seconds.":"Choose the exercise segment and process the video.");
     controls();
   });
@@ -225,9 +226,10 @@
     if(process.disabled||busy)return;
     const fullAttempt=sampling?.value==="attempt";
     const begin=Math.round(Number(start.value)*1000), span=fullAttempt?api.ATTEMPT_MS:Math.round(Number(length.value)*1000), end=begin+span;
+    if(sampling?.value==="dense"&&span>15000){say("Dense sampling supports up to 15 seconds. Select Standard for longer recordings.");return;}
     if(fullAttempt&&view.value!=="side"){say("Full attempts require a side-view recording.");return;}
     try{api.validateWindow({startMs:begin,endMs:end,durationMs,fullAttempt});}
-    catch(_){say(fullAttempt?"Choose a start followed by a full 60 seconds of footage.":"Choose a 3–15 second segment within the video.");return;}
+    catch(_){say(fullAttempt?"Choose a start followed by a full 60 seconds of footage.":"Choose a 3–60 second segment within the video.");return;}
     if(!window.PocketPTMICapture?.acquireExternal()){say("Finish, save or discard the current live-camera take and turn off its camera first.");return;}
     busy=true;controller=new AbortController();const signal=controller.signal;take=null;saved=false;progress.value=0;video.pause();controls();
     let detector=null;
@@ -251,8 +253,8 @@
         progress.value=Math.round(100*(timestamp-begin)/span);
         say("Processing video… "+progress.value+"% · "+accepted+" decoded samples · "+sampleMs+" ms target");
       };
-      if(dense||fullAttempt){
-        await sampleSequentially({begin,end,interval:sampleMs,signal,onFrame,rate:fullAttempt ? .75 : .5});
+      if(dense||fullAttempt||span>15000){
+        await sampleSequentially({begin,end,interval:sampleMs,signal,onFrame,rate:dense ? .5 : .75});
       }else{
         const canvas=document.createElement("canvas");
         let previous=-1;

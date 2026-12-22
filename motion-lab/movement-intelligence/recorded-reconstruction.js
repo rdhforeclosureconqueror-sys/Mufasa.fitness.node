@@ -322,17 +322,17 @@
 
   async function compileAttempt(THREE,plan,avatar,rigProfile,{isCanceled=()=>false,onProgress=()=>{},yieldTask=()=>{}}={}){
     const diagnostics={rigProfile,exerciseId:"push_up",selectedSide:plan?.selectedSide,oppositeSide:"unobserved_rest_local",
-      durationMs:ATTEMPT_MS,frameCount:plan?.sourceSampleCount,acceptedFrameCount:0,rejectedFrameCount:0,
-      trackCount:0,attemptKind:"push_up_60_seconds",firstFailure:null,solverStatus:"not_run",timelineRanges:[],
+      durationMs:plan?.durationMs,frameCount:plan?.sourceSampleCount,acceptedFrameCount:0,rejectedFrameCount:0,
+      trackCount:0,attemptKind:plan?.attemptKind??null,replayKind:plan?.replayKind??null,firstFailure:null,solverStatus:"not_run",timelineRanges:[],
       timelineCoverageMs:0,sourceStartMs:plan?.sourceStartMs,depth:"unobserved",
       animationEligible:false,officialScoring:false};
     const fail=code=>({status:"failed",code,diagnostics});
-    if(plan?.attemptKind!==diagnostics.attemptKind||plan.durationMs!==ATTEMPT_MS||
+    if(!plan||!(plan.attemptKind==="push_up_60_seconds"&&plan.durationMs===ATTEMPT_MS||plan.attemptKind===undefined&&plan.replayKind==="continuous_prone_v1"&&Number.isSafeInteger(plan.durationMs)&&plan.durationMs>=3000&&plan.durationMs<=ATTEMPT_MS)||
       !Number.isSafeInteger(plan.sourceStartMs)||plan.sourceStartMs<0||!Array.isArray(plan.frames)||
       plan.frames.length<3||plan.frames.length>MAX_ATTEMPT_SAMPLES||plan.frameCount!==plan.frames.length||
       !Number.isSafeInteger(plan.sourceSampleCount)||plan.sourceSampleCount<plan.frames.length||
       plan.sourceSampleCount>MAX_ATTEMPT_SAMPLES||
-      plan.frames.some((f,i)=>!f||!Number.isSafeInteger(f.elapsedMs)||f.elapsedMs<0||f.elapsedMs>=ATTEMPT_MS||
+      plan.frames.some((f,i)=>!f||!Number.isSafeInteger(f.elapsedMs)||f.elapsedMs<0||f.elapsedMs>=plan.durationMs||
         f.timestampMs!==f.elapsedMs||f.sourceTimestamp!==plan.sourceStartMs+f.elapsedMs||
         (i&&f.elapsedMs<=plan.frames[i-1].elapsedMs)))return fail("FULL_ATTEMPT_PLAN_INVALID");
     const windows=replayWindows(plan.frames);
@@ -392,7 +392,7 @@
       timelineCoverageMs:coverage,trackCount:output.length,unprocessedFrameCount:0,
       solverStatus:ranges.length===1&&times.length===plan.sourceSampleCount?"accepted":"accepted_with_gaps",
       temporalValidationStatus:"sampled_within_replay_ranges"});
-    return {status:"ready",clip:new THREE.AnimationClip("experimental-recorded-full-attempt",ATTEMPT_MS/1000,output),diagnostics};
+    return {status:"ready",clip:new THREE.AnimationClip("experimental-recorded-full-attempt",plan.durationMs/1000,output),diagnostics};
   }
   return Object.freeze({compile,compileAttempt});
 });

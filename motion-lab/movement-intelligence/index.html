@@ -55,7 +55,7 @@
       <p>Thunder and BlazePose may be slower. Save a separate take for each model using the same clip and segment.</p>
       <label for="miVideoView">Actual camera angle</label><select id="miVideoView"><option value="side">Side — first push-up test</option><option value="front">Front</option></select>
       <label for="miVideoStart">Segment start (seconds)</label><input id="miVideoStart" type="number" min="0" step="0.1" value="0">
-      <label for="miVideoLength">Segment length (3–15 seconds)</label><input id="miVideoLength" type="number" min="3" max="15" step="0.1" value="5">
+      <label for="miVideoLength">Segment length (3–60 seconds)</label><input id="miVideoLength" type="number" min="3" max="60" step="0.1" value="5">
       <label for="miVideoSampling">Video sampling</label>
       <select id="miVideoSampling"><option value="baseline">Standard · about 10 samples/sec</option><option value="dense">Fast-rep experiment · up to 29 samples/sec</option><option value="attempt">Full 60-second push-up attempt</option></select>
       <button id="miVideoProcess" type="button" class="mi-action" disabled>Process video</button>
@@ -136,7 +136,7 @@
         <button id="miPlanExport" type="button" disabled>Export planar rig targets JSON</button>
         <button id="miSquatPlanBuild" type="button" disabled>Build first side-view squat cycle</button>
         <p>For a squat, use a recording that starts and ends standing, with the shoulder, hip, knee and ankle visible from the side.</p>
-        <button id="miAttemptPlanBuild" type="button" disabled>Build 60-second attempt replay</button>
+        <button id="miAttemptPlanBuild" type="button" disabled>Build continuous / 60-second attempt replay</button>
         <fieldset id="miAvatarPanel"><legend>Experimental 3D avatar preview</legend>
           <p>For recorded constraint reconstruction, select where the athlete’s chest points in the image at the start of the cycle. It checks skeletal motion and timing. All modes are experimental.</p>
           <label for="miAvatarMode">Preview mode</label><select id="miAvatarMode"><option value="reconstructed">Recorded constraint reconstruction (side view)</option><option value="supported">Inferred bilateral support constraints</option><option value="observed">Observed side only (diagnostic)</option></select>
