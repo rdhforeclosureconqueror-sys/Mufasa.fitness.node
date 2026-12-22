@@ -2,6 +2,7 @@ name: Movement Intelligence targeted verification
 on:
   push:
     branches:
+      - feat/mi-ar-01-recorded-reconstruction
       - feat/mi-rc-01-universal-repetition-engine
       - feat/mi-rc-fast-rep-sampling
       - fix/mi-sequential-dense-video
@@ -125,7 +126,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify observed rig binding and existing animation compiler
-        run: node --test test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/mi-body-frame-calibration.test.js test/mi-hinge-constraints.test.js test/mi-rig-hinge-application.test.js test/mi-torso-orientation.test.js test/mi-support-references.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
+        run: node --test test/mi-recorded-reconstruction.test.js test/mi-observed-rig-binding.test.js test/motion-spec-real-avatar.test.js test/mi-canonical-rig-qualification.test.js test/mi-body-frame-calibration.test.js test/mi-hinge-constraints.test.js test/mi-rig-hinge-application.test.js test/mi-torso-orientation.test.js test/mi-support-references.test.js test/personal-avatar-compatibility.test.js test/motion-lab-gym-compatibility.test.js test/gym-mapping-godot-bridge.test.js
       - name: Install deterministic video fixture encoder
         run: |
           sudo apt-get update -qq

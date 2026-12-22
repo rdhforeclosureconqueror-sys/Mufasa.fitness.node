@@ -437,8 +437,10 @@ function buildPlanarTargets(recording,options={}){
       return [id,len>1e-6?{from,to,direction:{x:dx/len,y:dy/len,z:0},projectedLength:len}:null];
     }));
     if(['torso','upperArm','forearm'].some(id=>!segments[id]))throw new TypeError('planar_direction_degenerate');
+    const landmarkConfidence=Object.fromEntries(Object.entries(f.joints).map(([name,p])=>
+      [name,p?{detector:p.confidence,tracking:p.trackingConfidence}:null]));
     return {timestampMs:f.timestampMs,sourceTimestamp:f.sourceTimestamp,elapsedMs:f.elapsedMs,elbowAngleDegrees:f.elbowAngleDegrees,
-      alignmentDeviationDegrees:f.alignmentDeviationDegrees,rootTarget:joints.hip,joints,segments};
+      alignmentDeviationDegrees:f.alignmentDeviationDegrees,rootTarget:joints.hip,joints,segments,landmarkConfidence};
   });
   const segmentDiagnostics=Object.fromEntries(chains.map(([id])=>{
     const values=frames.map(f=>f.segments[id]?.projectedLength).filter(Number.isFinite);

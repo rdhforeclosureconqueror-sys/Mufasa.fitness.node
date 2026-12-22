@@ -2,7 +2,8 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const build=$("miAvatarBuild"),mode=$("miAvatarMode"),play=$("miAvatarPlay"),restart=$("miAvatarRestart"),close=$("miAvatarClose"),scrub=$("miAvatarScrub"),viewer=$("miAvatarViewer"),status=$("miAvatarStatus"),exportButton=$("miAvatarExport");
-  if(![build,mode,play,restart,close,scrub,viewer,status,exportButton].every(Boolean))return;
+  const chest=$("miAvatarChest"),chestField=$("miAvatarChestField");
+  if(![build,mode,chest,chestField,play,restart,close,scrub,viewer,status,exportButton].every(Boolean))return;
   const base="/dev/movement-intelligence/assets/";
   const dependencies=[
     ["shared3d-loader.js","PocketPTShared3DLoader"],
@@ -12,12 +13,19 @@
     ["motion-spec-clip.js","PocketPTMotionSpecClip"],
     ["disposable-motion-session.js","PocketPTDisposableMotionSession"]
   ];
+  const reconstructionDependencies=[
+    ["personal-avatar-compatibility.js","PocketPTPersonalAvatarCompatibility"],
+    ["motion-support-operator-policy.js","PocketPTMotionSupportOperatorPolicy"],
+    ["recorded-reconstruction.js","PocketPTMIRecordedReconstruction"]
+  ];
   let plan=null,active=null,generation=0,report=null,loading=null;
   const say=value=>{status.textContent=value;};
   function controls(){
     const ready=!!active?.ready;
     build.disabled=!plan||!!active;
     mode.disabled=!!active;
+    chest.disabled=!!active;
+    chestField.hidden=mode.value!=="reconstructed";
     close.disabled=!active;
     for(const el of [play,restart,scrub])el.disabled=!ready;
     exportButton.disabled=!report;
@@ -39,10 +47,10 @@
     plan=next||null;
     stop(plan?"Choose a preview mode and generate an experimental avatar.":"Build planar rig targets first.");
   }
-  async function loadDependencies(){
-    if(loading)return loading;
+  async function loadDependencies(mode){
+    if(loading)await loading;
     loading=(async()=>{
-      for(const [name,global] of dependencies){
+      for(const [name,global] of mode==="reconstructed"?[...dependencies,...reconstructionDependencies]:dependencies){
         if(window[global])continue;
         await new Promise((resolve,reject)=>{
           const script=document.createElement("script");
@@ -87,14 +95,39 @@
     if(d.supportJointConstraintsPassed)lines.push("Maximum interpolated support drift: "+d.maxInterpolatedSupportResidualWorldUnits.toFixed(4)+" rig units; limit "+d.allowedSupportResidualWorldUnits.toFixed(4));
     return lines.join("\n");
   }
+  function reconstructionStatus(report){
+    const d=report.diagnostics;
+    const lines=["RECORDED CONSTRAINT RECONSTRUCTION · "+(report.status==="rejected"?"rejected":"experimental preview"),
+      "Build "+(report.build??"unknown")+" · "+(report.commit??"unknown"),
+      "Recording "+report.recordingId+" · "+(d?.rigProfile??"avaturn-native-v1"),
+      report.sourceSampleCount+" source samples · "+(d?.trackCount??0)+" tracks",
+      "Observed side: "+report.observedSide+" · opposite side: unobserved",
+      "Solver: "+(d?.solverStatus??"not_run")+" · contact solve: not run",
+      "Temporal validation: "+(d?.temporalValidationStatus??"not_run"),
+      (d?.acceptedFrameCount??0)+" accepted · "+(d?.rejectedFrameCount??0)+" rejected · "+(d?.unprocessedFrameCount??report.sourceSampleCount)+" unprocessed",
+      "Animation eligibility: no · depth unobserved · chest direction: "+(d?.chestDirection??"unavailable")];
+    if(report.code){
+      const failure=d?.firstFailure;
+      const timestamp=failure?.mediaTimestampMs!=null?" at video "+failure.mediaTimestampMs+" ms":
+        failure?.timestampMs!=null?" at recording "+failure.timestampMs+" ms":"";
+      lines.push("First failure: "+report.code+timestamp);
+    }
+    return lines.join("\n");
+  }
   build.addEventListener("click",async()=>{
     if(!plan||active)return;
     if(!window.PocketPTMICapture?.acquireExternal()){say("Turn off the camera and finish, save or discard any active take before avatar preview.");return;}
-    const current={token:++generation,plan,mode:mode.value,session:null,ready:false,released:false};
+    const current={token:++generation,plan,mode:mode.value,chestDirection:chest.value,session:null,ready:false,released:false};
+    const releaseValue=$("miReps")?.dataset?.release;
+    let releaseInfo={};
+    try{if(releaseValue&&releaseValue!=="MI_RELEASE")releaseInfo=JSON.parse(decodeURIComponent(releaseValue))||{};}catch(_){}
+    const metadata={schemaVersion:1,mode:current.mode,recordingId:current.plan.recordingId,
+      observedSide:current.plan.selectedSide,sourceSampleCount:current.plan.frameCount,build:releaseInfo.build??null,
+      commit:releaseInfo.commit??null,officialScoring:false,animationEligible:false};
     active=current;report=null;controls();say("Loading existing 3D avatar viewer…");
     const valid=()=>active===current&&current.token===generation;
     try{
-      await loadDependencies();if(!valid())return;
+      await loadDependencies(current.mode);if(!valid())return;
       const runtime=window.PocketPTDisposableMotionSession,compiler=window.PocketPTMotionSpecClip;
       current.session=runtime.createMotionSession({showProbe:false,onError:error=>{
         if(valid())stop("Avatar viewer stopped: "+(error?.code||"runtime_failed"),true);
@@ -105,25 +138,27 @@
       }});
       const started=await current.session.start(viewer);if(!valid())return;
       if(started.status!=="ready")throw Error(started.code||"viewer_start_failed");
-      const avatar=await current.session.loadAvatar({avatarId:"avaturn-personalized-candidate",assetUrl:base+"coach-avatar.glb",developmentOnly:true});
+      const avatar=await current.session.loadAvatar({avatarId:"avaturn-personalized-candidate",skeletonProfile:"avaturn-native-v1",assetUrl:base+"coach-avatar.glb",developmentOnly:true});
       if(!valid())return;
       if(avatar.status!=="ready")throw Error(avatar.code||"coach_load_failed");
       const spec={motionId:"mi_experimental_observed_preview",exerciseId:"push_up",durationSeconds:current.plan.durationMs/1000,loop:false,phases:[{id:"start",normalizedTime:0},{id:"finish",normalizedTime:1}]};
-      const compile=current.mode==="supported"?compiler.compileObservedSupportedPlan:compiler.compileObservedPlan;
-      const out=current.session.loadMotionSpec(spec,{compile:(THREE,_spec,rig)=>compile(THREE,current.plan,rig)});
+      const reconstructed=current.mode==="reconstructed";
+      const compile=reconstructed?window.PocketPTMIRecordedReconstruction.compile:
+        current.mode==="supported"?compiler.compileObservedSupportedPlan:compiler.compileObservedPlan;
+      const out=current.session.loadMotionSpec(spec,{compile:(THREE,_spec,rig)=>compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
       if(out.status!=="ready"){
-        report={schemaVersion:1,mode:current.mode,status:"rejected",recordingId:current.plan.recordingId,code:out.code,diagnostics:out.diagnostics||null,officialScoring:false,animationEligible:false};
-        stop("Avatar reconstruction rejected: "+(out.code||"compile_failed")+". Export diagnostics. You may explicitly choose observed-side-only preview for debugging; it is not a full push-up reconstruction.",true);return;
+        report={...metadata,status:"rejected",code:out.code,diagnostics:out.diagnostics||null};
+        stop(reconstructed?reconstructionStatus(report):"Avatar reconstruction rejected: "+(out.code||"compile_failed")+". Export diagnostics.",true);return;
       }
       current.session.setLoop(false);current.session.action.clampWhenFinished=true;
       scrub.max=String(current.plan.durationMs);
       fitCycle(current.session,current.plan.frames.map(f=>f.elapsedMs/1000));
-      report={schemaVersion:1,mode:current.mode,status:"experimental_preview_ready",recordingId:current.plan.recordingId,diagnostics:out.diagnostics,officialScoring:false,animationEligible:false};
-      current.ready=true;say(diagnosticText(out.diagnostics));controls();
+      report={...metadata,status:"experimental_preview_ready",diagnostics:out.diagnostics};
+      current.ready=true;say(reconstructed?reconstructionStatus(report):diagnosticText(out.diagnostics));controls();
     }catch(error){
       if(valid()){
-        report={schemaVersion:1,mode:current.mode,status:"rejected",recordingId:current.plan.recordingId,code:error?.message||"preview_failed",officialScoring:false,animationEligible:false};
-        stop("Avatar preview failed: "+report.code,true);
+        report={...metadata,status:"rejected",code:error?.message||"preview_failed"};
+        stop(current.mode==="reconstructed"?reconstructionStatus(report):"Avatar preview failed: "+report.code,true);
       }
     }
   });
@@ -137,7 +172,11 @@
   restart.addEventListener("click",()=>{if(active?.ready){active.session.restart();controls();}});
   scrub.addEventListener("input",()=>{if(active?.ready){poseAt(active.session,Number(scrub.value)/1000);controls();}});
   close.addEventListener("click",()=>stop("Avatar preview closed. Generate again to inspect another mode.",true));
-  mode.addEventListener("change",()=>{report=null;controls();say(plan?"Generate the selected experimental preview.":"Build planar rig targets first.");});
+  function selectionChanged(){
+    report=null;controls();say(plan?"Generate the selected experimental preview.":"Build planar rig targets first.");
+  }
+  mode.addEventListener("change",selectionChanged);
+  chest.addEventListener("change",selectionChanged);
   exportButton.addEventListener("click",()=>{
     if(!report)return;
     const url=window.URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
