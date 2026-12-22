@@ -1,5 +1,5 @@
 'use strict';
-const {buildUniversalTargets}=require('../../public/motion/universal-motion-targets');
+const {buildUniversalTargets,buildFrontImportTargets}=require('../../public/motion/universal-motion-targets');
 const {frontUpperCandidate}=require('./universal-front-arm-calibration');
 const {frontLimbCandidate}=require('./universal-front-limb-candidate');
 const {qualifyElbows}=require('./universal-elbow-qualification');
@@ -28,9 +28,9 @@ function checkElbowContext(T,bindings,options){
    throw new TypeError('invalid_universal_hinge_context:'+side);
  }
 }
-function compileFrontSequence(T,avatar,bindings,recording,plane,validate,options){
+function compileFrontSequence(T,avatar,bindings,recording,plane,validate,options,strictFrontSource=false){
  if(typeof validate!=='function')throw new TypeError('universal_validation_required');
- const targets=buildUniversalTargets(recording);
+ const targets=strictFrontSource?buildFrontImportTargets(recording):buildUniversalTargets(recording);
  const useElbows=options!==undefined;
  if(useElbows){
   if(!options||typeof options!=='object')throw new TypeError('invalid_universal_hinge_context');
@@ -64,4 +64,8 @@ function compileFrontSequence(T,avatar,bindings,recording,plane,validate,options
   ...(useElbows?{elbowDiagnostics:diagnostics}:{}),trackingDiagnostics:targets.trackingDiagnostics,
   depth:'unobserved',officialScoring:false,animationEligible:false};
 }
-module.exports=Object.freeze({compileFrontSequence});
+// Browser integration must use this boundary, not the synthetic fixture entry.
+function compileFrontImportSequence(T,avatar,bindings,recording,plane,validate,options){
+ return compileFrontSequence(T,avatar,bindings,recording,plane,validate,options,true);
+}
+module.exports=Object.freeze({compileFrontSequence,compileFrontImportSequence});
