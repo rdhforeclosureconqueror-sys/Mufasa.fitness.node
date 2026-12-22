@@ -86,3 +86,17 @@ test('strict frontal import preserves rejected frames and marks recovery',()=>{
   assert.equal(p.trackingDiagnostics.rejectedCaptureFrames,1);
   assert.equal(p.frames[49].elapsedMs,4900);
 });
+
+test('owner browser bundle executes strict frontal evidence without Node globals',()=>{
+ const vm=require('node:vm'),path=require('node:path');
+ const {buildUniversalBrowserBundle}=require('../src/motion-intelligence/universal-browser-bundle');
+ const context=vm.createContext({});
+ vm.runInContext(buildUniversalBrowserBundle(path.join(__dirname,'..')),context);
+ const api=context.PocketPTMIUniversal;
+ assert.equal(typeof api.compileFrontImportSequence,'function');
+ assert.equal(typeof api.buildArmClip,'function');
+ const result=api.buildFrontImportTargets(frontVideo());
+ assert.equal(result.frames.length,50);
+ assert.equal(result.animationEligible,false);
+ assert.equal(context.require,undefined);
+});

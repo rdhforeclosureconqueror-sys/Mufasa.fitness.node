@@ -1,6 +1,7 @@
 "use strict";
 const path = require("node:path");
 const express = require("express");
+const {buildUniversalBrowserBundle}=require("./universal-browser-bundle");
 const {createDiagnosticHistory} = require("./diagnostics");
 const {MI_PRIVATE_MOTION_FILES} = require("../config/miPrivateAssets");
 
@@ -33,8 +34,13 @@ function installMovementIntelligence({app, env, rootDir, publicDir, dataDir, bui
       res.type("html").send(html.replace("MI_RELEASE",release));
     });
   });
+  let universalBundle;
   app.get(ui+"/assets/:filename",gate,(req,res)=>{
     const {filename}=req.params;
+    if(filename==="universal-browser.js"){
+      try{universalBundle??=buildUniversalBrowserBundle(rootDir);return res.type("application/javascript").send(universalBundle);}
+      catch(_){return res.sendStatus(500);}
+    }
     if(filename==="coach-avatar.glb")return res.sendFile(path.join(rootDir,"exercise-generation","source-assets","avaturn","avaturn-push-up-source.glb"));
     if(sharedAssets.has(filename))return res.sendFile(path.join(publicDir,"motion",filename));
     if(privateAssets.has(filename))return res.sendFile(path.join(files,filename));

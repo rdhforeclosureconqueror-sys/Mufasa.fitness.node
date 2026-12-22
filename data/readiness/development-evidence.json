@@ -15252,6 +15252,31 @@
       "prNumber": 1774,
       "commitSha": "467ad8a4d582c0600e3bbc0aadf08e44dd3ba68e",
       "timestamp": "2026-12-22T20:44:21.310Z"
+    },
+    {
+      "operationId": "57f21942-dbe5-4d70-9ec9-1ec3a2a2f96e",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-universal-motion",
+      "sourceType": "implementation",
+      "taskId": "MI-UM-02D",
+      "files": [
+        ".github/workflows/mi-targeted-verification.yml",
+        "motion-lab/movement-intelligence/avatar-preview.js",
+        "motion-lab/movement-intelligence/index.html",
+        "motion-lab/movement-intelligence/library.js",
+        "motion-lab/movement-intelligence/video-ingestion.js",
+        "public/motion/motion-lab-movement-import.js",
+        "scripts/acceptance-mi-recording.js",
+        "src/config/miPrivateAssets.js",
+        "src/motion-intelligence/routes.js",
+        "src/motion-intelligence/universal-browser-bundle.js",
+        "test/mi-universal-motion-targets.test.js"
+      ],
+      "automated": null,
+      "evidence": "Owner-only frontal upper-arm preview integration, fixed browser module graph, existing gate and static exclusion, explicit non-exercise route, Chromium synthetic landmark playback and access assertions added. Current-head CI and human acceptance pending; no full-body, elbow, scoring or publication approval.",
+      "prNumber": 1775,
+      "commitSha": "73353359e413bde84945194090a0a565162d9777",
+      "timestamp": "2026-12-22T21:48:57.486Z"
     }
   ]
 }

@@ -6,7 +6,8 @@ const path = require("node:path");
 const MI_PRIVATE_MOTION_FILES = Object.freeze([
   "recorded-movement-analysis.js",
   "movement-analysis-report.js",
-  "motion-lab-movement-import.js"
+  "motion-lab-movement-import.js",
+  "universal-motion-targets.js"
 ]);
 const privatePaths = new Set(MI_PRIVATE_MOTION_FILES.map(name => "/motion/" + name));
 
