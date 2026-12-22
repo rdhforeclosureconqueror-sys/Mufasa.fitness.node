@@ -51,14 +51,14 @@
   function setPlan(next){
     plan=next||null;
     if(plan){
-      const exercise=plan.exerciseId??"push_up";
+      const exercise=plan.universalFront?"frontal_arm_experiment":plan.exerciseId??"push_up";
       if(plan.universalFront){mode.value="reconstructed";}
       else if(plan.attemptKind||plan.replayKind){
         mode.value="reconstructed";chest.value="down";
       }else if(exercise==="bodyweight_squat"){
         mode.value="reconstructed";
         if(chest.value==="down"||chest.value==="up")chest.value="left";
-      }else if(lastExercise==="bodyweight_squat"){
+      }else if(lastExercise==="bodyweight_squat"||lastExercise==="frontal_arm_experiment"){
         chest.value="down";
       }
       lastExercise=exercise;
@@ -228,7 +228,7 @@
       const avatar=await current.session.loadAvatar({avatarId:"avaturn-personalized-candidate",skeletonProfile:"avaturn-native-v1",assetUrl:base+"coach-avatar.glb",developmentOnly:true});
       if(!valid())return;
       if(avatar.status!=="ready")throw Error(avatar.code||"coach_load_failed");
-      const spec={motionId:"mi_experimental_observed_preview",exerciseId:current.plan.exerciseId??"push_up",durationSeconds:current.plan.durationMs/1000,loop:false,phases:[{id:"start",normalizedTime:0},{id:"finish",normalizedTime:1}]};
+      const spec={motionId:"mi_experimental_observed_preview",exerciseId:current.plan.universalFront?"frontal_arm_experiment":current.plan.exerciseId??"push_up",durationSeconds:current.plan.durationMs/1000,loop:false,phases:[{id:"start",normalizedTime:0},{id:"finish",normalizedTime:1}]};
       const reconstructed=current.mode==="reconstructed";
       const compile=reconstructed?window.PocketPTMIRecordedReconstruction.compile:
         current.mode==="supported"?compiler.compileObservedSupportedPlan:compiler.compileObservedPlan;
@@ -248,7 +248,7 @@
         current.plan.universalFront?compileUniversal(THREE,current.plan,rig):attemptResult??compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
       if(out.status!=="ready"){
         report={...metadata,status:"rejected",code:out.code,diagnostics:out.diagnostics||null};
-        stop(reconstructed?reconstructionStatus(report):"Avatar reconstruction rejected: "+(out.code||"compile_failed")+". Export diagnostics.",true);return;
+        stop(current.plan.universalFront?"Frontal avatar rejected: "+(out.code||"compile_failed"):reconstructed?reconstructionStatus(report):"Avatar reconstruction rejected: "+(out.code||"compile_failed")+". Export diagnostics.",true);return;
       }
       current.session.setLoop(false);current.session.action.clampWhenFinished=true;
       scrub.max=String(current.plan.durationMs);
@@ -263,7 +263,7 @@
     }catch(error){
       if(valid()){
         report={...metadata,status:"rejected",code:error?.message||"preview_failed"};
-        stop(current.mode==="reconstructed"?reconstructionStatus(report):"Avatar preview failed: "+report.code,true);
+        stop(current.plan.universalFront?"Frontal avatar rejected: "+report.code:current.mode==="reconstructed"?reconstructionStatus(report):"Avatar preview failed: "+report.code,true);
       }
     }
   });
