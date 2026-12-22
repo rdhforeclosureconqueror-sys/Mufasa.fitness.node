@@ -112,19 +112,25 @@
   function updateAttemptFrame(current){
     if(current.attemptStartedAt==null)return;
     const elapsedMs=Math.min(current.plan.durationMs,window.performance.now()-current.attemptStartedAt);
-    poseAt(current.session,elapsedMs/1000);
+    updateAttemptView(current,elapsedMs);
     if(elapsedMs>=current.plan.durationMs)current.attemptStartedAt=null;
   }
   function startAttempt(current,elapsedMs){
     current.attemptStartedAt=window.performance.now()-elapsedMs;
-    poseAt(current.session,elapsedMs/1000);
     updateAttemptView(current,elapsedMs);
   }
   function updateAttemptView(current,elapsedMs){
     if(!current.ranges)return;
-    const visible=current.ranges.some(range=>elapsedMs>=range.startMs&&elapsedMs<=range.endMs);
-    current.session.avatar.visible=visible;
-    if(trackingGap)trackingGap.hidden=visible;
+    current.elapsedMs=elapsedMs;
+    const qualified=current.ranges.some(range=>elapsedMs>=range.startMs&&elapsedMs<=range.endMs);
+    const previous=current.ranges.filter(range=>range.endMs<elapsedMs).at(-1);
+    const poseMs=qualified?elapsedMs:previous?.endMs??current.ranges[0]?.startMs;
+    current.session.avatar.visible=Number.isFinite(poseMs);
+    if(Number.isFinite(poseMs))poseAt(current.session,poseMs/1000);
+    if(trackingGap){
+      trackingGap.hidden=qualified;
+      trackingGap.textContent=previous?"Tracking gap — holding last qualified pose; recording clock continues.":"Tracking gap — showing first qualified pose; recording clock continues.";
+    }
     if(attemptClock){
       attemptClock.hidden=false;
       const remaining=Math.max(0,Math.ceil((current.plan.durationMs-elapsedMs)/1000));
@@ -189,9 +195,8 @@
       },onFrame:session=>{
         if(!valid()||!current.ready)return;
         if(current.ranges)updateAttemptFrame(current);
-        const elapsedMs=Math.round((session.action?.time||0)*1000);
+        const elapsedMs=current.ranges?(current.elapsedMs??0):Math.round((session.action?.time||0)*1000);
         scrub.value=String(elapsedMs);
-        updateAttemptView(current,elapsedMs);
         play.textContent=isPlaying(current)?"Pause":"Play avatar";
       }});
       const started=await current.session.start(viewer);if(!valid())return;
@@ -242,7 +247,7 @@
     const s=active?.ready&&active.session;if(!s)return;
     if(active.ranges){
       if(isPlaying(active)){updateAttemptFrame(active);active.attemptStartedAt=null;}
-      else startAttempt(active,s.action.time>=s.sessionClip.duration-.0001?0:s.action.time*1000);
+      else startAttempt(active,(active.elapsedMs??0)>=active.plan.durationMs?0:(active.elapsedMs??0));
     }else if(s.action.isRunning())s.pause();
     else if(s.action.time>=s.sessionClip.duration-.0001)s.restart();
     else s.play();
@@ -258,7 +263,7 @@
     if(!active?.ready)return;
     active.attemptStartedAt=null;
     const elapsedMs=Number(scrub.value);
-    poseAt(active.session,elapsedMs/1000);updateAttemptView(active,elapsedMs);controls();
+    if(active.ranges)updateAttemptView(active,elapsedMs);else poseAt(active.session,elapsedMs/1000);controls();
   });
   close.addEventListener("click",()=>stop("Avatar preview closed. Generate again to inspect another mode.",true));
   function selectionChanged(){
