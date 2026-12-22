@@ -65,7 +65,8 @@ function frontVideo(){
   for(const [side,x] of [['left',.35],['right',.65]])for(const [name,y] of [['shoulder',.2],['elbow',.35],['wrist',.45],['hip',.5],['knee',.7],['ankle',.9]])
     keypoints.push({name:side+'_'+name,x:x*640,y:y*480,score:.99});
   for(let i=0;i<50;i++)builder.add({pose:{score:.99,keypoints},width:640,height:480,mediaTimestampMs:i*100});
-  return builder.finish();
+  // Simulate the mutable JSON import boundary without mutating frozen detector evidence.
+  return JSON.parse(JSON.stringify(builder.finish()));
 }
 test('strict frontal import accepts canonical prerecorded evidence',()=>{
   const r=buildFrontImportTargets(frontVideo());
