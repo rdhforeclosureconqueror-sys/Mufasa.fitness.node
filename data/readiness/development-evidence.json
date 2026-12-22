@@ -15065,6 +15065,57 @@
       "prNumber": 1769,
       "commitSha": "5f38f905dd1d739c17a0e5b17a28834164d62202",
       "timestamp": "2026-12-22T08:02:27.885Z"
+    },
+    {
+      "operationId": "2731403e-d408-4cec-a207-192df9478ab7",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-02",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T08:19:29.618Z"
+    },
+    {
+      "operationId": "db5caa07-56b7-4d46-9085-52dab1fb3485",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-02",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T08:19:30.041Z"
+    },
+    {
+      "operationId": "dcfe3cec-8dff-49cd-adfc-f63c79797d06",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-owner-lab",
+      "sourceType": "implementation",
+      "taskId": "MI-AR-02",
+      "files": [
+        ".github/workflows/mi-targeted-verification.yml",
+        "data/readiness/development-evidence.json",
+        "motion-lab/movement-intelligence/avatar-preview.js",
+        "motion-lab/movement-intelligence/index.html",
+        "motion-lab/movement-intelligence/recorded-reconstruction.js",
+        "public/motion/motion-lab-movement-import.js",
+        "public/motion/personal-avatar-compatibility.js",
+        "public/motion/recorded-movement-analysis.js",
+        "scripts/acceptance-mi-recording.js",
+        "test/fixtures/mi-cycle-video.js",
+        "test/mi-recorded-reconstruction.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Owner reported improved chest orientation on the original 25-frame recording, with palm pose and motion quality still open. Added observed-side palm and finger posing, bounded wrist-based contact correction, small directional jitter filtering, and shared-solver side-view squat replay. 223 targeted tests pass. Authenticated Chromium passed both previews, rep-ledger regression, disposal and camera exclusion. Original physical retests, bilateral front-view motion and mesh contact are pending.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-22T08:24:32.485Z"
     }
   ]
 }

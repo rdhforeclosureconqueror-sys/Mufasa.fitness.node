@@ -283,7 +283,7 @@ async function main(){
     await page.locator('#miReset').click();
     console.log('PASS same saved evidence recounted with observed turn confirmation and no camera');
 
-    const {referenceVideo}=require("../test/fixtures/mi-cycle-video");
+    const {referenceVideo,sideViewSquatVideo}=require("../test/fixtures/mi-cycle-video");
     const reconstructionTake=referenceVideo([153,152,144,110,87,94,120,152,157,142,110,68,70,90,110,130,140]);
     await file.setInputFiles({name:"recorded-side-cycle.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(reconstructionTake))});
     await page.locator("#miStamp").click();
@@ -306,7 +306,9 @@ async function main(){
     assert.equal(avatarReport.diagnostics.rigProfile,"avaturn-native-v1");
     assert.equal(avatarReport.diagnostics.solverStatus,"accepted");
     assert.equal(avatarReport.diagnostics.temporalValidationStatus,"sampled_skeleton_passed");
-    assert.equal(avatarReport.diagnostics.contactSolvingStatus,"not_run_no_support_evidence");
+    assert.equal(avatarReport.diagnostics.contactSolvingStatus,"inferred_palm_anchor_bounded");
+    assert.ok(avatarReport.diagnostics.palm.fingerTracks>0);
+    assert.ok(avatarReport.diagnostics.palm.maximumNormalErrorDegrees<.1);
     assert.equal(avatarReport.diagnostics.acceptedFrameCount,avatarReport.sourceSampleCount);
     assert.ok(avatarReport.diagnostics.trackCount>=4);
     await page.locator("#miAvatarPlay").click();
@@ -323,6 +325,25 @@ async function main(){
     assert.ok(await page.locator("#miAvatarBuild").isDisabled());
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
     console.log("PASS owner recording-to-constraint preview, playback, rejection, disposal and camera isolation");
+    const squatTake=sideViewSquatVideo();
+    await file.setInputFiles({name:"recorded-squat.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(squatTake))});
+    await page.locator("#miSquatPlanBuild").click();
+    await page.locator("#miAvatarChest").selectOption("left");
+    await page.locator("#miAvatarBuild").click();
+    await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
+    const [squatDownload]=await Promise.all([page.waitForEvent("download"),page.locator("#miAvatarExport").click()]);
+    const squatReport=JSON.parse(fs.readFileSync(await squatDownload.path(),"utf8"));
+    assert.equal(squatReport.recordingId,squatTake.recordingId);
+    assert.equal(squatReport.diagnostics.exerciseId,"bodyweight_squat");
+    assert.equal(squatReport.diagnostics.solverStatus,"accepted");
+    assert.equal(squatReport.diagnostics.trackCount,4);
+    assert.equal(squatReport.diagnostics.palm,undefined);
+    await page.locator("#miAvatarPlay").click();
+    await page.waitForFunction(()=>Number(document.querySelector("#miAvatarScrub").value)>50);
+    await page.locator("#miReset").click();
+    assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
+    assert.equal(await page.evaluate(()=>window.cameraRequests),0);
+    console.log("PASS first complete side-view squat reaches the private avatar with the shared compiler");
 
     console.log('PASS minimum extension and clip-scoped reviewed opening bottom in owner lab');
     console.log('PASS owner synthetic bottom-first 5, legacy 4, original timestamps, offline export and reset');

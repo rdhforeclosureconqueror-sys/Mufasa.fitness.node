@@ -10,10 +10,12 @@
   const replayEnabled=!!(replaySelect&&replayBuild&&replayPlay&&replayScrub&&replayOutput&&replayGraph&&replayExport);
   const planBuild=document.getElementById('miPlanBuild'),planStatus=document.getElementById('miPlanStatus'),planExport=document.getElementById('miPlanExport');
   const planEnabled=!!(planBuild&&planStatus&&planExport);
+  const squatBuild=document.getElementById('miSquatPlanBuild');
   let planarPlan=null,planGeneration=0;
   function clearPlan(){
     planGeneration++;planarPlan=null;window.PocketPTMIAvatarPreview?.setPlan(null);
-    if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Reconstruct a complete observed cycle first.';}
+    if(squatBuild)squatBuild.disabled=!api?.planarTargetReport||!file.files?.length;
+    if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
   }
   if(planEnabled){
     planBuild.addEventListener('click',async()=>{
@@ -36,6 +38,23 @@
         planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
       }catch(error){if(token===planGeneration)planStatus.textContent='Plan rejected: '+(error?.message||'invalid_plan');}
       finally{if(token===planGeneration)planBuild.disabled=false;}
+    });
+    squatBuild?.addEventListener('click',async()=>{
+      const selected=file.files?.[0];
+      if(squatBuild.disabled||!selected)return;
+      const selectedSide=side.value||undefined;
+      clearPlan();const token=planGeneration;
+      squatBuild.disabled=true;planStatus.textContent='Qualifying the first complete side-view squat…';
+      try{
+        if(selected.size>api.MAX_BYTES)throw new TypeError('recording_too_large');
+        const text=await selected.text();
+        if(token!==planGeneration)return;
+        planarPlan=api.planarTargetReport(text,{side:selectedSide,exerciseId:'bodyweight_squat'});
+        planStatus.textContent='SIDE-VIEW SQUAT · '+planarPlan.selectedSide.toUpperCase()+' · '+
+          planarPlan.frameCount+' measured samples · '+planarPlan.durationMs+' ms. Set chest direction to match the standing pose.';
+        planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
+      }catch(error){if(token===planGeneration)planStatus.textContent='Squat targets rejected: '+(error?.message||'invalid_plan');}
+      finally{if(token===planGeneration){squatBuild.disabled=false;planBuild.disabled=!replay;}}
     });
     planExport.addEventListener('click',()=>{
       if(!planarPlan)return;

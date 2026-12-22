@@ -18,13 +18,13 @@
     ["motion-support-operator-policy.js","PocketPTMotionSupportOperatorPolicy"],
     ["recorded-reconstruction.js","PocketPTMIRecordedReconstruction"]
   ];
-  let plan=null,active=null,generation=0,report=null;
+  let plan=null,active=null,generation=0,report=null,lastExercise=null;
   const dependencyLoads=new Map();
   const say=value=>{status.textContent=value;};
   function controls(){
     const ready=!!active?.ready;
     build.disabled=!plan||!!active;
-    mode.disabled=!!active;
+    mode.disabled=!!active||plan?.exerciseId==="bodyweight_squat";
     chest.disabled=!!active;
     chestField.hidden=mode.value!=="reconstructed";
     close.disabled=!active;
@@ -46,6 +46,16 @@
   }
   function setPlan(next){
     plan=next||null;
+    if(plan){
+      const exercise=plan.exerciseId??"push_up";
+      if(exercise==="bodyweight_squat"){
+        mode.value="reconstructed";
+        if(chest.value==="down"||chest.value==="up")chest.value="left";
+      }else if(lastExercise==="bodyweight_squat"){
+        chest.value="down";
+      }
+      lastExercise=exercise;
+    }
     stop(plan?"Choose a preview mode and generate an experimental avatar.":"Build planar rig targets first.");
   }
   function loadScripts(list){
@@ -56,7 +66,7 @@
         await new Promise((resolve,reject)=>{
           const script=document.createElement("script");
           const rejectLoad=reason=>{script.remove();reject(Error(reason+":"+name));};
-          script.src=base+name+"?v=mi-recorded-reconstruction-v1";
+          script.src=base+name+"?v=mi-recorded-support-v1";
           script.onload=()=>window[global]?resolve():rejectLoad("dependency_missing");
           script.onerror=()=>rejectLoad("dependency_failed");
           document.head.appendChild(script);
@@ -109,10 +119,14 @@
       "Recording "+report.recordingId+" · "+(d?.rigProfile??"avaturn-native-v1"),
       report.sourceSampleCount+" source samples · "+(d?.trackCount??0)+" tracks",
       "Observed side: "+report.observedSide+" · opposite side: unobserved",
-      "Solver: "+(d?.solverStatus??"not_run")+" · contact solve: not run",
+      "Solver: "+(d?.solverStatus??"not_run")+" · support: "+(d?.contactSolvingStatus??"not_run").replaceAll("_"," "),
       "Temporal validation: "+(d?.temporalValidationStatus??"not_run"),
       (d?.acceptedFrameCount??0)+" accepted · "+(d?.rejectedFrameCount??0)+" rejected · "+(d?.unprocessedFrameCount??report.sourceSampleCount)+" unprocessed",
       "Animation eligibility: no · depth unobserved · chest direction: "+(d?.chestDirection??"unavailable")];
+    if(d?.palm){
+      lines.push(d.palm.fingerTracks+" finger tracks · inferred palm down");
+      if(d.palm.anchorEligible)lines.push("Remaining palm drift: "+d.palm.maximumRemainingDriftWorldUnits.toFixed(4)+" rig units");
+    }
     if(report.code){
       const failure=d?.firstFailure;
       const timestamp=failure?.mediaTimestampMs!=null?" at video "+failure.mediaTimestampMs+" ms":
@@ -148,7 +162,7 @@
       const avatar=await current.session.loadAvatar({avatarId:"avaturn-personalized-candidate",skeletonProfile:"avaturn-native-v1",assetUrl:base+"coach-avatar.glb",developmentOnly:true});
       if(!valid())return;
       if(avatar.status!=="ready")throw Error(avatar.code||"coach_load_failed");
-      const spec={motionId:"mi_experimental_observed_preview",exerciseId:"push_up",durationSeconds:current.plan.durationMs/1000,loop:false,phases:[{id:"start",normalizedTime:0},{id:"finish",normalizedTime:1}]};
+      const spec={motionId:"mi_experimental_observed_preview",exerciseId:current.plan.exerciseId??"push_up",durationSeconds:current.plan.durationMs/1000,loop:false,phases:[{id:"start",normalizedTime:0},{id:"finish",normalizedTime:1}]};
       const reconstructed=current.mode==="reconstructed";
       const compile=reconstructed?window.PocketPTMIRecordedReconstruction.compile:
         current.mode==="supported"?compiler.compileObservedSupportedPlan:compiler.compileObservedPlan;

@@ -25,4 +25,17 @@ function cycleVideo(angles){
   return take;
 }
 const cycles=n=>[65,65,...Array(n).fill([110,163,163,110,65,65]).flat()];
-module.exports={stampedTake,referenceVideo,cycleVideo,cycles};
+function sideViewSquatVideo(){
+  const take=referenceVideo(Array(17).fill(155));
+  const depth=[0,0,.10,.25,.50,.75,.94,1,1,.95,.72,.48,.22,.08,0,0,0];
+  for(const [i,f] of take.frames.entries()){
+    const d=depth[i];
+    const landmarks={shoulder:[.48-.06*d,.22+.25*d],hip:[.48-.20*d,.43+.24*d],
+      knee:[.48+.08*d,.65+.01*d],ankle:[.48,.86]};
+    const confidence={...f.joints.left_ankle};
+    f.joints=Object.fromEntries(Object.entries(landmarks).map(([key,[x,y]])=>['left_'+key,{...confidence,x,y}]));
+    f.intervalMinimum.left_knee=.99;
+  }
+  return take;
+}
+module.exports={stampedTake,referenceVideo,cycleVideo,cycles,sideViewSquatVideo};
