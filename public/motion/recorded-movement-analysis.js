@@ -57,7 +57,7 @@ function verifySource(recording, geometry) {
         ![media.startMs,media.endMs,media.durationMs,duration].every(Number.isSafeInteger) ||
         media.startMs < 0 ||
         (media.attemptKind!==undefined?!isFullAttempt(recording)||media.endMs>media.durationMs+1000:
-          media.endMs>media.durationMs||duration<3000||duration>15000) ||
+          media.endMs>media.durationMs||duration<3000||duration>(media.requestedSampleIntervalMs===100?ATTEMPT_MS:15000)) ||
         media.endMs-media.startMs !== duration || camera.facingMode !== 'unknown' ||
         camera.previewMirrored !== false) return 'invalid_video_window';
     let previous = -1;
