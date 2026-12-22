@@ -344,6 +344,16 @@ async function main(){
     assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
     console.log("PASS first complete side-view squat reaches the private avatar with the shared compiler");
+    // Observe the real session in the test only; no production debug hook.
+    await page.evaluate(()=>{
+      const proto=window.PocketPTDisposableMotionSession.DisposableMotionSession.prototype;
+      const original=proto.loadMotionSpec;
+      proto.loadMotionSpec=function(...args){
+        window.miContinuityTestSession=this;
+        return original.apply(this,args);
+      };
+      window.miRestoreContinuityProbe=()=>{proto.loadMotionSpec=original;delete window.miContinuityTestSession;delete window.miRestoreContinuityProbe;};
+    });
     const previousAttempt=fullMinuteVideo();
     await file.setInputFiles({name:"previous-attempt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(previousAttempt))});
     await page.locator("#miAttemptPlanBuild").click();
@@ -356,13 +366,26 @@ async function main(){
     assert.equal(attemptReport.diagnostics.clipDuration,60);
     assert.equal(attemptReport.sourceSampleCount,600);
     assert.deepEqual(attemptReport.diagnostics.timelineRanges,[{startMs:0,endMs:29900},{startMs:30900,endMs:59900}]);
+    const skeletalSnapshot=()=>page.evaluate(()=>{
+      const s=window.miContinuityTestSession,bones=[];
+      s.avatar.traverse(n=>{if(n.isBone)bones.push([n.name,...n.position.toArray(),...n.quaternion.toArray()]);});
+      return {visible:s.avatar.visible,time:s.action.time,bones};
+    });
+    await page.locator("#miAvatarScrub").fill("29900");
+    const qualifiedPose=await skeletalSnapshot();
+    assert.ok(qualifiedPose.visible&&qualifiedPose.bones.length>0);
     await page.locator("#miAvatarScrub").fill("30500");
+    assert.deepEqual(await skeletalSnapshot(),qualifiedPose);
     assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),true);
     assert.match(await page.locator("#miAvatarTrackingGap").textContent(),/holding last qualified pose/);
     await page.waitForTimeout(150);
     assert.equal(await page.locator("#miAvatarScrub").inputValue(),"30500");
     assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:30 remaining");
+    assert.deepEqual(await skeletalSnapshot(),qualifiedPose);
     await page.locator("#miAvatarScrub").fill("31000");
+    const recoveredPose=await skeletalSnapshot();
+    assert.equal(recoveredPose.visible,true);
+    assert.ok(Math.abs(recoveredPose.time-31)<.001);
     assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),false);
 
     // Advance only performance time. A single late display frame must
@@ -377,7 +400,7 @@ async function main(){
     await page.waitForFunction(()=>document.querySelector("#miAvatarScrub").value==="60000");
     assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
     assert.equal(await page.locator("#miAvatarPlay").textContent(),"Play avatar");
-    await page.evaluate(()=>{delete performance.now;delete window.miTestAttemptOffset;});
+    await page.evaluate(()=>{delete performance.now;delete window.miTestAttemptOffset;window.miRestoreContinuityProbe();});
     await page.locator("#miReset").click();
     assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
