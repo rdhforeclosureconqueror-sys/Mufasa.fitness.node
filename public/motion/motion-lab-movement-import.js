@@ -18,7 +18,9 @@
     if(universalBuild)universalBuild.disabled=!window.PocketPTMIUniversal||!file.files?.length;
     if(squatBuild)squatBuild.disabled=!api?.planarTargetReport||!file.files?.length;
     if(attemptBuild)attemptBuild.disabled=!api?.fullAttemptTargetReport||!file.files?.length;
-    function buildDirectMotion(recording){
+  if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
+  }
+  function buildDirectMotion(recording){
     clearPlan();
     if(!window.PocketPTMIUniversal)throw new TypeError("Movement engine unavailable. Reload the authorized lab.");
     const targets=window.PocketPTMIUniversal.buildFrontImportTargets(recording);
@@ -31,8 +33,6 @@
     return targets;
   }
   window.PocketPTMIUniversalImport=Object.freeze({build:buildDirectMotion});
-  if(planEnabled){planBuild.disabled=true;planExport.disabled=true;planStatus.textContent='Build targets from an observed cycle or a side-view squat.';}
-  }
   if(planEnabled){
     planBuild.addEventListener('click',async()=>{
       if(planBuild.disabled||!replay||!referenceReport)return;
