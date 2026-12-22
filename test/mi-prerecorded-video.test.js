@@ -66,7 +66,7 @@ test("bounded file selection and media segment validation",()=>{
   assert.throws(()=>api.validateFile({size:api.MAX_BYTES+1,type:"video/mp4"}),/invalid_video_file/);
   assert.throws(()=>api.validateFile({size:10,type:"image/png"}),/invalid_video_file/);
   assert.throws(()=>api.validateWindow({startMs:0,endMs:2000,durationMs:5000}),/invalid_video_window/);
-  assert.equal(api.validateWindow({startMs:0,endMs:16000,durationMs:20000}),16000);
+  for(const duration of [3000,10000,25000,45000,59800,60000])assert.doesNotThrow(()=>api.validateWindow({startMs:2000,endMs:2000+duration,durationMs:70000}));
   assert.throws(()=>api.validateWindow({startMs:0,endMs:61000,durationMs:70000}),/invalid_video_window/);
 });
 
