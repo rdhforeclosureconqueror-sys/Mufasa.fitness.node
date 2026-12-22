@@ -110,7 +110,7 @@ jobs:
           node-version: '22'
       - name: Run targeted movement tests
         run: |
-          node --test test/mi-universal-arm-binding.test.js test/mi-universal-planar-rotation.test.js test/mi-universal-arm-directions.test.js test/mi-universal-motion-targets.test.js test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
+          node --test test/mi-universal-arm-execution.test.js test/mi-universal-arm-binding.test.js test/mi-universal-planar-rotation.test.js test/mi-universal-arm-directions.test.js test/mi-universal-motion-targets.test.js test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
       - name: Shared anatomical contract and existing biomechanics core
         run: node --test test/mi-anatomical-contract.test.js test/avatar-motion-intelligence-core-phase1.test.js
       - name: Existing capture and competition regressions
