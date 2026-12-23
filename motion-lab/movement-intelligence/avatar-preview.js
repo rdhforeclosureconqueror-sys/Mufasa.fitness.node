@@ -76,7 +76,7 @@
     chest.disabled=!!active;
     chestField.hidden=!!plan?.savedAsset||!!plan?.universalFront||mode.value!=="reconstructed"||!!(plan?.attemptKind||plan?.replayKind);
     close.disabled=!active;
-    for(const el of [play,restart,scrub])el.disabled=!ready;
+    for(const el of [play,restart,scrub])el.disabled=!ready||!!active?.ghost;
     exportButton.disabled=!report;
     if(assetSave)assetSave.disabled=assetBusy||!assetLibrary||!active?.assetCandidate;
     if(assetReplay)assetReplay.disabled=assetBusy||!assetLibrary||!!active||!assetSelect?.value;
@@ -87,6 +87,7 @@
   function release(current){
     if(!current||current.released)return;
     current.released=true;
+    current.ghost?.cancel();
     current.session?.dispose();
     window.PocketPTMICapture?.releaseExternal();
   }
@@ -268,7 +269,7 @@
         if(valid())stop("Avatar viewer stopped: "+(error?.code||"runtime_failed"),true);
       },onFrame:session=>{
         if(!valid()||!current.ready)return;
-        if(current.ranges)updateAttemptFrame(current);
+        if(current.ranges&&!current.ghost)updateAttemptFrame(current);
         const elapsedMs=current.ranges?(current.elapsedMs??0):Math.round((session.action?.time||0)*1000);
         scrub.value=String(elapsedMs);
         play.textContent=isPlaying(current)?"Pause":"Play avatar";
@@ -331,7 +332,7 @@
     }
   });
   play.addEventListener("click",()=>{
-    const s=active?.ready&&active.session;if(!s)return;
+    const s=active?.ready&&active.session;if(!s||active.ghost)return;
     if(active.ranges){
       if(isPlaying(active)){updateAttemptFrame(active);active.attemptStartedAt=null;}
       else startAttempt(active,(active.elapsedMs??0)>=active.plan.durationMs?0:(active.elapsedMs??0));
@@ -341,13 +342,13 @@
     controls();
   });
   restart.addEventListener("click",()=>{
-    if(!active?.ready)return;
+    if(!active?.ready||active.ghost)return;
     if(active.ranges)startAttempt(active,0);
     else active.session.restart();
     controls();
   });
   scrub.addEventListener("input",()=>{
-    if(!active?.ready)return;
+    if(!active?.ready||active.ghost)return;
     active.attemptStartedAt=null;
     const elapsedMs=Number(scrub.value);
     if(active.ranges)updateAttemptView(active,elapsedMs);else poseAt(active.session,elapsedMs/1000);controls();
@@ -385,6 +386,36 @@
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&active)stop("Avatar preview closed while page was hidden.",true);});
   $("miObservedReplay")?.addEventListener("toggle",()=>{if(!$("miObservedReplay").open&&active)stop("Avatar preview closed.",true);});
   window.addEventListener("pagehide",()=>stop("Avatar preview closed."));
-  window.PocketPTMIAvatarPreview=Object.freeze({setPlan});
+  // The host owns the clock. A prepared, saved attempt can be driven only
+  // by a single generation-bound observer; no camera or scoring side effects.
+  function prepareOpponent(){
+    const current=active;
+    if(!current?.ready||!current.plan.savedAsset||current.ghost)throw Error("opponent_not_ready");
+    const ghost=window.PocketPTMIUniversal.ghostClock.createGhost(current.plan.savedAsset);
+    current.attemptStartedAt=null;
+    current.ghost=ghost;
+    updateAttemptView(current,0);controls();
+    let hostGeneration=null;
+    return function onClock(event){
+      if(active!==current||current.released)return;
+      if(event?.phase==="start"){
+        if(hostGeneration!==null)throw Error("opponent_already_started");
+        const snapshot=ghost.begin(event);hostGeneration=event.generation;
+        updateAttemptView(current,snapshot.elapsedMs);
+        say("Me vs Me · experimental opponent running");
+      }else{
+        if(hostGeneration===null||event?.generation!==hostGeneration)return;
+        if(event.phase==="cancel"){
+          ghost.cancel();say("Me vs Me · opponent cancelled");
+        }else if(event.phase==="tick"||event.phase==="finish"){
+          const snapshot=ghost.tick(event.now);
+          updateAttemptView(current,snapshot.elapsedMs);
+          if(snapshot.state==="finished")say("Me vs Me · 60-second opponent finished");
+        }
+      }
+      scrub.value=String(current.elapsedMs??0);controls();
+    };
+  }
+  window.PocketPTMIAvatarPreview=Object.freeze({setPlan,prepareOpponent});
   controls();
 })(window,document);
