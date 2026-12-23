@@ -5,6 +5,7 @@ on:
       - fix/mi-um-02-direct-motion
       - feat/mi-ma-05-opponent-counter
       - feat/mi-ma-05-asset-evidence
+      - feat/mi-ma-07-practice-live
       - feat/mi-ma-06-live-clock
       - feat/mi-ma-06-measurement-adapter
       - feat/mi-ma-06-live-sequence
