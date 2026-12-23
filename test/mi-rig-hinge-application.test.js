@@ -1746,6 +1746,8 @@ test("E.8B2 native push-up reference samples canonical skeletal transforms",asyn
   const detail=failure?.limbFailure?.detail?.detail;
   if(failure?.failure==="COUPLED_LIMB_CORRECTION_BUDGET_EXCEEDED"){
    assert.ok(detail?.budgetsDegrees&&detail?.axialAlignmentDiagnostic?.candidates?.length);
+   const terminal=detail.terminalOrientationDiagnostic?.candidates??[];
+   console.log("MI16E8B2_TERMINAL_ORIENTATION_FRAME",JSON.stringify({index:frame.index,count:terminal.length,endpointQualified:terminal.filter(r=>r.endpointQualified).length,budgetQualified:terminal.filter(r=>r.withinBudget).length,both:terminal.filter(r=>r.endpointQualified&&r.withinBudget).length,minResidual:terminal.length?Math.min(...terminal.map(r=>r.residualWorldUnits)):null,animationEligible:false}));
    const budgets=Object.values(detail.budgetsDegrees);
    const candidates=detail.axialAlignmentDiagnostic.candidates.filter(r=>r.endpointQualified);
    const ranked=candidates.map(r=>({twist:r.twistDegrees,corrections:r.correctionsDegrees,excess:Math.max(...r.correctionsDegrees.map((v,i)=>v-budgets[i]))})).sort((a,b)=>a.excess-b.excess);
