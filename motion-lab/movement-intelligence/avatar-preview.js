@@ -26,6 +26,31 @@
   const assetLibrary=window.PocketPTMIUniversal?.assetLibrary?.createLibrary(window.indexedDB);
   let assetBusy=false;
   const practiceEnable=$("miPracticeEnable"),practicePanel=$("miPracticePanel"),practiceVideo=$("miPracticeVideo"),practiceStart=$("miPracticeStart"),practiceCancel=$("miPracticeCancel"),practiceStatus=$("miPracticeStatus");
+  const practiceSide=$("miPracticeSide"),liveRepCount=$("miLiveRepCount");
+  function showLive(snapshot){
+    if(liveRepCount)liveRepCount.textContent="Current candidate reps: "+(snapshot?.available?snapshot.candidateCount:"unavailable");
+  }
+  function runPracticeInference(current,p){
+    const valid=()=>active===current&&current.practice===p;
+    let lastVideoTime=-1;
+    async function frame(){
+      if(!valid())return;
+      if(p.host?.phase==="start"||p.host?.phase==="tick"){
+        const observedAt=performance.now(),host=p.host;
+        if(observedAt<host.deadline&&practiceVideo.readyState>=2&&practiceVideo.currentTime!==lastVideoTime){
+          lastVideoTime=practiceVideo.currentTime;
+          try{
+            const poses=await p.detector.estimatePoses(practiceVideo,{flipHorizontal:false});
+            if(!valid())return;
+            const packet=window.PocketPTPoseObservationV2.fromMoveNet(window.PoseRuntime.normalizePosePacket(poses?.[0],practiceVideo));
+            showLive(p.live.observe(packet,{generation:host.generation,observedAt,receivedAt:performance.now()}));
+          }catch(error){if(valid())stopPractice(current,"Practice tracking failed: "+(error?.message||"inference error"));return;}
+        }
+      }
+      if(valid())p.raf=requestAnimationFrame(frame);
+    }
+    p.raf=requestAnimationFrame(frame);
+  }
   function practiceSay(message){if(practiceStatus)practiceStatus.textContent=message;}
   function practiceEligible(current){
     const e=current?.plan.savedAsset;
@@ -35,6 +60,9 @@
     const p=current?.practice;if(!p)return;
     current.practice=null;
     p.controller?.cancel();
+    if(p.raf!=null)cancelAnimationFrame(p.raf);
+    try{p.detector?.dispose?.();}catch(_){}
+    if(practiceSide)practiceSide.disabled=false;
     for(const track of p.stream?.getTracks()||[])track.stop();
     if(practiceVideo)practiceVideo.srcObject=null;
     if(practiceStart)practiceStart.disabled=true;
@@ -448,6 +476,7 @@
   practiceEnable?.addEventListener("click",async()=>{
     const current=active;if(!practiceEligible(current))return;
     const p={stream:null,controller:null};current.practice=p;controls();
+    showLive(null);if(practiceSide)practiceSide.disabled=true;
     practicePanel.hidden=false;practiceSay("Connecting private practice camera…");
     try{
       const stream=await window.navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
@@ -456,16 +485,22 @@
       for(const track of stream.getVideoTracks())track.addEventListener("ended",()=>{if(current.practice===p)stopPractice(current,"Practice camera disconnected.");},{once:true});
       practiceVideo.srcObject=stream;await practiceVideo.play();
       if(active!==current||current.practice!==p)return;
+      practiceSay("Loading MoveNet for private practice…");
+      const detector=await window.PoseRuntime.initMoveNetDetector({mobileDevice:true});
+      if(active!==current||current.practice!==p){detector?.dispose?.();return;}
+      p.detector=detector;
+      p.live=window.PocketPTMIUniversal.liveAttempt.createLiveAttempt({side:practiceSide.value});
       const observer=prepareOpponent();
       const Controller=window.PushUpVideoCompetition.CompetitionRecordingController;
       p.controller=new Controller({video:practiceVideo,enabled:()=>true,monitorCamera:true,
         canStart:()=>active===current&&current.practice===p&&stream.getVideoTracks().some(t=>t.readyState==="live"),
-        onClock:observer,
+        onClock:event=>{observer(event);p.host=event;showLive(p.live.onClock(event));},
         onState:state=>{if(current.practice!==p)return;if(state==="preparing")practiceSay("Get ready — 3 seconds");if(state==="recording")practiceSay("GO — practice only");if(state==="stopping")practiceSay("Finishing practice…");},
         onRemaining:seconds=>practiceSay("Practice · "+seconds+" seconds remaining"),
         onComplete:()=>stopPractice(current,"Practice complete — video discarded. No official score."),
         onError:error=>stopPractice(current,"Practice stopped: "+error.message)});
-      practiceStart.disabled=false;practiceSay("Ready — start when positioned.");
+      runPracticeInference(current,p);
+      practiceStart.disabled=false;practiceSay("Ready — position your full body side-on and start.");
     }catch(error){if(current.practice===p)stopPractice(current,"Practice unavailable: "+(error?.message||"camera failed"));}
   });
   practiceStart?.addEventListener("click",()=>{
