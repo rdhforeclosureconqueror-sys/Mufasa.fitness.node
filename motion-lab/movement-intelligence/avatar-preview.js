@@ -36,6 +36,21 @@
       bindings[id]=bone.uuid;
       rest.push([id,name,bone.parent?.name,bone.position.toArray(),bone.quaternion.toArray(),bone.scale.toArray()]);
     }
+    // Preserve auxiliary finger tracks without claiming a canonical anatomical mapping.
+    // These IDs are native-rig scoped and cannot be retargeted to another calibration.
+    const native=[];
+    session.avatar.traverse(bone=>{if(bone.isBone)native.push(bone);});
+    const names=new Set();
+    for(const bone of native.sort((a,b)=>a.name.localeCompare(b.name))){
+      if(!bone.name||names.has(bone.name))throw Error("asset_native_bone_ambiguous");
+      names.add(bone.name);
+      if(!Object.values(bindings).includes(bone.uuid)){
+        const id="native_"+Array.from(new TextEncoder().encode(bone.name),b=>b.toString(16).padStart(2,"0")).join("");
+        if(id.length>128)throw Error("asset_native_bone_name_too_long");
+        bindings[id]=bone.uuid;
+        rest.push([id,bone.name,bone.parent?.name,bone.position.toArray(),bone.quaternion.toArray(),bone.scale.toArray()]);
+      }
+    }
     const bytes=new TextEncoder().encode(JSON.stringify(["avaturn-native-v1",rest]));
     const hash=await window.crypto.subtle.digest("SHA-256",bytes);
     return {bindings,id:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")};
