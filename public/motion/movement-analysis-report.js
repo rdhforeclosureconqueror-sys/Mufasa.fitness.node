@@ -78,9 +78,9 @@
     return {schemaVersion:1,mode:'experimental_position_stamping',officialScoring:false,animationEligible:false,
       recordingId:recording.recordingId,model:recording.contract.model.id,referenceSelectionAvailable:['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source),...result};
   }
-  function repetitionReport(text,{side,referenceTimestamps,protocol='bottom-first',build=null,commit=null,verifiedOpeningBottom=false,allowObservedTurns=false}={}){
+  function repetitionReport(text,{side,referenceTimestamps,protocol='bottom-first',build=null,commit=null,verifiedOpeningBottom=false,allowObservedTurns=false,fullAttempt=false}={}){
     const start=performance.now();
-    const recording=parseRecording(text);
+    const recording=parseRecording(text,fullAttempt===true);
     if(!['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source))
       throw new TypeError('prerecorded_video_required');
     const result=analyzer.stampRecording(recording,{side,referenceTimestamps,protocol,diagnostics:true,
