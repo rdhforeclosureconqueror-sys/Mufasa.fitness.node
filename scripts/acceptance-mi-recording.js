@@ -469,7 +469,29 @@ async function main(){
     await page.waitForFunction(()=>document.querySelector("#miAvatarScrub").value==="60000");
     assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
     assert.equal(await page.locator("#miAvatarPlay").textContent(),"Play avatar");
-    await page.evaluate(()=>{delete performance.now;delete window.miTestAttemptOffset;window.miRestoreContinuityProbe();});
+    await page.evaluate(()=>{delete performance.now;delete window.miTestAttemptOffset;});
+    assert.equal(await page.locator("#miAssetSave").isEnabled(),true,await page.locator("#miAssetStatus").textContent());
+    await page.locator("#miAssetName").fill("Full minute acceptance");
+    await page.locator("#miAssetSave").click();
+    await page.waitForFunction(()=>document.querySelector("#miAssetStatus").textContent.includes("saved in this browser"));
+    await page.locator("#miReset").click();
+    await page.locator("#miObservedReplay").evaluate(el=>el.open=true);
+    await page.locator("#miAssetReplay").click();
+    await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
+    assert.match(await page.locator("#miAvatarStatus").textContent(),/Saved experimental animation · 60 seconds/);
+    assert.equal(await page.locator("#miAvatarScrub").getAttribute("max"),"60000");
+    await page.locator("#miAvatarScrub").fill("30500");
+    const restoredGapPose=await skeletalSnapshot();
+    assert.ok(Math.abs(restoredGapPose.time-qualifiedPose.time)<.001);
+    assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),true);
+    for(let i=0;i<qualifiedPose.bones.length;i++){
+      assert.equal(restoredGapPose.bones[i][0],qualifiedPose.bones[i][0]);
+      for(let k=1;k<qualifiedPose.bones[i].length;k++)assert.ok(Math.abs(restoredGapPose.bones[i][k]-qualifiedPose.bones[i][k])<.0001);
+    }
+    await page.locator("#miAvatarScrub").fill("60000");
+    assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
+    await page.evaluate(()=>window.miRestoreContinuityProbe());
+    console.log("PASS full-minute saved motion asset restores qualified pose, tracking gap and exact deadline");
     await page.locator("#miReset").click();
     assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
     assert.equal(await page.evaluate(()=>window.cameraRequests),0);
