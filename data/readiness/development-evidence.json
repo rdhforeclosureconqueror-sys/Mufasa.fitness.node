@@ -15335,6 +15335,23 @@
       "prNumber": 1785,
       "commitSha": "c4276bc0ec67f99d1755b0205725fbb1e0cbd6d4",
       "timestamp": "2026-12-23T03:05:08.219Z"
+    },
+    {
+      "operationId": "7ad04ed3-41c7-4a87-9c2d-9c142a3a1786",
+      "board": "avatar",
+      "cardId": "avatar-development-mi-universal-motion",
+      "sourceType": "implementation",
+      "taskId": "MI-MA-06A",
+      "files": [
+        "public/motion/recorded-movement-analysis.js",
+        "test/mi-live-candidate-counter.test.js",
+        ".github/workflows/mi-targeted-verification.yml"
+      ],
+      "automated": null,
+      "evidence": "Shared position policy and existing sequence machine exposed for incremental qualified measurements. Fixed side, monotonic 60s timestamps, tracking gap and rejection handling; no detector adapter, camera integration or official scoring. CI pending.",
+      "prNumber": null,
+      "commitSha": "abad21da13a7b3aefde9a38b35c70349014b9114",
+      "timestamp": "2026-12-23T03:13:00.000Z"
     }
   ]
 }
