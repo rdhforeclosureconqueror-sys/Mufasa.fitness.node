@@ -597,7 +597,9 @@ async function main(){
     await capturePage.waitForFunction(()=>document.querySelector("#miAvatarStatus").textContent.includes("opponent running"));
     await capturePage.waitForFunction(()=>Number(document.querySelector("#miAvatarScrub").value)>100);
     await capturePage.waitForFunction(()=>document.querySelector("#miLiveRepCount").textContent==="Current candidate reps: 1");
+    await capturePage.waitForFunction(()=>document.querySelector("#miPracticeComparison").textContent.includes("Candidate comparison:"));
     await capturePage.locator("#miPracticeCancel").click();
+    assert.match(await capturePage.locator("#miPracticeComparison").textContent(),/practice cancelled/);
     await capturePage.waitForFunction(()=>window.syntheticTracks.every(t=>t.readyState==="ended"));
     assert.match(await capturePage.locator("#miAvatarStatus").textContent(),/opponent cancelled/);
     await capturePage.locator("#miAvatarClose").click();
