@@ -30,6 +30,7 @@ on:
       - 'public/motion/motion-lab-camera-*.js'
       - 'test/quick-workout-http.test.js'
       - 'motion-lab/**'
+      - 'public/motion/recorded-movement-analysis.js'
       - 'public/motion/disposable-motion-session.js'
       - 'public/motion/supported-mini-squat-clip.js'
       - 'public/motion/workout-demo-publishing.js'

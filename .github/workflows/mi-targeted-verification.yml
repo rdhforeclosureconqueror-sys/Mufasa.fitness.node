@@ -5,6 +5,7 @@ on:
       - fix/mi-um-02-direct-motion
       - feat/mi-ma-05-opponent-counter
       - feat/mi-ma-05-asset-evidence
+      - feat/mi-ma-06-live-sequence
       - feat/mi-ma-05-rep-timeline
       - feat/mi-ma-04-private-practice
       - feat/mi-ma-03-renderer-clock
@@ -121,7 +122,7 @@ jobs:
           node-version: '22'
       - name: Run targeted movement tests
         run: |
-          node --test test/mi-rep-timeline.test.js test/mi-ghost-host-lifecycle.test.js test/pushup-video-entry-preview.test.js test/pushup-video-arena.test.js test/mi-ghost-clock.test.js test/mi-motion-asset-library.test.js test/mi-motion-asset.test.js test/mi-universal-elbow-qualification.test.js test/mi-universal-arm-clip.test.js test/mi-universal-arm-sequence.test.js test/mi-universal-reconstruction.test.js test/mi-universal-hinge-request.test.js test/mi-universal-arm-execution.test.js test/mi-universal-arm-binding.test.js test/mi-universal-planar-rotation.test.js test/mi-universal-arm-directions.test.js test/mi-universal-motion-targets.test.js test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
+          node --test test/mi-live-candidate-counter.test.js test/mi-rep-timeline.test.js test/mi-ghost-host-lifecycle.test.js test/pushup-video-entry-preview.test.js test/pushup-video-arena.test.js test/mi-ghost-clock.test.js test/mi-motion-asset-library.test.js test/mi-motion-asset.test.js test/mi-universal-elbow-qualification.test.js test/mi-universal-arm-clip.test.js test/mi-universal-arm-sequence.test.js test/mi-universal-reconstruction.test.js test/mi-universal-hinge-request.test.js test/mi-universal-arm-execution.test.js test/mi-universal-arm-binding.test.js test/mi-universal-planar-rotation.test.js test/mi-universal-arm-directions.test.js test/mi-universal-motion-targets.test.js test/recorded-movement-analysis.test.js test/sequence-condition-integrity.test.js test/mi-prerecorded-video.test.js test/mi-admin-entry.test.js test/mi-tensorflow-bootstrap.test.js
       - name: Shared anatomical contract and existing biomechanics core
         run: node --test test/mi-anatomical-contract.test.js test/avatar-motion-intelligence-core-phase1.test.js
       - name: Existing capture and competition regressions
