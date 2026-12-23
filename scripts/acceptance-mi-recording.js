@@ -406,9 +406,9 @@ async function main(){
     await page.locator("#miObservedReplay").evaluate(el=>el.open=true);
     const assetId=await page.locator("#miAssetSelect").inputValue();
     assert.ok(assetId);
-    const saved=await page.evaluate(async id=>window.PocketPTMIUniversal.assetLibrary.createLibrary(window.indexedDB).load(id),assetId);
-    assert.equal(saved.asset.durationMs,5000);
-    assert.equal(saved.ranges,null);
+    const savedMotionAsset=await page.evaluate(async id=>window.PocketPTMIUniversal.assetLibrary.createLibrary(window.indexedDB).load(id),assetId);
+    assert.equal(savedMotionAsset.asset.durationMs,5000);
+    assert.equal(savedMotionAsset.ranges,null);
     await page.locator("#miAssetReplay").click();
     await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
     assert.match(await page.locator("#miAvatarStatus").textContent(),/Saved experimental animation/);
