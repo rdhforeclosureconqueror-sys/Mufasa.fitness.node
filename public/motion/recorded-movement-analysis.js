@@ -284,13 +284,51 @@ function positionSequence(first,middle,policy,stamps,repetitions,incomplete,open
   }
   return {state,interrupt,observe};
 }
+// Shared fixed candidate policy for prerecorded and incremental observations.
+function fixedPositionPolicy(maximumGapMs=500){
+  return {topDegrees:163,bottomDegrees:65,toleranceDegrees:10,minimumConfidence:.75,
+    minimumConsecutiveFrames:2,maximumAlignmentDeviationDegrees:20,maximumGapMs};
+}
+function positionZone(angle,alignment,policy,topMinimumOnly){
+  const valid=Number.isFinite(angle)&&Number.isFinite(alignment)&&alignment<=policy.maximumAlignmentDeviationDegrees;
+  const inWindow=target=>Math.abs(angle-target)<=policy.toleranceDegrees;
+  const qualifiesTop=topMinimumOnly?angle>=policy.topDegrees-policy.toleranceDegrees&&angle<=180:inWindow(policy.topDegrees);
+  return !valid?'rejected':qualifiesTop?'top':inWindow(policy.bottomDegrees)?'bottom':'transition';
+}
+// Input is already qualified measurement evidence, not raw detector output.
+function createLiveCandidateCounter({side}={}){
+  if(!['left','right'].includes(side))throw TypeError('invalid_side');
+  const policy=fixedPositionPolicy();
+  policy.topMinimumDegrees=policy.topDegrees-policy.toleranceDegrees;
+  policy.returnReversalBelowDegrees=(policy.topMinimumDegrees+policy.bottomDegrees+policy.toleranceDegrees)/2;
+  const stamps=[],repetitions=[],incomplete=[];
+  const sequence=positionSequence('bottom','top',policy,stamps,repetitions,incomplete,null);
+  let last=-1,segmentIndex=1,closed=false,usable=0;
+  const snapshot=()=>Object.freeze({side,candidateCount:repetitions.length,usableSamples:usable,
+    state:sequence.state(),officialScoring:false,events:repetitions.map(r=>Object.freeze({bottomMs:r.positions[0].timestampMs,topMs:r.positions[1].timestampMs,endMs:r.endMs}))});
+  function observe(sample){
+    if(closed)throw Error('live_counter_closed');
+    const t=sample?.timestampMs;
+    if(!Number.isSafeInteger(t)||t<0||t>60000||t<=last)throw Error('invalid_live_timestamp');
+    if(sample.side!==side)throw Error('live_side_mismatch');
+    if(last>=0&&t-last>policy.maximumGapMs){sequence.interrupt('tracking_gap');segmentIndex++;}
+    last=t;
+    const angle=sample.elbowAngleDegrees,alignment=sample.alignmentDeviationDegrees;
+    const valid=sample.qualified===true&&Number.isFinite(angle)&&angle>=0&&angle<=180&&Number.isFinite(alignment)&&alignment>=0;
+    const zone=valid?positionZone(angle,alignment,policy,true):'rejected';
+    if(zone==='rejected'){sequence.interrupt('invalid_alignment_or_measurement');segmentIndex++;}
+    else {usable++;sequence.observe({segmentIndex,timestampMs:t,zone,elbowAngleDegrees:angle,alignmentDeviationDegrees:alignment},false);}
+    return snapshot();
+  }
+  function finish(){if(!closed){sequence.interrupt('end_of_recording');closed=true;}return snapshot();}
+  return Object.freeze({observe,finish,snapshot});
+}
 function stampRecording(recording,{side,referenceTimestamps,protocol='top-first',diagnostics=false,topMinimumOnly=false,verifiedOpeningBottom=false,allowObservedTurns=false}={}){
   if(!['top-first','bottom-first'].includes(protocol))throw new TypeError('invalid_protocol');
   const order=protocol==='bottom-first'?['bottom','top']:['top','bottom'];
   const result=analyzeAtThreshold(recording,{side,lockedSideOnly:true});
   if(result.sourceFailure)throw new TypeError(result.sourceFailure);
-  const policy={topDegrees:163,bottomDegrees:65,toleranceDegrees:10,minimumConfidence:.75,
-    minimumConsecutiveFrames:2,maximumAlignmentDeviationDegrees:20,maximumGapMs:result.maxGapMs};
+  const policy=fixedPositionPolicy(result.maxGapMs);
   let references=null;
   if(referenceTimestamps!==undefined){
     if(!['movenet_prerecorded_video','blazepose_prerecorded_video'].includes(recording.meta?.source))throw new TypeError('prerecorded_reference_required');
@@ -340,9 +378,7 @@ function stampRecording(recording,{side,referenceTimestamps,protocol='top-first'
       const alignment=entry.measurements.find(m=>m.measurement==='body_alignment')?.value;
       const timestampMs=entry.timestamp;
       const valid=Number.isFinite(angle)&&Number.isFinite(alignment)&&alignment<=policy.maximumAlignmentDeviationDegrees;
-      const inWindow=target=>Math.abs(angle-target)<=policy.toleranceDegrees;
-      const qualifiesTop=topMinimumOnly?angle>=topMinimumDegrees&&angle<=180:inWindow(policy.topDegrees);
-      const zone=!valid?'rejected':qualifiesTop?'top':inWindow(policy.bottomDegrees)?'bottom':'transition';
+      const zone=positionZone(angle,alignment,policy,topMinimumOnly);
       segmentSamples.push({segmentIndex,timestampMs,elbowAngleDegrees:angle??null,alignmentDeviationDegrees:alignment??null,zone});
       summary.sampleCount++;
       if(!valid)summary.alignmentRejected++;
@@ -559,5 +595,5 @@ function projectPlanarReplay(replay,squat,attempt=false){
     segmentDiagnostics,contactDiagnostics,rigBinding:{status:'not_bound',boneRotationsGenerated:false,contactSolverApplied:false},
     officialScoring:false,animationEligible:false};
 }
-return Object.freeze({ analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, buildPlanarTargets, buildFullAttemptTargets, isFullAttempt, ATTEMPT_MS, measurementDefinitions:pushUp.measurements });
+return Object.freeze({ createLiveCandidateCounter, analyzeRecording, calibrateRecording, stampRecording, reconstructCycle, buildPlanarTargets, buildFullAttemptTargets, isFullAttempt, ATTEMPT_MS, measurementDefinitions:pushUp.measurements });
 });
