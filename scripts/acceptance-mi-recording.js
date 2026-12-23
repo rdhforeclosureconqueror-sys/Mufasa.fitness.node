@@ -424,6 +424,14 @@ async function main(){
     console.log("PASS saved motion asset reloads from IndexedDB and replays original bone rotation without source recording or camera");
     console.log("PASS owner frontal evidence reaches visible avatar and moves a real upper-arm bone");
     const previousAttempt=fullMinuteVideo();
+    const expectedRepTimeline=await page.evaluate(recording=>{
+      const api=window.PocketPTMovementAnalysisReport;
+      const text=JSON.stringify(recording);
+      const plan=api.fullAttemptTargetReport(text);
+      const report=api.repetitionReport(text,{side:plan.selectedSide,protocol:'bottom-first',fullAttempt:true});
+      if(!report.usableFrameCount)throw Error('fixture_missing_rep_evidence');
+      return window.PocketPTMIUniversal.repTimeline.fromReport(report,60000);
+    },previousAttempt);
     await file.setInputFiles({name:"previous-attempt.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(previousAttempt))});
     await page.locator("#miAttemptPlanBuild").click();
     await page.locator("#miAvatarBuild").click();
@@ -479,6 +487,10 @@ async function main(){
     await page.locator("#miAssetReplay").click();
     await page.waitForFunction(()=>!document.querySelector("#miAvatarExport").disabled);
     assert.match(await page.locator("#miAvatarStatus").textContent(),/Saved experimental animation · 60 seconds/);
+    const savedAttemptId=await page.locator("#miAssetSelect").inputValue();
+    const savedAttempt=await page.evaluate(id=>window.PocketPTMIUniversal.assetLibrary.createLibrary(indexedDB).load(id),savedAttemptId);
+    assert.deepEqual(savedAttempt.repTimeline,expectedRepTimeline);
+    assert.equal(await page.locator("#miPreviousRepCount").textContent(),"Previous candidate reps: 0");
     assert.equal(await page.locator("#miAvatarScrub").getAttribute("max"),"60000");
     await page.locator("#miAvatarScrub").fill("30500");
     const restoredGapPose=await skeletalSnapshot();
@@ -497,6 +509,7 @@ async function main(){
     assert.equal(await page.locator("#miAvatarScrub").inputValue(),"0");
     await page.evaluate(()=>window.miOpponentClock({phase:"start",generation:7,startedAt:1000,deadline:61000,now:1000}));
     await page.evaluate(()=>window.miOpponentClock({phase:"tick",generation:7,now:31500}));
+    assert.equal(await page.locator("#miPreviousRepCount").textContent(),"Previous candidate reps: "+expectedRepTimeline.events.filter(e=>e.endMs<=30500).length);
     const externalGapPose=await skeletalSnapshot();
     assert.ok(Math.abs(externalGapPose.time-qualifiedPose.time)<.001);
     assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),true);
@@ -510,6 +523,8 @@ async function main(){
     assert.equal(await page.locator("#miAvatarScrub").inputValue(),"60000");
     assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
     assert.match(await page.locator("#miAvatarStatus").textContent(),/opponent finished/);
+    assert.equal(await page.locator("#miPreviousRepCount").textContent(),"Previous candidate reps: "+expectedRepTimeline.events.length);
+    console.log("PASS original candidate repetition evidence persists and follows external opponent clock");
     await page.evaluate(()=>{delete window.miOpponentClock;window.miRestoreContinuityProbe();});
     console.log("PASS external host clock drives real saved avatar, preserves gap pose and ignores stale generation");
     console.log("PASS full-minute saved motion asset restores qualified pose, tracking gap and exact deadline");
