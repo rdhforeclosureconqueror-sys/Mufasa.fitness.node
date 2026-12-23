@@ -115,6 +115,7 @@
     if(practicePanel)practicePanel.hidden=true;
     viewer.replaceChildren();scrub.value="0";scrub.max="1";
     if(attemptClock)attemptClock.hidden=true;
+    if($("miPreviousRepCount"))$("miPreviousRepCount").hidden=true;
     if(trackingGap)trackingGap.hidden=true;
     say(message||"Build planar rig targets first.");controls();
   }
@@ -193,6 +194,15 @@
   function updateAttemptView(current,elapsedMs){
     if(!current.ranges)return;
     current.elapsedMs=elapsedMs;
+    const counter=$("miPreviousRepCount");
+    if(counter){
+      const timeline=current.plan.savedAsset?.repTimeline??current.plan.repTimeline;
+      counter.hidden=current.plan.durationMs!==60000;
+      if(!counter.hidden){
+        const label=timeline?"Previous candidate reps: "+window.PocketPTMIUniversal.repTimeline.countAt(timeline,elapsedMs):"Previous candidate reps: unavailable";
+        if(counter.textContent!==label)counter.textContent=label;
+      }
+    }
     const qualified=current.ranges.some(range=>elapsedMs>=range.startMs&&elapsedMs<=range.endMs);
     const previous=current.ranges.filter(range=>range.endMs<elapsedMs).at(-1);
     const poseMs=qualified?elapsedMs:previous?.endMs??current.ranges[0]?.startMs;
@@ -338,7 +348,7 @@
       if(binding&&!current.plan.savedAsset){
         try{
           const asset=assetAPI.fromClip(current.session.sessionClip,binding.bindings,{recordingId:current.plan.recordingId??current.plan.recording?.recordingId,rigCalibrationId:binding.id,scope:current.plan.universalFront?"frontal-arms":current.plan.attemptKind||current.plan.replayKind?"recorded-attempt":"recorded-motion"});
-          current.assetCandidate={asset,ranges:current.ranges};
+          current.assetCandidate={asset,ranges:current.ranges,...(current.plan.attemptKind==='push_up_60_seconds'?{repTimeline:current.plan.repTimeline??null}:{})};
           assetSay("Experimental motion asset ready to save.");
         }catch(e){assetSay("This preview cannot yet be saved: "+e.message);}
       }

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/mi-um-02-direct-motion
+      - feat/mi-ma-05-opponent-counter
       - feat/mi-ma-05-asset-evidence
       - feat/mi-ma-05-rep-timeline
       - feat/mi-ma-04-private-practice

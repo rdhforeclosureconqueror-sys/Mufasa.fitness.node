@@ -84,8 +84,18 @@
         if(token!==planGeneration)return;
         const input=JSON.parse(text);
         planarPlan=input.contract?.media?.attemptKind?api.fullAttemptTargetReport(text,{side:selectedSide}):api.continuousTargetReport(text,{side:selectedSide});
+        let repNote='';
+        if(planarPlan.attemptKind==='push_up_60_seconds'){
+          planarPlan.repTimeline=null;
+          try{
+            const candidate=api.repetitionReport(text,{side:planarPlan.selectedSide,protocol:'bottom-first',fullAttempt:true});
+            if(candidate.recordingId!==planarPlan.recordingId||candidate.selectedSide!==planarPlan.selectedSide||!candidate.usableFrameCount)throw Error('rep_evidence_unavailable');
+            planarPlan.repTimeline=window.PocketPTMIUniversal.repTimeline.fromReport(candidate,planarPlan.durationMs);
+            repNote=' Candidate repetitions: '+planarPlan.repTimeline.events.length+'.';
+          }catch(error){repNote=' Repetition evidence unavailable: '+(error?.message||'invalid_rep_evidence')+'.';}
+        }
         planStatus.textContent=planarPlan.frameCount+'/'+planarPlan.sourceSampleCount+
-          ' samples have a visible side-view push-up pose. Generate the avatar to check which ranges can play.';
+          ' samples have a visible side-view push-up pose. Generate the avatar to check which ranges can play.'+repNote;
         planExport.disabled=false;window.PocketPTMIAvatarPreview?.setPlan(planarPlan);
       }catch(error){
         if(token===planGeneration)planStatus.textContent=error?.message==='full_side_view_attempt_required'?
