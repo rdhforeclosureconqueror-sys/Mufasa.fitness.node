@@ -25,6 +25,22 @@
   const assetAPI=window.PocketPTMIUniversal?.motionAsset;
   const assetLibrary=window.PocketPTMIUniversal?.assetLibrary?.createLibrary(window.indexedDB);
   let assetBusy=false;
+  const practiceEnable=$("miPracticeEnable"),practicePanel=$("miPracticePanel"),practiceVideo=$("miPracticeVideo"),practiceStart=$("miPracticeStart"),practiceCancel=$("miPracticeCancel"),practiceStatus=$("miPracticeStatus");
+  function practiceSay(message){if(practiceStatus)practiceStatus.textContent=message;}
+  function practiceEligible(current){
+    const e=current?.plan.savedAsset;
+    return !!(current?.ready&&!current.ghost&&!current.practice&&e?.asset.scope==="recorded-attempt"&&e.asset.durationMs===60000&&e.ranges?.length);
+  }
+  function stopPractice(current,message){
+    const p=current?.practice;if(!p)return;
+    current.practice=null;
+    p.controller?.cancel();
+    for(const track of p.stream?.getTracks()||[])track.stop();
+    if(practiceVideo)practiceVideo.srcObject=null;
+    if(practiceStart)practiceStart.disabled=true;
+    practiceSay(message);
+    controls();
+  }
   const assetSay=message=>{if(assetStatus)assetStatus.textContent=message;};
   async function assetBinding(session){
     const q=window.PocketPTPersonalAvatarCompatibility.qualifyCanonicalRig(session.avatar);
@@ -82,11 +98,13 @@
     if(assetReplay)assetReplay.disabled=assetBusy||!assetLibrary||!!active||!assetSelect?.value;
     if(assetDelete)assetDelete.disabled=assetBusy||!assetLibrary||!assetSelect?.value;
     if(assetSelect)assetSelect.disabled=assetBusy;
+    if(practiceEnable)practiceEnable.disabled=!practiceEligible(active);
     play.textContent=ready&&isPlaying(active)?"Pause":"Play avatar";
   }
   function release(current){
     if(!current||current.released)return;
     current.released=true;
+    stopPractice(current,"Practice camera off.");
     current.ghost?.cancel();
     current.session?.dispose();
     window.PocketPTMICapture?.releaseExternal();
@@ -94,6 +112,7 @@
   function stop(message,keepReport=false){
     generation++;const current=active;active=null;release(current);
     if(!keepReport)report=null;
+    if(practicePanel)practicePanel.hidden=true;
     viewer.replaceChildren();scrub.value="0";scrub.max="1";
     if(attemptClock)attemptClock.hidden=true;
     if(trackingGap)trackingGap.hidden=true;
@@ -416,6 +435,33 @@
       scrub.value=String(current.elapsedMs??0);controls();
     };
   }
+  practiceEnable?.addEventListener("click",async()=>{
+    const current=active;if(!practiceEligible(current))return;
+    const p={stream:null,controller:null};current.practice=p;controls();
+    practicePanel.hidden=false;practiceSay("Connecting private practice camera…");
+    try{
+      const stream=await window.navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+      if(active!==current||current.practice!==p){stream.getTracks().forEach(t=>t.stop());return;}
+      p.stream=stream;
+      for(const track of stream.getVideoTracks())track.addEventListener("ended",()=>{if(current.practice===p)stopPractice(current,"Practice camera disconnected.");},{once:true});
+      practiceVideo.srcObject=stream;await practiceVideo.play();
+      if(active!==current||current.practice!==p)return;
+      const observer=prepareOpponent();
+      const Controller=window.PushUpVideoCompetition.CompetitionRecordingController;
+      p.controller=new Controller({video:practiceVideo,enabled:()=>true,monitorCamera:true,
+        canStart:()=>active===current&&current.practice===p&&stream.getVideoTracks().some(t=>t.readyState==="live"),
+        onClock:observer,
+        onState:state=>{if(current.practice!==p)return;if(state==="preparing")practiceSay("Get ready — 3 seconds");if(state==="recording")practiceSay("GO — practice only");if(state==="stopping")practiceSay("Finishing practice…");},
+        onRemaining:seconds=>practiceSay("Practice · "+seconds+" seconds remaining"),
+        onComplete:()=>stopPractice(current,"Practice complete — video discarded. No official score."),
+        onError:error=>stopPractice(current,"Practice stopped: "+error.message)});
+      practiceStart.disabled=false;practiceSay("Ready — start when positioned.");
+    }catch(error){if(current.practice===p)stopPractice(current,"Practice unavailable: "+(error?.message||"camera failed"));}
+  });
+  practiceStart?.addEventListener("click",()=>{
+    const p=active?.practice;if(p?.controller?.start())practiceStart.disabled=true;
+  });
+  practiceCancel?.addEventListener("click",()=>{if(active)stopPractice(active,"Practice ended — no entry saved.");});
   window.PocketPTMIAvatarPreview=Object.freeze({setPlan,prepareOpponent});
   controls();
 })(window,document);
