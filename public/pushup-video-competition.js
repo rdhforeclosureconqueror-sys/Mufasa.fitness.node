@@ -22,10 +22,23 @@ function videoFrameRect(sourceWidth, sourceHeight, width, height) {
 
 class CompetitionRecordingController {
  constructor({video, drawPose, enabled = isVisualOnlyEnabled, prepare, monitorCamera = false,
-   canStart = () => false, onState = () => {}, onRemaining = () => {}, onComplete = () => {}, onError = () => {}}) {
+   canStart = () => false, onState = () => {}, onRemaining = () => {}, onComplete = () => {}, onError = () => {}, onClock = null}) {
   Object.assign(this, {video, drawPose, enabled, prepare, monitorCamera, canStart, onState, onRemaining, onComplete, onError});
   this.state = 'idle';
   this.generation = 0;
+  this.onClock = typeof onClock === 'function' ? onClock : null;
+  this.clockActive = false;
+ }
+
+ emitClock(phase, now) {
+  if (!this.onClock) return;
+  try {
+   this.onClock(Object.freeze({phase, generation:this.generation, startedAt:this.startedAt,
+    deadline:this.deadline, now, elapsedMs:Math.max(0,Math.min(DURATION_MS,now-this.startedAt))}));
+  } catch (_) {
+   // Optional presentation must never interrupt official evidence recording.
+   this.onClock = null;
+  }
  }
 
  start() {
@@ -104,7 +117,9 @@ class CompetitionRecordingController {
    recorder.start(1000);
    this.state = 'recording';
    const startedAt = global.performance.now();
+   this.startedAt = startedAt;
    this.deadline = startedAt + DURATION_MS;
+   this.clockActive = true;
    let remaining = 60, lastDraw = startedAt, lastVideoTime = this.video.currentTime, lastVideoAt = startedAt;
    const checkCamera = now => {
     if (!this.monitorCamera) return true;
@@ -123,6 +138,7 @@ class CompetitionRecordingController {
     const now = global.performance.now();
     if (!checkCamera(now)) return;
     if (now >= this.deadline) {this.finish(); return;}
+    this.emitClock('tick', now);
     const seconds = Math.ceil((this.deadline - now) / 1000);
     if (remaining !== seconds) {remaining = seconds; this.onRemaining(seconds);}
     try {
@@ -141,6 +157,7 @@ class CompetitionRecordingController {
    };
    this.onState(this.state);
    this.onRemaining(remaining);
+   this.emitClock('start', startedAt);
    this.raf = global.requestAnimationFrame(tick);
    this.timer = global.setTimeout(stopOnDeadline, DURATION_MS);
   } catch (error) {this.fail(error);}
@@ -151,6 +168,8 @@ class CompetitionRecordingController {
   const now = global.performance.now();
   if (now < this.deadline || now > this.deadline + 1000) {this.interrupt(); return;}
   this.state = 'stopping';
+  this.clockActive = false;
+  this.emitClock('finish', this.deadline);
   this.onState(this.state);
   global.cancelAnimationFrame(this.raf);
   global.clearTimeout(this.timer);
@@ -172,6 +191,10 @@ class CompetitionRecordingController {
 
  cancel() {
   if (this.state === 'idle') return;
+  if (this.clockActive) {
+   this.clockActive = false;
+   this.emitClock('cancel', global.performance.now());
+  }
   ++this.generation;
   try {
    if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
