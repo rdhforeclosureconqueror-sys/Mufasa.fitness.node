@@ -30,6 +30,18 @@
   function showLive(snapshot){
     if(liveRepCount)liveRepCount.textContent="Current candidate reps: "+(snapshot?.available?snapshot.candidateCount:"unavailable");
   }
+  function showComparison(current,p,snapshot){
+    const el=$("miPracticeComparison");if(!el)return;
+    const result=window.PocketPTMIUniversal.practiceComparison.compare({live:snapshot,previous:current.plan.savedAsset?.repTimeline,elapsedMs:Math.max(0,Math.min(60000,current.elapsedMs??0))});
+    let label="Comparison: waiting for practice";
+    if(result.status==="cancelled")label="Comparison: practice cancelled — no final result";
+    else if(result.status==="insufficient_evidence")label="Comparison: insufficient repetition evidence";
+    else if(result.difference!==null){
+      const delta=result.difference;
+      label=(result.state==="finished"?"Completed candidate comparison: ":"Candidate comparison: ")+(delta>0?"+":"")+delta+" reps versus previous";
+    }
+    if(el.textContent!==label)el.textContent=label;
+  }
   function runPracticeInference(current,p){
     const valid=()=>active===current&&current.practice===p;
     let lastVideoTime=-1;
@@ -43,7 +55,8 @@
             const poses=await p.detector.estimatePoses(practiceVideo,{flipHorizontal:false});
             if(!valid())return;
             const packet=window.PocketPTPoseObservationV2.fromMoveNet(window.PoseRuntime.normalizePosePacket(poses?.[0],practiceVideo));
-            showLive(p.live.observe(packet,{generation:host.generation,observedAt,receivedAt:performance.now()}));
+            const snapshot=p.live.observe(packet,{generation:host.generation,observedAt,receivedAt:performance.now()});
+            showLive(snapshot);showComparison(current,p,snapshot);
           }catch(error){if(valid())stopPractice(current,"Practice tracking failed: "+(error?.message||"inference error"));return;}
         }
       }
@@ -476,7 +489,7 @@
   practiceEnable?.addEventListener("click",async()=>{
     const current=active;if(!practiceEligible(current))return;
     const p={stream:null,controller:null};current.practice=p;controls();
-    showLive(null);if(practiceSide)practiceSide.disabled=true;
+    showLive(null);if($("miPracticeComparison"))$("miPracticeComparison").textContent="Comparison: waiting for practice";if(practiceSide)practiceSide.disabled=true;
     practicePanel.hidden=false;practiceSay("Connecting private practice camera…");
     try{
       const stream=await window.navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
@@ -494,7 +507,7 @@
       const Controller=window.PushUpVideoCompetition.CompetitionRecordingController;
       p.controller=new Controller({video:practiceVideo,enabled:()=>true,monitorCamera:true,
         canStart:()=>active===current&&current.practice===p&&stream.getVideoTracks().some(t=>t.readyState==="live"),
-        onClock:event=>{observer(event);p.host=event;showLive(p.live.onClock(event));},
+        onClock:event=>{observer(event);p.host=event;const snapshot=p.live.onClock(event);showLive(snapshot);showComparison(current,p,snapshot);},
         onState:state=>{if(current.practice!==p)return;if(state==="preparing")practiceSay("Get ready — 3 seconds");if(state==="recording")practiceSay("GO — practice only");if(state==="stopping")practiceSay("Finishing practice…");},
         onRemaining:seconds=>practiceSay("Practice · "+seconds+" seconds remaining"),
         onComplete:()=>stopPractice(current,"Practice complete — video discarded. No official score."),
