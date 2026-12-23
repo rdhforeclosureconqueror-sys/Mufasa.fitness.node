@@ -22,3 +22,21 @@ test('invalid ranges and approval escalation rejected',()=>{
   const e=entry();mutate(e);assert.throws(()=>encodeEntry(e));
  }
 });
+
+test('optional candidate evidence roundtrips with explicit projection and legacy compatibility',()=>{
+ const e=entry();e.asset.scope='recorded-attempt';
+ e.repTimeline={schemaVersion:1,protocol:'bottom-first',side:'left',officialScoring:false,events:[{bottomMs:1000,topMs:1500,endMs:2000,rawVideo:'private'}]};
+ const saved=decodeEntry(encodeEntry(e));
+ assert.deepEqual(saved.repTimeline.events,[{bottomMs:1000,topMs:1500,endMs:2000}]);
+ assert.ok(!encodeEntry(e).includes('private'));
+ delete e.repTimeline;assert.equal(Object.hasOwn(decodeEntry(encodeEntry(e)),'repTimeline'),false);
+ e.repTimeline=null;assert.equal(decodeEntry(encodeEntry(e)).repTimeline,null);
+ e.repTimeline={schemaVersion:1,protocol:'bottom-first',side:'left',officialScoring:false,events:[]};
+ assert.deepEqual(decodeEntry(encodeEntry(e)).repTimeline.events,[]);
+});
+test('rep evidence rejected on other scopes and invalid timelines',()=>{
+ const e=entry();e.repTimeline={schemaVersion:1,protocol:'bottom-first',side:'left',officialScoring:false,events:[]};
+ assert.throws(()=>encodeEntry(e),/rep_timeline_requires_attempt/);
+ e.asset.scope='recorded-attempt';e.repTimeline.officialScoring=true;
+ assert.throws(()=>encodeEntry(e),/invalid_rep_timeline/);
+});

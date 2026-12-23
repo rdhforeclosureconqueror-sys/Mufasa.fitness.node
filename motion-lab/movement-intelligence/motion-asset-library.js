@@ -1,5 +1,6 @@
 'use strict';
 const {validateMotionAsset}=require('./motion-asset');
+const {validateTimeline}=require('./rep-timeline');
 const MAX_BYTES=16*1024*1024,MAX_ASSETS=20;
 const token=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(s);
 function validateEntry(entry){
@@ -15,6 +16,10 @@ function validateEntry(entry){
    previous=r.endMs;
   }
  }
+ if(entry.repTimeline!==undefined&&entry.repTimeline!==null){
+  if(asset.scope!=='recorded-attempt')throw Error('rep_timeline_requires_attempt');
+  validateTimeline(entry.repTimeline,asset.durationMs);
+ }
  return entry;
 }
 function encodeEntry(entry){
@@ -25,6 +30,7 @@ function encodeEntry(entry){
  asset:{schemaVersion:1,kind:a.kind,recordingId:a.recordingId,rigCalibrationId:a.rigCalibrationId,scope:a.scope,coordinateSpace:a.coordinateSpace,durationMs:a.durationMs,
  tracks:a.tracks.map(t=>({bone:t.bone,property:t.property,timesMs:t.timesMs,values:t.values})),animationEligible:false,officialScoring:false},
  ranges:entry.ranges===null?null:entry.ranges.map(r=>({startMs:r.startMs,endMs:r.endMs}))};
+ if(entry.repTimeline!==undefined)clean.repTimeline=entry.repTimeline===null?null:validateTimeline(entry.repTimeline,a.durationMs);
  const json=JSON.stringify(clean);
  if(new TextEncoder().encode(json).length>MAX_BYTES)throw Error('asset_too_large');
  return json;
