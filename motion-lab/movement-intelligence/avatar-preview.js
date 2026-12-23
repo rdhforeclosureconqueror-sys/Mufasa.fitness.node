@@ -21,17 +21,52 @@
   ];
   let plan=null,active=null,generation=0,report=null,lastExercise=null;
   const dependencyLoads=new Map();
+  const assetName=$("miAssetName"),assetSave=$("miAssetSave"),assetSelect=$("miAssetSelect"),assetReplay=$("miAssetReplay"),assetDelete=$("miAssetDelete"),assetStatus=$("miAssetStatus");
+  const assetAPI=window.PocketPTMIUniversal?.motionAsset;
+  const assetLibrary=window.PocketPTMIUniversal?.assetLibrary?.createLibrary(window.indexedDB);
+  let assetBusy=false;
+  const assetSay=message=>{if(assetStatus)assetStatus.textContent=message;};
+  async function assetBinding(session){
+    const q=window.PocketPTPersonalAvatarCompatibility.qualifyCanonicalRig(session.avatar);
+    if(q.status!=="ready")throw Error("asset_rig_unqualified");
+    const bindings={},rest=[];
+    for(const [id,name] of Object.entries(q.canonicalMap).sort(([a],[b])=>a.localeCompare(b))){
+      const bone=session.avatar.getObjectByName(name);
+      if(!bone?.isBone)throw Error("asset_bone_missing");
+      bindings[id]=bone.uuid;
+      rest.push([id,name,bone.parent?.name,bone.position.toArray(),bone.quaternion.toArray(),bone.scale.toArray()]);
+    }
+    const bytes=new TextEncoder().encode(JSON.stringify(["avaturn-native-v1",rest]));
+    const hash=await window.crypto.subtle.digest("SHA-256",bytes);
+    return {bindings,id:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("")};
+  }
+  async function refreshAssets(prefer=assetSelect?.value){
+    if(!assetLibrary||!assetSelect)return;
+    const rows=await assetLibrary.list();
+    assetSelect.replaceChildren(new Option("Choose a saved asset",""));
+    for(const row of rows)assetSelect.add(new Option(row.name+" · "+(row.durationMs/1000).toFixed(1)+" s",row.id));
+    assetSelect.value=rows.some(row=>row.id===prefer)?prefer:"";controls();
+  }
+  async function assetAction(work){
+    if(assetBusy)return;assetBusy=true;controls();
+    try{await work();}catch(e){assetSay("Motion asset action failed: "+(e?.message||"unknown"));}
+    finally{assetBusy=false;controls();}
+  }
   const say=value=>{status.textContent=value;};
   const isPlaying=current=>current?.ranges?current.attemptStartedAt!=null:current?.session?.action?.isRunning();
   function controls(){
     const ready=!!active?.ready;
     build.disabled=!plan||!!active;
-    mode.disabled=!!active||!!plan?.universalFront||plan?.exerciseId==="bodyweight_squat"||!!(plan?.attemptKind||plan?.replayKind);
+    mode.disabled=!!active||!!plan?.savedAsset||!!plan?.universalFront||plan?.exerciseId==="bodyweight_squat"||!!(plan?.attemptKind||plan?.replayKind);
     chest.disabled=!!active;
-    chestField.hidden=!!plan?.universalFront||mode.value!=="reconstructed"||!!(plan?.attemptKind||plan?.replayKind);
+    chestField.hidden=!!plan?.savedAsset||!!plan?.universalFront||mode.value!=="reconstructed"||!!(plan?.attemptKind||plan?.replayKind);
     close.disabled=!active;
     for(const el of [play,restart,scrub])el.disabled=!ready;
     exportButton.disabled=!report;
+    if(assetSave)assetSave.disabled=assetBusy||!assetLibrary||!active?.assetCandidate;
+    if(assetReplay)assetReplay.disabled=assetBusy||!assetLibrary||!!active||!assetSelect?.value;
+    if(assetDelete)assetDelete.disabled=assetBusy||!assetLibrary||!assetSelect?.value;
+    if(assetSelect)assetSelect.disabled=assetBusy;
     play.textContent=ready&&isPlaying(active)?"Pause":"Play avatar";
   }
   function release(current){
@@ -52,7 +87,7 @@
     plan=next||null;
     if(plan){
       const exercise=plan.universalFront?"frontal_arm_experiment":plan.exerciseId??"push_up";
-      if(plan.universalFront){mode.value="reconstructed";}
+      if(plan.universalFront||plan.savedAsset){mode.value="reconstructed";}
       else if(plan.attemptKind||plan.replayKind){
         mode.value="reconstructed";chest.value="down";
       }else if(exercise==="bodyweight_squat"){
@@ -228,6 +263,11 @@
       const avatar=await current.session.loadAvatar({avatarId:"avaturn-personalized-candidate",skeletonProfile:"avaturn-native-v1",assetUrl:base+"coach-avatar.glb",developmentOnly:true});
       if(!valid())return;
       if(avatar.status!=="ready")throw Error(avatar.code||"coach_load_failed");
+      let binding=null;
+      if(assetAPI&&current.mode==="reconstructed"){
+        try{binding=await assetBinding(current.session);}catch(e){assetSay("Asset calibration unavailable: "+e.message);}
+        if(!valid())return;
+      }
       const spec={motionId:"mi_experimental_observed_preview",exerciseId:current.plan.universalFront?"frontal_arm_experiment":current.plan.exerciseId??"push_up",durationSeconds:current.plan.durationMs/1000,loop:false,phases:[{id:"start",normalizedTime:0},{id:"finish",normalizedTime:1}]};
       const reconstructed=current.mode==="reconstructed";
       const compile=reconstructed?window.PocketPTMIRecordedReconstruction.compile:
@@ -245,6 +285,7 @@
         if(!valid())return;
       }
       const out=current.session.loadMotionSpec(spec,{compile:(THREE,_spec,rig)=>
+        current.plan.savedAsset?{status:"ready",clip:assetAPI.toClip(THREE,current.plan.savedAsset.asset,binding?.bindings,binding?.id),diagnostics:{timelineRanges:current.plan.savedAsset.ranges,animationEligible:false,officialScoring:false}}:
         current.plan.universalFront?compileUniversal(THREE,current.plan,rig):attemptResult??compile(THREE,current.plan,rig,current.session.avatarProfile.skeletonProfile,current.chestDirection)});
       if(out.status!=="ready"){
         report={...metadata,status:"rejected",code:out.code,diagnostics:out.diagnostics||null};
@@ -255,11 +296,18 @@
       current.ranges=out.diagnostics.timelineRanges??null;
       const fitTimes=current.ranges?
         current.ranges.flatMap(({startMs,endMs})=>[startMs,(startMs+endMs)/2,endMs]).map(ms=>ms/1000):
-        current.plan.frames.map(f=>f.elapsedMs/1000);
+        current.plan.savedAsset?[0,current.plan.durationMs/2000,current.plan.durationMs/1000]:current.plan.frames.map(f=>f.elapsedMs/1000);
       fitCycle(current.session,fitTimes);
       updateAttemptView(current,0);
       report={...metadata,status:"experimental_preview_ready",diagnostics:out.diagnostics};
-      current.ready=true;say(current.plan.universalFront?universalStatus(out.diagnostics):reconstructed?reconstructionStatus(report):diagnosticText(out.diagnostics));controls();
+      if(binding&&!current.plan.savedAsset){
+        try{
+          const asset=assetAPI.fromClip(current.session.sessionClip,binding.bindings,{recordingId:current.plan.recordingId??current.plan.recording?.recordingId,rigCalibrationId:binding.id,scope:current.plan.universalFront?"frontal-arms":current.plan.attemptKind||current.plan.replayKind?"recorded-attempt":"recorded-motion"});
+          current.assetCandidate={asset,ranges:current.ranges};
+          assetSay("Experimental motion asset ready to save.");
+        }catch(e){assetSay("This preview cannot yet be saved: "+e.message);}
+      }
+      current.ready=true;say(current.plan.savedAsset?"Saved experimental animation · "+current.plan.durationMs/1000+" seconds · no source video processing. "+(current.ranges?"Original tracking gaps preserved.":"Coverage unqualified."):current.plan.universalFront?universalStatus(out.diagnostics):reconstructed?reconstructionStatus(report):diagnosticText(out.diagnostics));controls();
     }catch(error){
       if(valid()){
         report={...metadata,status:"rejected",code:error?.message||"preview_failed"};
@@ -300,6 +348,25 @@
     const url=window.URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
     const link=document.createElement("a");link.href=url;link.download="movement-avatar-preview-diagnostics.json";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>window.URL.revokeObjectURL(url),1000);
   });
+  assetSelect?.addEventListener("change",controls);
+  assetSave?.addEventListener("click",()=>assetAction(async()=>{
+    const candidate=active?.assetCandidate;if(!candidate)return;
+    const id="asset-"+window.crypto.randomUUID();
+    await assetLibrary.save({schemaVersion:1,id,name:assetName.value,createdAt:Date.now(),approval:"experimental_only",...candidate});
+    await refreshAssets(id);assetSay("Motion asset saved in this browser.");
+  }));
+  assetReplay?.addEventListener("click",()=>assetAction(async()=>{
+    if(active)return;
+    const entry=await assetLibrary.load(assetSelect.value);
+    if(active)return;
+    setPlan({savedAsset:entry,recordingId:entry.asset.recordingId,durationMs:entry.asset.durationMs,frames:[]});
+    build.click();
+  }));
+  assetDelete?.addEventListener("click",()=>assetAction(async()=>{
+    if(!window.confirm("Delete this local motion asset?"))return;
+    await assetLibrary.remove(assetSelect.value);await refreshAssets("");assetSay("Motion asset deleted.");
+  }));
+  if(assetLibrary)refreshAssets().catch(e=>assetSay("Motion asset library unavailable: "+e.message));
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&active)stop("Avatar preview closed while page was hidden.",true);});
   $("miObservedReplay")?.addEventListener("toggle",()=>{if(!$("miObservedReplay").open&&active)stop("Avatar preview closed.",true);});
   window.addEventListener("pagehide",()=>stop("Avatar preview closed."));
