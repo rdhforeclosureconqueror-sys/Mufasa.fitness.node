@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - fix/mi-um-02-direct-motion
+      - feat/mi-ma-03-renderer-clock
       - feat/mi-ma-03-host-lifecycle
       - feat/mi-ma-03-ghost-clock
       - feat/mi-ma-02-asset-library
