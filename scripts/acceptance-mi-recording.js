@@ -551,6 +551,12 @@ async function main(){
         createDetector:async(_model,config)=>{
           window.miSelectedModel=config.modelType;
           return {estimatePoses:async(canvas,_options,timestamp)=>{
+            if(window.miPracticeSynthetic){
+              const index=window.miPracticeSamples=(window.miPracticeSamples||0)+1;
+              const angle=(index<=3||index>6?65:165)*Math.PI/180;
+              const geometry={shoulder:[200,100],elbow:[200,200],wrist:[200+100*Math.sin(angle),200-100*Math.cos(angle)],hip:[400,100],ankle:[600,100]};
+              return [{score:.99,keypoints:Object.entries(geometry).map(([name,[x,y]])=>({name:"left_"+name,x,y,score:.99}))}];
+            }
             if(window.miTestFullAttempt){
               const a=(125+35*Math.cos(2*Math.PI*timestamp/2500))*Math.PI/360;
               const y=.8-.3*Math.sin(a);
@@ -586,9 +592,11 @@ async function main(){
     assert.equal(await capturePage.locator("#miAvatarViewer canvas").count(),1);
     assert.equal(await capturePage.locator("#miEnableCamera").isDisabled(),true);
     assert.equal(await capturePage.evaluate(()=>window.cameraRequests),1);
+    await capturePage.evaluate(()=>{window.miPracticeSynthetic=true;window.miPracticeSamples=0;});
     await capturePage.locator("#miPracticeStart").click();
     await capturePage.waitForFunction(()=>document.querySelector("#miAvatarStatus").textContent.includes("opponent running"));
     await capturePage.waitForFunction(()=>Number(document.querySelector("#miAvatarScrub").value)>100);
+    await capturePage.waitForFunction(()=>document.querySelector("#miLiveRepCount").textContent==="Current candidate reps: 1");
     await capturePage.locator("#miPracticeCancel").click();
     await capturePage.waitForFunction(()=>window.syntheticTracks.every(t=>t.readyState==="ended"));
     assert.match(await capturePage.locator("#miAvatarStatus").textContent(),/opponent cancelled/);
