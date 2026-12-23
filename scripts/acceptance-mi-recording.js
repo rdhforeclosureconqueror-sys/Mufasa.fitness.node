@@ -490,7 +490,28 @@ async function main(){
     }
     await page.locator("#miAvatarScrub").fill("60000");
     assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
-    await page.evaluate(()=>window.miRestoreContinuityProbe());
+    await page.evaluate(()=>{
+      window.miOpponentClock=window.PocketPTMIAvatarPreview.prepareOpponent();
+    });
+    assert.equal(await page.locator("#miAvatarPlay").isDisabled(),true);
+    assert.equal(await page.locator("#miAvatarScrub").inputValue(),"0");
+    await page.evaluate(()=>window.miOpponentClock({phase:"start",generation:7,startedAt:1000,deadline:61000,now:1000}));
+    await page.evaluate(()=>window.miOpponentClock({phase:"tick",generation:7,now:31500}));
+    const externalGapPose=await skeletalSnapshot();
+    assert.ok(Math.abs(externalGapPose.time-qualifiedPose.time)<.001);
+    assert.equal(await page.locator("#miAvatarTrackingGap").isVisible(),true);
+    for(let i=0;i<qualifiedPose.bones.length;i++){
+      assert.equal(externalGapPose.bones[i][0],qualifiedPose.bones[i][0]);
+      for(let k=1;k<qualifiedPose.bones[i].length;k++)assert.ok(Math.abs(externalGapPose.bones[i][k]-qualifiedPose.bones[i][k])<.0001);
+    }
+    await page.evaluate(()=>window.miOpponentClock({phase:"tick",generation:8,now:50000}));
+    assert.equal(await page.locator("#miAvatarScrub").inputValue(),"30500");
+    await page.evaluate(()=>window.miOpponentClock({phase:"finish",generation:7,now:61000}));
+    assert.equal(await page.locator("#miAvatarScrub").inputValue(),"60000");
+    assert.equal(await page.locator("#miAvatarAttemptClock").textContent(),"0:00 remaining");
+    assert.match(await page.locator("#miAvatarStatus").textContent(),/opponent finished/);
+    await page.evaluate(()=>{delete window.miOpponentClock;window.miRestoreContinuityProbe();});
+    console.log("PASS external host clock drives real saved avatar, preserves gap pose and ignores stale generation");
     console.log("PASS full-minute saved motion asset restores qualified pose, tracking gap and exact deadline");
     await page.locator("#miReset").click();
     assert.equal(await page.locator("#miAvatarViewer canvas").count(),0);
