@@ -576,7 +576,7 @@ async function main(){
     await capturePage.waitForFunction(()=>Number(document.querySelector("#miAvatarScrub").value)>100);
     await capturePage.locator("#miPracticeCancel").click();
     await capturePage.waitForFunction(()=>window.syntheticTracks.every(t=>t.readyState==="ended"));
-    assert.match(await capturePage.locator("#miAvatarStatus").textContent,/opponent cancelled/);
+    assert.match(await capturePage.locator("#miAvatarStatus").textContent(),/opponent cancelled/);
     await capturePage.locator("#miAvatarClose").click();
     assert.equal(await capturePage.locator("#miAvatarViewer canvas").count(),0);
     console.log("PASS private practice camera and saved WebGL avatar coexist, synchronize and release resources");
