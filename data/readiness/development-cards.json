@@ -1990,6 +1990,20 @@
       "createdAt": "2026-12-22T20:42:52.955Z",
       "source": "readiness:update",
       "taskId": "MI-UM-01"
+    },
+    {
+      "id": "launch-development-mkt-a01c-intake",
+      "board": "launch",
+      "canonical": false,
+      "title": "MKT-A01C durable organizational assignment intake",
+      "category": "AI BUSINESS OS",
+      "description": "Preparation-only authenticated canonical assignment intake and durable Command Center readback; no dispatch, grant issuance, spend or publishing. Human production acceptance pending.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-24T00:45:02.492Z",
+      "source": "readiness:update",
+      "taskId": "mkt-a01c-intake"
     }
   ]
 }
