@@ -164,6 +164,7 @@ const { validateFileInput: validateWorkoutFileInput } = require("./src/services/
 const { createWorkoutTextInterpreter, validateInput: validateWorkoutTextInput } = require("./src/services/workoutTextInterpreter");
 const { createControlledLiveService } = require("./src/business-os/real-world/controlled-live");
 const { createCommandCenterService } = require("./src/business-os/command/service");
+const { createPreparationIntake } = require("./src/business-os/organization/preparation-intake");
 const { createProductionCommandBrain } = require("./src/business-os/command/brain");
 
 const ENFORCEABLE_ACTIONS = Object.freeze([
@@ -584,12 +585,18 @@ function createApp(options = {}) {
   });
   console.info("[command-brain] startup", { available: commandBrain.available === true, unavailableReason: commandBrain.unavailableReason || null, modelConfigured: Boolean(env.COMMAND_INTELLIGENCE_MODEL || env.OPENAI_COMMAND_MODEL || env.AI_COACH_MODEL || env.DIAGNOSTIC_SUMMARIZER_MODEL || env.OPENAI_DIAGNOSTIC_MODEL || env.TTS_BASE_URL), credentialConfigured: Boolean(env.OPENAI_API_KEY), aiBridgeConfigured: Boolean(env.COMMAND_AI_BASE_URL || env.TTS_BASE_URL), explicitlyDisabled: env.COMMAND_INTELLIGENCE_ENABLED === "false" });
   const readinessCard = cardId => Object.values(launchReadinessService.snapshot().boards || {}).flat().find(card => card.id === cardId) || null;
+  // Explicit opt-in; no provider dispatch or execution grant is created here.
+  const preparationOrganizationId = env.AI_BUSINESS_OS_ORGANIZATION_ID || "mufasa-fitness";
+  const preparationIntake = env.ENABLE_MARKETING_PREPARATION_INTAKE === "true"
+    ? createPreparationIntake({ filePath: path.join(OPS_DIR, "marketing-preparation-intake.json"), organizationId: preparationOrganizationId })
+    : null;
+  if (preparationIntake && options.organizationReader) throw new Error("marketing_intake_reader_conflict");
   const commandCenterService = createCommandCenterService({
     controlledLiveService,
     readinessService: launchReadinessService,
     brain: commandBrain,
     modelGateway: options.commandModelGateway || null,
-    organizationReader: options.organizationReader || (() => ({ status: "NO_ACTIVITY_OBSERVED", objectives: [], work: [], artifacts: [], events: [], roles: [] })),
+    organizationReader: preparationIntake ? preparationIntake.snapshot : options.organizationReader || (() => ({ status: "NO_ACTIVITY_OBSERVED", objectives: [], work: [], artifacts: [], events: [], roles: [] })),
     academyReader: options.academyReader || (() => {
       const card = readinessCard("phase-7-brain-academy-certification");
       if (!card) return { status: "NOT_RUN", brainStatus: "UNKNOWN", memoryStatus: "UNKNOWN", runId: null };
@@ -2786,7 +2793,32 @@ function createApp(options = {}) {
   const liveAdmin=[requireAuth,permission(authorizationResolver.PERMISSIONS.OPS_MANAGE_ENFORCEMENT)];
   const liveActor=req=>({userId:req.auth.userId,role:req.authz.role});
   app.get("/api/admin/business-os/controlled-live", ...liveAdmin, (req,res)=>ok(res,req.requestId,controlledLiveService.snapshot()));
-  const commandRead=[requireAuth,permission(authorizationResolver.PERMISSIONS.OPS_READ_OBSERVABILITY)];
+  const preparationScope = (req, _res, next) => {
+    if (preparationIntake && req.auth.organizationId && req.auth.organizationId !== preparationOrganizationId)
+      return next(new ApiError("FORBIDDEN", "Organization scope mismatch", 403));
+    return next();
+  };
+  const commandRead=[requireAuth,permission(authorizationResolver.PERMISSIONS.OPS_READ_OBSERVABILITY),preparationScope];
+  if (preparationIntake) {
+    app.post("/api/admin/business-os/command/assignments", ...liveAdmin, preparationScope,
+      createRateLimiter({windowMs:60_000,max:10}), (req,res,next) => {
+        // Only the existing super-admin identity can submit; require explicit bearer
+        // authentication rather than allowing a cookie-only cross-site write.
+        if (req.authz.role !== "super_admin" || !/^Bearer [^\s]+$/i.test(req.get("authorization") || ""))
+          return next(new ApiError("FORBIDDEN", "Super-admin bearer authorization required", 403));
+        res.set("Cache-Control", "private, no-store");
+        try {
+          const result = preparationIntake.submit(req.body, {
+            actorRef: req.auth.userId, actorOrganizationId: preparationOrganizationId
+          });
+          return ok(res, req.requestId, result, result.replayed ? 200 : 201);
+        } catch (error) {
+          if ([400,403,409,503].includes(error.status))
+            return next(new ApiError(error.code.toUpperCase(), "Marketing preparation intake rejected", error.status));
+          return next(error);
+        }
+      });
+  }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.summary()));
