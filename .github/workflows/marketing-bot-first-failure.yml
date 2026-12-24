@@ -2,17 +2,64 @@ name: Marketing Bot first failure
 on:
   pull_request:
     paths:
-      - 'scripts/marketing-bot-first-failure.js'
-      - 'test/marketing-bot-first-failure.test.js'
+      - 'scripts/marketing-bot-*.js'
+      - 'scripts/business-os-acceptance-*.js'
+      - 'test/marketing-bot-*.test.js'
+      - 'test/ai-business-os-*.test.js'
+      - 'src/business-os/**'
       - '.github/workflows/marketing-bot-first-failure.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   baseline:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test test/marketing-bot-first-failure.test.js
-      - name: Print diagnostic (blocked roles expected)
-        run: node scripts/marketing-bot-first-failure.js || test "$?" -eq 1
+      - name: Record execution identity
+        run: |
+          git rev-parse HEAD
+          node --version
+          npm --version
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Marketing and shared Business OS regression
+        run: node --test test/marketing-bot-*.test.js test/ai-business-os-*.test.js test/business-os-acceptance-lab.test.js
+      - name: Execute existing diagnostics (synthetic evidence only)
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          failed=0
+          for runner in marketing-bot-first-failure marketing-bot-canonical-role-evidence marketing-bot-role-coverage-inventory; do
+            echo "=== $runner ==="
+            status=0
+            node "scripts/$runner.js" > "/tmp/$runner.json" || status=$?
+            cat "/tmp/$runner.json"
+            echo "Diagnostic exit: $status"
+            if ! node -e '
+              const fs = require("node:fs");
+              const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+              const status = Number(process.argv[2]);
+              if (report.mode !== "SIMULATED_NO_SIDE_EFFECTS" ||
+                  report.liveEnabled !== false || report.platinumCertified !== false ||
+                  !Array.isArray(report.roles) || report.roles.length !== 9 ||
+                  (status !== 0 && status !== 1) ||
+                  Boolean(report.firstFailure) !== (status === 1)) {
+                throw new Error("unexpected diagnostic mode, shape, or exit");
+              }
+              console.log("Diagnostic executed; blocked roles are not a qualification PASS.");
+            ' "/tmp/$runner.json" "$status"; then
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Validate canonical readiness contract
+        if: always()
+        run: npm run readiness:validate
