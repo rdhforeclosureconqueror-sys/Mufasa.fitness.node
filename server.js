@@ -2804,7 +2804,7 @@ function createApp(options = {}) {
       createRateLimiter({windowMs:60_000,max:10}), (req,res,next) => {
         // Only the existing super-admin identity can submit; require explicit bearer
         // authentication rather than allowing a cookie-only cross-site write.
-        if (req.authz.role !== "super_admin" || !/^Bearer [^\\s]+$/i.test(req.get("authorization") || ""))
+        if (req.authz.role !== "super_admin" || !/^Bearer [^\s]+$/i.test(req.get("authorization") || ""))
           return next(new ApiError("FORBIDDEN", "Super-admin bearer authorization required", 403));
         res.set("Cache-Control", "private, no-store");
         try {
