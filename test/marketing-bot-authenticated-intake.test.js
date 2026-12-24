@@ -31,7 +31,8 @@ test("authenticated preparation intake is opt-in, scoped, idempotent and survive
  const member=await call("/api/auth/register",null,{name:"Marketing Fixture Member",email:"marketing-member@example.test",password:"fixture-member-password"});
  assert.equal(member.status,200);
  assert.equal((await call(intake,member.payload.token,intent)).status,403);
- assert.equal((await call(intake,owner,{...intent,organizationId:"other"})).status,400);
+ const malformed=await call(intake,owner,{...intent,organizationId:"other"});
+ assert.equal(malformed.status,400,JSON.stringify(malformed.payload));
  const first=await call(intake,owner,intent);
  assert.equal(first.status,201);
  assert.equal(first.payload.data.receipt.executionAuthorized,false);
