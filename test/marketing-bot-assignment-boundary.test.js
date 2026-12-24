@@ -77,3 +77,67 @@ test("diagnostic baseline: independent in-memory coordinator instances do not sh
   assert.deepEqual(second.coordinator.listWork(), []);
   assert.deepEqual(first.coordinator.listArtifacts(), []);
 });
+
+
+test("isolated HTTP baseline: admin sees truthful empty organization and proposed intake route is absent", async t => {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const { createApp } = require("../server");
+  const settings = {
+    NODE_ENV: "test", AUTH_TOKEN_SECRET: "marketing-http-fixture-secret-32-characters",
+    PILOT_LOGIN_PASSWORD: "marketing-fixture-password",
+    LOGIN_SEED_EMAIL: "marketing-owner@example.test",
+    AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS: "pilot_admin",
+    DISABLE_LOGIN_FOR_PILOT: "false"
+  };
+  const previous = Object.fromEntries(Object.keys(settings).map(k => [k, process.env[k]]));
+  Object.assign(process.env, settings);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mkt-http-probe-"));
+  let server;
+  t.after(async () => {
+    if (server) {
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    for (const [k,v] of Object.entries(previous)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+  server = createApp({ dataDir: dir, logger: { info(){}, warn(){}, error(){} } }).listen(0, "127.0.0.1");
+  await new Promise((resolve,reject) => { server.once("listening",resolve); server.once("error",reject); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const call = async (route, token, body) => {
+    const response = await fetch(base + route, {
+      method: body ? "POST" : "GET",
+      headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type":"application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    return { status: response.status, payload: await response.json().catch(() => ({})) };
+  };
+  const route = "/api/admin/business-os/command";
+  assert.equal((await call(route)).status, 401);
+  const member = await call("/api/auth/register", null, {
+    name: "Marketing Fixture Member", email: "marketing-member@example.test", password: "fixture-member-password"
+  });
+  assert.equal(member.status, 200);
+  assert.ok(member.payload.token);
+  assert.equal((await call(route, member.payload.token)).status, 403);
+  const login = await call("/api/auth/login", null, {
+    email: settings.LOGIN_SEED_EMAIL, password: settings.PILOT_LOGIN_PASSWORD
+  });
+  assert.equal(login.status, 200);
+  assert.ok(login.payload.token);
+  const summary = await call(route, login.payload.token);
+  assert.equal(summary.status, 200);
+  assert.equal(summary.payload.data.organization.status, "NO_ACTIVITY_OBSERVED");
+  assert.deepEqual(summary.payload.data.missions, []);
+  // Proposed future endpoint, not an existing API contract. Replace this
+  // baseline assertion with the real authenticated intake contract when wired.
+  const probe = await call(route + "/assignments", login.payload.token, {
+    objective: "Synthetic preparation only", idempotencyKey: "fixture-probe"
+  });
+  assert.equal(probe.status, 404);
+  const after = await call(route, login.payload.token);
+  assert.deepEqual(after.payload.data.missions, []);
+  assert.equal(after.payload.data.controlledLive.authorizationState, "NOT_AUTHORIZED");
+});
