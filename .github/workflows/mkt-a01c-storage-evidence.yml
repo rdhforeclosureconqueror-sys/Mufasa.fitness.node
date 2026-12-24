@@ -1,0 +1,41 @@
+name: MKT-A01C storage evidence (one time)
+on:
+  push:
+    branches: [feat/mkt-a01c-durable-intake]
+    paths: ['.github/workflows/mkt-a01c-storage-evidence.yml']
+permissions:
+  contents: write
+jobs:
+  record:
+    if: github.ref == 'refs/heads/feat/mkt-a01c-durable-intake'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Recheck exact storage implementation
+        run: |
+          npm ci --ignore-scripts
+          node --test test/marketing-bot-*.test.js test/ai-business-os-*.test.js test/business-os-acceptance-lab.test.js
+      - name: Record bounded machine evidence through canonical CLI
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/mkt-a01c-storage-evidence.json
+        run: |
+          set -eu
+          npm run readiness:update -- --board launch --action start --card launch-development-mkt-a01c-intake --task mkt-a01c-intake
+          npm run readiness:update -- --board launch --action select --card launch-development-mkt-a01c-intake --task mkt-a01c-intake
+          npm run readiness:update -- --board launch --action evidence --card launch-development-mkt-a01c-intake --task mkt-a01c-intake --pr 1796 --commit 75fa9e60c639f0933e8ec998427309bc4b2ad3be --files src/business-os/organization/preparation-intake.js,test/marketing-bot-preparation-intake.test.js --result PASS --note "Storage-only increment: hosted PR run 51476522353 reported 619 pass, 0 fail, 4 PostgreSQL skips, 7/7 targeted. Rechecked shared regression in evidence job. HTTP composition, deployed volume, browser and human acceptance not qualified; full card codeComplete remains false. Rollback revert storage-only squash; no server wiring or production data migration."
+          npm run readiness:validate
+      - name: Commit only CLI-generated audit and remove one-time workflow
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/readiness/development-evidence.json
+          git rm -- .github/workflows/mkt-a01c-storage-evidence.yml
+          git commit -m "chore(readiness): record qualified MKT-A01C storage evidence"
+          git push origin HEAD:refs/heads/feat/mkt-a01c-durable-intake
