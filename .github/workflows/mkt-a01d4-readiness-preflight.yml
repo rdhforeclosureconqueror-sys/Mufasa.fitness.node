@@ -11,8 +11,6 @@ jobs:
   readiness:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      READINESS_OPS_FILE: ${{ runner.temp }}/mkt-a01d4-ops.json
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +19,8 @@ jobs:
         with:
           node-version: '22'
       - name: Select canonical development task in isolated checkout
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/mkt-a01d4-ops.json
         shell: bash
         run: |
           set -euo pipefail
