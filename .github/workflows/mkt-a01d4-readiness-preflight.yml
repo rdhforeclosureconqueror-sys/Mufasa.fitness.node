@@ -1,0 +1,42 @@
+name: MKT-A01D.4 readiness preflight
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mkt-a01d4-readiness-preflight.yml'
+      - 'src/business-os/organization/**'
+      - 'test/marketing-bot-*.test.js'
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      READINESS_OPS_FILE: ${{ runner.temp }}/mkt-a01d4-ops.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select canonical development task in isolated checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          CARD=launch-development-mkt-a01d4-persistent-scout
+          TASK=mkt-a01d4-persistent-scout
+          git rev-parse HEAD
+          if ! jq -e --arg id "$CARD" '.cards[] | select(.id == $id)' data/readiness/development-cards.json >/dev/null; then
+            npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action create --title 'MKT-A01D.4 persistent Scout preparation' --category 'AI BUSINESS OS' --description 'Separately authorized canonical assignment, durable advisory findings and restart/replay controls; no external dispatch or automatic grants.' --priority HIGH --humanRequired true
+          fi
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action start
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action select
+          npm run readiness:validate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mkt-a01d4-readiness-preflight
+          path: |
+            data/readiness/development-cards.json
+            data/readiness/development-evidence.json
+          if-no-files-found: error
