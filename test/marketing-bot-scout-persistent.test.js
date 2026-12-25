@@ -109,3 +109,25 @@ test("busy store and independent intake remain safe after Scout preparation",t=>
  assert.equal(snapshot.work.length,2);assert.equal(snapshot.work.find(w=>w.id===second.work.id).state,"ELIGIBLE");
  assert.equal(snapshot.artifacts.length,1);
 });
+
+test("advisory preparation never publishes shared lifecycle or outbox events",t=>{
+ const f=fixture(t);
+ for(const options of [{scoutOutcome:"DENY"},{}]){
+  const k=f.kernel(options),beforeEvents=k.repository.data.events.size,beforeOutbox=k.repository.data.outbox.size;
+  if(options.scoutOutcome==="DENY")assert.throws(()=>f.open(k).prepareScout(f.request,scout),/authority_denied/);
+  else assert.equal(f.open(k).prepareScout(f.request,scout).artifact.status,"REVIEW_REQUIRED");
+  assert.equal(k.repository.data.events.size,beforeEvents);
+  assert.equal(k.repository.data.outbox.size,beforeOutbox);
+  assert.ok(k.repository.data.audit.some(a=>a.eventType==="POLICY_DECISION"));
+ }
+});
+test("a new operating system process recovers the durable advisory projection without issuing grants",t=>{
+ const f=fixture(t),result=f.open(f.kernel()).prepareScout(f.request,scout),saved=f.bytes();
+ const {execFileSync}=require("node:child_process");
+ const output=execFileSync(process.execPath,["-e",
+  "const {createPreparationIntake}=require(process.argv[1]);const store=createPreparationIntake({filePath:process.argv[2],organizationId:process.argv[3]});console.log(JSON.stringify(store.snapshot()))",
+  require.resolve("../src/business-os/organization/preparation-intake"),f.filePath,org],{encoding:"utf8"});
+ const projection=JSON.parse(output);
+ assert.deepEqual(projection.work,[result.work]);assert.deepEqual(projection.assignments,[result.assignment]);assert.deepEqual(projection.artifacts,[result.artifact]);
+ assert.equal(f.bytes(),saved);
+});
