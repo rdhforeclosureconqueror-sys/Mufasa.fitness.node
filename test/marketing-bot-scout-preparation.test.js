@@ -8,7 +8,9 @@ function fixture(){
  kernel.registerActor({id:"scout",type:"AI_AGENT",status:"ACTIVE"});
  kernel.issueGrant({id:"grant",issuerActorId:"SYSTEM",subjectActorId:"scout",actionScopes:["scout.prepare"],resourceScopes:["organization:org:work:w"],constraints:{}});
  kernel.addPolicy({id:"policy",definitionId:"definition",version:1,rules:{"scout.prepare":{outcome:"ALLOW"}}});
- return {kernel,work:{id:"w",organizationId:"org",missionType:"DISCOVER_CANDIDATE",state:"ASSIGNED",budget:{maxCost:0},authorityRefs:["grant"]},assignment:{id:"a",workId:"w",organizationId:"org",roleId:"SMART_SCOUT",status:"ACTIVE",actorRef:"scout"},grantId:"grant",policyVersionId:"policy",intentId:"intent"};
+ const f={kernel,work:{id:"w",organizationId:"org",missionType:"DISCOVER_CANDIDATE",state:"ASSIGNED",budget:{maxCost:0},authorityRefs:["grant"]},assignment:{id:"a",workId:"w",organizationId:"org",roleId:"SMART_SCOUT",status:"ACTIVE",actorRef:"scout"},grantId:"grant",policyVersionId:"policy",intentId:"intent"};
+ f.assignmentId="a"; f.coordinator={data:{assignments:new Map([["a",f.assignment]])},getWork:id=>id===f.work.id?structuredClone(f.work):null};
+ return f;
 }
 test("authorized internal Scout preparation reports evidence gap, not market success",()=>{
  const r=evaluateScoutPreparation(fixture());
@@ -32,3 +34,8 @@ test("wrong work scope, role, budget and unassigned work are rejected",()=>{
  const f=fixture();f.assignment.roleId="SALES";assert.throws(()=>evaluateScoutPreparation(f),/scope_invalid/);
 });
 test("missing policy fails closed",()=>{const f=fixture();f.policyVersionId="missing";assert.throws(()=>evaluateScoutPreparation(f),/authority_denied/);});
+
+test("caller-supplied work and assignment cannot replace coordinator records",()=>{
+ const f=fixture();f.coordinator.data.assignments.clear();
+ assert.throws(()=>evaluateScoutPreparation(f),/scope_invalid/);
+});
