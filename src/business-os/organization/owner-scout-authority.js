@@ -122,9 +122,10 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
  function revoke(input,identity){
   const ownerRef=owner(identity),intent=exact(input,["workId"]);
   return locked(()=>{
-   const state=read(),original=source(intent.workId,ownerRef);
+   // Revoking an existing grant must not depend on the intake file remaining readable.
+   const state=read();
    const index=state.records.findIndex(r=>r.approval.workId===intent.workId),prior=state.records[index];
-   if(!prior||prior.approval.ownerRef!==ownerRef||prior.approval.intakeReceiptRef!==original.receipt.id)throw fail("scout_owner_approval_required",403);
+   if(!prior||prior.approval.ownerRef!==ownerRef)throw fail("scout_owner_approval_required",403);
    if(prior.revocation)return approvedResult(prior,true);
    const k=kernelFor(prior.grant);k.revokeGrant(prior.grant.id,ownerRef);
    const grant=k.repository.data.grants.get(prior.grant.id);
@@ -143,7 +144,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
    if(!entry||entry.approval.ownerRef!==ownerRef||entry.approval.intakeReceiptRef!==original.receipt.id)throw fail("scout_owner_approval_required",403);
    if(entry.revocation||Date.parse(entry.grant.expiresAt)<=clock().getTime())throw fail("scout_owner_approval_inactive",403);
    if(active)throw fail("scout_authority_repository_busy",503);
-   active={kernel:kernelFor(entry.grant),grant:entry.grant,workId:intent.workId};
+   active={kernel:kernelFor(entry.grant),grant:entry.grant,workId:intent.workId,receiptRef:entry.approval.intakeReceiptRef};
    try{
     // The authority lock serializes revocation against the synchronous durable
     // intake transaction; no caller-controlled actor, grant, policy or scope.
@@ -157,6 +158,12 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
  function authorize(request){
   if(!active||request.actorId!==subject||request.grantId!==active.grant.id||request.policyVersionId!==POLICY||
      request.resourceScope!==scope(active.workId)||!ACTIONS.includes(request.actionType))return {ok:false,code:"SCOUT_OWNER_SCOPE_DENIED"};
+  const payload=request.payload;
+  const expected=request.actionType==="organization.assign"
+    ? {workId:active.workId,intakeReceiptRef:active.receiptRef,roleId:"SMART_SCOUT",mode:MODE}
+    : {workId:active.workId,assignmentId:payload?.assignmentId,mode:MODE};
+  if(!equal(payload,expected)||(request.actionType==="scout.prepare"&&!bounded(payload?.assignmentId)))
+    return {ok:false,code:"SCOUT_OWNER_PAYLOAD_DENIED"};
   return active.kernel.authorize(request);
  }
  return Object.freeze({approve,revoke,prepare,authorize});
