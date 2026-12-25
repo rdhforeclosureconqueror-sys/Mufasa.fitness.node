@@ -1,0 +1,34 @@
+name: MKT-A01D.5 readiness preflight
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mkt-a01d5-readiness-preflight.yml'
+      - 'src/business-os/organization/**'
+      - 'server.js'
+      - 'test/marketing-bot-*.test.js'
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select canonical development task in isolated checkout
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/mkt-a01d5-ops.json
+        run: |
+          set -euo pipefail
+          CARD=launch-development-mkt-a01d5-owner-scout-authority
+          TASK=mkt-a01d5-owner-scout-authority
+          if ! jq -e --arg id "$CARD" '.cards[] | select(.id == $id)' data/readiness/development-cards.json >/dev/null; then
+            npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action create --title 'MKT-A01D.5 owner Scout authority' --category 'AI BUSINESS OS' --description 'Explicit owner authorization and revocation for one bounded Scout advisory work item, durable canonical grants and authenticated invocation; no external execution.' --priority HIGH --humanRequired true
+          fi
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action start
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action select
+          npm run readiness:validate
