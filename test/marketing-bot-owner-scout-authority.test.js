@@ -78,7 +78,7 @@ test("owner, organization, work, key and caller-supplied authority fields are fa
  assert.throws(()=>a.approve({...f.approval,idempotencyKey:"different"},owner),/scout_owner_approval_conflict/);
  assert.throws(()=>f.open().prepare({...f.preparation,policyVersionId:POLICY}),/invalid_scout_owner_request/);
  assert.throws(()=>f.open().prepare(f.preparation,{...owner,actorRef:"other"}),/scout_owner_scope_invalid/);
- assert.throws(()=>a.revoke({workId:f.original.work.id},{...owner,actorRef:"other"}),/scout_owner_scope_invalid/);
+ assert.throws(()=>a.revoke({workId:f.original.work.id},{...owner,actorRef:"other"}),{code:"scout_owner_approval_required",status:403});
 });
 test("corrupt or broadened authority and busy lock fail closed",t=>{
  const f=fixture(t),a=f.open().authority;a.approve(f.approval,owner);
