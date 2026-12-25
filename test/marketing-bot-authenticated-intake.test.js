@@ -24,9 +24,11 @@ test("authenticated preparation intake is opt-in, scoped, idempotent and survive
  async function login(){const r=await call("/api/auth/login",null,{email:settings.LOGIN_SEED_EMAIL,password:settings.PILOT_LOGIN_PASSWORD});assert.equal(r.status,200);return r.payload.token;}
  await start(false);
  let owner=await login();
+ assert.equal((await call(route,owner)).payload.data.preparationIntakeAvailable,false);
  assert.equal((await call(intake,owner,intent)).status,404);
  assert.equal(fs.existsSync(path.join(dir,"ops","marketing-preparation-intake.json")),false);
  await start(true);owner=await login();
+ assert.equal((await call(route,owner)).payload.data.preparationIntakeAvailable,true);
  assert.equal((await call(intake,null,intent)).status,401);
  const member=await call("/api/auth/register",null,{name:"Marketing Fixture Member",email:"marketing-member@example.test",password:"fixture-member-password"});
  assert.equal(member.status,200);

@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const settings={NODE_ENV:'test',ENABLE_MOTION_LAB:'true',AUTH_TOKEN_SECRET:'workspace-browser-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'workspace-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-workspace-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
+const settings={NODE_ENV:'test',ENABLE_MOTION_LAB:'true',ENABLE_MARKETING_PREPARATION_INTAKE:'true',AUTH_TOKEN_SECRET:'workspace-browser-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'workspace-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-workspace-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
 const {createWorldBridgeApp}=require('../world-bridge-server');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'workspace-browser-'));let browser,server,base;const checks=[];
 async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROWSER'});}
 (async()=>{try{
@@ -16,6 +16,33 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
  const page=await c.newPage();await page.goto(base+'/admin-home.html');
  await step('anonymous-directory-hidden',async()=>{await page.getByRole('link',{name:'Sign in',exact:true}).waitFor();assert.equal(await page.locator('#admin-directory').isVisible(),false);});
  await step('real-login-and-searchable-directory',async()=>{await page.getByRole('link',{name:'Sign in',exact:true}).click();await page.locator('#email').fill(settings.LOGIN_SEED_EMAIL);await page.locator('#password').fill(settings.PILOT_LOGIN_PASSWORD);await page.locator('#submit').click();await page.locator('#admin-directory').waitFor();assert.ok(await page.locator('.admin-tool-card').count()>=20);await page.locator('#admin-search').fill('athlete');assert.ok(await page.locator('.admin-tool-card').count()>0);assert.ok(await page.locator('.admin-tool-card').count()<23);await page.locator('#admin-search').fill('no-such-tool-here');assert.equal(await page.locator('.admin-tool-card').count(),0);await page.locator('#admin-search').fill('');await page.locator('#admin-category').selectOption('Rugby');assert.equal(await page.locator('.admin-tool-card').count(),6);assert.equal(await page.getByRole('link',{name:/Rugby club account setup/}).count(),1);});
+ await step('marketing-owner-assignment-real-browser',async()=>{
+  const mission=await c.newPage();
+  try{
+   await mission.addInitScript(token=>sessionStorage.setItem('maatAuthToken',token),admin.token);
+   await mission.route('**/command-center.html',async route=>{const headers={...route.request().headers(),authorization:'Bearer '+admin.token};const response=await route.fetch({headers});assert.equal(response.status(),200);await route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'text/html'});});
+   await mission.goto(base+'/command-center.html');
+   await mission.locator('[data-view="missions"]').click();
+   await mission.locator('#marketingAssignmentPanel').waitFor();
+   await mission.locator('#marketingObjective').fill('Synthetic browser preparation only');
+   let first=true;
+   await mission.route('**/api/admin/business-os/command/assignments',async route=>{
+    if(!first)return route.continue();
+    first=false;
+    await route.fetch();
+    await route.abort();
+   });
+   await mission.locator('#marketingSubmit').click();
+   await mission.waitForFunction(()=>document.querySelector('#marketingAssignmentStatus').textContent.includes('not confirmed'));
+   await mission.locator('#marketingSubmit').click();
+   await mission.waitForFunction(()=>document.querySelector('#marketingAssignmentStatus').textContent.includes('Assignment saved'));
+   await mission.reload();
+   await mission.locator('[data-view="missions"]').click();
+   await mission.locator('#marketingAssignmentPanel').waitFor();
+   await mission.waitForFunction(()=>document.querySelectorAll('#kanban [data-work]').length===1);
+   assert.equal(await mission.locator('#kanban [data-work]').count(),1);
+  }finally{await mission.close();}
+ });
  await step('admin-review-has-directory-return',async()=>{await page.getByRole('link',{name:/Athlete evidence review/}).click();await page.locator('.workspace-switch').waitFor();await page.locator('.workspace-switch').getByRole('link',{name:'Admin Home'}).click();await page.locator('#admin-directory').waitFor();});
  await step('customer-switch-hides-admin-and-floating-debug',async()=>{await page.locator('.workspace-switch').getByRole('link',{name:'Customer view',exact:true}).click();await page.locator('.workspace-switch').waitFor();assert.equal(await page.locator('#ownerFitnessLinks').isVisible(),false);assert.equal(await page.locator('#debugBtn').isVisible(),false);await page.evaluate(()=>{if(!document.getElementById('pocketptMirrorDebugLauncher')){const b=document.createElement('button');b.id='pocketptMirrorDebugLauncher';b.textContent='Debug';document.body.append(b);}});assert.equal(await page.locator('#pocketptMirrorDebugLauncher').isVisible(),false);assert.equal(await page.evaluate(()=>AuthStateRuntime.getCanonicalAuthState().user.id),admin.user.id);});
  await step('rugby-and-fitness-customer-links-preserved',async()=>{for(const url of ['/rugby-player.html','/fitness.html','/independent-workouts.html?from=fitness-home']){await page.goto(base+url);await page.locator('.workspace-switch').waitFor();assert.equal(await page.evaluate(()=>document.body.dataset.workspaceContext),'customer');assert.equal(await page.locator('a[href="/rugby-development-review.html"]').count(),0);}await page.goto(base+'/fitness.html');await page.locator('#fitness-workspace').waitFor();assert.equal(await page.locator('#journal-link').getAttribute('href'),'/independent-workouts.html?from=fitness-home');});
