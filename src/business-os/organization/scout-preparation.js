@@ -1,7 +1,9 @@
 "use strict";
 // Internal policy evaluation only. No grant creation, network, or dispatch.
 const {assessOpportunity}=require("../scout/assessment");
-function evaluateScoutPreparation({kernel,work,assignment,grantId,policyVersionId,intentId}={}){
+function evaluateScoutPreparation({kernel,coordinator,assignmentId,grantId,policyVersionId,intentId}={}){
+ const assignment=coordinator?.data?.assignments?.get(assignmentId);
+ const work=assignment&&coordinator.getWork(assignment.workId);
  if(!kernel||!work||!assignment||work.missionType!=="DISCOVER_CANDIDATE"||
  work.state!=="ASSIGNED"||work.budget?.maxCost!==0||assignment.roleId!=="SMART_SCOUT"||
  assignment.status!=="ACTIVE"||assignment.workId!==work.id||assignment.organizationId!==work.organizationId||
