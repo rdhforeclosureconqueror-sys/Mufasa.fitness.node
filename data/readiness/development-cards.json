@@ -2004,6 +2004,20 @@
       "createdAt": "2026-12-24T00:45:02.492Z",
       "source": "readiness:update",
       "taskId": "mkt-a01c-intake"
+    },
+    {
+      "id": "launch-development-mkt-a01d4-persistent-scout",
+      "board": "launch",
+      "canonical": false,
+      "title": "MKT-A01D.4 persistent Scout preparation",
+      "category": "AI BUSINESS OS",
+      "description": "Separately authorized canonical assignment, durable advisory findings and restart/replay controls; no external dispatch or automatic grants.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-25T23:08:12.726Z",
+      "source": "readiness:update",
+      "taskId": "mkt-a01d4-persistent-scout"
     }
   ]
 }
