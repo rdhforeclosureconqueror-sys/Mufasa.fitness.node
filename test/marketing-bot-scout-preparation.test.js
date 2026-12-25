@@ -39,3 +39,18 @@ test("caller-supplied work and assignment cannot replace coordinator records",()
  const f=fixture();f.coordinator.data.assignments.clear();
  assert.throws(()=>evaluateScoutPreparation(f),/scope_invalid/);
 });
+
+test("actual coordinator assignment resolves to authorized Scout evidence-gap assessment",()=>{
+ const {createOrganizationalCoordinator}=require("../src/business-os/organization/coordinator");
+ const {createRoleConfigurationRegistry}=require("../src/business-os/organization/roles");
+ const f=fixture(),roles=createRoleConfigurationRegistry({organizationId:"org"});roles.registerDefaults();
+ f.kernel.issueGrant({id:"assign",issuerActorId:"SYSTEM",subjectActorId:"scout",actionScopes:["organization.assign","scout.prepare"],resourceScopes:["organization:org","organization:org:work:w"],constraints:{}});
+ const coordinator=createOrganizationalCoordinator({organizationId:"org",roleRegistry:roles,kernel:f.kernel,runtimeInvoker:async()=>{throw Error("not permitted");}});
+ coordinator.objective({id:"o",organizationId:"org",objective:"Internal evidence gap",successCriteria:["review"],priority:"HIGH",scope:["PREPARATION_ONLY"],budget:{currency:"USD",maxCost:0},riskBoundary:"LOW",authorityRefs:["assign"],evidenceRefs:["fixture"],status:"ACTIVE"});
+ coordinator.createWork({id:"w",organizationId:"org",objectiveRef:"o",missionType:"DISCOVER_CANDIDATE",eligibleRoleIds:["SMART_SCOUT"],inputArtifactRefs:[],dependencyWorkRefs:[],authorityRefs:["assign"],policyRefs:["policy"],budget:{currency:"USD",maxCost:0},riskBoundary:"LOW",correlationId:"corr",causationId:"o",idempotencyKey:"fixture:work"});
+ const a=coordinator.assign("w",{roleId:"SMART_SCOUT",actorRef:"scout",authorityRefs:["assign"]});
+ const result=evaluateScoutPreparation({kernel:f.kernel,coordinator,assignmentId:a.id,grantId:"assign",policyVersionId:"policy",intentId:"actual"});
+ assert.equal(result.assessment.disposition,"INSUFFICIENT_EVIDENCE");
+ assert.equal(coordinator.getWork("w").state,"ASSIGNED");
+ assert.deepEqual(coordinator.listArtifacts(),[]);
+});
