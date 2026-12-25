@@ -15605,6 +15605,64 @@
       "prNumber": 1799,
       "commitSha": "696869815ecbaf5ae908e432eaadb37909dab1db",
       "timestamp": "2026-12-25T05:36:39.630Z"
+    },
+    {
+      "operationId": "29ed739b-7fb0-40dc-8b93-f50ea29e6736",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d4-persistent-scout",
+      "sourceType": "card_creation",
+      "taskId": "mkt-a01d4-persistent-scout",
+      "files": [],
+      "automated": null,
+      "evidence": "Separately authorized canonical assignment, durable advisory findings and restart/replay controls; no external dispatch or automatic grants.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-25T23:08:12.726Z"
+    },
+    {
+      "operationId": "f6b361c0-9b9d-42b8-9b48-e49eef3f8805",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d4-persistent-scout",
+      "sourceType": "implementation",
+      "taskId": "mkt-a01d4-persistent-scout",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-25T23:08:12.885Z"
+    },
+    {
+      "operationId": "53fefbe1-cee4-4a4f-9138-c5d32c2f108b",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d4-persistent-scout",
+      "sourceType": "implementation",
+      "taskId": "mkt-a01d4-persistent-scout",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-25T23:08:13.036Z"
+    },
+    {
+      "operationId": "42587930-5743-4899-a496-85956c898932",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d4-persistent-scout",
+      "sourceType": "implementation",
+      "taskId": "mkt-a01d4-persistent-scout",
+      "files": [
+        "src/business-os/organization/coordinator.js",
+        "src/business-os/organization/preparation-intake.js",
+        "src/business-os/organization/scout-preparation.js",
+        "test/marketing-bot-scout-assignment.test.js",
+        "test/marketing-bot-scout-persistent.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Hosted workflow 51861796341: 641 pass, zero fail, four PostgreSQL skips; 14 new tests including separate-process restart, revoked authority and outbox isolation. Trusted provider fixture only; no production authority provider, external dispatch or human acceptance. Preflight 51860908363.",
+      "prNumber": 1800,
+      "commitSha": "eebf64ebe9d38466bc4ee9070790fb9bf09b98bb",
+      "timestamp": "2026-12-25T23:08:13.189Z"
     }
   ]
 }
