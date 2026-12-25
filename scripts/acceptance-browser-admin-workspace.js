@@ -19,6 +19,8 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
  await step('marketing-owner-assignment-real-browser',async()=>{
   const mission=await c.newPage();
   try{
+   await mission.addInitScript(token=>sessionStorage.setItem('maatAuthToken',token),admin.token);
+   await mission.route('**/command-center.html',async route=>{const headers={...route.request().headers(),authorization:'Bearer '+admin.token};const response=await route.fetch({headers});assert.equal(response.status(),200);await route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'text/html'});});
    await mission.goto(base+'/command-center.html');
    await mission.locator('[data-view="missions"]').click();
    await mission.locator('#marketingAssignmentPanel').waitFor();
