@@ -2018,6 +2018,20 @@
       "createdAt": "2026-12-25T23:08:12.726Z",
       "source": "readiness:update",
       "taskId": "mkt-a01d4-persistent-scout"
+    },
+    {
+      "id": "launch-development-mkt-a01d5-owner-scout-authority",
+      "board": "launch",
+      "canonical": false,
+      "title": "MKT-A01D.5 owner Scout authority",
+      "category": "AI BUSINESS OS",
+      "description": "Explicit owner authorization and revocation for one bounded Scout advisory work item, durable canonical grants and authenticated invocation; no external execution.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-25T23:24:17.580Z",
+      "source": "readiness:update",
+      "taskId": "mkt-a01d5-owner-scout-authority"
     }
   ]
 }

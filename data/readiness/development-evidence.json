@@ -15663,6 +15663,64 @@
       "prNumber": 1800,
       "commitSha": "eebf64ebe9d38466bc4ee9070790fb9bf09b98bb",
       "timestamp": "2026-12-25T23:08:13.189Z"
+    },
+    {
+      "operationId": "a78e1923-d115-40ab-bdbc-d6cb914e1146",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d5-owner-scout-authority",
+      "sourceType": "card_creation",
+      "taskId": "mkt-a01d5-owner-scout-authority",
+      "files": [],
+      "automated": null,
+      "evidence": "Explicit owner authorization and revocation for one bounded Scout advisory work item, durable canonical grants and authenticated invocation; no external execution.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-25T23:24:17.580Z"
+    },
+    {
+      "operationId": "bbc4c00f-e635-45ab-a697-b81ed13fe2a4",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d5-owner-scout-authority",
+      "sourceType": "implementation",
+      "taskId": "mkt-a01d5-owner-scout-authority",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-25T23:24:17.714Z"
+    },
+    {
+      "operationId": "e6056d30-c1d3-4477-b118-875ac7236009",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d5-owner-scout-authority",
+      "sourceType": "implementation",
+      "taskId": "mkt-a01d5-owner-scout-authority",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-25T23:24:17.841Z"
+    },
+    {
+      "operationId": "a97e8863-a9af-42b2-a02f-95b4c7fd62e4",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a01d5-owner-scout-authority",
+      "sourceType": "implementation",
+      "taskId": "mkt-a01d5-owner-scout-authority",
+      "files": [
+        "server.js",
+        "src/business-os/organization/owner-scout-authority.js",
+        "src/business-os/organization/preparation-intake.js",
+        "test/marketing-bot-owner-scout-authority.test.js",
+        "test/marketing-bot-owner-scout-http.test.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Hosted workflow 51863651252: 650 pass, zero fail, four PostgreSQL skips; nine new tests including authenticated HTTP restart, explicit scoped owner approval, expiry, durable revocation and exact payload validation. Isolated environment only; production flags, storage alignment, UI and human acceptance not qualified. Preflight 51863003688.",
+      "prNumber": 1801,
+      "commitSha": "607fbf9438ed986475e7c480c3ec907fde7547dd",
+      "timestamp": "2026-12-25T23:24:17.970Z"
     }
   ]
 }
