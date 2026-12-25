@@ -587,8 +587,17 @@ function createApp(options = {}) {
   const readinessCard = cardId => Object.values(launchReadinessService.snapshot().boards || {}).flat().find(card => card.id === cardId) || null;
   // Explicit opt-in; no provider dispatch or execution grant is created here.
   const preparationOrganizationId = env.AI_BUSINESS_OS_ORGANIZATION_ID || "mufasa-fitness";
-  const preparationIntake = env.ENABLE_MARKETING_PREPARATION_INTAKE === "true"
-    ? createPreparationIntake({ filePath: path.join(OPS_DIR, "marketing-preparation-intake.json"), organizationId: preparationOrganizationId })
+  const intakeEnabled = env.ENABLE_MARKETING_PREPARATION_INTAKE === "true";
+  const scoutEnabled = intakeEnabled && env.ENABLE_MARKETING_SCOUT_PREPARATION === "true";
+  const scoutAuthority = scoutEnabled
+    ? require("./src/business-os/organization/owner-scout-authority").createOwnerScoutAuthority({
+        filePath: path.join(OPS_DIR, "marketing-scout-authority.json"), organizationId: preparationOrganizationId,
+        readSource: workId => preparationIntake.getIntakeSource(workId)
+      })
+    : null;
+  const preparationIntake = intakeEnabled
+    ? createPreparationIntake({ filePath: path.join(OPS_DIR, "marketing-preparation-intake.json"),
+        organizationId: preparationOrganizationId, scoutKernel: scoutAuthority || undefined })
     : null;
   if (preparationIntake && options.organizationReader) throw new Error("marketing_intake_reader_conflict");
   const commandCenterService = createCommandCenterService({
@@ -2819,9 +2828,32 @@ function createApp(options = {}) {
         }
       });
   }
+  if (scoutAuthority) {
+    const scoutOwnerRoute = (operation) => (req,res,next) => {
+      if (req.authz.role !== "super_admin" || !/^Bearer [^\s]+$/i.test(req.get("authorization") || ""))
+        return next(new ApiError("FORBIDDEN", "Super-admin bearer authorization required", 403));
+      res.set("Cache-Control", "private, no-store");
+      const identity = { actorRef: req.auth.userId, actorOrganizationId: preparationOrganizationId };
+      try {
+        const result = operation(req.body, identity);
+        return ok(res, req.requestId, result, result.replayed ? 200 : 201);
+      } catch (error) {
+        if ([400,403,404,409,503].includes(error.status))
+          return next(new ApiError(error.code.toUpperCase(), "Scout preparation request rejected", error.status));
+        if (/scout_(?:assignment|preparation)_authority_denied/.test(error.message))
+          return next(new ApiError("FORBIDDEN", "Scout constitutional authorization denied", 403));
+        return next(error);
+      }
+    };
+    const scoutRoute = "/api/admin/business-os/command/scout";
+    app.post(scoutRoute+"/authorize", ...liveAdmin, preparationScope, createRateLimiter({windowMs:60_000,max:10}), scoutOwnerRoute(scoutAuthority.approve));
+    app.post(scoutRoute+"/prepare", ...liveAdmin, preparationScope, createRateLimiter({windowMs:60_000,max:10}),
+      scoutOwnerRoute((body,identity)=>scoutAuthority.prepare(body,identity,preparationIntake.prepareScout)));
+    app.post(scoutRoute+"/revoke", ...liveAdmin, preparationScope, createRateLimiter({windowMs:60_000,max:10}), scoutOwnerRoute(scoutAuthority.revoke));
+  }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
-  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin")});});
+  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin")});});
   app.get("/api/admin/business-os/command/diagnostics", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.diagnostics()));
   app.post("/api/admin/business-os/command/intelligence", createRateLimiter({windowMs:60_000,max:30}), ...commandRead, asyncHandler(async(req,res)=>ok(res,req.requestId,await commandCenterService.converse({actor:{userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||process.env.AI_BUSINESS_OS_ORGANIZATION_ID||"mufasa-fitness"},question:req.body?.question,mode:req.body?.mode,screenContext:req.body?.screenContext,conversationId:req.body?.conversationId}))));
   app.get("/admin-controlled-live.html", ...liveAdmin, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"admin-controlled-live.html")));
