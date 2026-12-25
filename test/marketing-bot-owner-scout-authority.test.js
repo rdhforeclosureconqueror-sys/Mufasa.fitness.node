@@ -94,3 +94,28 @@ test("corrupt or broadened authority and busy lock fail closed",t=>{
  assert.equal(fs.readFileSync(f.filePath,"utf8"),changed);
  assert.equal(f.open().intake.snapshot().artifacts.length,0);
 });
+
+test("revocation before first preparation still succeeds if intake storage becomes unreadable",t=>{
+ const f=fixture(t),a=f.open().authority;
+ a.approve(f.approval,owner);
+ const original=fs.readFileSync(f.intakePath,"utf8");
+ fs.writeFileSync(f.intakePath,"{corrupt");
+ const revoked=f.open().authority.revoke({workId:f.original.work.id},owner);
+ assert.equal(revoked.grant.status,"REVOKED");
+ fs.writeFileSync(f.intakePath,original);
+ assert.throws(()=>f.open().prepare(f.preparation),/scout_owner_approval_inactive/);
+ assert.equal(f.open().intake.snapshot().artifacts.length,0);
+});
+test("trusted provider rejects unexpected payloads even within an approved invocation",t=>{
+ const f=fixture(t),{authority}=f.open(),approved=authority.approve(f.approval,owner);
+ authority.prepare(f.preparation,owner,(intent,actor)=>{
+  const base={actorId:actor.actorRef,grantId:intent.grantId,policyVersionId:POLICY,resourceScope:approved.grant.resourceScopes[0],intentId:"fixture"};
+  for(const request of [
+    {...base,actionType:"external.publish",payload:{}},
+    {...base,actionType:"organization.assign",payload:{workId:intent.workId,intakeReceiptRef:f.original.receipt.id,roleId:"SALES",mode:MODE}},
+    {...base,actionType:"scout.prepare",payload:{workId:intent.workId,assignmentId:"assignment",mode:MODE,externalExecutionAuthorized:true}}
+  ])assert.equal(authority.authorize(request).ok,false);
+  return {replayed:false};
+ });
+ assert.equal(f.open().intake.snapshot().artifacts.length,0);
+});
