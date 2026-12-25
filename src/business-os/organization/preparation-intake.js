@@ -46,8 +46,11 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
     try { raw = fs.readFileSync(filePath, "utf8"); }
     catch (error) { if (error.code === "ENOENT") return empty(); throw error; }
     let state;
+    try { state = JSON.parse(raw); } catch { throw problem("intake_repository_corrupt", 503); }
+    return validate(state);
+  }
+  function validate(state) {
     try {
-      state = JSON.parse(raw);
       if (![1, 2].includes(state.version) || state.organizationId !== organizationId || !Array.isArray(state.records) ||
           (state.version === 1 ? Object.hasOwn(state, "preparations") : !Array.isArray(state.preparations) || !state.preparations.length)) throw Error();
       const keys = new Set(), ids = new Set();
@@ -124,10 +127,12 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
     return state;
   }
   function save(state) {
+    const serialized = JSON.stringify(state);
+    validate(JSON.parse(serialized));
     const temp = filePath + "." + crypto.randomUUID() + ".tmp";
     try {
       const fd = fs.openSync(temp, "wx", 0o600);
-      try { fs.writeFileSync(fd, JSON.stringify(state)); fs.fsyncSync(fd); }
+      try { fs.writeFileSync(fd, serialized); fs.fsyncSync(fd); }
       finally { fs.closeSync(fd); }
       fs.renameSync(temp, filePath);
       const dir = fs.openSync(path.dirname(filePath), "r");
