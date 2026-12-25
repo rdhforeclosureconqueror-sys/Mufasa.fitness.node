@@ -14,7 +14,7 @@ function evaluateScoutPreparation({kernel,coordinator,assignmentId,grantId,polic
  if(!auth.ok)throw Error("scout_preparation_authority_denied:"+auth.code);
  const assessment=assessOpportunity({observations:[],unknowns:["No verified market observations supplied"],productReadiness:"UNKNOWN"});
  return Object.freeze({kind:"ScoutPreparationAssessment",workId:work.id,assignmentId:assignment.id,
- authorityRef:auth.grant.id,policyDecisionRef:auth.decision.id,assessment,
+ authorityRef:auth.grant.id,policyDecisionRef:auth.decision.id,policyDecision:auth.decision,assessment,
  classification:"INTERNAL_EVIDENCE_GAP_ONLY",externalExecutionAuthorized:false,analystAdvanceAuthorized:false});
 }
 module.exports={evaluateScoutPreparation};
