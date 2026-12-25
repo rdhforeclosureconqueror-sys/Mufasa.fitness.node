@@ -215,7 +215,15 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
       if (!original) throw problem("scout_work_not_found", 404);
       if (intent.grantId === original.receipt.id) throw problem("scout_preparation_authority_denied", 403);
       const assignmentIntentId = "assign:" + crypto.randomUUID(), scoutIntentId = "prepare:" + crypto.randomUUID();
-      const coordinator = createOrganizationalCoordinator({ organizationId, roleRegistry: roles, kernel: scoutKernel, clock,
+      // Stage coordinator lifecycle events in a private canonical kernel. Live
+      // authority is still checked by the trusted provider for both actions.
+      // This prevents shared outbox publication before the atomic durable commit.
+      const stagedKernel = createConstitutionalKernel({ clock });
+      const coordinatorKernel = Object.freeze({
+        authorize: request => scoutKernel.authorize(request),
+        recordLifecycleEvent: event => stagedKernel.recordLifecycleEvent(event)
+      });
+      const coordinator = createOrganizationalCoordinator({ organizationId, roleRegistry: roles, kernel: coordinatorKernel, clock,
         runtimeInvoker: async () => { throw problem("intake_execution_forbidden", 403); } });
       // Recreate only the validated intake records through canonical methods.
       // No coordinator Map hydration or grant issuance is performed.
