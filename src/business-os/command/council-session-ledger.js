@@ -8,6 +8,7 @@ const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypt
 const {COMMAND_COUNCIL_PERSONALITY,COMMAND_COUNCIL_PERSONALITY_VERSION}=require("./personality");
 const ORDER=Object.freeze(Object.keys(COMMAND_COUNCIL_PERSONALITY.council));
 const SPECIALIST_KINDS=Object.freeze(["STRENGTH","WEAKNESS","RISK","OPPORTUNITY"]);
+const SYNTHESIS_KINDS=Object.freeze(["SYNTHESIS","AGREEMENT","DISAGREEMENT","NEXT_ACTION"]);
 const CLASSIFICATIONS=Object.freeze(["OBSERVED_FACT","SUPPORTED_INFERENCE","HYPOTHESIS","UNKNOWN","RECOMMENDATION","ACTION_REQUIRING_AUTHORITY"]);
 const VERSION="command-council-session/1";
 const TTL_MS=24*60*60*1000,MAX_SESSIONS=256,MAX_SNAPSHOT_BYTES=1_048_576,MAX_STAGE_BYTES=65_536;
@@ -57,13 +58,13 @@ function normalizeStage(input,seat,evidence){
  check(idValid(input.requestId)&&input.seat===seat&&input.evidenceDigest===digest(evidence),"council_stage_mismatch",409);
  check(Array.isArray(input.claims)&&input.claims.length<=16&&listOf(input.materialGaps,32,800)&&listOf(input.validationRefs,16,256)&&input.validationRefs.length>0,"council_stage_invalid");
  check(new Set(input.validationRefs).size===input.validationRefs.length,"council_validation_duplicate");
- const expected=seat==="MAAT"?["SYNTHESIS"]:SPECIALIST_KINDS,byId=new Map(evidence.map(e=>[e.id,JSON.stringify(e.content)]));
+ const expected=seat==="MAAT"?SYNTHESIS_KINDS:SPECIALIST_KINDS,byId=new Map(evidence.map(e=>[e.id,JSON.stringify(e.content)]));
  for(const claim of input.claims){
-  check(sameKeys(claim,["seat","findingType","statement","classification","evidenceRefs","evidenceQuotes"])&&claim.seat===seat&&[...expected,"GENERAL"].includes(claim.findingType)&&bounded(claim.statement,1200)&&CLASSIFICATIONS.includes(claim.classification)&&listOf(claim.evidenceRefs,16,256)&&listOf(claim.evidenceQuotes,16,600),"council_claim_invalid");
+  check(sameKeys(claim,["seat","findingType","statement","classification","evidenceRefs","evidenceQuotes"])&&claim.seat===seat&&expected.includes(claim.findingType)&&bounded(claim.statement,1200)&&CLASSIFICATIONS.includes(claim.classification)&&listOf(claim.evidenceRefs,16,256)&&listOf(claim.evidenceQuotes,16,600),"council_claim_invalid");
   check(claim.evidenceRefs.every(ref=>byId.has(ref))&&new Set(claim.evidenceRefs).size===claim.evidenceRefs.length,"council_claim_evidence_invalid");
   if(["OBSERVED_FACT","SUPPORTED_INFERENCE"].includes(claim.classification))check(claim.evidenceQuotes.length>0&&claim.evidenceQuotes.every(q=>claim.evidenceRefs.some(ref=>byId.get(ref).includes(q))),"council_claim_ungrounded");
  }
- check(expected.every(kind=>input.claims.some(c=>c.findingType===kind)),"council_stage_incomplete",422);
+ check(input.claims.length===expected.length&&expected.every(kind=>input.claims.filter(c=>c.findingType===kind).length===1),"council_stage_incomplete",422);
  check(within(input,MAX_STAGE_BYTES-4096),"council_stage_too_large",413);
  return clone(input);
 }
@@ -129,4 +130,4 @@ function createCouncilSessionLedger({root,organizationId,clock=()=>new Date()}={
  }
  return Object.freeze({start,read,commit});
 }
-module.exports={createCouncilSessionLedger,COUNCIL_ORDER:ORDER,COUNCIL_SESSION_VERSION:VERSION,COUNCIL_SESSION_TTL_MS:TTL_MS};
+module.exports={createCouncilSessionLedger,COUNCIL_ORDER:ORDER,COUNCIL_SESSION_VERSION:VERSION,COUNCIL_SESSION_TTL_MS:TTL_MS,COUNCIL_SPECIALIST_SLOTS:SPECIALIST_KINDS,COUNCIL_SYNTHESIS_SLOTS:SYNTHESIS_KINDS};
