@@ -155,6 +155,28 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
    }finally{active=null}
   })
  }
+ // Read-only, owner-scoped projection. No grant restoration or issuance.
+ function describeOwnerWork(items,identity){
+  const ownerRef=owner(identity),state=read(),observedAt=clock().toISOString();
+  const records=new Map(state.records.filter(r=>r.approval.ownerRef===ownerRef).map(r=>[r.approval.workId,r]));
+  return {ownerRef,organizationId,observedAt,work:items.map(item=>{
+   const entry=records.get(item.workId),artifact=item.artifact;
+   if(entry&&entry.approval.intakeReceiptRef!==item.receiptRef)throw fail("scout_authority_receipt_mismatch",503);
+   const authorityState=!entry?"NOT_AUTHORIZED":entry.revocation?"REVOKED":
+    Date.parse(entry.grant.expiresAt)<=Date.parse(observedAt)?"EXPIRED":"AUTHORIZED";
+   const assessment=artifact?.assessment?.assessment;
+   return {workId:item.workId,objective:item.objective,state:item.state,
+    authorityState,expiresAt:entry?.grant.expiresAt||null,approvalRef:entry?.approval.id||null,
+    grantRef:entry?.grant.id||null,revokedAt:entry?.revocation?.at||null,
+    findings:artifact?{artifactRef:artifact.id,disposition:assessment.disposition,
+     classification:artifact.assessment.classification,unknowns:assessment.factors.unknowns.basis,
+     limitations:assessment.limitations,evidenceRefs:artifact.sourceEvidenceRefs,
+     externalExecutionAuthorized:false,analystAdvanceAuthorized:false}:null,
+    canAuthorize:!entry&&!artifact&&item.state==="ELIGIBLE",
+    canPrepare:authorityState==="AUTHORIZED"&&!artifact&&item.state==="ELIGIBLE",
+    canRevoke:Boolean(entry&&!entry.revocation)};
+  })};
+ }
  function authorize(request){
   if(!active||request.actorId!==subject||request.grantId!==active.grant.id||request.policyVersionId!==POLICY||
      request.resourceScope!==scope(active.workId)||!ACTIONS.includes(request.actionType))return {ok:false,code:"SCOUT_OWNER_SCOPE_DENIED"};
@@ -166,6 +188,6 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
     return {ok:false,code:"SCOUT_OWNER_PAYLOAD_DENIED"};
   return active.kernel.authorize(request);
  }
- return Object.freeze({approve,revoke,prepare,authorize});
+ return Object.freeze({approve,revoke,prepare,authorize,describeOwnerWork});
 }
 module.exports={createOwnerScoutAuthority,MODE,POLICY};
