@@ -1,0 +1,38 @@
+name: Command Intelligence reliability preflight
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/command-intelligence-reliability-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.event.pull_request.head.ref == 'fix/command-intelligence-request-reliability' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select existing canonical development card and reproduce mismatch
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/command-reliability-ops.json
+        run: |
+          set -euo pipefail
+          CARD=launch-development-command-center-command-intelligence
+          TASK=command-center-command-intelligence
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action start
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action select
+          npm run readiness:validate
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const api=fs.readFileSync('public/api-client.js','utf8'),command=fs.readFileSync('public/command-center.js','utf8'),brain=fs.readFileSync('src/business-os/command/brain.js','utf8');
+          assert.match(api,/options\.timeoutMs \|\| 15000/);
+          assert.match(brain,/timeoutMs:Math\.max\(20000/);
+          const wrapper=command.slice(command.indexOf('async function json'),command.indexOf('const node='));
+          assert.doesNotMatch(wrapper,/timeoutMs/);
+          console.log('REPRODUCED: client defaults to 15s; per-model-attempt server deadline >=20s; Command wrapper does not pass override. This is a source-contract failure, not measured provider latency.');
+          JS
