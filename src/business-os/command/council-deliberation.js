@@ -50,7 +50,7 @@ function createCouncilDeliberation({ledger,brain}={}){
   try{
    // Use validated, attributed conclusions, not hidden reasoning or a fresh evidence snapshot.
    const priorFindings=state.checkpoints.map(c=>({seat:c.stage.seat,checkpointRef:c.checksum,claims:c.stage.claims,materialGaps:c.stage.materialGaps}));
-   const args={actor,question:snapshot.question,mode:snapshot.mode,requestId,intent:snapshot.intent,evidence:snapshot.evidence,seat,priorFindings,signal};
+   const args={actor,question:snapshot.question,mode:snapshot.mode,requestId,intent:snapshot.intent,evidence:snapshot.evidence,authorityRequirements:snapshot.authorityRequirements,seat,priorFindings,signal};
    const reasoned=await brain.reasonCouncilSeat(args);
    if(signal?.aborted)return failed("CANCELLED","COUNCIL_REQUEST_CANCELLED");
    const reasonRefs=successRefs(reasoned);
