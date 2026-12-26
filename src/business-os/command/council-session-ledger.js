@@ -128,6 +128,20 @@ function createCouncilSessionLedger({root,organizationId,clock=()=>new Date()}={
   check(digest(next.checkpoints[expectedIndex]?.stage)===digest(stage),"council_checkpoint_conflict",409);
   return {...next,replayed:!created};
  }
- return Object.freeze({start,read,commit});
+ function list(actor){
+  const owner=actorId(actor);let names;
+  try{names=fs.readdirSync(root)}catch(error){if(error.code==="ENOENT")return [];throw error}
+  const sessions=[];
+  for(const name of names.filter(n=>/^[a-f0-9]{64}$/.test(n))){
+   const record=readRecord(path.join(root,name),"session.json",MAX_SNAPSHOT_BYTES);
+   if(!record)continue;const h=record.value;
+   if(h.actorRef!==owner||h.organizationId!==organizationId)continue;
+   check(name===digest([organizationId,owner,h.sessionId]),"council_repository_corrupt",503);
+   const s=read(actor,h.sessionId);
+   sessions.push({sessionId:h.sessionId,question:h.snapshot.question,createdAt:h.createdAt,expiresAt:h.expiresAt,status:s.status,completed:s.completed,total:s.total,nextSeat:s.nextSeat});
+  }
+  return sessions.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.sessionId.localeCompare(b.sessionId));
+ }
+ return Object.freeze({start,read,commit,list});
 }
 module.exports={createCouncilSessionLedger,COUNCIL_ORDER:ORDER,COUNCIL_SESSION_VERSION:VERSION,COUNCIL_SESSION_TTL_MS:TTL_MS,COUNCIL_SPECIALIST_SLOTS:SPECIALIST_KINDS,COUNCIL_SYNTHESIS_SLOTS:SYNTHESIS_KINDS};
