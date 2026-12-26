@@ -28,9 +28,10 @@ function createMemorySystem({clock=()=>new Date(),id=()=>crypto.randomUUID(),fre
  function retrieve({actor,subjectRefs=[],workRefs=[],memoryTypes=[],scope,taskRef,requireFresh=false,tags=[],includeHistorical=false}){
   const redactions=[];let rows=[...memories.values()].filter(r=>r.status!=="TOMBSTONED"&&(includeHistorical||!["ARCHIVED","SUPERSEDED","EXPIRED"].includes(r.status)));
   rows=rows.filter(r=>sameOrganization(r,actor));
-  rows=rows.filter(r=>{const allowed=canRead(r,actor);if(!allowed)redactions.push({recordId:r.id,reason:"PERMISSION_DENIED",payloadExposed:false});return allowed});
   rows=rows.filter(r=>!scope||r.scope===scope).filter(r=>!memoryTypes.length||memoryTypes.includes(r.memoryType)).filter(r=>!subjectRefs.length||subjectRefs.some(x=>(r.subjectRefs||[]).includes(x))).filter(r=>!workRefs.length||workRefs.some(x=>(r.workRefs||[]).includes(x))).filter(r=>!tags.length||tags.every(x=>(r.tags||[]).includes(x)));
   rows=rows.filter(r=>r.memoryType!=="WORKING"||r.taskRef===taskRef);
+  // Only candidates within the requested retrieval scope can contribute a permission denial.
+  rows=rows.filter(r=>{const allowed=canRead(r,actor);if(!allowed)redactions.push({recordId:r.id,reason:"PERMISSION_DENIED",payloadExposed:false});return allowed});
   const at=clock();rows=rows.filter(r=>!(r.expiryAt&&new Date(r.expiryAt)<=at)).filter(r=>!requireFresh||freshness(r,at));return {records:rows.map(clone),redactions};
  }
  function proposeClaim(values){const status=values.status||"CANDIDATE";if(status!=="CANDIDATE")throw new Error("claim_must_begin_candidate");const claim=C.assertContract(C.KnowledgeClaim({supportingEvidenceRefs:[],supportingMemoryRefs:[],contradictingRefs:[],derivationRefs:[],confidenceMethod:null,confidenceValue:null,freshnessClass:"STANDARD",validFrom:null,validTo:null,...values,id:values.id||id(),status,createdAt:values.createdAt||now(),updatedAt:values.updatedAt||now(),version:values.version||1}));claims.set(claim.id,claim);return claim}
