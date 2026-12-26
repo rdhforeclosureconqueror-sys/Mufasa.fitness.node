@@ -18,7 +18,7 @@ async function boundedInvoke(adapter,request,profile,ms,parentSignal){
   return await Promise.race([stopped,Promise.resolve().then(()=>adapter.invoke({request,profile,signal:controller.signal}))]);
  }finally{clearTimeout(timer);if(onParent)parentSignal?.removeEventListener("abort",onParent);if(onAbort)controller.signal.removeEventListener("abort",onAbort)}
 }
-const matchesType=(value,type)=>type==="array"?Array.isArray(value):type==="null"?value===null:type==="object"?value!==null&&!Array.isArray(value)&&typeof value==="object":typeof value===type;
+const matchesType=(value,type)=>Array.isArray(type)?type.some(member=>matchesType(value,member)):type==="array"?Array.isArray(value):type==="null"?value===null:type==="object"?value!==null&&!Array.isArray(value)&&typeof value==="object":typeof value===type;
 function validateSchema(value,schema,path="$"){
  if(schema.type&&!matchesType(value,schema.type))return `${path}:expected_${schema.type}`;
  if(schema.enum&&!schema.enum.includes(value))return `${path}:not_in_enum`;
@@ -41,7 +41,7 @@ function selectModel(request,profiles,health={},policyVersion="model-selection/1
  eligible.sort((a,b)=>(a.priority??100)-(b.priority??100)||a.id.localeCompare(b.id));
  return C.ModelSelectionDecision({id:`selection-${request.id}`,requestId:request.id,selectedProfileId:eligible[0]?.id||null,eligibleProfileIds:eligible.map(x=>x.id),reasonCodes:eligible.length?["CAPABILITY_POLICY_MATCH"]:["NO_ELIGIBLE_MODEL"],policyVersion});
 }
-function createModelGateway({profiles=[],adapters={},authorize,isKillSwitchActive=()=>false,clock=()=>new Date(),id=()=>crypto.randomUUID(),maxAttempts=2,timeoutMs=1000,selectionPolicyVersion="model-selection/1",health={},audit=()=>{},recordEvidence=()=>null}={}){
+function createModelGateway({profiles=[],adapters={},authorize,isKillSwitchActive=()=>false,clock=()=>new Date(),id=()=>crypto.randomUUID(),maxAttempts=2,retryTimeouts=true,timeoutMs=1000,selectionPolicyVersion="model-selection/1",health={},audit=()=>{},recordEvidence=()=>null}={}){
  const invocations=[];
  const now=()=>clock().toISOString();
  const fail=(request,stage,code,attempts=[],error)=>{const outcomes={};for(const name of STAGES.slice(0,STAGES.indexOf(stage)))outcomes[name]={status:"PASS",reason:`${name.toLowerCase()}_passed`};outcomes[stage]={status:"FAIL",reason:code};const diagnostics=deriveDiagnostics(outcomes,now());audit({type:"COGNITIVE_INVOCATION",outcome:"FAILED",requestId:request.id,code,correlationId:request.correlationId});return C.GatewayResult({ok:false,requestId:request.id,invocations:attempts,error:error||C.ProviderError({code,message:code,retryable:false}),diagnostics})};
@@ -70,8 +70,9 @@ function createModelGateway({profiles=[],adapters={},authorize,isKillSwitchActiv
      const result=C.assertContract(C.CognitiveResult({id:id(),requestId:request.id,invocationIds:invocations.filter(x=>x.requestId===request.id).map(x=>x.id),resultType:request.taskType,content:parsed,metacognitiveState:parsed.metacognitiveState||"SUFFICIENT_EVIDENCE",modelAttributedUncertainty:parsed.uncertainty??null,systemConfidence:null,evidenceRefs:[...(request.evidenceRefs||[]),...(evidenceRef?[evidenceRef]:[])],limitations:parsed.limitations||[],reasoningTraceSummary:trace,structuredIntentCandidate:parsed.structuredIntentCandidate||null,createdAt:now(),authoritative:false}));
      const outcomes=Object.fromEntries(STAGES.map(stage=>[stage,{status:"PASS",reason:`${stage.toLowerCase()}_passed`} ]));const diagnostics=deriveDiagnostics(outcomes,now());audit({type:"COGNITIVE_INVOCATION",outcome:"SUCCEEDED",requestId:request.id,invocationId:invocation.id,correlationId:request.correlationId,provider:profile.provider,model:profile.model,version:profile.version});
      return C.GatewayResult({ok:true,requestId:request.id,invocations:invocations.filter(x=>x.requestId===request.id),selection,result,diagnostics});
-    }catch(error){lastError=normalizeError(error);invocations.push(C.ModelInvocation({...base,endedAt:now(),latencyMs:Date.now()-started,status:"FAILED",error:lastError,schemaValidation:"NOT_RUN"}));if(signal?.aborted||!lastError.retryable)break;if(attempt<maxAttempts)await sleep(0)}
+    }catch(error){lastError=normalizeError(error);invocations.push(C.ModelInvocation({...base,endedAt:now(),latencyMs:Date.now()-started,status:"FAILED",error:lastError,schemaValidation:"NOT_RUN"}));if(signal?.aborted||!lastError.retryable||(!retryTimeouts&&lastError.code==="TIMEOUT"))break;if(attempt<maxAttempts)await sleep(0)}
    }
+   if(!retryTimeouts&&lastError?.code==="TIMEOUT")break;
   }
   const requestInvocations=invocations.filter(x=>x.requestId===request.id);const stage=lastError?.code==="MALFORMED_RESPONSE"?"RESPONSE_PARSE":lastError?.code==="SCHEMA_INVALID"?"SCHEMA_VALIDATION":"PROVIDER_INVOCATION";return fail(request,stage,lastError?.code||"UNKNOWN_PROVIDER_ERROR",requestInvocations,lastError);
  }
