@@ -39,13 +39,13 @@ function create({request,getOwner,isCommandBusy,onBusy,onSpeak,getMode}){
  function message(text){status.textContent=text;buttons()}
  function clear(){session=null;needsReadback=false;results.replaceChildren();$("councilSeatList").replaceChildren();$("councilObjective").textContent="";$("councilCount").textContent="No session selected";$("councilEvidence").textContent="";progress.value=0;select.replaceChildren(el("option","Choose saved session"));select.options[0].value="";buttons()}
  function invalidate(){
-  generation++;continuous=false;operation?.controller.abort();operation=null;discovery=null;pendingStart=null;owner=null;enabled=false;panel.hidden=true;clear();onBusy(false);
+  const wasBusy=Boolean(operation);generation++;continuous=false;operation?.controller.abort();operation=null;discovery=null;pendingStart=null;owner=null;enabled=false;panel.hidden=true;clear();if(wasBusy)onBusy(false);
  }
  async function discover(){
   if(!enabled||discovery||operation)return;
   const g=generation;
   const task=(async()=>{try{
-   const data=await request(URL);if(!valid(g))return;
+   const data=await request(URL);if(!valid(g)||operation)return;
    const previous=session?.sessionId||select.value;
    select.replaceChildren(el("option","Choose saved session"));select.options[0].value="";
    for(const s of data.sessions){const o=el("option",s.completed+"/"+s.total+" · "+s.status+" · "+s.question.slice(0,75));o.value=s.sessionId;select.append(o)}
@@ -109,7 +109,7 @@ function create({request,getOwner,isCommandBusy,onBusy,onSpeak,getMode}){
  restoreButton.onclick=restore;
  select.onchange=buttons;
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&(continuous||operation))pause()});
- return Object.freeze({update,invalidate,handles,submit,pause,busy:()=>Boolean(operation),refresh:discover});
+ return Object.freeze({update,invalidate,handles,submit,pause,busy:()=>Boolean(operation),refresh:discover,sync:buttons});
 }
 window.CommandCouncilSession=Object.freeze({create});
 })();
