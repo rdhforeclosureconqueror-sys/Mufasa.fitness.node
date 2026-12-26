@@ -119,3 +119,25 @@ test("trusted provider rejects unexpected payloads even within an approved invoc
  });
  assert.equal(f.open().intake.snapshot().artifacts.length,0);
 });
+
+test("owner status readback is scoped, read-only and reflects expiry without reissuing authority",t=>{
+ const f=fixture(t),a=f.open(),other={actorRef:"other-owner",actorOrganizationId:org};
+ a.intake.submit({productRef:"push_up",objective:"Other owner assignment",idempotencyKey:"other-intake"},other);
+ const observed=identity=>a.authority.describeOwnerWork(a.intake.listOwnerIntakes(identity.actorRef),identity);
+ const before=observed(owner);
+ assert.equal(before.work.length,1);assert.equal(before.work[0].workId,f.original.work.id);
+ assert.equal(before.work[0].authorityState,"NOT_AUTHORIZED");
+ assert.equal(observed(other).work.length,1);assert.notEqual(observed(other).work[0].workId,f.original.work.id);
+ assert.equal(fs.existsSync(f.filePath),false);
+ a.authority.approve(f.approval,owner);
+ const bytes=fs.readFileSync(f.filePath,"utf8");
+ assert.equal(observed(owner).work[0].authorityState,"AUTHORIZED");
+ assert.equal(observed(other).work[0].authorityState,"NOT_AUTHORIZED");
+ f.advance(24*60*60*1000);
+ const expired=observed(owner).work[0];
+ assert.equal(expired.authorityState,"EXPIRED");assert.equal(expired.canAuthorize,false);assert.equal(expired.canPrepare,false);assert.equal(expired.canRevoke,true);
+ assert.equal(fs.readFileSync(f.filePath,"utf8"),bytes);
+ assert.throws(()=>observed({...owner,actorOrganizationId:"other"}),/scout_owner_scope_invalid/);
+ fs.writeFileSync(f.filePath,"{corrupt");
+ assert.throws(()=>observed(owner),/scout_authority_repository_corrupt/);
+});
