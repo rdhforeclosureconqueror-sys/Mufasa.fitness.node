@@ -20,7 +20,9 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
     if(options.signal.aborted)abort();else options.signal.addEventListener('abort',abort,{once:true});
    });
   }
-  const value=intent?{intent:'inspect system',informationNeeds:['governed state'],toolNames:['get_command_summary'],contextReferences:[],actionRequested:false,limitations:[]}:{answer:'Synthetic grounded response from isolated provider.',facts:[],inferences:[],unknowns:['No live provider used.'],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],claims:[],materialGaps:['No live provider used.']};
+  const councilSeats=['CLARKE','BEN_JOCHANNAN','MALCOLM_X','GARVEY','PAYTON','ALI','THOTH','MAAT'];
+  const councilClaims=councilSeats.flatMap(seat=>(seat==='MAAT'?['SYNTHESIS']:['STRENGTH','WEAKNESS','RISK','OPPORTUNITY']).map(findingType=>({seat,findingType,statement:'Synthetic bounded recommendation.',classification:'RECOMMENDATION',evidenceRefs:[],evidenceQuotes:[]})));
+  const value=intent?{intent:'inspect system',informationNeeds:['governed state'],toolNames:['get_command_summary'],contextReferences:[],actionRequested:false,limitations:[]}:envelope.operation==='CLAIM_GROUNDING_VALIDATION'?{decisions:envelope.proposedClaims.map(c=>({index:c.index,classification:c.classification})),materialGaps:[]}:{answer:'Synthetic grounded response from isolated provider.',facts:[],inferences:[],unknowns:['No live provider used.'],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],claims:envelope.fullCouncil?councilClaims:[],materialGaps:['No live provider used.']};
   return new Response(JSON.stringify({output_text:JSON.stringify(value),status:'completed'}),{status:200,headers:{'content-type':'application/json'}});
  }});
  server=createWorldBridgeApp({dataDir:dir,commandBrain}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;
@@ -65,6 +67,23 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await command.locator('#commandSend').click();
    await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent==='Response received.');
    assert.equal(cancelIntentCalls,2);assert.equal(await command.locator('#question').inputValue(),'');
+   await command.locator('#question').fill('Bring the entire Council together');
+   await command.locator('#commandSend').click();
+   await command.waitForFunction(()=>document.querySelector('#messages').textContent.includes('MAAT\nSYNTHESIS'));
+   const report=await command.locator('#messages .assistant').last().textContent();
+   for(const seat of ['CLARKE','BEN_JOCHANNAN','MALCOLM_X','GARVEY','PAYTON','ALI','THOTH','MAAT'])assert.ok(report.includes(seat),seat);
+   for(const width of [320,390]){
+    await command.setViewportSize({width,height:844});
+    assert.ok(await command.evaluate(()=>{
+     const p=document.querySelector('#intelligencePanel'),r=p.getBoundingClientRect();
+     const inside=el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1};
+     return r.left>=-1&&r.right<=innerWidth+1&&p.scrollWidth<=p.clientWidth+1&&['#question','#voiceInput','#voiceOutput','#commandSend'].every(id=>inside(document.querySelector(id)));
+    }),"drawer and composer fit "+width+"px");
+   }
+   await command.locator('[data-close-intel]').click();
+   await command.waitForFunction(()=>!document.querySelector('#intelligencePanel').classList.contains('open'));
+   assert.ok(await command.evaluate(()=>document.querySelector('.topbar').getBoundingClientRect().right<=innerWidth+1));
+
   }finally{await command.close()}
  });
  await step('marketing-owner-assignment-real-browser',async()=>{
