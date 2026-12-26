@@ -2032,6 +2032,20 @@
       "createdAt": "2026-12-25T23:24:17.580Z",
       "source": "readiness:update",
       "taskId": "mkt-a01d5-owner-scout-authority"
+    },
+    {
+      "id": "launch-development-mkt-a01d6-scout-command-center",
+      "board": "launch",
+      "canonical": false,
+      "title": "MKT-A01D.6 Scout Command Center controls",
+      "category": "AI BUSINESS OS",
+      "description": "Owner-scoped authoritative approval readback, explicit Scout controls, reload-safe retries and fail-closed UI. No external execution.",
+      "priority": "HIGH",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-26T04:08:02.435Z",
+      "source": "readiness:update",
+      "taskId": "mkt-a01d6-scout-command-center"
     }
   ]
 }
