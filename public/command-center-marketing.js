@@ -2,10 +2,10 @@
 // Owner controls consume authoritative readback; no client-side grant creation.
 (function(global){
  const ROOT="/api/admin/business-os/command",SCOUT=ROOT+"/scout",MODE="INTERNAL_EVIDENCE_GAP_ONLY";
- function create({request,document:doc=global.document,auth=()=>global.AuthStateRuntime?.getCanonicalAuthState?.(),storage, onWrite=()=>{},uuid=()=>global.crypto.randomUUID(),clock=()=>Date.now()}={}){
+ function create({request,document:doc=global.document,auth=()=>global.AuthStateRuntime?.getCanonicalAuthState?.(),storage, onWrite=null,uuid=()=>global.crypto.randomUUID(),clock=()=>Date.now()}={}){
   if(storage===undefined){try{storage=global.sessionStorage}catch{storage=null}}
   const $=id=>doc.getElementById(id),panel=$("scoutOwnerPanel"),intakePanel=$("marketingAssignmentPanel");
-  let scope=null,summary=null,scout=null,selected="",busy=false,epoch=0,loadEpoch=0,scopeKey=null,pending=null,storageOK=true;
+  let scope=null,summary=null,scout=null,selected="",busy=false,refreshing=false,epoch=0,loadEpoch=0,scopeKey=null,pending=null,storageOK=true;
   const status=(id,value)=>{$(id).textContent=value};
   function ownerMatches(s=scope){const a=auth();return Boolean(s&&a?.isAuthenticated===true&&a.user?.id===s.ownerRef&&a.token)}
   function keyFor(s){return "mufasa.marketing.pending.v1:"+encodeURIComponent(s.organizationId)+":"+encodeURIComponent(s.ownerRef)}
@@ -23,9 +23,9 @@
    $("marketingObjective").value=pending?.objective||"";
    $("marketingObjective").readOnly=Boolean(pending);
   }
-  function clearScope(){scope=null;scopeKey=null;summary=null;scout=null;selected="";pending=null;epoch++;$("marketingObjective").value="";$("scoutApproveConsent").checked=false;status("marketingAssignmentStatus","");status("scoutOwnerStatus","");}
+  function clearScope(){scope=null;scopeKey=null;summary=null;scout=null;selected="";pending=null;refreshing=false;epoch++;loadEpoch++;$("marketingObjective").value="";$("scoutApproveConsent").checked=false;status("marketingAssignmentStatus","");status("scoutOwnerStatus","");}
   function currentItem(){return scout?.work.find(x=>x.workId===selected)||null}
-  function fresh(){return Boolean(ownerMatches()&&summary&&scout&&clock()-scout.receivedAt<=20000&&!busy)}
+  function fresh(){return Boolean(ownerMatches()&&summary?.scoutPreparationAvailable===true&&scout&&clock()-scout.receivedAt<=20000&&!busy&&!refreshing)}
   function sync(){
    const allowed=ownerMatches()&&summary?.preparationIntakeAvailable===true;
    intakePanel.hidden=!allowed;
@@ -35,11 +35,12 @@
    const item=currentItem(),ready=fresh();
    $("scoutWorkSelect").disabled=!ready;
    $("scoutApproveConsent").disabled=!ready||!item?.canAuthorize;
-   if(!item?.canAuthorize||!ready)$("scoutApproveConsent").checked=false;
+   if(!item?.canAuthorize||!ownerMatches()||!summary?.scoutPreparationAvailable)$("scoutApproveConsent").checked=false;
    $("scoutAuthorize").disabled=!ready||!item?.canAuthorize||!$("scoutApproveConsent").checked;
    $("scoutPrepare").disabled=!ready||!item?.canPrepare;
    $("scoutRevoke").disabled=!ready||!item?.canRevoke;
-   $("scoutRefresh").disabled=busy||panel.hidden;
+   $("scoutRefresh").disabled=busy||refreshing||panel.hidden;
+   status("scoutReadStatus",refreshing?"Refreshing · displayed findings are last observed; actions disabled.":scout?"Observed "+new Date(scout.observedAt).toLocaleString():"No current authority readback.");
   }
   function line(parent,text,tag="p"){const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el}
   function show(){
@@ -70,31 +71,41 @@
   }
   async function refreshScout(){
    const seq=++loadEpoch,at=epoch,expected=scope;
-   if(!ownerMatches()||summary?.scoutPreparationAvailable!==true){scout=null;show();return false}
-   // Disable all actions while readback is pending; retain selection, not authority.
-   scout=null;$("scoutWorkDetails").textContent="Refreshing authoritative status…";$("scoutFindings").replaceChildren();sync();$("scoutApproveConsent").checked=false;
+   if(!ownerMatches()||summary?.scoutPreparationAvailable!==true){scout=null;refreshing=false;show();return false}
+   // Preserve labelled last-observed findings during a refresh, never actionable authority.
+   refreshing=true;sync();
    try{
     const result=await request(SCOUT);
-    if(seq!==loadEpoch||at!==epoch||!ownerMatches(expected))return false;
+    if(seq!==loadEpoch||at!==epoch)return false;
+    if(!ownerMatches(expected)||summary?.scoutPreparationAvailable!==true){scout=null;refreshing=false;show();return false}
     if(result.ownerRef!==expected.ownerRef||result.organizationId!==expected.organizationId||!Array.isArray(result.work))throw Error("Owner readback mismatch");
-    scout={...result,receivedAt:clock()};show();return true;
+    scout={...result,receivedAt:clock()};refreshing=false;show();return true;
    }catch(error){
-    if(seq===loadEpoch&&at===epoch){scout=null;show();status("scoutOwnerStatus","Authority readback unavailable. Actions disabled. "+error.message)}
+    if(seq===loadEpoch&&at===epoch){scout=null;refreshing=false;show();status("scoutOwnerStatus","Authority readback unavailable. Actions disabled. "+error.message)}
     return false;
    }
   }
   function invalidate(){
-   loadEpoch++;epoch++;summary=null;scout=null;selected="";$("scoutApproveConsent").checked=false;show();sync();
+   loadEpoch++;epoch++;summary=null;scout=null;refreshing=false;selected="";$("scoutApproveConsent").checked=false;show();sync();
   }
   async function update(s){
    const next=s?.marketingOwnerScope;
    if(!ownerMatches(next)||s.preparationIntakeAvailable!==true){clearScope();show();sync();return}
    const same=scope&&next.ownerRef===scope.ownerRef&&next.organizationId===scope.organizationId;
    if(!same){clearScope();scope=next;restore(next)}
-   summary=s;sync();
+   summary=s;
+   if(s.scoutPreparationAvailable!==true){loadEpoch++;scout=null;refreshing=false;show();return}
+   sync();
    if(!busy)await refreshScout();
   }
   function stillCurrent(expected,at){return at===epoch&&ownerMatches(expected)&&scope?.ownerRef===expected.ownerRef&&scope?.organizationId===expected.organizationId}
+  async function reconcile(expected,at){
+   if(!stillCurrent(expected,at))return false;
+   // One post-write canonical refresh; do not clear and immediately refetch twice.
+   refreshing=true;sync();
+   if(onWrite)await onWrite();else await refreshScout();
+   return stillCurrent(expected,at)&&fresh();
+  }
   async function submit(event){
    event.preventDefault();
    if(busy||!storageOK||!ownerMatches()||summary?.preparationIntakeAvailable!==true)return;
@@ -104,7 +115,7 @@
    try{
     if(!pending){pending={productRef:"push_up",objective,idempotencyKey:uuid()};storage.setItem(scopeKey,JSON.stringify(pending))}
    }catch{storageOK=false;sync();status("marketingAssignmentStatus","Retry storage unavailable; no request sent.");return}
-   busy=true;sync();status("marketingAssignmentStatus","Submitting preparation assignment…");
+   busy=true;loadEpoch++;sync();status("marketingAssignmentStatus","Submitting preparation assignment…");
    try{
     const result=await request(ROOT+"/assignments",{method:"POST",body:JSON.stringify(pending)});
     if(!stillCurrent(expected,at))return;
@@ -112,12 +123,12 @@
     storage.removeItem(scopeKey);pending=null;field.value="";selected=result.work.id;
     status("marketingAssignmentStatus","Assignment saved · "+result.work.id+" · Preparation only");
    }catch(error){if(stillCurrent(expected,at))status("marketingAssignmentStatus","Assignment not confirmed. Retry the same objective and key after reload. "+error.message)}
-   finally{busy=false;sync();if(stillCurrent(expected,at)){await refreshScout();onWrite()}}
+   finally{busy=false;if(stillCurrent(expected,at))await reconcile(expected,at);sync()}
   }
   async function act(op){
    const item=currentItem(),expected=scope,at=epoch,workId=selected;
    if(!fresh()||!item||!(op==="authorize"?item.canAuthorize&&$("scoutApproveConsent").checked:op==="prepare"?item.canPrepare:item.canRevoke))return;
-   busy=true;sync();status("scoutOwnerStatus","Checking latest authority…");
+   busy=true;loadEpoch++;sync();status("scoutOwnerStatus","Checking latest authority…");
    try{
     const result=await request(SCOUT);
     if(!stillCurrent(expected,at)||summary?.scoutPreparationAvailable!==true||result.ownerRef!==expected.ownerRef||result.organizationId!==expected.organizationId)throw Error("Owner scope changed");
@@ -130,8 +141,8 @@
    }catch(error){if(stillCurrent(expected,at))status("scoutOwnerStatus","Request not confirmed. Review persisted status before retrying. "+error.message)}
    finally{
     busy=false;$("scoutApproveConsent").checked=false;
-    if(stillCurrent(expected,at)){const ok=await refreshScout();if(ok&&currentItem())status("scoutOwnerStatus","Observed authority: "+currentItem().authorityState+" · Work: "+currentItem().state)}
-    sync();if(stillCurrent(expected,at))onWrite();
+    if(stillCurrent(expected,at)){const ok=await reconcile(expected,at);if(ok&&currentItem())status("scoutOwnerStatus","Observed authority: "+currentItem().authorityState+" · Work: "+currentItem().state)}
+    sync();
    }
   }
   $("marketingAssignmentForm").onsubmit=submit;
