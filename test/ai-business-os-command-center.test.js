@@ -45,7 +45,7 @@ function realBrainFixture({failPhase=null,mutateGrounding=null,shortCouncil=fals
  const calls=[],phases=[];
  const brain=createProductionCommandBrain({env:{OPENAI_API_KEY:"fixture-only",COMMAND_INTELLIGENCE_MODEL:"synthetic",AI_BUSINESS_OS_ORGANIZATION_ID:"org-a"},onPhase:value=>phases.push(value),fetchImpl:async(_url,options)=>{
   const body=JSON.parse(options.body),envelope=JSON.parse(body.input);
-  calls.push({phase:envelope.operation,fullCouncil:envelope.fullCouncil,outputTokens:body.max_output_tokens,signal:options.signal,question:envelope.ownerQuestion});
+  calls.push({phase:envelope.operation,fullCouncil:envelope.fullCouncil,outputTokens:body.max_output_tokens,signal:options.signal,question:envelope.ownerQuestion,context:envelope.conversationContext});
   if(failPhase===envelope.operation)throw Object.assign(Error("fixture timeout"),{code:"TIMEOUT",retryable:true});
   let value;
   if(envelope.operation==="SEMANTIC_INTENT")value={intent:"inspect grounded state",informationNeeds:["governed evidence"],toolNames:["get_command_summary"],contextReferences:[],actionRequested:false,limitations:[]};
@@ -72,11 +72,11 @@ test("production adapter completes an entire eight-seat Council through actual g
  assert.equal(f.phases.every(x=>x.correlationId===response.requestId),true);
  assert.equal(f.phases.every(x=>!Object.hasOwn(x,"question")&&!Object.hasOwn(x,"evidence")&&!Object.hasOwn(x,"actor")),true);
  const next=await c.converse({actor:{userId:"owner",organizationId:"org-a"},question:"Next",conversationId:"full-fixture"});
- assert.equal(next.claims.length,29);assert.equal(f.calls.at(-1).phase,"CLAIM_GROUNDING_VALIDATION");
+ assert.equal(next.claims.length,29);assert.equal(f.calls.at(-1).phase,"CLAIM_GROUNDING_VALIDATION");assert.ok(f.calls.filter(x=>x.phase==="SEMANTIC_INTENT").at(-1).context.length>0);
  const other=await c.converse({actor:{userId:"another",organizationId:"org-a"},question:"Next",conversationId:"full-fixture"});
  assert.equal(other.classification,"GROUNDED_BRAIN_RESPONSE");assert.equal(other.claims[0].seat,null);
  assert.equal(f.calls.at(-1).outputTokens,2200);
- assert.equal(f.calls.at(-1).question,"Next");
+ assert.equal(f.calls.at(-1).question,"Next");assert.deepEqual(f.calls.filter(x=>x.phase==="SEMANTIC_INTENT").at(-1).context,[]);
 });
 test("real Brain timeout identifies failed phase and does not repeat timed-out provider call",async()=>{
  const f=realBrainFixture({failPhase:"GROUNDED_EXECUTIVE_RESPONSE"});
