@@ -29,8 +29,8 @@
   function sync(){
    const allowed=ownerMatches()&&summary?.preparationIntakeAvailable===true;
    intakePanel.hidden=!allowed;
-   $("marketingSubmit").disabled=!allowed||busy||!storageOK;
-   $("marketingObjective").readOnly=busy||Boolean(pending);
+   $("marketingSubmit").disabled=!allowed||busy||refreshing||!storageOK;
+   $("marketingObjective").readOnly=busy||refreshing||Boolean(pending);
    panel.hidden=!(allowed&&summary?.scoutPreparationAvailable===true);
    const item=currentItem(),ready=fresh();
    $("scoutWorkSelect").disabled=!ready;
@@ -108,7 +108,7 @@
   }
   async function submit(event){
    event.preventDefault();
-   if(busy||!storageOK||!ownerMatches()||summary?.preparationIntakeAvailable!==true)return;
+   if(busy||refreshing||!storageOK||!ownerMatches()||summary?.preparationIntakeAvailable!==true)return;
    const field=$("marketingObjective"),objective=field.value.trim(),expected=scope,at=epoch;
    if(!objective||objective.length>300)return;
    if(pending&&pending.objective!==objective){status("marketingAssignmentStatus","Retry the original objective first.");return}
