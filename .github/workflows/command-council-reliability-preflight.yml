@@ -1,0 +1,39 @@
+name: Command Council reliability preflight
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/command-council-reliability-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.event.pull_request.head.ref == 'fix/command-council-cognitive-reliability' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select existing Command Intelligence card and reproduce structural failures
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/command-council-ops.json
+        run: |
+          set -euo pipefail
+          npm run readiness:update -- --board launch --card launch-development-command-center-command-intelligence --task command-center-command-intelligence --action start
+          npm run readiness:update -- --board launch --card launch-development-command-center-command-intelligence --task command-center-command-intelligence --action select
+          npm run readiness:validate
+          node - <<'JS'
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const {validateSchema}=require('./src/business-os/cognition/gateway');
+          const {RESPONSE_SCHEMA}=require('./src/business-os/command/brain');
+          const seat=RESPONSE_SCHEMA.properties.claims.items.properties.seat;
+          assert.notEqual(validateSchema('CLARKE',seat),null);
+          assert.notEqual(validateSchema(null,seat),null);
+          const brain=fs.readFileSync('src/business-os/command/brain.js','utf8');
+          assert.match(brain,/max_output_tokens:profile.outputLimit/);
+          assert.match(brain,/maxAttempts:2/);
+          console.log('Reproduced: legitimate named or nullable Council seat rejected by union-type validator; all phases share 6000-token cap and two attempts. Production timeout stage remains unknown.');
+          JS
