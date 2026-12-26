@@ -11,7 +11,7 @@ function fixture(t){
  return {root,open,advance:ms=>now+=ms};
 }
 function input(state,index,overrides={}){
- const seat=COUNCIL_ORDER[index],kinds=seat==="MAAT"?["SYNTHESIS"]:["STRENGTH","WEAKNESS","RISK","OPPORTUNITY"];
+ const seat=COUNCIL_ORDER[index],kinds=seat==="MAAT"?["SYNTHESIS","AGREEMENT","DISAGREEMENT","NEXT_ACTION"]:["STRENGTH","WEAKNESS","RISK","OPPORTUNITY"];
  return {expectedIndex:index,requestId:"request-"+index,seat,evidenceDigest:state.header.evidenceDigest,
   claims:kinds.map(findingType=>({seat,findingType,statement:"Review the preparation boundary.",classification:"RECOMMENDATION",evidenceRefs:[],evidenceQuotes:[]})),
   materialGaps:["Market demand is unverified."],validationRefs:["reason-"+index,"ground-"+index],...overrides};
@@ -28,7 +28,7 @@ test("durable Council resumes ordered checkpoints and assembles eight seats afte
  ledger=f.open();state=ledger.read(actor,startInput.sessionId);assert.equal(state.nextSeat,"GARVEY");
  for(let index=3;index<8;index++)state=ledger.commit(actor,startInput.sessionId,input(state,index));
  assert.equal(state.status,"COMPLETE");assert.equal(state.completed,8);assert.equal(state.nextSeat,null);
- assert.equal(state.checkpoints.flatMap(c=>c.stage.claims).length,29);
+ assert.equal(state.checkpoints.flatMap(c=>c.stage.claims).length,32);
  assert.deepEqual(state.checkpoints.map(c=>c.stage.seat),COUNCIL_ORDER);
  assert.deepEqual(state.header.snapshot,startInputToSnapshot());
  assert.ok(state.checkpoints.every(c=>c.executionAuthorized===false&&c.stage.evidenceDigest===state.header.evidenceDigest));
