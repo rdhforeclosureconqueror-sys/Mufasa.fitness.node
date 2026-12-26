@@ -7,7 +7,7 @@ const check=(ok,code,status)=>{if(!ok)throw problem(code,status)};
 const idValid=value=>typeof value==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(value);
 const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 const SECRET=/(sk_(?:live|test)_[a-z0-9_-]+|bearer\s+[a-z0-9._-]+|api[_-]?key\s*[:=]\s*\S+|sk-[a-z0-9_-]{12,})/ig;
-const sanitize=value=>JSON.parse(JSON.stringify(value).replace(SECRET,"[REDACTED]"));
+const sanitize=value=>typeof value==="string"?value.replace(SECRET,"[REDACTED]"):Array.isArray(value)?value.map(sanitize):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,sanitize(item)])):value;
 const TOOLS=Object.freeze(["get_architecture_evidence","get_organism_status","get_missions","get_role_status","get_brain_certification","get_controlled_live_status","get_economics","get_recent_activity","get_human_actions"]);
 const SCOPES=Object.freeze({
  get_architecture_evidence:"Repository architecture documents describe intended capabilities, not deployed acceptance.",
