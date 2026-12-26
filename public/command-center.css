@@ -2,3 +2,17 @@
 
 #voiceStatus{display:block;min-height:1.2rem;margin-top:.45rem;letter-spacing:.04em}.intel form div{align-items:stretch}.intel form #voiceInput{min-width:52px}.intel form #voiceOutput{min-width:88px}@media(max-width:600px){.intel form{padding:.75rem;padding-bottom:calc(.75rem + env(safe-area-inset-bottom))}.intel form div{display:grid;grid-template-columns:minmax(0,1fr) 52px 84px}.intel form div button[type="submit"]{grid-column:1/-1;min-height:46px}.intel textarea{min-height:88px}.intel form #voiceOutput{font-size:.72rem;padding:.45rem}.intel form #voiceInput{padding:.45rem}}
 .response-voice{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin:.8rem 0}.response-voice button{min-height:40px;padding:.45rem .65rem;border:1px solid var(--line);background:#111a14;color:var(--text);cursor:pointer}.response-voice button:first-child{background:var(--gold);color:#111;font-weight:900}.response-voice[data-state="SPEAKING"]{border-left:2px solid var(--green);padding-left:.5rem}.response-voice[data-state="ERROR"]{border-left:2px solid var(--red);padding-left:.5rem}.response-voice span{color:var(--muted);font-size:.68rem;letter-spacing:.08em}
+
+#scoutOwnerPanel[hidden],#marketingAssignmentPanel[hidden]{display:none!important}
+#scoutOwnerPanel{overflow-wrap:anywhere}
+#scoutOwnerPanel select,#marketingObjective{display:block;width:100%;margin:.55rem 0 1rem;background:#0d130f;color:var(--text,#fff);border:1px solid var(--line);padding:.8rem;font:inherit}
+#scoutOwnerPanel label,#marketingAssignmentPanel label{display:block;color:var(--muted);margin-top:1rem}
+.scout-consent{display:flex!important;align-items:flex-start;gap:.6rem;padding:.8rem;border:1px solid var(--line)}
+.scout-consent input{width:20px;height:20px;flex-shrink:0}
+.scout-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+.scout-actions button,#marketingSubmit{min-height:44px;padding:.6rem .9rem;background:#111a14;color:var(--text,#fff);border:1px solid var(--line);cursor:pointer}
+.scout-actions button:disabled,#marketingSubmit:disabled{opacity:.4;cursor:not-allowed}
+#scoutFindings:not(:empty){padding:1rem;border-left:2px solid var(--gold);background:#ffffff08;margin-top:1rem}
+#scoutFindings ul{padding-left:1.3rem}
+#scoutWorkDetails p,#scoutFindings p{margin:.45rem 0}
+@media(max-width:600px){.scout-actions button{flex:1 1 140px}}
