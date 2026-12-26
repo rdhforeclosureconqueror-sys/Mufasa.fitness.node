@@ -46,3 +46,21 @@ test("shared cancellation aborts the active attempt and prevents retry or fallba
  const out=await result;assert.equal(out.ok,false);assert.equal(out.error.code,"TIMEOUT");assert.equal(signals.length,1);assert.equal(signals[0].aborted,true);
  const already=await g.invoke(request(),{signal:controller.signal});assert.equal(already.ok,false);assert.equal(signals.length,1);
 });
+
+test("JSON schema nullable union accepts named and null Council seats but rejects other types",()=>{
+ const {validateSchema}=require("../src/business-os/cognition/gateway");
+ const seat={type:["string","null"]};
+ assert.equal(validateSchema("CLARKE",seat),null);
+ assert.equal(validateSchema(null,seat),null);
+ assert.notEqual(validateSchema(7,seat),null);
+ assert.notEqual(validateSchema([],seat),null);
+ assert.notEqual(validateSchema({},seat),null);
+ assert.equal(validateSchema({seat:null},{type:"object",required:["seat"],properties:{seat},additionalProperties:false}),null);
+});
+test("command policy can avoid repeated provider timeout while default retry remains intact",async()=>{
+ let calls=0;
+ const adapter={provider:"fake",invoke(){calls++;return new Promise(()=>{})}};
+ const g=createModelGateway({profiles:[profile()],adapters:{fake:adapter},authorize:async()=>({allowed:true}),timeoutMs:5,maxAttempts:2,retryTimeouts:false});
+ const out=await g.invoke(request());
+ assert.equal(out.ok,false);assert.equal(out.error.code,"TIMEOUT");assert.equal(calls,1);assert.equal(out.invocations.length,1);
+});
