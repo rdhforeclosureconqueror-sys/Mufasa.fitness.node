@@ -4,6 +4,20 @@ const C=require("./contracts");
 const {STAGES,deriveDiagnostics}=require("./diagnostics");
 const hash=value=>crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const timeoutError=()=>Object.assign(new Error("provider_timeout"),{code:"TIMEOUT",retryable:true});
+// A shared request deadline stops retries; a per-attempt timeout cancels cooperative providers.
+async function boundedInvoke(adapter,request,profile,ms,parentSignal){
+ const controller=new AbortController();let timer,onParent,onAbort;
+ try{
+  if(parentSignal?.aborted)throw timeoutError();
+  const stopped=new Promise((_,reject)=>{
+   onAbort=()=>reject(timeoutError());controller.signal.addEventListener("abort",onAbort,{once:true});
+   onParent=()=>controller.abort();parentSignal?.addEventListener("abort",onParent,{once:true});
+   timer=setTimeout(()=>controller.abort(),ms);
+  });
+  return await Promise.race([stopped,Promise.resolve().then(()=>adapter.invoke({request,profile,signal:controller.signal}))]);
+ }finally{clearTimeout(timer);parentSignal?.removeEventListener("abort",onParent);controller.signal.removeEventListener("abort",onAbort)}
+}
 const matchesType=(value,type)=>type==="array"?Array.isArray(value):type==="null"?value===null:type==="object"?value!==null&&!Array.isArray(value)&&typeof value==="object":typeof value===type;
 function validateSchema(value,schema,path="$"){
  if(schema.type&&!matchesType(value,schema.type))return `${path}:expected_${schema.type}`;
@@ -31,7 +45,7 @@ function createModelGateway({profiles=[],adapters={},authorize,isKillSwitchActiv
  const invocations=[];
  const now=()=>clock().toISOString();
  const fail=(request,stage,code,attempts=[],error)=>{const outcomes={};for(const name of STAGES.slice(0,STAGES.indexOf(stage)))outcomes[name]={status:"PASS",reason:`${name.toLowerCase()}_passed`};outcomes[stage]={status:"FAIL",reason:code};const diagnostics=deriveDiagnostics(outcomes,now());audit({type:"COGNITIVE_INVOCATION",outcome:"FAILED",requestId:request.id,code,correlationId:request.correlationId});return C.GatewayResult({ok:false,requestId:request.id,invocations:attempts,error:error||C.ProviderError({code,message:code,retryable:false}),diagnostics})};
- async function invoke(values){
+ async function invoke(values,{signal}={}){
   let request;try{request=C.CognitiveRequest(values)}catch(error){return fail({id:values.id||"invalid",correlationId:values.correlationId},"COGNITIVE_REQUEST","INVALID_REQUEST",[],normalizeError(Object.assign(error,{code:"INVALID_REQUEST"})))}
   const permission=await authorize?.(request);if(!permission?.allowed)return fail(request,"INVOCATION_AUTHORITY",permission?.code||"MISSING_AUTHORITY");
   const killSwitchActive=await isKillSwitchActive(request);if(killSwitchActive)return fail(request,"INVOCATION_AUTHORITY","KILL_SWITCH_ACTIVE");
@@ -39,11 +53,14 @@ function createModelGateway({profiles=[],adapters={},authorize,isKillSwitchActiv
   const candidates=selection.eligibleProfileIds.map(pid=>profiles.find(p=>p.id===pid));let lastError;
   if(!candidates.some(profile=>adapters[profile.provider]))return fail(request,"PROVIDER_ADAPTER","UNKNOWN_PROVIDER_ERROR",[],C.ProviderError({code:"UNKNOWN_PROVIDER_ERROR",message:"adapter_not_registered",retryable:false}));
   for(const profile of candidates){
+   if(signal?.aborted){lastError=normalizeError(timeoutError());break}
    const adapter=adapters[profile.provider];if(!adapter){lastError=C.ProviderError({code:"UNKNOWN_PROVIDER_ERROR",message:"adapter_not_registered",retryable:false});continue}
    for(let attempt=1;attempt<=maxAttempts;attempt++){
+    if(signal?.aborted){lastError=normalizeError(timeoutError());break}
     const started=Date.now(),base={id:id(),requestId:request.id,profileId:profile.id,provider:profile.provider,model:profile.model,version:profile.version,promptFingerprint:hash({template:request.promptTemplateVersionId,inputs:request.inputRefs}),configFingerprint:hash(request.cognitiveConfigVersionId),attempt,startedAt:now(),correlationId:request.correlationId,causationId:request.causationId||null,substitutionOf:profile.id===selection.selectedProfileId?null:selection.selectedProfileId};
     try{
-     const response=await Promise.race([adapter.invoke({request,profile}),new Promise((_,reject)=>setTimeout(()=>reject(Object.assign(new Error("provider_timeout"),{code:"TIMEOUT",retryable:true})),Math.min(timeoutMs,request.latencyCeilingMs||timeoutMs)))]);
+     const response=await boundedInvoke(adapter,request,profile,Math.min(timeoutMs,request.latencyCeilingMs||timeoutMs),signal);
+     if(signal?.aborted)throw timeoutError();
      let parsed;try{parsed=typeof response.content==="string"?JSON.parse(response.content):response.content}catch(error){lastError=C.ProviderError({code:"MALFORMED_RESPONSE",message:"response_not_json",retryable:false});invocations.push(C.ModelInvocation({...base,endedAt:now(),latencyMs:Date.now()-started,status:"FAILED",finishReason:response.finishReason||null,usage:response.usage||null,error:lastError,schemaValidation:"NOT_RUN"}));break}
      const schemaError=validateSchema(parsed,request.requiredOutputSchema);if(schemaError){lastError=C.ProviderError({code:"SCHEMA_INVALID",message:schemaError,retryable:false});invocations.push(C.ModelInvocation({...base,endedAt:now(),latencyMs:Date.now()-started,status:"FAILED",finishReason:response.finishReason||null,usage:response.usage||null,error:lastError,schemaValidation:"FAIL"}));break}
      const cost=profile.pricing&&response.usage?{currency:profile.pricing.currency||"USD",estimated:true,source:profile.pricing.source,version:profile.pricing.version,inputUnits:response.usage.inputTokens,outputUnits:response.usage.outputTokens,amount:(response.usage.inputTokens*(profile.pricing.inputPerToken||0))+(response.usage.outputTokens*(profile.pricing.outputPerToken||0))}:null;
@@ -53,7 +70,7 @@ function createModelGateway({profiles=[],adapters={},authorize,isKillSwitchActiv
      const result=C.assertContract(C.CognitiveResult({id:id(),requestId:request.id,invocationIds:invocations.filter(x=>x.requestId===request.id).map(x=>x.id),resultType:request.taskType,content:parsed,metacognitiveState:parsed.metacognitiveState||"SUFFICIENT_EVIDENCE",modelAttributedUncertainty:parsed.uncertainty??null,systemConfidence:null,evidenceRefs:[...(request.evidenceRefs||[]),...(evidenceRef?[evidenceRef]:[])],limitations:parsed.limitations||[],reasoningTraceSummary:trace,structuredIntentCandidate:parsed.structuredIntentCandidate||null,createdAt:now(),authoritative:false}));
      const outcomes=Object.fromEntries(STAGES.map(stage=>[stage,{status:"PASS",reason:`${stage.toLowerCase()}_passed`} ]));const diagnostics=deriveDiagnostics(outcomes,now());audit({type:"COGNITIVE_INVOCATION",outcome:"SUCCEEDED",requestId:request.id,invocationId:invocation.id,correlationId:request.correlationId,provider:profile.provider,model:profile.model,version:profile.version});
      return C.GatewayResult({ok:true,requestId:request.id,invocations:invocations.filter(x=>x.requestId===request.id),selection,result,diagnostics});
-    }catch(error){lastError=normalizeError(error);invocations.push(C.ModelInvocation({...base,endedAt:now(),latencyMs:Date.now()-started,status:"FAILED",error:lastError,schemaValidation:"NOT_RUN"}));if(!lastError.retryable)break;if(attempt<maxAttempts)await sleep(0)}
+    }catch(error){lastError=normalizeError(error);invocations.push(C.ModelInvocation({...base,endedAt:now(),latencyMs:Date.now()-started,status:"FAILED",error:lastError,schemaValidation:"NOT_RUN"}));if(signal?.aborted||!lastError.retryable)break;if(attempt<maxAttempts)await sleep(0)}
    }
   }
   const requestInvocations=invocations.filter(x=>x.requestId===request.id);const stage=lastError?.code==="MALFORMED_RESPONSE"?"RESPONSE_PARSE":lastError?.code==="SCHEMA_INVALID"?"SCHEMA_VALIDATION":"PROVIDER_INVOCATION";return fail(request,stage,lastError?.code||"UNKNOWN_PROVIDER_ERROR",requestInvocations,lastError);
