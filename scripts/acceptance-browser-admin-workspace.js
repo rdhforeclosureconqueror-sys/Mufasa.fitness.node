@@ -68,6 +68,21 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.waitForFunction(()=>document.querySelector('#scoutWorkDetails').textContent.includes('Authority: REVOKED'));
    assert.match(await mission.locator('#scoutFindings').textContent(),/INSUFFICIENT EVIDENCE/);
    assert.equal(await mission.locator('#scoutAuthorize').isDisabled(),true);
+   // Hold a real readback in flight. Persisted findings remain visibly labelled,
+   // but none of the mutation controls can be used until a successful read.
+   let releaseRead,readStarted;
+   const readGate=new Promise(resolve=>{releaseRead=resolve});
+   const started=new Promise(resolve=>{readStarted=resolve});
+   await mission.route('**/api/admin/business-os/command/scout',async route=>{readStarted();await readGate;await route.continue()});
+   try{
+    await mission.locator('#scoutRefresh').click();
+    await started;
+    assert.match(await mission.locator('#scoutReadStatus').textContent(),/last observed/);
+    assert.match(await mission.locator('#scoutFindings').textContent(),/INSUFFICIENT EVIDENCE/);
+    for(const id of ['scoutAuthorize','scoutPrepare','scoutRevoke'])assert.equal(await mission.locator('#'+id).isDisabled(),true);
+   }finally{releaseRead()}
+   await mission.waitForFunction(()=>document.querySelector('#scoutReadStatus').textContent.startsWith('Observed '));
+   await mission.unroute('**/api/admin/business-os/command/scout');
    await mission.route('**/api/admin/business-os/command/scout',route=>route.abort());
    await mission.locator('#scoutRefresh').click();
    await mission.waitForFunction(()=>document.querySelector('#scoutOwnerStatus').textContent.includes('readback unavailable'));
