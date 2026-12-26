@@ -2,7 +2,8 @@
 // Owner controls consume authoritative readback; no client-side grant creation.
 (function(global){
  const ROOT="/api/admin/business-os/command",SCOUT=ROOT+"/scout",MODE="INTERNAL_EVIDENCE_GAP_ONLY";
- function create({request,document:doc=global.document,auth=()=>global.AuthStateRuntime?.getCanonicalAuthState?.(),storage=global.sessionStorage,uuid=()=>global.crypto.randomUUID(),clock=()=>Date.now()}={}){
+ function create({request,document:doc=global.document,auth=()=>global.AuthStateRuntime?.getCanonicalAuthState?.(),storage, onWrite=()=>{},uuid=()=>global.crypto.randomUUID(),clock=()=>Date.now()}={}){
+  if(storage===undefined){try{storage=global.sessionStorage}catch{storage=null}}
   const $=id=>doc.getElementById(id),panel=$("scoutOwnerPanel"),intakePanel=$("marketingAssignmentPanel");
   let scope=null,summary=null,scout=null,selected="",busy=false,epoch=0,loadEpoch=0,scopeKey=null,pending=null,storageOK=true;
   const status=(id,value)=>{$(id).textContent=value};
@@ -15,7 +16,7 @@
     const raw=storage.getItem(scopeKey);
     if(raw){
      const v=JSON.parse(raw);
-     if(v.productRef!=="push_up"||typeof v.objective!=="string"||!v.objective.trim()||v.objective.length>300||typeof v.idempotencyKey!=="string"||!v.idempotencyKey)throw Error("invalid retry data");
+     if(v.productRef!=="push_up"||typeof v.objective!=="string"||!v.objective.trim()||v.objective.length>300||typeof v.idempotencyKey!=="string"||!(/^[A-Za-z0-9_.:-]{1,128}$/).test(v.idempotencyKey)||Object.keys(v).length!==3)throw Error("invalid retry data");
      pending=v;
     }
    }catch{storageOK=false;status("marketingAssignmentStatus","Retry storage unavailable. Assignment submission is disabled to prevent duplicate work.")}
@@ -71,7 +72,7 @@
    const seq=++loadEpoch,at=epoch,expected=scope;
    if(!ownerMatches()||summary?.scoutPreparationAvailable!==true){scout=null;show();return false}
    // Disable all actions while readback is pending; retain selection, not authority.
-   scout=null;sync();$("scoutApproveConsent").checked=false;
+   scout=null;$("scoutWorkDetails").textContent="Refreshing authoritative status…";$("scoutFindings").replaceChildren();sync();$("scoutApproveConsent").checked=false;
    try{
     const result=await request(SCOUT);
     if(seq!==loadEpoch||at!==epoch||!ownerMatches(expected))return false;
@@ -111,7 +112,7 @@
     storage.removeItem(scopeKey);pending=null;field.value="";selected=result.work.id;
     status("marketingAssignmentStatus","Assignment saved · "+result.work.id+" · Preparation only");
    }catch(error){if(stillCurrent(expected,at))status("marketingAssignmentStatus","Assignment not confirmed. Retry the same objective and key after reload. "+error.message)}
-   finally{busy=false;sync();if(stillCurrent(expected,at))await refreshScout()}
+   finally{busy=false;sync();if(stillCurrent(expected,at)){await refreshScout();onWrite()}}
   }
   async function act(op){
    const item=currentItem(),expected=scope,at=epoch,workId=selected;
@@ -119,7 +120,7 @@
    busy=true;sync();status("scoutOwnerStatus","Checking latest authority…");
    try{
     const result=await request(SCOUT);
-    if(!stillCurrent(expected,at)||result.ownerRef!==expected.ownerRef||result.organizationId!==expected.organizationId)throw Error("Owner scope changed");
+    if(!stillCurrent(expected,at)||summary?.scoutPreparationAvailable!==true||result.ownerRef!==expected.ownerRef||result.organizationId!==expected.organizationId)throw Error("Owner scope changed");
     const latest=result.work?.find(x=>x.workId===workId);
     if(!(op==="authorize"?latest?.canAuthorize:op==="prepare"?latest?.canPrepare:latest?.canRevoke))throw Error("Authority changed; review refreshed status before retrying");
     // Work-specific stable keys survive reload without storing authority in the browser.
@@ -130,7 +131,7 @@
    finally{
     busy=false;$("scoutApproveConsent").checked=false;
     if(stillCurrent(expected,at)){const ok=await refreshScout();if(ok&&currentItem())status("scoutOwnerStatus","Observed authority: "+currentItem().authorityState+" · Work: "+currentItem().state)}
-    sync();
+    sync();if(stillCurrent(expected,at))onWrite();
    }
   }
   $("marketingAssignmentForm").onsubmit=submit;
