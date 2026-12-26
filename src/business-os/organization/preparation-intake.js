@@ -247,6 +247,14 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
       return { replayed: false, work, assignment, artifact };
     });
   }
+  // Trusted server-only attribution lookup; never interprets the receipt as authority.
+  function getIntakeSource(workId) {
+    const state = read();
+    const original = state.records.find(r => r.work.id === workId);
+    if (!original) return null;
+    return { receipt: original.receipt, work: original.work,
+      prepared: (state.preparations || []).some(p => p.work.id === workId) };
+  }
   function snapshot() {
     const { records, preparations = [] } = read();
     const byWork = new Map(preparations.map(p => [p.work.id, p]));
@@ -255,6 +263,6 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
       events: [...records.flatMap(x => x.events), ...preparations.flatMap(p => p.events)],
       artifacts: preparations.map(p => p.artifact), assignments: preparations.map(p => p.assignment), roles: roles.list() };
   }
-  return Object.freeze({ submit, prepareScout, snapshot });
+  return Object.freeze({ submit, prepareScout, getIntakeSource, snapshot });
 }
 module.exports = { createPreparationIntake };
