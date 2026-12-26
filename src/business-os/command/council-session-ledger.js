@@ -42,7 +42,7 @@ function readRecord(directory,name,maxBytes){
  try{const record=JSON.parse(raw);check(sameKeys(record,["value","checksum"])&&record.checksum===digest(record.value),"council_repository_corrupt",503);return record}catch{throw problem("council_repository_corrupt",503)}
 }
 function normalizeSnapshot({question,mode="EXECUTIVE",intent,evidence,authorityRequirements=[]}){
- check(bounded(question,12000)&&["EXECUTIVE","PLAIN_LANGUAGE","TECHNICAL","DEEP_DIVE"].includes(mode),"council_snapshot_invalid");
+ check(bounded(question,12000)&&["EXECUTIVE","PLAIN LANGUAGE","TECHNICAL","DEEP DIVE"].includes(mode),"council_snapshot_invalid");
  check(intent&&typeof intent==="object"&&!Array.isArray(intent)&&within(intent,32768)&&noPrivateReasoning(intent),"council_intent_invalid");
  check(Array.isArray(evidence)&&evidence.length>0&&evidence.length<=64,"council_evidence_required");
  const refs=new Set();
