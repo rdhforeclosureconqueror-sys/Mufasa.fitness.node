@@ -94,3 +94,21 @@ test("evidence snapshot must be bounded and cannot include hidden reasoning fiel
  assert.throws(()=>l.start(actor,{...startInput,evidence:[{id:"e",content:{scratchpad:"not a checkpoint"}}]}),/evidence_invalid/);
  assert.throws(()=>l.start(actor,{...startInput,evidence:[{id:"e",content:"x".repeat(1_048_576)}]}),/snapshot_too_large/);
 });
+
+test("presentation depth uses the existing Command Intelligence mode names",t=>{
+ const l=fixture(t).open();
+ for(const mode of ["EXECUTIVE","PLAIN LANGUAGE","TECHNICAL","DEEP DIVE"]){
+  assert.equal(l.start(actor,{...startInput,sessionId:mode.replaceAll(" ","-"),mode}).header.snapshot.mode,mode);
+ }
+ assert.throws(()=>l.start(actor,{...startInput,mode:"UNKNOWN"}),/snapshot_invalid/);
+});
+test("competing processes cannot both commit different findings for the same seat",async t=>{
+ const f=fixture(t),l=f.open(),state=l.start(actor,startInput);
+ const modulePath=require.resolve("../src/business-os/command/council-session-ledger");
+ const {execFile}=require("node:child_process"),{promisify}=require("node:util"),run=promisify(execFile);
+ const code="const {createCouncilSessionLedger}=require(process.argv[1]);const l=createCouncilSessionLedger({root:process.argv[2],organizationId:'org',clock:()=>new Date('2026-12-26T00:00:00Z')});try{l.commit({userId:'owner',organizationId:'org'},'session-one',JSON.parse(process.argv[3]));console.log('COMMITTED')}catch(e){console.log(e.code)}";
+ const results=await Promise.all(["competing-1","competing-2"].map(requestId=>run(process.execPath,["-e",code,modulePath,f.root,JSON.stringify(input(state,0,{requestId}))])));
+ assert.deepEqual(results.map(v=>v.stdout.trim()).sort(),["COMMITTED","council_checkpoint_conflict"]);
+ assert.equal(l.read(actor,startInput.sessionId).completed,1);
+ assert.equal(l.read(actor,startInput.sessionId).nextSeat,"BEN_JOCHANNAN");
+});
