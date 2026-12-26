@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const settings={NODE_ENV:'test',ENABLE_MOTION_LAB:'true',ENABLE_MARKETING_PREPARATION_INTAKE:'true',AUTH_TOKEN_SECRET:'workspace-browser-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'workspace-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-workspace-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
+const settings={NODE_ENV:'test',ENABLE_MOTION_LAB:'true',ENABLE_MARKETING_PREPARATION_INTAKE:'true',ENABLE_MARKETING_SCOUT_PREPARATION:'true',AUTH_TOKEN_SECRET:'workspace-browser-isolated-secret-32-characters',LOGIN_SEED_EMAIL:'workspace-admin@example.invalid',PILOT_LOGIN_PASSWORD:'isolated-workspace-password',AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:'pilot_admin',RESEND_API_KEY:''};const old=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
 const {createWorldBridgeApp}=require('../world-bridge-server');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'workspace-browser-'));let browser,server,base;const checks=[];
 async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROWSER'});}
 (async()=>{try{
@@ -34,13 +34,68 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    });
    await mission.locator('#marketingSubmit').click();
    await mission.waitForFunction(()=>document.querySelector('#marketingAssignmentStatus').textContent.includes('not confirmed'));
-   await mission.locator('#marketingSubmit').click();
-   await mission.waitForFunction(()=>document.querySelector('#marketingAssignmentStatus').textContent.includes('Assignment saved'));
    await mission.reload();
    await mission.locator('[data-view="missions"]').click();
    await mission.locator('#marketingAssignmentPanel').waitFor();
+   assert.equal(await mission.locator('#marketingObjective').inputValue(),'Synthetic browser preparation only');
+   await mission.locator('#marketingSubmit').click();
+   await mission.waitForFunction(()=>document.querySelector('#marketingAssignmentStatus').textContent.includes('Assignment saved'));
    await mission.waitForFunction(()=>document.querySelectorAll('#kanban [data-work]').length===1);
-   assert.equal(await mission.locator('#kanban [data-work]').count(),1);
+   await mission.locator('#scoutOwnerPanel').waitFor();
+   await mission.waitForFunction(()=>document.querySelectorAll('#scoutWorkSelect option').length===2&&!document.querySelector('#scoutWorkSelect').disabled);
+   const workId=await mission.locator('#scoutWorkSelect option').nth(1).getAttribute('value');
+   await mission.locator('#scoutWorkSelect').selectOption(workId);
+   assert.equal(await mission.locator('#scoutAuthorize').isDisabled(),true);
+   assert.equal(await mission.locator('#scoutPrepare').isDisabled(),true);
+   await mission.locator('#scoutApproveConsent').check();
+   await mission.locator('#scoutAuthorize').click();
+   await mission.waitForFunction(()=>document.querySelector('#scoutWorkDetails').textContent.includes('Authority: AUTHORIZED')&&!document.querySelector('#scoutPrepare').disabled);
+   let dropPreparation=true;
+   await mission.route('**/api/admin/business-os/command/scout/prepare',async route=>{
+    if(!dropPreparation)return route.continue();
+    dropPreparation=false;const response=await route.fetch();assert.equal(response.status(),201);await route.abort();
+   });
+   await mission.locator('#scoutPrepare').click();
+   await mission.waitForFunction(()=>document.querySelector('#scoutFindings').textContent.includes('INSUFFICIENT EVIDENCE'));
+   assert.equal(await mission.locator('#scoutPrepare').isDisabled(),true);
+   await mission.reload();
+   await mission.locator('[data-view="missions"]').click();
+   await mission.waitForFunction(()=>document.querySelectorAll('#scoutWorkSelect option').length===2&&!document.querySelector('#scoutWorkSelect').disabled);
+   await mission.locator('#scoutWorkSelect').selectOption(workId);
+   assert.match(await mission.locator('#scoutFindings').textContent(),/No verified market observations supplied/);
+   assert.equal(await mission.locator('#scoutPrepare').isDisabled(),true);
+   await mission.locator('#scoutRevoke').click();
+   await mission.waitForFunction(()=>document.querySelector('#scoutWorkDetails').textContent.includes('Authority: REVOKED'));
+   assert.match(await mission.locator('#scoutFindings').textContent(),/INSUFFICIENT EVIDENCE/);
+   assert.equal(await mission.locator('#scoutAuthorize').isDisabled(),true);
+   // Hold a real readback in flight. Persisted findings remain visibly labelled,
+   // but none of the mutation controls can be used until a successful read.
+   let releaseRead,readStarted;
+   const readGate=new Promise(resolve=>{releaseRead=resolve});
+   const started=new Promise(resolve=>{readStarted=resolve});
+   await mission.route('**/api/admin/business-os/command/scout',async route=>{readStarted();await readGate;await route.continue()});
+   try{
+    await mission.locator('#scoutRefresh').click();
+    await started;
+    assert.match(await mission.locator('#scoutReadStatus').textContent(),/last observed/);
+    assert.match(await mission.locator('#scoutFindings').textContent(),/INSUFFICIENT EVIDENCE/);
+    for(const id of ['scoutAuthorize','scoutPrepare','scoutRevoke'])assert.equal(await mission.locator('#'+id).isDisabled(),true);
+   }finally{releaseRead()}
+   await mission.waitForFunction(()=>document.querySelector('#scoutReadStatus').textContent.startsWith('Observed '));
+   await mission.unroute('**/api/admin/business-os/command/scout');
+   await mission.route('**/api/admin/business-os/command/scout',route=>route.abort());
+   await mission.locator('#scoutRefresh').click();
+   await mission.waitForFunction(()=>document.querySelector('#scoutOwnerStatus').textContent.includes('readback unavailable'));
+   assert.equal(await mission.locator('#scoutPrepare').isDisabled(),true);
+   assert.equal(await mission.locator('#scoutRevoke').isDisabled(),true);
+   assert.equal(await mission.locator('#scoutFindings').textContent(),'');
+   await mission.unroute('**/api/admin/business-os/command/scout');
+   await mission.locator('#scoutRefresh').click();
+   await mission.waitForFunction(()=>!document.querySelector('#scoutWorkSelect').disabled);
+   await mission.locator('#scoutWorkSelect').selectOption(workId);
+   await mission.evaluate(token=>AuthStateRuntime.setCanonicalAuthState({token,user:{id:'different-owner',role:'super_admin',roles:['super_admin']}},{reason:'isolated-account-switch'}),member.token);
+   await mission.waitForFunction(()=>document.querySelector('#scoutOwnerPanel').hidden);
+   assert.equal(await mission.locator('#scoutAuthorize').isDisabled(),true);
   }finally{await mission.close();}
  });
  await step('admin-review-has-directory-return',async()=>{await page.getByRole('link',{name:/Athlete evidence review/}).click();await page.locator('.workspace-switch').waitFor();await page.locator('.workspace-switch').getByRole('link',{name:'Admin Home'}).click();await page.locator('#admin-directory').waitFor();});

@@ -255,6 +255,16 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
     return { receipt: original.receipt, work: original.work,
       prepared: (state.preparations || []).some(p => p.work.id === workId) };
   }
+  function listOwnerIntakes(actorRef) {
+    if (!boundedId(actorRef)) throw problem("intake_actor_scope_invalid", 403);
+    const { records, preparations = [] } = read();
+    const byWork = new Map(preparations.map(p => [p.work.id, p]));
+    return records.filter(r => r.receipt.actorRef === actorRef).map(r => {
+      const prepared = byWork.get(r.work.id);
+      return { workId: r.work.id, receiptRef: r.receipt.id, objective: r.objective.objective,
+        state: prepared?.work.state || r.work.state, artifact: prepared?.artifact || null };
+    });
+  }
   function snapshot() {
     const { records, preparations = [] } = read();
     const byWork = new Map(preparations.map(p => [p.work.id, p]));
@@ -263,6 +273,6 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
       events: [...records.flatMap(x => x.events), ...preparations.flatMap(p => p.events)],
       artifacts: preparations.map(p => p.artifact), assignments: preparations.map(p => p.assignment), roles: roles.list() };
   }
-  return Object.freeze({ submit, prepareScout, getIntakeSource, snapshot });
+  return Object.freeze({ submit, prepareScout, getIntakeSource, listOwnerIntakes, snapshot });
 }
 module.exports = { createPreparationIntake };
