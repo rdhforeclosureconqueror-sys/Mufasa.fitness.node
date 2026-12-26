@@ -4,7 +4,26 @@ const settings={NODE_ENV:'test',ENABLE_MOTION_LAB:'true',ENABLE_MARKETING_PREPAR
 const {createWorldBridgeApp}=require('../world-bridge-server');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'workspace-browser-'));let browser,server,base;const checks=[];
 async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROWSER'});}
 (async()=>{try{
- server=createWorldBridgeApp({dataDir:dir}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;
+ // Isolated real production Brain, real gateway and HTTP adapter, simulated provider only.
+ const {createProductionCommandBrain}=require('../src/business-os/command/brain');
+ let delayedIntentCalls=0,cancelIntentCalls=0,cancelObserved=false;
+ const commandBrain=createProductionCommandBrain({env:{OPENAI_API_KEY:'isolated-no-provider',COMMAND_INTELLIGENCE_MODEL:'synthetic',AI_BUSINESS_OS_ORGANIZATION_ID:'mufasa-fitness'},fetchImpl:async(_url,options)=>{
+  const envelope=JSON.parse(JSON.parse(options.body).input);
+  const intent=envelope.operation==='SEMANTIC_INTENT';
+  if(intent&&envelope.ownerQuestion==='Synthetic long command reliability'){
+   delayedIntentCalls++;await new Promise(resolve=>setTimeout(resolve,16200));
+  }
+  if(intent&&envelope.ownerQuestion==='Synthetic cancel command reliability'){
+   cancelIntentCalls++;
+   if(cancelIntentCalls===1)await new Promise((_,reject)=>{
+    const abort=()=>{cancelObserved=true;reject(new Error('isolated request cancelled'))};
+    if(options.signal.aborted)abort();else options.signal.addEventListener('abort',abort,{once:true});
+   });
+  }
+  const value=intent?{intent:'inspect system',informationNeeds:['governed state'],toolNames:['get_command_summary'],contextReferences:[],actionRequested:false,limitations:[]}:{answer:'Synthetic grounded response from isolated provider.',facts:[],inferences:[],unknowns:['No live provider used.'],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],claims:[],materialGaps:['No live provider used.']};
+  return new Response(JSON.stringify({output_text:JSON.stringify(value),status:'completed'}),{status:200,headers:{'content-type':'application/json'}});
+ }});
+ server=createWorldBridgeApp({dataDir:dir,commandBrain}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;
  async function api(route,body){const r=await fetch(base+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});assert.ok(r.ok,route);return r.json();}
  const admin=await api('/api/auth/login',{email:settings.LOGIN_SEED_EMAIL,password:settings.PILOT_LOGIN_PASSWORD});const member=await api('/api/auth/register',{name:'Workspace Member',email:crypto.randomUUID()+'@example.invalid',password:crypto.randomBytes(18).toString('hex')});
  const enrollment=await fetch(base+'/api/me/residential-wellness',{method:'PUT',headers:{authorization:'Bearer '+admin.token,'content-type':'application/json'},body:JSON.stringify({communicationConsent:true,interests:['general_wellness']})});assert.equal(enrollment.status,200); // Disposable fixture: customer navigation respects actual onboarding.
@@ -16,6 +35,38 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
  const page=await c.newPage();await page.goto(base+'/admin-home.html');
  await step('anonymous-directory-hidden',async()=>{await page.getByRole('link',{name:'Sign in',exact:true}).waitFor();assert.equal(await page.locator('#admin-directory').isVisible(),false);});
  await step('real-login-and-searchable-directory',async()=>{await page.getByRole('link',{name:'Sign in',exact:true}).click();await page.locator('#email').fill(settings.LOGIN_SEED_EMAIL);await page.locator('#password').fill(settings.PILOT_LOGIN_PASSWORD);await page.locator('#submit').click();await page.locator('#admin-directory').waitFor();assert.ok(await page.locator('.admin-tool-card').count()>=20);await page.locator('#admin-search').fill('athlete');assert.ok(await page.locator('.admin-tool-card').count()>0);assert.ok(await page.locator('.admin-tool-card').count()<23);await page.locator('#admin-search').fill('no-such-tool-here');assert.equal(await page.locator('.admin-tool-card').count(),0);await page.locator('#admin-search').fill('');await page.locator('#admin-category').selectOption('Rugby');assert.equal(await page.locator('.admin-tool-card').count(),6);assert.equal(await page.getByRole('link',{name:/Rugby club account setup/}).count(),1);});
+ await step('command-intelligence-long-request-cancel-retry-mobile',async()=>{
+  const command=await c.newPage();
+  try{
+   await command.addInitScript(token=>sessionStorage.setItem('maatAuthToken',token),admin.token);
+   await command.route('**/command-center.html',async route=>{const response=await route.fetch({headers:{...route.request().headers(),authorization:'Bearer '+admin.token}});assert.equal(response.status(),200);await route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'text/html'});});
+   await command.goto(base+'/command-center.html');
+   await command.waitForFunction(()=>document.querySelector('#syncText').textContent.startsWith('OBSERVED'));
+   await command.locator('.intel-fab').click();
+   await command.locator('#question').fill('Synthetic long command reliability');
+   const start=Date.now();await command.locator('#commandSend').click();
+   await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent.startsWith('Processing'));
+   assert.equal(await command.locator('#commandSend').isDisabled(),true);
+   assert.equal(await command.locator('#question').inputValue(),'Synthetic long command reliability');
+   await command.evaluate(()=>document.querySelector('#commandForm').requestSubmit());
+   await command.waitForFunction(()=>document.querySelector('#messages').textContent.includes('Synthetic grounded response from isolated provider.'),null,{timeout:35000});
+   assert.ok(Date.now()-start>=15000);assert.equal(delayedIntentCalls,1);
+   assert.equal(await command.locator('#question').inputValue(),'');assert.equal(await command.locator('#commandSend').isDisabled(),false);
+   assert.ok(await command.evaluate(()=>{const p=document.querySelector('#intelligencePanel');return p.scrollWidth<=p.clientWidth+1&&p.getBoundingClientRect().right<=innerWidth+1}));
+   await command.locator('#question').fill('Synthetic cancel command reliability');
+   await command.locator('#commandSend').click();
+   for(let i=0;i<100&&cancelIntentCalls===0;i++)await new Promise(r=>setTimeout(r,30));
+   assert.equal(cancelIntentCalls,1);
+   await command.locator('#commandCancel').click();
+   await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent.includes('Request cancelled'));
+   assert.equal(await command.locator('#question').inputValue(),'Synthetic cancel command reliability');
+   for(let i=0;i<100&&!cancelObserved;i++)await new Promise(r=>setTimeout(r,30));
+   assert.equal(cancelObserved,true,'server disconnect must abort cooperative provider');
+   await command.locator('#commandSend').click();
+   await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent==='Response received.');
+   assert.equal(cancelIntentCalls,2);assert.equal(await command.locator('#question').inputValue(),'');
+  }finally{await command.close()}
+ });
  await step('marketing-owner-assignment-real-browser',async()=>{
   const mission=await c.newPage();
   try{

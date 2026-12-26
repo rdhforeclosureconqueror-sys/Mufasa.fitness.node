@@ -2868,7 +2868,20 @@ function createApp(options = {}) {
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin")});});
   app.get("/api/admin/business-os/command/diagnostics", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.diagnostics()));
-  app.post("/api/admin/business-os/command/intelligence", createRateLimiter({windowMs:60_000,max:30}), ...commandRead, asyncHandler(async(req,res)=>ok(res,req.requestId,await commandCenterService.converse({actor:{userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||process.env.AI_BUSINESS_OS_ORGANIZATION_ID||"mufasa-fitness"},question:req.body?.question,mode:req.body?.mode,screenContext:req.body?.screenContext,conversationId:req.body?.conversationId}))));
+  app.post("/api/admin/business-os/command/intelligence", createRateLimiter({windowMs:60_000,max:30}), ...commandRead, asyncHandler(async(req,res)=>{
+    // The browser allows 85s; keep the entire governed reasoning chain within 70s.
+    // A closed client cancels provider work rather than silently continuing it.
+    const controller=new AbortController(), started=Date.now();
+    const deadline=setTimeout(()=>controller.abort(),70_000);
+    const onClose=()=>{if(!res.writableEnded)controller.abort()};
+    res.once("close",onClose);
+    try{
+      const result=await commandCenterService.converse({actor:{userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||process.env.AI_BUSINESS_OS_ORGANIZATION_ID||"mufasa-fitness"},question:req.body?.question,mode:req.body?.mode,screenContext:req.body?.screenContext,conversationId:req.body?.conversationId,signal:controller.signal});
+      if(res.destroyed)return;
+      console.info("[command-intelligence] completed",{requestId:req.requestId,elapsedMs:Date.now()-started,classification:result.classification,deadlineReached:controller.signal.aborted});
+      return ok(res,req.requestId,result);
+    }finally{clearTimeout(deadline);res.removeListener("close",onClose)}
+  }));
   app.get("/admin-controlled-live.html", ...liveAdmin, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"admin-controlled-live.html")));
   app.post("/api/admin/business-os/controlled-live", ...liveAdmin, (req,res)=>ok(res,req.requestId,controlledLiveService.create({participantUserId:req.body?.participantUserId,challengeId:req.body?.challengeId}),201));
   app.post("/api/admin/business-os/controlled-live/authorize", ...liveAdmin, (req,res)=>ok(res,req.requestId,controlledLiveService.authorize({actor:liveActor(req),validUntil:req.body?.validUntil})));

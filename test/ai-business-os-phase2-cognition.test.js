@@ -31,3 +31,18 @@ test("diagnostic and audit material does not contain prompt text or secrets",asy
 
 test("model kill switch blocks before selection and provider invocation",async()=>{const adapter=createFakeAdapter();const out=await createModelGateway({profiles:[profile()],adapters:{fake:adapter},authorize:async()=>({allowed:true}),isKillSwitchActive:async()=>true}).invoke(request());assert.equal(out.ok,false);assert.equal(out.error.code,"KILL_SWITCH_ACTIVE");assert.equal(out.diagnostics.firstFailure.checkId,"INVOCATION_AUTHORITY");assert.equal(out.diagnostics.checks.find(x=>x.id==="MODEL_SELECTION").status,"BLOCKED");assert.equal(adapter.callCount,0)});
 test("null object output is rejected as schema invalid instead of throwing",async()=>{const nullSchema={type:"object",required:["payload"],properties:{payload:{type:"object",required:["value"],properties:{value:{type:"string"}}}},additionalProperties:false};const out=await gateway({fake:{script:[{response:{content:'{"payload":null}'}}]}}).invoke(request({requiredOutputSchema:nullSchema}));assert.equal(out.ok,false);assert.equal(out.error.code,"SCHEMA_INVALID");assert.equal(out.diagnostics.firstFailure.checkId,"SCHEMA_VALIDATION")});
+
+test("provider attempt timeout aborts the cooperative adapter and retry is bounded",async()=>{
+ const signals=[];const adapter={provider:"fake",invoke({signal}){signals.push(signal);return new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(new Error("aborted")),{once:true}))}};
+ const out=await createModelGateway({profiles:[profile()],adapters:{fake:adapter},authorize:async()=>({allowed:true}),timeoutMs:10,maxAttempts:2}).invoke(request());
+ assert.equal(out.ok,false);assert.equal(out.error.code,"TIMEOUT");assert.equal(signals.length,2);assert.ok(signals.every(s=>s.aborted));
+});
+test("shared cancellation aborts the active attempt and prevents retry or fallback",async()=>{
+ const controller=new AbortController(),signals=[];let entered;
+ const started=new Promise(r=>{entered=r});
+ const adapter={provider:"fake",invoke({signal}){signals.push(signal);entered();return new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(new Error("aborted")),{once:true}))}};
+ const g=createModelGateway({profiles:[profile()],adapters:{fake:adapter},authorize:async()=>({allowed:true}),timeoutMs:1000,maxAttempts:2});
+ const result=g.invoke(request({latencyCeilingMs:1000}),{signal:controller.signal});await started;controller.abort();
+ const out=await result;assert.equal(out.ok,false);assert.equal(out.error.code,"TIMEOUT");assert.equal(signals.length,1);assert.equal(signals[0].aborted,true);
+ const already=await g.invoke(request(),{signal:controller.signal});assert.equal(already.ok,false);assert.equal(signals.length,1);
+});
