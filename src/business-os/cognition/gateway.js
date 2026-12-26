@@ -16,7 +16,7 @@ async function boundedInvoke(adapter,request,profile,ms,parentSignal){
    timer=setTimeout(()=>controller.abort(),ms);
   });
   return await Promise.race([stopped,Promise.resolve().then(()=>adapter.invoke({request,profile,signal:controller.signal}))]);
- }finally{clearTimeout(timer);parentSignal?.removeEventListener("abort",onParent);controller.signal.removeEventListener("abort",onAbort)}
+ }finally{clearTimeout(timer);if(onParent)parentSignal?.removeEventListener("abort",onParent);if(onAbort)controller.signal.removeEventListener("abort",onAbort)}
 }
 const matchesType=(value,type)=>type==="array"?Array.isArray(value):type==="null"?value===null:type==="object"?value!==null&&!Array.isArray(value)&&typeof value==="object":typeof value===type;
 function validateSchema(value,schema,path="$"){
