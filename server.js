@@ -581,7 +581,8 @@ function createApp(options = {}) {
   const commandBrain = options.commandBrain || createProductionCommandBrain({
     env,
     fetchImpl: options.fetch || global.fetch,
-    audit: event => auditLog.appendEvent({ ...event, source: "ai-business-os-command-brain" })
+    audit: event => auditLog.appendEvent({ ...event, source: "ai-business-os-command-brain" }),
+    onPhase: metadata => console.info("[command-brain-phase]", JSON.stringify(metadata))
   });
   console.info("[command-brain] startup", { available: commandBrain.available === true, unavailableReason: commandBrain.unavailableReason || null, modelConfigured: Boolean(env.COMMAND_INTELLIGENCE_MODEL || env.OPENAI_COMMAND_MODEL || env.AI_COACH_MODEL || env.DIAGNOSTIC_SUMMARIZER_MODEL || env.OPENAI_DIAGNOSTIC_MODEL || env.TTS_BASE_URL), credentialConfigured: Boolean(env.OPENAI_API_KEY), aiBridgeConfigured: Boolean(env.COMMAND_AI_BASE_URL || env.TTS_BASE_URL), explicitlyDisabled: env.COMMAND_INTELLIGENCE_ENABLED === "false" });
   const readinessCard = cardId => Object.values(launchReadinessService.snapshot().boards || {}).flat().find(card => card.id === cardId) || null;
@@ -2878,7 +2879,7 @@ function createApp(options = {}) {
     try{
       const result=await commandCenterService.converse({actor:{userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||process.env.AI_BUSINESS_OS_ORGANIZATION_ID||"mufasa-fitness"},question:req.body?.question,mode:req.body?.mode,screenContext:req.body?.screenContext,conversationId:req.body?.conversationId,signal:controller.signal});
       if(res.destroyed)return;
-      console.info("[command-intelligence] completed",{requestId:req.requestId,elapsedMs:Date.now()-started,classification:result.classification,deadlineReached:controller.signal.aborted});
+      console.info("[command-intelligence] completed",{requestId:req.requestId,elapsedMs:Date.now()-started,classification:result.classification,brainRequestId:result.requestId,firstFailureStage:result.telemetry?.firstFailure?.stage||null,firstFailureCode:result.telemetry?.firstFailure?.code||null,providerCode:result.telemetry?.firstFailure?.providerDetail||null,deadlineReached:controller.signal.aborted});
       return ok(res,req.requestId,result);
     }finally{clearTimeout(deadline);res.removeListener("close",onClose)}
   }));

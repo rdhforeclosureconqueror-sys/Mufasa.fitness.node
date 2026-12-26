@@ -27,3 +27,33 @@
 #commandCancel{margin-top:.25rem;background:#141a16;color:var(--text);border:1px solid var(--line)}
 #commandCancel[hidden]{display:none!important}
 @media(max-width:600px){.intel form div{grid-template-columns:minmax(0,1fr) minmax(44px,52px) minmax(64px,84px)}.intel form #voiceInput,.intel form #voiceOutput{min-width:0;width:100%;overflow-wrap:anywhere}}
+
+/* Phone acceptance: keep the fixed drawer and sticky navigation inside the layout viewport. */
+html,body{max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.intel{visibility:hidden;pointer-events:none}
+.intel.open{visibility:visible;pointer-events:auto}
+.intel header,.intel .modes,.intel form{flex:0 0 auto}
+.intel .messages{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.intel .modes{overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain}
+.intel .modes button{flex:0 0 auto;padding-inline:.6rem}
+.intel form small,.intel form p{display:block;overflow-wrap:anywhere;max-width:100%}
+@media(max-width:600px){
+ .intel{inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh}
+ .intel header{padding:.8rem;gap:.5rem}
+ .intel header h2{font-size:clamp(1rem,5vw,1.35rem);overflow-wrap:anywhere}
+ .intel header button{flex:0 0 44px;min-height:44px}
+ .intel .modes{padding:0 .5rem}
+ .intel form div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45rem}
+ .intel form textarea{grid-column:1/-1;min-height:68px;max-height:120px;font-size:16px}
+ .intel form #voiceInput,.intel form #voiceOutput{min-height:44px}
+ .intel form div button[type="submit"]{grid-column:1/-1;min-height:44px}
+ .intel form #commandCancel{min-height:44px;width:100%}
+ .topbar{gap:.5rem;min-width:0}
+ .identity{min-width:0;gap:.4rem;letter-spacing:.05em}
+ .identity .sigil{flex:0 0 34px;width:34px;height:34px}
+ .identity>span:last-child{min-width:0;overflow-wrap:anywhere}
+ .mobile-intel{flex:0 0 auto;max-width:42%;min-height:44px;padding:.45rem;white-space:normal}
+ .primary{max-width:100%;overflow-x:auto;overflow-y:hidden;gap:.8rem}
+ .primary button{flex:0 0 auto}
+ main,.panel,.card,.node,.briefing article,.metric{min-width:0;overflow-wrap:anywhere}
+}

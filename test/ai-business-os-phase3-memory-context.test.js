@@ -32,3 +32,15 @@ test("Phase 3 readiness keeps human acceptance pending after all machine checks 
 
 test("organization boundary blocks cross-tenant memory and knowledge before permission evaluation",()=>{const {system}=fixture();system.writeMemory(base({id:"other-org-memory",organizationId:"org-b",permissionTags:["PUBLIC"],content:{secret:"tenant-b"}}));system.proposeClaim({id:"other-org-claim",organizationId:"org-b",subjectRef:"s",scope:"general",proposition:{secret:"tenant-b-claim"},claimType:"FACT",permissionTags:["PUBLIC"],sensitivityTags:[]});const reader=actor("reader",["TEAM"],"org");const memories=system.retrieve({actor:reader});const claims=system.retrieveClaims({actor:reader});assert.equal(memories.records.length,0);assert.equal(memories.redactions.length,0);assert.equal(claims.length,0);assert.doesNotMatch(JSON.stringify({memories,claims}),/tenant-b/);});
 test("actor without organizational identity cannot retrieve organization-owned memory",()=>{const {system}=fixture();system.writeMemory(base());const result=system.retrieve({actor:{id:"reader",permissionTags:["TEAM"]}});assert.equal(result.records.length,0);assert.equal(result.redactions.length,0);});
+
+test("unrelated private memory cannot block a new scoped conversation or leak redaction metadata",()=>{
+ const {system}=fixture();
+ system.writeMemory(base({id:"private",permissionTags:["ACTOR:other"],subjectRefs:["other-thread"],content:{secret:"unrelated private context"}}));
+ const request={id:"fresh-ctx",requestingActorId:"reader",actor:actor(),purpose:"new conversation",scope:"general",subjectRefs:["new-thread"],budget:2,correlationId:"corr"};
+ const engine=createContextEngine({memorySystem:system});
+ const fresh=engine.build(request);
+ assert.equal(fresh.ok,true);assert.deepEqual(fresh.package.items,[]);assert.deepEqual(fresh.package.redactions,[]);
+ const denied=engine.build({...request,subjectRefs:["other-thread"]});
+ assert.equal(denied.ok,false);assert.equal(denied.code,"DENIED_RETRIEVAL");
+ assert.doesNotMatch(JSON.stringify(denied),/unrelated private context/);
+});

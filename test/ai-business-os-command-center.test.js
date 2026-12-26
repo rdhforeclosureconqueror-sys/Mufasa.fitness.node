@@ -37,3 +37,70 @@ test("dashboard exposes Command Center and mobile voice has capability fallback"
 test("Command Brain reuses existing AI Coach model with shared OpenAI credential",()=>{const brain=createProductionCommandBrain({env:{OPENAI_API_KEY:"shared-key",AI_COACH_MODEL:"gpt-existing",AI_BUSINESS_OS_ORGANIZATION_ID:"mufasa-fitness"},fetchImpl:async()=>{throw new Error("not invoked in construction")}});assert.equal(brain.available,true);assert.equal(brain.unavailableReason,null)});
 
 test("server wires Command Brain from the canonical createApp environment",()=>{const source=fs.readFileSync(path.join(__dirname,"..","server.js"),"utf8");const start=source.indexOf("const commandBrain =");const wiring=source.slice(start,start+420);assert.ok(wiring.includes("env,"));assert.ok(!wiring.includes("env: process.env"))});
+
+const councilSeatOrder=["CLARKE","BEN_JOCHANNAN","MALCOLM_X","GARVEY","PAYTON","ALI","THOTH","MAAT"];
+const councilClaim=(seat,findingType,index)=>({seat,findingType,statement:"Bounded fixture recommendation "+index,classification:"RECOMMENDATION",evidenceRefs:[],evidenceQuotes:[]});
+const completeCouncilClaims=()=>councilSeatOrder.flatMap(seat=>(seat==="MAAT"?["SYNTHESIS"]:["STRENGTH","WEAKNESS","RISK","OPPORTUNITY"]).map((kind,index)=>councilClaim(seat,kind,index)));
+function realBrainFixture({failPhase=null,mutateGrounding=null,shortCouncil=false}={}){
+ const calls=[],phases=[];
+ const brain=createProductionCommandBrain({env:{OPENAI_API_KEY:"fixture-only",COMMAND_INTELLIGENCE_MODEL:"synthetic",AI_BUSINESS_OS_ORGANIZATION_ID:"org-a"},onPhase:value=>phases.push(value),fetchImpl:async(_url,options)=>{
+  const body=JSON.parse(options.body),envelope=JSON.parse(body.input);
+  calls.push({phase:envelope.operation,fullCouncil:envelope.fullCouncil,outputTokens:body.max_output_tokens,signal:options.signal,question:envelope.ownerQuestion,context:envelope.conversationContext});
+  if(failPhase===envelope.operation)throw Object.assign(Error("fixture timeout"),{code:"TIMEOUT",retryable:true});
+  let value;
+  if(envelope.operation==="SEMANTIC_INTENT")value={intent:"inspect grounded state",informationNeeds:["governed evidence"],toolNames:["get_command_summary"],contextReferences:[],actionRequested:false,limitations:[]};
+  else if(envelope.operation==="GROUNDED_EXECUTIVE_RESPONSE"){
+   const claims=envelope.fullCouncil?completeCouncilClaims():[councilClaim(null,"GENERAL",0)];
+   if(shortCouncil&&envelope.fullCouncil)claims.pop();
+   value={answer:"Fixture orientation",facts:[],inferences:[],unknowns:[],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],claims,materialGaps:["No market evidence in fixture."]};
+  }else if(envelope.operation==="CLAIM_GROUNDING_VALIDATION"){
+   value={decisions:envelope.proposedClaims.map(c=>({index:c.index,classification:c.classification})),materialGaps:[]};
+   if(mutateGrounding)value=mutateGrounding(value);
+  }else throw Error("Unexpected operation");
+  return new Response(JSON.stringify({output_text:JSON.stringify(value),status:"completed"}),{status:200,headers:{"content-type":"application/json"}});
+ }});
+ return {brain,calls,phases};
+}
+test("production adapter completes an entire eight-seat Council through actual gateway/schema/compact grounding",async()=>{
+ const f=realBrainFixture(),c=service({brain:f.brain});
+ const response=await c.converse({actor:{userId:"owner",organizationId:"org-a"},question:"Bring the entire Council together to assess the campaign",conversationId:"full-fixture"});
+ assert.equal(response.classification,"GROUNDED_BRAIN_RESPONSE");
+ assert.equal(response.claims.length,29);assert.deepEqual([...new Set(response.claims.map(x=>x.seat))],councilSeatOrder);
+ assert.match(response.answer,/MAAT\nSYNTHESIS/);assert.match(response.answer,/MATERIAL GAPS/);
+ assert.deepEqual(f.calls.map(x=>[x.phase,x.outputTokens]),[["SEMANTIC_INTENT",900],["GROUNDED_EXECUTIVE_RESPONSE",4800],["CLAIM_GROUNDING_VALIDATION",1600]]);
+ assert.deepEqual(f.phases.map(x=>[x.phase,x.outcome,x.attempts.length]),f.calls.map(x=>[x.phase,"PASS",1]));
+ assert.equal(f.phases.every(x=>x.correlationId===response.requestId),true);
+ assert.equal(f.phases.every(x=>!Object.hasOwn(x,"question")&&!Object.hasOwn(x,"evidence")&&!Object.hasOwn(x,"actor")),true);
+ const next=await c.converse({actor:{userId:"owner",organizationId:"org-a"},question:"Next",conversationId:"full-fixture"});
+ assert.equal(next.claims.length,29);assert.equal(f.calls.at(-1).phase,"CLAIM_GROUNDING_VALIDATION");assert.ok(f.calls.filter(x=>x.phase==="SEMANTIC_INTENT").at(-1).context.length>0);
+ const other=await c.converse({actor:{userId:"another",organizationId:"org-a"},question:"Next",conversationId:"full-fixture"});
+ assert.equal(other.classification,"GROUNDED_BRAIN_RESPONSE");assert.equal(other.claims[0].seat,null);
+ assert.equal(f.calls.at(-1).outputTokens,2200);
+ assert.equal(f.calls.at(-1).question,"Next");assert.deepEqual(f.calls.filter(x=>x.phase==="SEMANTIC_INTENT").at(-1).context,[]);
+});
+test("real Brain timeout identifies failed phase and does not repeat timed-out provider call",async()=>{
+ const f=realBrainFixture({failPhase:"GROUNDED_EXECUTIVE_RESPONSE"});
+ const r=await service({brain:f.brain}).converse({actor:{userId:"owner",organizationId:"org-a"},question:"Assess campaign"});
+ assert.equal(r.classification,"DETERMINISTIC_FALLBACK");
+ assert.equal(r.telemetry.firstFailure.providerDetail,"TIMEOUT");
+ assert.equal(r.telemetry.firstFailure.stage,"MODEL_GATEWAY");
+ assert.match(r.answer,/Failed stage: MODEL_GATEWAY/);
+ assert.deepEqual(f.calls.map(x=>x.phase),["SEMANTIC_INTENT","GROUNDED_EXECUTIVE_RESPONSE"]);
+ assert.equal(f.phases.at(-1).errorCode,"TIMEOUT");assert.equal(f.phases.at(-1).attempts.length,1);
+});
+test("compact grounding rejects duplicate indexes, missing decisions and classification upgrades",()=>{
+ const {applyGroundingDecisions}=require("../src/business-os/command/brain");
+ const claims=[{...councilClaim("CLARKE","RISK",0),classification:"UNKNOWN"},councilClaim("MAAT","SYNTHESIS",1)];
+ const decisions=[{index:0,classification:"UNKNOWN"},{index:1,classification:"RECOMMENDATION"}];
+ const result=applyGroundingDecisions(claims,{decisions,materialGaps:["new gap"]},["prior gap"]);
+ assert.deepEqual(result.claims,claims);assert.deepEqual(result.materialGaps,["prior gap","new gap"]);
+ for(const invalid of [[decisions[0]],[decisions[0],decisions[0]],[{index:0,classification:"OBSERVED_FACT"},decisions[1]],[{index:.5,classification:"UNKNOWN"},decisions[1]]])assert.equal(applyGroundingDecisions(claims,{decisions:invalid,materialGaps:[]},[]),null);
+});
+test("production Council fails honestly when seat coverage or grounding decisions are incomplete",async()=>{
+ const short=realBrainFixture({shortCouncil:true});
+ const incomplete=await service({brain:short.brain}).converse({actor:{userId:"owner",organizationId:"org-a"},question:"Full Council please"});
+ assert.equal(incomplete.classification,"DETERMINISTIC_FALLBACK");assert.equal(incomplete.telemetry.firstFailure.providerDetail,"COUNCIL_REPORT_INCOMPLETE");
+ const bad=realBrainFixture({mutateGrounding:v=>({...v,decisions:v.decisions.slice(1)})});
+ const rejected=await service({brain:bad.brain}).converse({actor:{userId:"owner",organizationId:"org-a"},question:"Full Council please"});
+ assert.equal(rejected.classification,"DETERMINISTIC_FALLBACK");assert.equal(rejected.telemetry.firstFailure.stage,"RESPONSE_GROUNDING");assert.equal(rejected.telemetry.firstFailure.providerDetail,"COUNCIL_GROUNDING_DECISION_INVALID");
+});
