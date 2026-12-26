@@ -57,3 +57,18 @@ html,body{max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%;text-size
  .primary button{flex:0 0 auto}
  main,.panel,.card,.node,.briefing article,.metric{min-width:0;overflow-wrap:anywhere}
 }
+
+.council-panel[hidden]{display:none!important}
+.council-panel{min-width:0;max-width:100%;padding:.8rem;margin:0 0 .75rem;border:1px solid var(--line);background:#111a14;overflow-wrap:anywhere}
+.council-panel h3{font-size:.85rem;color:var(--gold);margin:0 0 .5rem;letter-spacing:.06em}
+.council-panel p,.council-panel li{font-size:.82rem;line-height:1.45;margin:.35rem 0}
+.council-panel details{margin-bottom:.55rem}
+.council-panel summary{cursor:pointer;color:var(--muted);font-size:.85rem;padding:.3rem 0}
+.council-panel select{display:block;width:100%;max-width:100%;min-height:44px;background:#0d130f;color:var(--text);font:inherit;border:1px solid var(--line)}
+.council-panel progress{width:100%;height:.75rem;accent-color:var(--gold)}
+.council-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem}
+.council-panel button{min-height:44px;max-width:100%;min-width:0;padding:.45rem;background:#111a14;color:var(--text);border:1px solid var(--line);overflow-wrap:anywhere}
+.council-panel button:disabled{opacity:.4;cursor:not-allowed}
+#councilNext,#councilContinuous{color:var(--gold)}
+.council-assessment{margin:.8rem 0 0!important;padding:.65rem!important;min-width:0}
+.council-assessment small{display:block;overflow-wrap:anywhere}
