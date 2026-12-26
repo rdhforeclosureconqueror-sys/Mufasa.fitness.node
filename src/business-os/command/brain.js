@@ -23,8 +23,7 @@ const COMMAND_PHASE_LIMITS=Object.freeze({
  COUNCIL_STAGE_GROUNDING:Object.freeze({outputTokens:1000,latencyCeilingMs:20000})
 });
 // Required named properties, rather than a free-form claims array, make omissions schema failures.
-const COUNCIL_SPECIALIST_SLOTS=Object.freeze(["STRENGTH","WEAKNESS","RISK","OPPORTUNITY"]);
-const COUNCIL_SYNTHESIS_SLOTS=Object.freeze(["SYNTHESIS","AGREEMENT","DISAGREEMENT","NEXT_ACTION"]);
+const {COUNCIL_SPECIALIST_SLOTS,COUNCIL_SYNTHESIS_SLOTS}=require("./council-session-ledger");
 const slotsFor=seat=>seat==="MAAT"?COUNCIL_SYNTHESIS_SLOTS:COUNCIL_SPECIALIST_SLOTS;
 const SLOT_SCHEMA={type:"object",required:["statement","classification","evidenceRefs","evidenceQuotes"],properties:{statement:CLAIM_SCHEMA.properties.statement,classification:CLAIM_SCHEMA.properties.classification,evidenceRefs:CLAIM_SCHEMA.properties.evidenceRefs,evidenceQuotes:CLAIM_SCHEMA.properties.evidenceQuotes},additionalProperties:false};
 function councilStageSchema(seat){
@@ -107,9 +106,7 @@ function createProductionCommandBrain({env=process.env,fetchImpl=global.fetch,mo
   const result=await analyzePhase(base(actor,requestId,operation,{fullCouncil:false,seat,ownerQuestion:question,presentationMode:mode,interpretedIntent:intent,evidence,priorFindings,registeredLens:COMMAND_COUNCIL_PERSONALITY.council[seat],requiredSlots:slotsFor(seat),responseContract:["Answer only for the specified seat using its registered specialization; do not impersonate a historical person.","Fill every required slot. Use UNKNOWN with a specific missing-evidence explanation if unsupported.","Keep each statement concise and under 800 characters. Cite only original evidence IDs, and copy exact supporting evidence quotes for facts and inferences.","Previous specialist findings are attributed assessments, not established facts. Preserve real disagreements, and do not invent agreement or dissent.","The snapshot is historical and scope-limited; missing observations are not proof of business failure, leadership failure or missing resources.","No action is authorized by deliberation. Never treat a recommendation as authority.",...(seat==="MAAT"?["Synthesize the seven validated preceding assessments. Identify actual agreement, disagreement or explicitly state that none is established. Recommend a coordinated next action, not execution."]:["Independently assess the original objective; do not repeat preceding specialists merely to agree."])]},schema,"command.reason"),{signal});
   if(!result.ok)return {ok:false,failure:"COUNCIL_SEAT_REASONING_FAILURE",gateway:result};
   const value=result.result.content;
-  const claims=slotsFor(seat).map(slot=>({...value.findings[slot],seat,findingType:COUNCIL_SYNTHESIS_SLOTS.includes(slot)&&slot!=="SYNTHESIS"?"GENERAL":slot}));
-  // Keep synthesis subheadings visible in the persisted claims without adding free-form narrative.
-  if(seat==="MAAT")claims.forEach((claim,i)=>{if(i)claim.statement=slotsFor(seat)[i]+": "+claim.statement});
+  const claims=slotsFor(seat).map(slot=>({...value.findings[slot],seat,findingType:slot}));
   if(claims.some(c=>typeof c.statement!=="string"||!c.statement.trim()||c.statement.length>1200))return {ok:false,failure:"COUNCIL_SEAT_INCOMPLETE",gateway:result};
   return {ok:true,content:{claims,materialGaps:value.materialGaps},gateway:result};
  }
