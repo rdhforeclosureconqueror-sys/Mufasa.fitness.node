@@ -72,3 +72,31 @@ html,body{max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%;text-size
 #councilNext,#councilContinuous{color:var(--gold)}
 .council-assessment{margin:.8rem 0 0!important;padding:.65rem!important;min-width:0}
 .council-assessment small{display:block;overflow-wrap:anywhere}
+
+
+/* Reading-first drawer: only the compact dock remains when instructions are folded. */
+.intel #commandForm[hidden]{display:none!important}
+.intel .composer-dock{flex:0 0 auto;display:flex;align-items:center;gap:.6rem;padding:.45rem .65rem calc(.45rem + env(safe-area-inset-bottom));border-top:1px solid var(--line);min-width:0;background:#0b110d}
+.composer-dock button{flex:0 0 auto;min-height:44px;max-width:62%;padding:.45rem .65rem;border:1px solid var(--line);background:#172019;color:var(--gold);font:700 .8rem/1.2 inherit;cursor:pointer}
+.composer-dock #voiceStatus{flex:1;min-width:0;margin:0;font-size:.68rem;overflow-wrap:anywhere;max-height:3.5em;overflow:auto}
+.intel #commandForm{max-height:45dvh;overflow-y:auto;overscroll-behavior:contain;padding:.55rem .75rem .75rem}
+.intel #commandForm .modes{display:flex;overflow:auto;gap:0;padding:0;grid-column:1/-1;border:0;margin-bottom:.4rem}
+.intel #commandForm .modes button{background:transparent;color:var(--muted);font-size:.67rem;padding:.25rem .5rem;min-height:36px}
+.intel #commandForm .modes button.active{color:var(--gold)}
+.intel .messages{scroll-padding-bottom:1rem;padding-bottom:1rem}
+.intel .messages .assistant{margin-right:0}
+.council-assessment .response-voice{margin:.6rem 0 0}
+.council-assessment .response-voice button,.intel .response-voice button{min-height:44px}
+.intel .response-voice [data-voice-state]{flex:1 1 100%;overflow-wrap:anywhere;max-width:100%}
+.intel .response-voice button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){
+ .intel header{padding:.45rem .65rem}
+ .intel header .kicker{margin:0;font-size:.6rem}
+ .intel .messages{padding:.6rem}
+ .intel .composer-dock{padding-inline:.6rem}
+ .intel #commandForm{max-height:43dvh}
+ .intel #commandForm textarea{min-height:64px}
+ .intel #commandForm .modes{display:flex;grid-template-columns:none}
+ .council-panel{padding:.55rem}
+ .council-panel .council-assessment p{font-size:.92rem;line-height:1.5}
+}
