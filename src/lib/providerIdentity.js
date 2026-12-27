@@ -114,7 +114,8 @@ async function resolveAuthBridgeIdentity(input, options = {}) {
       providerVerified: true,
       identityClass: "provider_verified",
       providerEmail: verified.email || null,
-      providerEmailVerified: Boolean(verified.emailVerified)
+      // Owner email binding requires explicit audience, issuer, expiry and mailbox proof.
+      providerEmailVerified: Boolean(expectedAudience && verified.aud===expectedAudience && allowedIssuers.has(verified.iss) && Number.isFinite(verified.exp) && verified.exp*1000>Date.now() && verified.email && verified.emailVerified===true)
     };
   }
 

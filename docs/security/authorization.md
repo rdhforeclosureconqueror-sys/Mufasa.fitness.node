@@ -11,7 +11,7 @@ This is the runtime access-control contract. Authentication proves an identity; 
 | `admin` | All currently defined permissions, including trainer and operations/assignment administration. |
 | `super_admin` | All permissions; additionally eligible for explicitly coded break-glass operations. |
 
-Role resolution order is bootstrap super-admin user ID/provider subject, configured admin ID/subject, legacy admin email allowlist, configured trainer ID/subject, then `user`. Configure these with `AUTHZ_BOOTSTRAP_SUPER_ADMIN_*`, `AUTHZ_ADMIN_*`, `AUTHZ_TRAINER_*`, and (compatibility) `ADMIN_EMAILS`. Roles are deployment configuration, not claims accepted blindly from member JSON or request bodies.
+Role resolution order is bootstrap super-admin user ID/provider subject, explicitly configured owner binding with signed seed-login proof or cryptographically verified Google mailbox proof, configured admin ID/subject, legacy admin email allowlist, configured trainer ID/subject, then `user`. Configure these with `AUTHZ_BOOTSTRAP_SUPER_ADMIN_*`, `AUTHZ_ADMIN_*`, `AUTHZ_TRAINER_*`, and (compatibility) `ADMIN_EMAILS`. Roles are deployment configuration, not claims accepted blindly from member JSON or request bodies.
 
 ```plantuml
 @startuml
@@ -38,6 +38,10 @@ endif
 stop
 @enduml
 ```
+
+### Owner identity continuity
+
+`AUTHZ_BOOTSTRAP_SUPER_ADMIN_EMAILS` is an explicit owner-email allowlist (comma-separated). The existing explicitly configured `LOGIN_SEED_EMAIL` is also an owner binding **only** when `pilot_admin` is already present in `AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS`. Default seed addresses and generic `ADMIN_EMAILS` do not establish ownership. For a pinned seed owner, the exact explicitly configured seed email must also be in the owner binding; the server signs a seed credential proof only after successful authentication of the fixed `pilot_admin` seed account, never after public registration. For Google email-based elevation, the server requires a verified Google OIDC subject, configured matching audience, allowed issuer, valid expiry, and verified provider email; the server signs that proof into its own bearer token. A password registration or manual/unverified bridge does not prove mailbox ownership. Existing tokens without the appropriate proof must authenticate again through the corresponding supported login path; existing explicit ID/subject allowlists remain unchanged. Do not configure an owner email without independently confirming the intended account. No changes to route-specific super-admin authorization or execution grants.
 
 ## Route protection and ownership
 

@@ -127,11 +127,11 @@ function createAuthTokenLib({
     return payload;
   }
 
-  function issueUserToken({ userId, provider = "manual", providerSubject = null, email = null, providerVerified = false, identityClass = "manual_unverified", ttlMs = maxTtlMs }) {
+  function issueUserToken({ userId, provider = "manual", providerSubject = null, email = null, providerVerified = false, providerEmailVerified = false, seedOwnerCredentialVerified = false, identityClass = "manual_unverified", ttlMs = maxTtlMs }) {
     const now = Date.now();
     const effectiveTtl = Number(ttlMs);
     if (!Number.isFinite(effectiveTtl) || effectiveTtl <= 0 || effectiveTtl > maxTtlMs) throw new ApiError("VALIDATION_ERROR", `ttlMs must be > 0 and <= ${maxTtlMs}`, 400);
-    const payload = { iss: issuer, sub: userId, provider, providerSubject, email: email ? String(email).trim().toLowerCase() : null, providerVerified: Boolean(providerVerified), identityClass, iat: now, exp: now + effectiveTtl, jti: crypto.randomUUID() };
+    const payload = { iss: issuer, sub: userId, provider, providerSubject, email: email ? String(email).trim().toLowerCase() : null, providerVerified: Boolean(providerVerified), ...(provider==="google_oidc_verified"&&providerVerified===true&&providerEmailVerified===true&&identityClass==="provider_verified"?{providerEmailVerified:true}:{}), ...(provider==="password"&&userId==="pilot_admin"&&providerVerified===true&&identityClass==="provider_verified"&&seedOwnerCredentialVerified===true?{seedOwnerCredentialVerified:true}:{}), identityClass, iat: now, exp: now + effectiveTtl, jti: crypto.randomUUID() };
     const token = sign(payload);
     return { token, fingerprint: fingerprint(token), compact: compactDiagnostics(token), expiresAt: payload.exp, issuedAt: payload.iat, userId, provider, providerVerified: payload.providerVerified, identityClass: payload.identityClass, jti: payload.jti, claims: payload };
   }

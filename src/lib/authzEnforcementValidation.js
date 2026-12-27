@@ -25,6 +25,7 @@ function validateAuthorizationConfigShape(config) {
 
   warnings.push(...validateAllowlistShape("bootstrap.superAdminUserIds", config.bootstrap?.superAdminUserIds));
   warnings.push(...validateAllowlistShape("bootstrap.superAdminSubjects", config.bootstrap?.superAdminSubjects));
+  warnings.push(...validateAllowlistShape("bootstrap.superAdminEmails", config.bootstrap?.superAdminEmails || []));
   warnings.push(...validateAllowlistShape("roleAssignments.adminUserIds", config.roleAssignments?.adminUserIds));
   warnings.push(...validateAllowlistShape("roleAssignments.adminSubjects", config.roleAssignments?.adminSubjects));
   warnings.push(...validateAllowlistShape("roleAssignments.trainerUserIds", config.roleAssignments?.trainerUserIds));
@@ -32,7 +33,8 @@ function validateAuthorizationConfigShape(config) {
   const bootstrapUserIds = config.bootstrap?.superAdminUserIds || [];
   const bootstrapSubjects = config.bootstrap?.superAdminSubjects || [];
   const hasBootstrapAllowlist = Array.isArray(bootstrapUserIds) && bootstrapUserIds.length > 0
-    || Array.isArray(bootstrapSubjects) && bootstrapSubjects.length > 0;
+    || Array.isArray(bootstrapSubjects) && bootstrapSubjects.length > 0
+    || (config.bootstrap?.superAdminEmails || []).length > 0;
   const hasModernAdminAllowlist = (config.adminEmails || []).length > 0
     || (config.roleAssignments?.adminUserIds || []).length > 0
     || (config.roleAssignments?.adminSubjects || []).length > 0;
