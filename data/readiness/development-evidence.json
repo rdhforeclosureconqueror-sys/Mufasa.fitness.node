@@ -15998,6 +15998,52 @@
       "prNumber": 1805,
       "commitSha": "0e8475d53a81166e49627d852e85b8df2623bfb7",
       "timestamp": "2026-12-26T18:38:03.826Z"
+    },
+    {
+      "operationId": "c9130192-1fe2-4293-8adb-28d212c077de",
+      "board": "launch",
+      "cardId": "launch-development-command-center-command-intelligence",
+      "sourceType": "implementation",
+      "taskId": "command-center-command-intelligence",
+      "files": [],
+      "automated": null,
+      "evidence": "start recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-27T03:59:14.894Z"
+    },
+    {
+      "operationId": "315e93cd-7318-49f4-943a-907b68be71e9",
+      "board": "launch",
+      "cardId": "launch-development-command-center-command-intelligence",
+      "sourceType": "implementation",
+      "taskId": "command-center-command-intelligence",
+      "files": [],
+      "automated": null,
+      "evidence": "select recorded",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-27T03:59:15.166Z"
+    },
+    {
+      "operationId": "4931a99f-88c3-4752-a2d7-051223c73367",
+      "board": "launch",
+      "cardId": "launch-development-command-center-command-intelligence",
+      "sourceType": "implementation",
+      "taskId": "command-center-command-intelligence",
+      "files": [
+        "public/command-center-council.js",
+        "public/command-center.html",
+        "public/command-center.js",
+        "scripts/acceptance-browser-admin-workspace.js",
+        "server.js",
+        "src/business-os/command/council-routing.js"
+      ],
+      "automated": "PASS",
+      "evidence": "Production old-endpoint bypass confirmed; preflight 52051733597 PASS; source 17/17 workflows PASS. Marketing 52052029355: 675 pass, 0 fail, 4 PG skips. Admin browser 52052029571: 15/15 including legacy endpoint staged start/replay, indexed Next, malformed cursor/unauthorized denial and ordinary chat. Simulated provider; physical phone and actual provider acceptance pending.",
+      "prNumber": 1806,
+      "commitSha": "627ce33e87c1a03188d8a5114ad6ad22720383fc",
+      "timestamp": "2026-12-27T03:59:15.332Z"
     }
   ]
 }
