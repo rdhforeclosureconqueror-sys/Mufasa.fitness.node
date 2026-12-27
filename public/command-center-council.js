@@ -109,7 +109,8 @@ function create({request,getOwner,isCommandBusy,onBusy,onSpeak,getMode}){
  restoreButton.onclick=restore;
  select.onchange=buttons;
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&(continuous||operation))pause()});
- return Object.freeze({update,invalidate,handles,submit,pause,busy:()=>Boolean(operation),refresh:discover,sync:buttons});
+ function accept(s){if(!enabled||!s||!valid(generation))return false;continuous=false;show(s);message(s.status==="COMPLETE"?"Council complete.":s.status==="EXPIRED"?"Evidence expired; start a new session.":"Session saved. Continue with "+label(s.nextSeat)+".");return true}
+ return Object.freeze({update,invalidate,handles,submit,pause,accept,busy:()=>Boolean(operation),refresh:discover,sync:buttons});
 }
 window.CommandCouncilSession=Object.freeze({create});
 })();
