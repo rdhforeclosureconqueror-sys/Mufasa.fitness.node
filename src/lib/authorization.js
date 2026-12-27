@@ -1,6 +1,9 @@
 "use strict";
 
 const { clubProvider, reservedIdentity } = require("../rugby/clubAccess");
+const { normalizeGoogleUserId } = require("./providerIdentity");
+const normalizeEmail=value=>String(value||"").trim().toLowerCase();
+const validEmail=value=>/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(value);
 
 const ROLES = Object.freeze({
   SUPER_ADMIN: "super_admin",
@@ -56,10 +59,16 @@ function parseAuthorizationConfig(env = process.env) {
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
 
+  const superAdminUserIds=parseCsvList(env.AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS);
+  const explicitSeedEmail=normalizeEmail(env.LOGIN_SEED_EMAIL);
+  // The configured seed is an owner binding only if its fixed account ID was already explicitly bootstrapped.
+  // Do not infer ownership from ADMIN_EMAILS, a default seed email, or a registered password account.
+  const superAdminEmails=[...new Set([...parseCsvList(env.AUTHZ_BOOTSTRAP_SUPER_ADMIN_EMAILS).map(normalizeEmail),...(superAdminUserIds.some(id=>id.toLowerCase()==="pilot_admin")&&validEmail(explicitSeedEmail)?[explicitSeedEmail]:[])])].filter(validEmail);
   return {
     adminEmails,
     bootstrap: {
-      superAdminUserIds: parseCsvList(env.AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS),
+      superAdminEmails,
+      superAdminUserIds,
       superAdminSubjects: parseCsvList(env.AUTHZ_BOOTSTRAP_SUPER_ADMIN_SUBJECTS)
     },
     roleAssignments: {
@@ -74,6 +83,7 @@ function parseAuthorizationConfig(env = process.env) {
 function createAuthorizationResolver(config = parseAuthorizationConfig(process.env)) {
   const adminEmails = toLookup(config.adminEmails || []);
   const bootstrapUserIds = toLookup(config.bootstrap.superAdminUserIds);
+  const bootstrapEmails = toLookup((config.bootstrap.superAdminEmails||[]).map(normalizeEmail).filter(validEmail));
   const bootstrapSubjects = toLookup(config.bootstrap.superAdminSubjects);
   const adminUserIds = toLookup(config.roleAssignments.adminUserIds);
   const adminSubjects = toLookup(config.roleAssignments.adminSubjects);
@@ -100,7 +110,7 @@ function createAuthorizationResolver(config = parseAuthorizationConfig(process.e
     }
 
     const userId = String(auth.userId || "").toLowerCase();
-    const email = String(auth.email || "").toLowerCase();
+    const email = normalizeEmail(auth.email);
     const providerSubject = String(auth.providerSubject || "").toLowerCase();
 
     if ((userId && bootstrapUserIds.has(userId)) || (providerSubject && bootstrapSubjects.has(providerSubject))) {
@@ -110,6 +120,12 @@ function createAuthorizationResolver(config = parseAuthorizationConfig(process.e
         isBootstrapSuperAdmin: true,
         resolutionReason: "bootstrap_allowlist"
       };
+    }
+
+    // Only a server-verified provider mailbox assertion can activate this explicit owner binding.
+    // Registered password accounts authenticate a credential, not ownership of the email address.
+    if(email && bootstrapEmails.has(email) && auth.provider==="google_oidc_verified" && auth.providerVerified===true && auth.providerEmailVerified===true && auth.identityClass==="provider_verified" && auth.providerSubject && auth.userId===normalizeGoogleUserId(auth.providerSubject)) {
+      return {role:ROLES.SUPER_ADMIN,permissions:ROLE_PERMISSIONS[ROLES.SUPER_ADMIN],isBootstrapSuperAdmin:true,resolutionReason:"verified_bootstrap_owner_email"};
     }
 
     if ((userId && adminUserIds.has(userId)) || (providerSubject && adminSubjects.has(providerSubject))) {
@@ -159,6 +175,8 @@ function createAuthorizationResolver(config = parseAuthorizationConfig(process.e
       permissions: Object.values(PERMISSIONS),
       rolePermissionMap: ROLE_PERMISSIONS,
       bootstrapConfigured: {
+        hasSuperAdminEmailAllowlist: bootstrapEmails.size > 0,
+        superAdminEmailCount: bootstrapEmails.size,
         hasSuperAdminUserIdAllowlist: config.bootstrap.superAdminUserIds.length > 0,
         hasSuperAdminSubjectAllowlist: config.bootstrap.superAdminSubjects.length > 0,
         superAdminUserIdCount: config.bootstrap.superAdminUserIds.length,
