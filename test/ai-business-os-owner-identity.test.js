@@ -27,6 +27,17 @@ test("seed owner email requires explicit configured seed and explicit bootstrap 
  assert.equal(role({AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:"pilot_admin"},{userId:"pilot_admin"}).role,"super_admin");
  assert.equal(role({AUTHZ_BOOTSTRAP_SUPER_ADMIN_SUBJECTS:"owner-subject"},verified).role,"super_admin");
 });
+test("pinned seed owner requires exact account, email, provider and signed seed credential proof",()=>{
+ const env={LOGIN_SEED_EMAIL:ownerEmail,AUTHZ_BOOTSTRAP_SUPER_ADMIN_EMAILS:ownerEmail,ADMIN_EMAILS:ownerEmail};
+ const seed={userId:"pilot_admin",email:ownerEmail,provider:"password",providerSubject:ownerEmail,providerVerified:true,identityClass:"provider_verified",seedOwnerCredentialVerified:true};
+ assert.equal(role(env,seed).resolutionReason,"verified_bootstrap_seed_owner");
+ for(const changes of [{seedOwnerCredentialVerified:false},{seedOwnerCredentialVerified:undefined},{userId:"registered-user"},{email:otherEmail},{providerSubject:otherEmail},{provider:"manual"},{providerVerified:false},{identityClass:"manual_unverified"}])assert.notEqual(role(env,{...seed,...changes}).role,"super_admin");
+ assert.notEqual(role({LOGIN_SEED_EMAIL:ownerEmail,ADMIN_EMAILS:ownerEmail},seed).role,"super_admin");
+ assert.notEqual(role({...env,LOGIN_SEED_EMAIL:otherEmail},seed).role,"super_admin");
+ const lib=createAuthTokenLib({secret:"isolated-seed-proof-secret-32"});
+ assert.equal(lib.verify(lib.issueUserToken(seed).token).seedOwnerCredentialVerified,true);
+ assert.equal(lib.verify(lib.issueUserToken({...seed,userId:"registered-user"}).token).seedOwnerCredentialVerified,undefined);
+});
 test("owner email proof requires configured audience, issuer, expiry and verified provider email",async()=>{
  const good={sub:"owner-subject",email:ownerEmail,emailVerified:true,aud:"fixture-client",iss:"https://accounts.google.com",exp:Math.floor(Date.now()/1000)+600};
  const input={googleIdToken:"isolated-token"};
@@ -58,7 +69,7 @@ test("signed token preserves email verification only for trusted Google claims; 
  assert.throws(()=>lib.verify(parts.join(".")),/signature/);
 });
 test("HTTP verified owner role is consistent across canonical account and Council/Marketing capability; ordinary admin remains denied",async t=>{
- const settings={NODE_ENV:"test",AUTH_TOKEN_SECRET:"isolated-owner-http-secret-32-characters",GOOGLE_OAUTH_CLIENT_ID:"fixture-client",AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:"pilot_admin",AUTHZ_BOOTSTRAP_SUPER_ADMIN_SUBJECTS:"",AUTHZ_BOOTSTRAP_SUPER_ADMIN_EMAILS:"",LOGIN_SEED_EMAIL:ownerEmail,PILOT_LOGIN_PASSWORD:"isolated-owner-password",ADMIN_EMAILS:ownerEmail+","+otherEmail,AUTH_BRIDGE_ALLOW_MANUAL:"false",AUTH_BRIDGE_ALLOW_UNVERIFIED_GOOGLE:"false",DISABLE_LOGIN_FOR_PILOT:"false",RESEND_API_KEY:"",AI_BUSINESS_OS_ORGANIZATION_ID:"mufasa-fitness"};
+ const settings={NODE_ENV:"test",AUTH_TOKEN_SECRET:"isolated-owner-http-secret-32-characters",GOOGLE_OAUTH_CLIENT_ID:"fixture-client",AUTHZ_BOOTSTRAP_SUPER_ADMIN_USER_IDS:"different-bootstrap-account",AUTHZ_BOOTSTRAP_SUPER_ADMIN_SUBJECTS:"",AUTHZ_BOOTSTRAP_SUPER_ADMIN_EMAILS:ownerEmail,LOGIN_SEED_EMAIL:ownerEmail,PILOT_LOGIN_PASSWORD:"isolated-owner-password",ADMIN_EMAILS:ownerEmail+","+otherEmail,AUTH_BRIDGE_ALLOW_MANUAL:"false",AUTH_BRIDGE_ALLOW_UNVERIFIED_GOOGLE:"false",DISABLE_LOGIN_FOR_PILOT:"false",RESEND_API_KEY:"",AI_BUSINESS_OS_ORGANIZATION_ID:"mufasa-fitness"};
  const previous=Object.fromEntries(Object.keys(settings).map(k=>[k,process.env[k]]));Object.assign(process.env,settings);
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"owner-auth-"));
  let server;let modelCalls=0;
@@ -85,5 +96,10 @@ test("HTTP verified owner role is consistent across canonical account and Counci
  assert.equal((await call(command+"/council",null)).status,401);
  const seed=await call("/api/auth/login",null,{email:ownerEmail,password:settings.PILOT_LOGIN_PASSWORD});assert.equal(seed.status,200);
  assert.equal(seed.json.user.role,"super_admin");assert.equal((await call("/api/auth/me",seed.json.token)).json.user.role,"super_admin");
+ assert.equal((await call(command,seed.json.token)).json.data.councilSessionsAvailable,true);
+ assert.equal((await call(command+"/council",seed.json.token)).status,200);
+ const rejectedSeed=await call("/api/auth/login",null,{email:ownerEmail,password:"incorrect-password"});assert.equal(rejectedSeed.status,401);
+ const registered=await call("/api/auth/register",null,{name:"Ordinary account",email:"ordinary@example.invalid",password:"isolated-registration-password"});assert.equal(registered.status,200);assert.equal((await call("/api/me",registered.json.token)).json.data.role,"user");
+ assert.equal((await call(command+"/council",registered.json.token)).status,403);
  assert.equal(modelCalls,0);
 });
