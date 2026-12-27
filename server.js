@@ -2248,7 +2248,7 @@ function createApp(options = {}) {
           id: registeredUser.id,
           email: registeredUser.email,
           name: registeredUser.name,
-          role: "user",
+          role: authorizationResolver.resolveRole({userId:registeredToken.claims.sub,...registeredToken.claims}).role,
           accessTier: membershipService.getMembership(registeredUser.id).hasAccess ? "paid_member" : registeredUser.accessTier
         }
       });
@@ -2377,9 +2377,7 @@ function createApp(options = {}) {
       return res.json({ ok: true, user: { id: req.auth.userId, name: req.auth.rugbyClub.displayName,
         role: "user", roles: ["user"], accessTier: "free", rugbyClub: req.auth.rugbyClub } });
     }
-    const role = req.auth.userId === AUTH_SEED_USER.id
-      ? AUTH_SEED_USER.role
-      : (req.authz?.role || "user");
+    const role = req.authz?.role || "user";
     const registeredIdentity = authCredentialStore.findByEmail(req.auth.email);
     const memberFound = Boolean(req.auth.userId);
     authTrace({ event: "member_lookup", requestId: req.requestId, tokenFingerprint: authTokenLib.fingerprintToken(req.get("authorization").replace(/^Bearer\s+/i, "")), subjectPresent: memberFound, memberLookup: memberFound ? "PASS" : "FAIL", memberDisabled: false, reason: memberFound ? null : "subject_missing", httpStatus: memberFound ? 200 : 401, serverTimestamp: new Date().toISOString() });
@@ -2562,6 +2560,7 @@ function createApp(options = {}) {
       provider: resolvedIdentity.provider,
       providerSubject: resolvedIdentity.providerSubject,
       providerVerified: resolvedIdentity.providerVerified,
+      providerEmailVerified: resolvedIdentity.providerEmailVerified === true,
       identityClass: resolvedIdentity.identityClass
     });
     bridgeDiagnostics.tokenIssued = Boolean(token);
