@@ -2874,8 +2874,11 @@ function createApp(options = {}) {
   }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
-  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && req.authz.role === "super_admin"), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin")});});
+  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin")});});
   app.get("/api/admin/business-os/command/diagnostics", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.diagnostics()));
+  const {councilRoute,routeCouncilChat}=require("./src/business-os/command/council-routing");
+  const councilIdentity=req=>({userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||preparationOrganizationId});
+  const councilOwnerAllowed=req=>req.authz.role==="super_admin"&&/^Bearer [^\s]+$/i.test(req.get("authorization")||"")&&councilIdentity(req).organizationId===preparationOrganizationId;
   app.post("/api/admin/business-os/command/intelligence", createRateLimiter({windowMs:60_000,max:30}), ...commandRead, asyncHandler(async(req,res)=>{
     // The browser allows 85s; keep the entire governed reasoning chain within 70s.
     // A closed client cancels provider work rather than silently continuing it.
@@ -2884,7 +2887,21 @@ function createApp(options = {}) {
     const onClose=()=>{if(!res.writableEnded)controller.abort()};
     res.once("close",onClose);
     try{
-      const result=await commandCenterService.converse({actor:{userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||process.env.AI_BUSINESS_OS_ORGANIZATION_ID||"mufasa-fitness"},question:req.body?.question,mode:req.body?.mode,screenContext:req.body?.screenContext,conversationId:req.body?.conversationId,signal:controller.signal});
+      let route,result;
+      try{
+        route=councilRoute(req.body||{});
+        if(route){
+          if(!councilOwnerAllowed(req))throw new ApiError("FORBIDDEN","Council owner bearer authorization required",403);
+          res.set("Cache-Control","private, no-store");
+          result=await routeCouncilChat({command:councilCommand,actor:councilIdentity(req),route,requestId:req.requestId,signal:controller.signal});
+        }
+      }catch(error){
+        if(res.destroyed)return;
+        if(error instanceof ApiError)throw error;
+        if([400,403,404,409,413,422,503].includes(error.status))throw new ApiError(String(error.code).toUpperCase(),"Council request rejected: "+error.code,error.status);
+        throw error;
+      }
+      if(!route)result=await commandCenterService.converse({actor:{userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||process.env.AI_BUSINESS_OS_ORGANIZATION_ID||"mufasa-fitness"},question:req.body?.question,mode:req.body?.mode,screenContext:req.body?.screenContext,conversationId:req.body?.conversationId,signal:controller.signal});
       if(res.destroyed)return;
       console.info("[command-intelligence] completed",{requestId:req.requestId,elapsedMs:Date.now()-started,classification:result.classification,brainRequestId:result.requestId,firstFailureStage:result.telemetry?.firstFailure?.stage||null,firstFailureCode:result.telemetry?.firstFailure?.code||null,providerCode:result.telemetry?.firstFailure?.providerDetail||null,deadlineReached:controller.signal.aborted});
       return ok(res,req.requestId,result);
@@ -2892,9 +2909,8 @@ function createApp(options = {}) {
   }));
   if(councilCommand){
     const councilPath="/api/admin/business-os/command/council";
-    const councilIdentity=req=>({userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||preparationOrganizationId});
     const councilAccess=(req,res,next)=>{
-      if(req.authz.role!=="super_admin"||!/^Bearer [^\s]+$/i.test(req.get("authorization")||"")||councilIdentity(req).organizationId!==preparationOrganizationId)return next(new ApiError("FORBIDDEN","Council owner bearer authorization required",403));
+      if(!councilOwnerAllowed(req))return next(new ApiError("FORBIDDEN","Council owner bearer authorization required",403));
       res.set("Cache-Control","private, no-store");return next();
     };
     const councilHandler=operation=>asyncHandler(async(req,res)=>{
