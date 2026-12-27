@@ -1,0 +1,61 @@
+name: Owner identity canonical evidence
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/council-owner-evidence.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  evidence:
+    if: github.event.pull_request.number == 1807 && github.event.pull_request.head.ref == 'fix/command-council-admin-authorization' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/command-council-admin-authorization
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact qualified source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TESTED=5cea2556a43c26ca7a18282c9b544b9ca06109d5
+          BASE=94fa373d198ed985448506481845427716b030dc
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git diff --exit-code "$TESTED" HEAD -- . ':!.github/workflows/council-owner-evidence.yml'
+          for RUN in 52144005849 52144005975; do
+            test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$RUN --jq .head_sha)" = "$TESTED"
+            test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/$RUN --jq .conclusion)" = success
+          done
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Verify existing authentication lifecycle and hardening
+        env:
+          NODE_ENV: test
+          AUTH_TOKEN_SECRET: isolated-owner-review-secret-32-characters
+        run: node --test test/auth-hardening-phase13.test.js test/auth-token-lifecycle.integration.test.js test/ai-business-os-owner-identity.test.js
+      - name: Record owner identity qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READINESS_OPS_FILE: ${{ runner.temp }}/council-owner-evidence-ops.json
+        run: |
+          set -euo pipefail
+          TESTED=5cea2556a43c26ca7a18282c9b544b9ca06109d5
+          BASE=94fa373d198ed985448506481845427716b030dc
+          CARD=launch-development-command-center-command-intelligence
+          TASK=command-center-command-intelligence
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action start
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action select
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action evidence --files 'docs/security/authorization.md,server.js,src/lib/authToken.js,src/lib/authorization.js,src/lib/authzEnforcementValidation.js,src/lib/providerIdentity.js,src/middleware/auth.js,test/ai-business-os-owner-identity.test.js' --pr 1807 --commit "$TESTED" --result PASS --note 'Preflight 52142360917 PASS. Source 17/17 workflows PASS after checkout cancellation rerun. Marketing 52144005849: 681 pass, 0 fail, 4 PG skips, six owner identity tests incl pinned seed login with different bootstrap ID. Browser 52144005975: 15/15. Additional auth hardening and lifecycle tests PASS. Production owner binding and fresh owner acceptance pending; no permissions changed in production.'
+          npm run readiness:validate -- --base "$BASE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/readiness/development-cards.json data/readiness/development-evidence.json
+          git commit -m 'chore(readiness): record verified owner identity qualification'
+          git push origin HEAD:fix/command-council-admin-authorization
