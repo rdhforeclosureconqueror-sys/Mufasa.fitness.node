@@ -104,8 +104,10 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    });
    // Exercise browser gesture-retry and control wiring deterministically; not physical sound acceptance.
    await command.evaluate(()=>{
-    const a=document.querySelector('#commandVoicePlayer');let paused=true,blocked=true;
+    const a=document.querySelector('#commandVoicePlayer');let paused=true,blocked=true,src='';
     Object.defineProperty(a,'paused',{configurable:true,get:()=>paused});
+    Object.defineProperty(a,'src',{configurable:true,get:()=>src,set:value=>{src=value}});
+    const remove=a.removeAttribute.bind(a);a.removeAttribute=name=>{if(name==='src')src='';else remove(name)};
     a.play=()=>{if(blocked){blocked=false;return Promise.reject(new DOMException('gesture required','NotAllowedError'))}paused=false;return Promise.resolve()};
     a.pause=()=>{paused=true};
     window.__clarkeCard=document.querySelector('[data-council-seat="CLARKE"]');
