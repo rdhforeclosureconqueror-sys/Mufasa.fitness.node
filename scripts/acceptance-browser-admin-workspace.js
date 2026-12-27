@@ -59,6 +59,8 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await command.goto(base+'/command-center.html');
    await command.waitForFunction(()=>document.querySelector('#syncText').textContent.startsWith('OBSERVED'));
    await command.locator('.intel-fab').click();
+   const openComposer=async()=>{if(await command.locator('#commandForm').isHidden())await command.locator('#commandComposerToggle').click();assert.equal(await command.locator('#commandComposerToggle').getAttribute('aria-expanded'),'true')};
+   await openComposer();
    await command.locator('#question').fill('Synthetic long command reliability');
    const start=Date.now();await command.locator('#commandSend').click();
    await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent.startsWith('Processing'));
@@ -69,6 +71,7 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    assert.ok(Date.now()-start>=15000);assert.equal(delayedIntentCalls,1);
    assert.equal(await command.locator('#question').inputValue(),'');assert.equal(await command.locator('#commandSend').isDisabled(),false);
    assert.ok(await command.evaluate(()=>{const p=document.querySelector('#intelligencePanel');return p.scrollWidth<=p.clientWidth+1&&p.getBoundingClientRect().right<=innerWidth+1}));
+   await openComposer();
    await command.locator('#question').fill('Synthetic cancel command reliability');
    await command.locator('#commandSend').click();
    for(let i=0;i<100&&cancelIntentCalls===0;i++)await new Promise(r=>setTimeout(r,30));
@@ -82,14 +85,56 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent==='Response received.');
    assert.equal(cancelIntentCalls,2);assert.equal(await command.locator('#question').inputValue(),'');
    await command.locator('#councilSessionPanel').waitFor();
+   await openComposer();
    await command.locator('#question').fill('Bring the entire Council together');
    await command.locator('#commandSend').click();
    await command.waitForFunction(()=>document.querySelector('#councilCount').textContent==='1 / 8 perspectives saved');
    assert.deepEqual(councilReasonCalls,['CLARKE']);
    assert.equal(await command.locator('[data-council-seat="CLARKE"]').count(),1);
+   assert.equal(await command.locator('#commandForm').isHidden(),true);
+   const collapsedHeight=await command.locator('#messages').evaluate(e=>e.clientHeight);
+   await openComposer();
+   assert.ok(collapsedHeight-(await command.locator('#messages').evaluate(e=>e.clientHeight))>=100,'folding composer materially expands reading space');
+   await command.locator('#commandComposerToggle').click();
+   assert.equal(await command.locator('#commandComposerToggle').getAttribute('aria-expanded'),'false');
+   let speechRequests=0;
+   await command.route('**/api/speak',async route=>{
+    speechRequests++;assert.match(route.request().headers().authorization||'',/^Bearer /);assert.match(route.request().postDataJSON().text,/Clarke/i);
+    await route.fulfill({status:200,contentType:'audio/mpeg',body:Buffer.from('isolated media fixture')});
+   });
+   // Exercise browser gesture-retry and control wiring deterministically; not physical sound acceptance.
+   await command.evaluate(()=>{
+    const a=document.querySelector('#commandVoicePlayer');let paused=true,blocked=true,src='';
+    Object.defineProperty(a,'paused',{configurable:true,get:()=>paused});
+    Object.defineProperty(a,'src',{configurable:true,get:()=>src,set:value=>{src=value}});
+    const remove=a.removeAttribute.bind(a);a.removeAttribute=name=>{if(name==='src')src='';else remove(name)};
+    a.play=()=>{if(blocked){blocked=false;return Promise.reject(new DOMException('gesture required','NotAllowedError'))}paused=false;return Promise.resolve()};
+    a.pause=()=>{paused=true};
+    window.__clarkeCard=document.querySelector('[data-council-seat="CLARKE"]');
+   });
+   const clarke=command.locator('[data-council-seat="CLARKE"]');
+   for(const action of ['play','pause','resume','stop','device'])assert.equal(await clarke.locator('[data-voice="'+action+'"]').count(),1);
+   await clarke.locator('[data-voice="play"]').click();
+   await command.waitForFunction(()=>document.querySelector('[data-council-seat="CLARKE"] .response-voice').dataset.state==='READY · TAP RESUME');
+   await clarke.locator('[data-voice="resume"]').click();
+   await command.waitForFunction(()=>document.querySelector('[data-council-seat="CLARKE"] .response-voice').dataset.state==='SPEAKING');
+   await clarke.locator('[data-voice="pause"]').click();
+   assert.equal(await clarke.locator('.response-voice').getAttribute('data-state'),'PAUSED');
+   await clarke.locator('[data-voice="resume"]').click();
+   await command.waitForFunction(()=>document.querySelector('[data-council-seat="CLARKE"] .response-voice').dataset.state==='SPEAKING');
+   assert.equal(speechRequests,1);
+
+   await openComposer();
    await command.locator('#question').fill('Next');
    await command.locator('#commandSend').click();
    await command.waitForFunction(()=>document.querySelector('#councilCount').textContent==='2 / 8 perspectives saved');
+   assert.equal(await command.evaluate(()=>window.__clarkeCard===document.querySelector('[data-council-seat="CLARKE"]')),true,'earlier assessment DOM survives advancing');
+   assert.equal(await clarke.locator('.response-voice').getAttribute('data-state'),'SPEAKING');
+   await clarke.locator('[data-voice="stop"]').click();
+   assert.equal(await clarke.locator('.response-voice').getAttribute('data-state'),'STOPPED');
+   assert.equal(speechRequests,1);
+   await command.unroute('**/api/speak');
+
    const sessionId=await command.locator('#councilSessions').inputValue();
    const path='/api/admin/business-os/command/council',headers={authorization:'Bearer '+admin.token,'content-type':'application/json'};
    const saved=await fetch(base+path+'/'+sessionId,{headers});assert.equal(saved.status,200);const savedData=(await saved.json()).data;assert.equal(savedData.completed,2);assert.equal(savedData.executionAuthorized,false);assert.equal(savedData.evidenceSources.length,9);
@@ -147,8 +192,15 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    const ordinary=await legacy({question:'What is the current status?',mode:'EXECUTIVE',conversationId:'ordinary-after-council'});
    assert.equal(ordinary.classification,'GROUNDED_BRAIN_RESPONSE');
 
-   for(const width of [320,390]){
-    await command.setViewportSize({width,height:844});
+   for(const [width,height] of [[320,568],[390,844]]){
+    await command.setViewportSize({width,height});
+    if(await command.locator('#commandForm').isVisible())await command.locator('#commandComposerToggle').click();
+    assert.ok(await command.evaluate(()=>{
+     const p=document.querySelector('#intelligencePanel'),m=document.querySelector('#messages');
+     m.scrollTop=m.scrollHeight;const last=document.querySelector('[data-council-seat="MAAT"] .response-voice'),bounds=m.getBoundingClientRect(),voice=last.getBoundingClientRect();
+     return p.scrollWidth<=p.clientWidth+1&&m.clientHeight>=innerHeight*.65&&voice.bottom<=bounds.bottom+1&&m.scrollTop>0;
+    }),"expanded reader and final voice controls reachable "+width+"px");
+    await openComposer();
     assert.ok(await command.evaluate(()=>{
      const p=document.querySelector('#intelligencePanel'),r=p.getBoundingClientRect();
      const inside=el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1};
