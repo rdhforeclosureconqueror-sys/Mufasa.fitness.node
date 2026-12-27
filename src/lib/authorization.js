@@ -68,6 +68,7 @@ function parseAuthorizationConfig(env = process.env) {
     adminEmails,
     bootstrap: {
       superAdminEmails,
+      seedOwnerEmail: validEmail(explicitSeedEmail)&&superAdminEmails.includes(explicitSeedEmail)?explicitSeedEmail:null,
       superAdminUserIds,
       superAdminSubjects: parseCsvList(env.AUTHZ_BOOTSTRAP_SUPER_ADMIN_SUBJECTS)
     },
@@ -120,6 +121,12 @@ function createAuthorizationResolver(config = parseAuthorizationConfig(process.e
         isBootstrapSuperAdmin: true,
         resolutionReason: "bootstrap_allowlist"
       };
+    }
+
+    // A deployment-pinned seed owner can authenticate with the existing server-side seed credential.
+    // This proof is issued only after successful seed password authentication, not public registration.
+    if(userId==="pilot_admin" && auth.userId==="pilot_admin" && email && email===config.bootstrap.seedOwnerEmail && bootstrapEmails.has(email) && auth.provider==="password" && auth.providerVerified===true && auth.identityClass==="provider_verified" && auth.seedOwnerCredentialVerified===true && normalizeEmail(auth.providerSubject)===email) {
+      return {role:ROLES.SUPER_ADMIN,permissions:ROLE_PERMISSIONS[ROLES.SUPER_ADMIN],isBootstrapSuperAdmin:true,resolutionReason:"verified_bootstrap_seed_owner"};
     }
 
     // Only a server-verified provider mailbox assertion can activate this explicit owner binding.
