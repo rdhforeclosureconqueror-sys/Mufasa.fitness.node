@@ -103,6 +103,7 @@ function authContext(authTokenLib, authorizationResolver = null, options = {}) {
       providerSubject: claims.providerSubject,
       providerVerified: Boolean(claims.providerVerified),
       providerEmailVerified: claims.providerEmailVerified === true,
+      seedOwnerCredentialVerified: claims.seedOwnerCredentialVerified === true,
       identityClass: claims.identityClass || "manual_unverified",
       issuedAt: claims.iat,
       expiresAt: claims.exp,
