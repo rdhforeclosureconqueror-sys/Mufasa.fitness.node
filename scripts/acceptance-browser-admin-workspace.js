@@ -126,6 +126,27 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    assert.equal(completeData.checkpoints.flatMap(c=>c.claims).length,32);
    const beforeReplay=councilReasonCalls.length;
    const replay=await fetch(base+path+'/'+sessionId+'/advance',{method:'POST',headers,body:JSON.stringify({expectedIndex:7,requestId:'replayed-browser'})});assert.equal(replay.status,200);assert.equal((await replay.json()).data.replayed,true);assert.equal(councilReasonCalls.length,beforeReplay);
+   // Reproduce the actual production bypass: an old client calls the legacy chat API directly.
+   const legacy=async body=>{const response=await fetch(base+'/api/admin/business-os/command/intelligence',{method:'POST',headers,body:JSON.stringify(body)});assert.equal(response.status,200);return (await response.json()).data};
+   const legacyBody={question:'Convene the entire Council for the production routing regression',mode:'EXECUTIVE',conversationId:'legacy-routing-test'};
+   const legacyStart=await legacy(legacyBody);
+   assert.equal(legacyStart.classification,'COUNCIL_SESSION_STARTED');assert.equal(legacyStart.councilSession.completed,0);
+   assert.equal(councilReasonCalls.length,beforeReplay);
+   const legacyRetry=await legacy(legacyBody);assert.equal(legacyRetry.councilSession.sessionId,legacyStart.councilSession.sessionId);
+   const legacyNext={question:'Next',mode:'EXECUTIVE',conversationId:legacyStart.conversationId};
+   const legacyFirst=await legacy(legacyNext);
+   assert.equal(legacyFirst.classification,'COUNCIL_PERSPECTIVE_SAVED');assert.equal(legacyFirst.councilSession.completed,1);
+   assert.ok(legacyFirst.answer.includes('CLARKE'));assert.equal(councilReasonCalls.length,beforeReplay+1);
+   const legacyDuplicate=await legacy(legacyNext);assert.equal(legacyDuplicate.councilSession.completed,1);assert.equal(councilReasonCalls.length,beforeReplay+1);
+   const legacySecond=await legacy({...legacyNext,conversationId:legacyFirst.conversationId});
+   assert.equal(legacySecond.councilSession.completed,2);assert.ok(legacySecond.answer.includes('BEN_JOCHANNAN'));
+   assert.equal(councilReasonCalls.length,beforeReplay+2);
+   const malformed=await fetch(base+'/api/admin/business-os/command/intelligence',{method:'POST',headers,body:JSON.stringify({...legacyNext,conversationId:'council-v1:invalid'})});assert.equal(malformed.status,400);
+   const denied=await fetch(base+'/api/admin/business-os/command/intelligence',{method:'POST',headers:{authorization:'Bearer '+member.token,'content-type':'application/json'},body:JSON.stringify(legacyBody)});assert.ok([401,403].includes(denied.status));
+   // The normal chat endpoint remains available after a staged session.
+   const ordinary=await legacy({question:'What is the current status?',mode:'EXECUTIVE',conversationId:'ordinary-after-council'});
+   assert.equal(ordinary.classification,'GROUNDED_BRAIN_RESPONSE');
+
    for(const width of [320,390]){
     await command.setViewportSize({width,height:844});
     assert.ok(await command.evaluate(()=>{
