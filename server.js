@@ -2143,12 +2143,12 @@ function createApp(options = {}) {
     }).role
   });
 
-  function authUserContract() {
+  function authUserContract(claims) {
     return {
       id: AUTH_SEED_USER.id,
       email: AUTH_SEED_USER.email,
       name: AUTH_SEED_USER.name,
-      role: AUTH_SEED_USER.role
+      role: authorizationResolver.resolveRole({userId:claims.sub,...claims}).role
     };
   }
 
@@ -2268,6 +2268,7 @@ function createApp(options = {}) {
       provider: "password",
       providerSubject: AUTH_SEED_USER.email,
       providerVerified: true,
+      seedOwnerCredentialVerified: true,
       identityClass: "provider_verified",
       ttlMs: loginTtlMs
     });
@@ -2280,7 +2281,7 @@ function createApp(options = {}) {
       authTrace: publicAuthTrace({ tokenFingerprint: token.fingerprint, issuerReceived: token.claims.iss, audienceReceived: token.claims.aud ?? null, signature: "PASS" }, requestId),
       jti: token.jti,
       expiresAt: token.expiresAt,
-      user: authUserContract()
+      user: authUserContract(token.claims)
     });
   }));
 
