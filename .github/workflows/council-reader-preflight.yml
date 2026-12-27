@@ -1,0 +1,35 @@
+name: Council reader preflight
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/council-reader-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.event.pull_request.head.ref == 'fix/command-council-mobile-reader' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select readiness card and reproduce missing controls
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/council-reader-ops.json
+        run: |
+          set -euo pipefail
+          npm run readiness:update -- --board launch --card launch-development-command-center-command-intelligence --task command-center-command-intelligence --action start
+          npm run readiness:update -- --board launch --card launch-development-command-center-command-intelligence --task command-center-command-intelligence --action select
+          npm run readiness:validate
+          node - <<'JS'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const council=fs.readFileSync('public/command-center-council.js','utf8');
+          const css=fs.readFileSync('public/command-center.css','utf8');
+          const html=fs.readFileSync('public/command-center.html','utf8');
+          assert.match(council,/const listen=el\("button","Read aloud"\)/);
+          assert.match(css,/\.intel header,\.intel \.modes,\.intel form\{flex:0 0 auto\}/);
+          assert.doesNotMatch(html,/id="commandComposerToggle"/);
+          console.log('Confirmed Council lacks shared voice controls and composer cannot collapse.');
+          JS
