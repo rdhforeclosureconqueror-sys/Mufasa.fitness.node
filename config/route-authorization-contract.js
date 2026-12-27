@@ -7,6 +7,9 @@ module.exports = Object.freeze([
     method,path,authentication:"required",allowedRoles:[],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:null,compatibility:null,publicWrite:null
   })),
   {method:"POST",path:"/api/admin/business-os/command/assignments",authentication:"required",allowedRoles:["super_admin"],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:"10/minute",compatibility:null,publicWrite:null},
+  ...[["GET","/api/admin/business-os/command/council",null],["GET","/api/admin/business-os/command/council/:sessionId",null],["POST","/api/admin/business-os/command/council","10/minute"],["POST","/api/admin/business-os/command/council/:sessionId/advance","30/minute"]].map(([method,path,rateLimit])=>({
+    method,path,authentication:"required",allowedRoles:["super_admin"],requiredPermissions:["ops.read_observability"],membership:"not-required",ownership:"authenticated-owner",featureFlag:null,publicOutput:"administrative-private",rateLimit,compatibility:null,publicWrite:null
+  })),
   ...[["GET","/command-center"],["GET","/command-center.html"],["GET","/api/admin/business-os/command"],["GET","/api/admin/business-os/command/diagnostics"],["POST","/api/admin/business-os/command/intelligence"]].map(([method,path])=>({
     method,path,authentication:"required",allowedRoles:[],requiredPermissions:["ops.read_observability"],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:method==="POST"?"30/minute":null,compatibility:null,publicWrite:null
   })),

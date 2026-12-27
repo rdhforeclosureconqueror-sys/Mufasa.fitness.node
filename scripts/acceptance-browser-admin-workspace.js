@@ -6,7 +6,7 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
 (async()=>{try{
  // Isolated real production Brain, real gateway and HTTP adapter, simulated provider only.
  const {createProductionCommandBrain}=require('../src/business-os/command/brain');
- let delayedIntentCalls=0,cancelIntentCalls=0,cancelObserved=false;
+ let delayedIntentCalls=0,cancelIntentCalls=0,cancelObserved=false,councilReasonCalls=[],councilGroundCalls=[],holdCouncilSeat=null,councilCancelled=false;
  const commandBrain=createProductionCommandBrain({env:{OPENAI_API_KEY:'isolated-no-provider',COMMAND_INTELLIGENCE_MODEL:'synthetic',AI_BUSINESS_OS_ORGANIZATION_ID:'mufasa-fitness'},fetchImpl:async(_url,options)=>{
   const envelope=JSON.parse(JSON.parse(options.body).input);
   const intent=envelope.operation==='SEMANTIC_INTENT';
@@ -20,9 +20,23 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
     if(options.signal.aborted)abort();else options.signal.addEventListener('abort',abort,{once:true});
    });
   }
+  if(envelope.operation==='COUNCIL_SPECIALIST_RESPONSE'||envelope.operation==='COUNCIL_SYNTHESIS_RESPONSE'){
+   councilReasonCalls.push(envelope.seat);
+   if(holdCouncilSeat===envelope.seat)await new Promise((_,reject)=>{
+    const abort=()=>{councilCancelled=true;reject(new Error('isolated council cancelled'))};
+    if(options.signal.aborted)abort();else options.signal.addEventListener('abort',abort,{once:true});
+   });
+   const value={seat:envelope.seat,findings:Object.fromEntries(envelope.requiredSlots.map(slot=>[slot,{statement:'Synthetic '+envelope.seat+' '+slot+' recommendation.',classification:'RECOMMENDATION',evidenceRefs:[],evidenceQuotes:[]}])),materialGaps:['No live provider used.']};
+   return new Response(JSON.stringify({output_text:JSON.stringify(value),status:'completed'}),{status:200,headers:{'content-type':'application/json'}});
+  }
+  if(envelope.operation==='COUNCIL_STAGE_GROUNDING'){
+   councilGroundCalls.push(envelope.seat);
+   const value={decisions:envelope.proposedClaims.map(c=>({index:c.index,classification:c.classification})),materialGaps:[]};
+   return new Response(JSON.stringify({output_text:JSON.stringify(value),status:'completed'}),{status:200,headers:{'content-type':'application/json'}});
+  }
   const councilSeats=['CLARKE','BEN_JOCHANNAN','MALCOLM_X','GARVEY','PAYTON','ALI','THOTH','MAAT'];
   const councilClaims=councilSeats.flatMap(seat=>(seat==='MAAT'?['SYNTHESIS']:['STRENGTH','WEAKNESS','RISK','OPPORTUNITY']).map(findingType=>({seat,findingType,statement:'Synthetic bounded recommendation.',classification:'RECOMMENDATION',evidenceRefs:[],evidenceQuotes:[]})));
-  const value=intent?{intent:'inspect system',informationNeeds:['governed state'],toolNames:['get_command_summary'],contextReferences:[],actionRequested:false,limitations:[]}:envelope.operation==='CLAIM_GROUNDING_VALIDATION'?{decisions:envelope.proposedClaims.map(c=>({index:c.index,classification:c.classification})),materialGaps:[]}:{answer:'Synthetic grounded response from isolated provider.',facts:[],inferences:[],unknowns:['No live provider used.'],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],claims:envelope.fullCouncil?councilClaims:[],materialGaps:['No live provider used.']};
+  const value=intent?{intent:'inspect system',informationNeeds:['governed state'],toolNames:[envelope.availableReadTools?.includes('get_command_summary')?'get_command_summary':'get_organism_status'],contextReferences:[],actionRequested:false,limitations:[]}:envelope.operation==='CLAIM_GROUNDING_VALIDATION'?{decisions:envelope.proposedClaims.map(c=>({index:c.index,classification:c.classification})),materialGaps:[]}:{answer:'Synthetic grounded response from isolated provider.',facts:[],inferences:[],unknowns:['No live provider used.'],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],claims:envelope.fullCouncil?councilClaims:[],materialGaps:['No live provider used.']};
   return new Response(JSON.stringify({output_text:JSON.stringify(value),status:'completed'}),{status:200,headers:{'content-type':'application/json'}});
  }});
  server=createWorldBridgeApp({dataDir:dir,commandBrain}).listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;
@@ -67,11 +81,51 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await command.locator('#commandSend').click();
    await command.waitForFunction(()=>document.querySelector('#commandRequestStatus').textContent==='Response received.');
    assert.equal(cancelIntentCalls,2);assert.equal(await command.locator('#question').inputValue(),'');
+   await command.locator('#councilSessionPanel').waitFor();
    await command.locator('#question').fill('Bring the entire Council together');
    await command.locator('#commandSend').click();
-   await command.waitForFunction(()=>document.querySelector('#messages').textContent.includes('MAAT\nSYNTHESIS'));
-   const report=await command.locator('#messages .assistant').last().textContent();
-   for(const seat of ['CLARKE','BEN_JOCHANNAN','MALCOLM_X','GARVEY','PAYTON','ALI','THOTH','MAAT'])assert.ok(report.includes(seat),seat);
+   await command.waitForFunction(()=>document.querySelector('#councilCount').textContent==='1 / 8 perspectives saved');
+   assert.deepEqual(councilReasonCalls,['CLARKE']);
+   assert.equal(await command.locator('[data-council-seat="CLARKE"]').count(),1);
+   await command.locator('#question').fill('Next');
+   await command.locator('#commandSend').click();
+   await command.waitForFunction(()=>document.querySelector('#councilCount').textContent==='2 / 8 perspectives saved');
+   const sessionId=await command.locator('#councilSessions').inputValue();
+   const path='/api/admin/business-os/command/council',headers={authorization:'Bearer '+admin.token,'content-type':'application/json'};
+   const saved=await fetch(base+path+'/'+sessionId,{headers});assert.equal(saved.status,200);const savedData=(await saved.json()).data;assert.equal(savedData.completed,2);assert.equal(savedData.executionAuthorized,false);assert.equal(savedData.evidenceSources.length,9);
+   assert.equal((await fetch(base+path)).status,401);
+   assert.ok([401,403].includes((await fetch(base+path+'/'+sessionId,{headers:{authorization:'Bearer '+member.token}})).status));
+   assert.equal((await fetch(base+path,{method:'POST',headers,body:JSON.stringify({sessionId:'bad',question:'inject',mode:'EXECUTIVE',evidence:[]})})).status,400);
+   holdCouncilSeat='MALCOLM_X';
+   await command.locator('#councilContinuous').click();
+   await command.waitForFunction(()=>document.querySelector('#councilStatus').textContent.includes('Malcolm X is reasoning'));
+   for(let i=0;i<100&&!councilReasonCalls.includes('MALCOLM_X');i++)await new Promise(r=>setTimeout(r,30));
+   assert.ok(councilReasonCalls.includes('MALCOLM_X'));
+   await command.locator('#councilPause').click();
+   for(let i=0;i<100&&!councilCancelled;i++)await new Promise(r=>setTimeout(r,30));
+   assert.equal(councilCancelled,true);
+   await command.waitForFunction(()=>!document.querySelector('#commandSend').disabled);
+   assert.equal(await command.locator('#councilCount').textContent(),'2 / 8 perspectives saved');
+   holdCouncilSeat=null;
+   await command.reload();
+   await command.waitForFunction(()=>document.querySelector('#syncText').textContent.startsWith('OBSERVED'));
+   await command.locator('.intel-fab').click();
+   await command.locator('#councilSessionPanel details summary').click();
+   await command.waitForFunction(id=>document.querySelector('#councilSessions').value===id,sessionId);
+   await command.locator('#councilRestore').click();
+   await command.waitForFunction(()=>document.querySelector('#councilCount').textContent==='2 / 8 perspectives saved');
+   assert.equal(await command.locator('[data-council-seat]').count(),2);
+   await command.bringToFront();
+   await command.locator('#councilContinuous').click();
+   await command.waitForFunction(()=>document.querySelector('#councilCount').textContent==='8 / 8 perspectives saved',null,{timeout:45000});
+   assert.deepEqual(councilGroundCalls,['CLARKE','BEN_JOCHANNAN','MALCOLM_X','GARVEY','PAYTON','ALI','THOTH','MAAT']);
+   assert.equal(await command.locator('[data-council-seat]').count(),8);
+   assert.ok((await command.locator('[data-council-seat="MAAT"]').textContent()).includes('NEXT ACTION'));
+   const complete=await fetch(base+path+'/'+sessionId,{headers});const completeData=(await complete.json()).data;
+   assert.equal(completeData.status,'COMPLETE');assert.equal(completeData.evidenceDigest,savedData.evidenceDigest);
+   assert.equal(completeData.checkpoints.flatMap(c=>c.claims).length,32);
+   const beforeReplay=councilReasonCalls.length;
+   const replay=await fetch(base+path+'/'+sessionId+'/advance',{method:'POST',headers,body:JSON.stringify({expectedIndex:7,requestId:'replayed-browser'})});assert.equal(replay.status,200);assert.equal((await replay.json()).data.replayed,true);assert.equal(councilReasonCalls.length,beforeReplay);
    for(const width of [320,390]){
     await command.setViewportSize({width,height:844});
     assert.ok(await command.evaluate(()=>{
