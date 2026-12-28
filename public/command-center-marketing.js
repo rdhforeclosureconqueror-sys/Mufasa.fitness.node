@@ -25,7 +25,10 @@
     const {receipt,intent,result}=record;
     line(results,intent.startDate+" – "+intent.endDate+" · "+intent.sourceRef,"strong");
     line(results,Object.entries(intent.metrics).map(([k,v])=>k+": "+(v===null?"UNKNOWN":v)).join(" · "));
+    line(results,"Follower count observed: "+(intent.followersDate||"UNKNOWN"));
     line(results,"Scout evidence triage: "+result.assessment.disposition.replaceAll("_"," "));
+    line(results,"Product readiness: UNKNOWN. This policy result does not verify product availability or demand.");
+    for(const limitation of result.observations[0]?.limitations||[])line(results,limitation);
     line(results,"Owner-approved source · No Analyst advancement or external execution.");
     line(results,"Receipt: "+receipt.id);
    }

@@ -26,3 +26,22 @@ test('slow inference interrupts incomplete cycle',()=>{
  a.observe(packet(65),{generation:1,observedAt:1400,receivedAt:2001});
  assert.equal(feed(a,[65,65],2100).candidateCount,0);
 });
+test('early finish cannot certify a full attempt or consume its clock',()=>{
+ const a=createLiveAttempt({side:'left'});a.onClock(event('start',1000));
+ feed(a,[65,65,165,165,65,65]);
+ const before=a.snapshot();
+ assert.throws(()=>a.onClock(event('finish',2000)),/invalid_live_finish/);
+ assert.deepEqual(a.snapshot(),before);
+ assert.equal(a.onClock(event('tick',1900)).state,'running');
+ assert.equal(a.onClock(event('finish',61000)).state,'finished');
+ assert.equal(a.snapshot().candidateCount,1);
+ assert.equal(a.snapshot().officialScoring,false);
+});
+test('cancellation remains available before deadline and delayed ticks finish at deadline',()=>{
+ const cancelled=createLiveAttempt({side:'left'});cancelled.onClock(event('start',1000));
+ assert.equal(cancelled.onClock(event('cancel',2000)).state,'cancelled');
+ const delayed=createLiveAttempt({side:'right'});delayed.onClock(event('start',1000));
+ assert.equal(delayed.onClock({...event('finish',2000),generation:2}).state,'running');
+ assert.equal(delayed.onClock(event('tick',61500)).state,'finished');
+ assert.equal(delayed.snapshot().available,false);
+});

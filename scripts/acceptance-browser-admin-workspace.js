@@ -263,6 +263,9 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.locator('#marketingResearchConsent').check();
    await mission.locator('#marketingResearchImport').click();
    await mission.waitForFunction(()=>document.querySelector('#marketingResearchStatus').textContent.includes('Saved evidence observed'));
+   assert.match(await mission.locator('#marketingResearchResults').textContent(),/Product readiness: UNKNOWN/);
+   assert.match(await mission.locator('#marketingResearchResults').textContent(),/provider authenticity and completeness are not independently verified/);
+   assert.match(await mission.locator('#marketingResearchResults').textContent(),/Follower count observed: UNKNOWN/);
    assert.match(await mission.locator('#marketingResearchResults').textContent(),/views: 28/);
    assert.match(await mission.locator('#marketingResearchResults').textContent(),/shares: UNKNOWN/);
    assert.match(await mission.locator('#scoutWorkDetails').textContent(),/NOT_AUTHORIZED/);
