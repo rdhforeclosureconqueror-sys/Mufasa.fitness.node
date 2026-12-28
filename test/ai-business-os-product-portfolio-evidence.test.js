@@ -12,7 +12,7 @@ const write=(dir,relative,text)=>{const file=path.join(dir,relative);fs.mkdirSyn
 function temporary(t){const dir=fs.mkdtempSync(path.join(os.tmpdir(),"portfolio-evidence-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir}
 const makeMatrix=(status="Hold")=>JSON.stringify({features:[{featureId:"fixture",name:"Fixture",domain:"fitness",launchStatus:status,backendStatus:"implemented",blockers:["Pending review"],privateToken:"must not be returned"}]});
 const intent={intent:"evaluate product evidence",informationNeeds:["product readiness"],toolNames:["get_product_portfolio"],contextReferences:[],actionRequested:false,limitations:[]};
-function fakeBrain(){return {available:true,async understand({toolCatalog}){assert.ok(toolCatalog.includes("get_product_portfolio"));return {ok:true,intent,contextPackage:{items:[]}}},async reason({evidence}){const item=evidence.find(x=>x.tool==="get_product_portfolio");assert.equal(item.evidenceKind,"REPOSITORY_PRODUCT_AND_DEVELOPMENT");return {ok:true,content:{answer:"Scoped historical product evidence.",facts:[],inferences:[],unknowns:[],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],materialGaps:[],claims:[{statement:"Review historical evidence and current readiness separately.",classification:"RECOMMENDATION",evidenceRefs:[],evidenceQuotes:[],seat:null,findingType:"GENERAL"}]},gateway:{result:{metacognitiveState:"SUFFICIENT_EVIDENCE"},invocations:[]}}},remember(){return {ok:true}}}}
+function fakeBrain(){return {available:true,async understand({toolCatalog}){assert.ok(toolCatalog.includes("get_product_portfolio"));return {ok:true,intent,contextPackage:{items:[]}}},async reason({evidence}){const item=evidence.find(x=>x.tool==="get_product_portfolio");assert.equal(item.evidenceKind,"REPOSITORY_PRODUCT_AND_DEVELOPMENT");return {ok:true,content:{answer:"Scoped historical product evidence.",facts:[],inferences:[],unknowns:[],recommendations:[],authorityRequirements:[],assumptions:[],limitations:[],materialGaps:[],claims:[{statement:"Review historical evidence and current readiness separately.",classification:"RECOMMENDATION",evidenceRefs:[],evidenceQuotes:[],seat:null,findingType:"GENERAL"}]},gateway:{result:{metacognitiveState:"SUFFICIENT_EVIDENCE"},invocations:[]}}},async reasonCouncilSeat(){throw Error("Unexpected specialist call during snapshot test")},async groundCouncilSeat(){throw Error("Unexpected grounding call during snapshot test")},remember(){return {ok:true}}}}
 test("actual repository portfolio retains scoped push-up, fitness, rugby and readiness records",()=>{
  const p=createProductPortfolioEvidenceReader()();
  assert.equal(p.status,"READ");assert.equal(p.sources.length,6);
@@ -71,6 +71,11 @@ test("new Council captures product evidence once, existing and restored snapshot
  const replay=await cmd.start(actor,{sessionId:"new",question:"Review product",mode:"EXECUTIVE"});
  assert.equal(replay.evidenceDigest,newSession.evidenceDigest);assert.deepEqual(deliberation.read(actor,"new").header.snapshot.evidence[9],recorded);
  assert.equal(cmd.read(actor,"old").evidenceDigest,old.header.evidenceDigest);assert.equal(cmd.read(actor,"old").evidenceSources.length,1);
+ const restartedLedger=createCouncilSessionLedger({root:ledgerRoot,organizationId:"org"});
+ const restarted=createCouncilCommand({ledger:restartedLedger,deliberation:createCouncilDeliberation({ledger:restartedLedger,brain}),brain,readers:service.tools});
+ assert.equal(restarted.read(actor,"old").evidenceDigest,old.header.evidenceDigest);
+ assert.equal(restarted.read(actor,"new").evidenceDigest,newSession.evidenceDigest);
+ assert.deepEqual(restartedLedger.read(actor,"new").header.snapshot.evidence[9],recorded);
  const later=await cmd.start(actor,{sessionId:"later",question:"Review product again",mode:"EXECUTIVE"});assert.notEqual(later.evidenceDigest,newSession.evidenceDigest);
  assert.equal(deliberation.read(actor,"later").header.snapshot.evidence[9].content.sources[0].features[0].launchStatus,"Ready");
  assert.equal(live.snapshot().authorizationState,"NOT_AUTHORIZED");
