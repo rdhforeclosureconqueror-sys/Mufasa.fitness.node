@@ -1,0 +1,38 @@
+name: Executive scope preflight
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/executive-scope-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.event.pull_request.head.ref == 'fix/executive-command-scope' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select task and reproduce dashboard scope defect
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/executive-scope-ops.json
+        run: |
+          set -euo pipefail
+          npm run readiness:update -- --board launch --card launch-development-command-center-command-intelligence --task command-center-command-intelligence --action start
+          npm run readiness:update -- --board launch --card launch-development-command-center-command-intelligence --task command-center-command-intelligence --action select
+          npm run readiness:validate
+          node - <<'JS'
+          const assert=require('node:assert/strict');
+          const {createControlledLiveService}=require('./src/business-os/real-world/controlled-live');
+          const {createCommandCenterService}=require('./src/business-os/command/service');
+          const service=createCommandCenterService({controlledLiveService:createControlledLiveService(),modelGateway:async()=>({answer:'fixture'}),organizationReader:()=>({status:'PREPARATION_INTAKE_ONLY',objectives:[{id:'mission',objective:'Prepare push-up campaign',status:'ACTIVE',priority:'HIGH'}],work:[{id:'work',objectiveRef:'mission',state:'ELIGIBLE',missionType:'DISCOVER_CANDIDATE'}],events:[]})});
+          const s=service.summary();
+          assert.equal(s.controlledLive.testAState,'NOT_CREATED');
+          assert.equal(s.missions.length,1);
+          assert.equal(s.humanActions[0].id,'controlled-live');
+          assert.equal(s.humanActionRequired,s.controlledLive.humanActionRequired);
+          assert.equal(s.whatHappensNext,s.controlledLive.nextAutonomousAction||'No next autonomous action is authorized.');
+          console.log('Active preparation mission is displaced by unrelated dormant Test A in executive summary.');
+          JS
