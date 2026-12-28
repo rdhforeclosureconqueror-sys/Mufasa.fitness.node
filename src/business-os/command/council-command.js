@@ -8,7 +8,7 @@ const idValid=value=>typeof value==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(va
 const exact=(value,keys)=>value&&typeof value==="object"&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));
 const SECRET=/(sk_(?:live|test)_[a-z0-9_-]+|bearer\s+[a-z0-9._-]+|api[_-]?key\s*[:=]\s*\S+|sk-[a-z0-9_-]{12,})/ig;
 const sanitize=value=>typeof value==="string"?value.replace(SECRET,"[REDACTED]"):Array.isArray(value)?value.map(sanitize):value&&typeof value==="object"?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,sanitize(item)])):value;
-const TOOLS=Object.freeze(["get_architecture_evidence","get_organism_status","get_missions","get_role_status","get_brain_certification","get_controlled_live_status","get_economics","get_recent_activity","get_human_actions"]);
+const TOOLS=Object.freeze(["get_architecture_evidence","get_organism_status","get_missions","get_role_status","get_brain_certification","get_controlled_live_status","get_economics","get_recent_activity","get_human_actions","get_product_portfolio"]);
 const SCOPES=Object.freeze({
  get_architecture_evidence:"Repository architecture documents describe intended capabilities, not deployed acceptance.",
  get_organism_status:"AI Business OS runtime projection; not enterprise health or customer activity.",
@@ -18,7 +18,8 @@ const SCOPES=Object.freeze({
  get_controlled_live_status:"Controlled-live Test A only, not internal preparation or all business operations.",
  get_economics:"Controlled-live economics only, not total revenue or financial statements.",
  get_recent_activity:"Observed organization and controlled-live audit activity only.",
- get_human_actions:"Controlled-live authorization requirements, not blanket authorization for all work."
+ get_human_actions:"Scoped recorded organizational and controlled-live human actions, not blanket authorization for all work.",
+ get_product_portfolio:"Bounded repository product and development records, including historical acceptance and launch matrix statuses; not current deployment, market demand, or blanket release approval."
 });
 function publicState(s){
  return {sessionId:s.header.sessionId,question:s.header.snapshot.question,mode:s.header.snapshot.mode,createdAt:s.header.createdAt,expiresAt:s.header.expiresAt,status:s.status,completed:s.completed,total:s.total,nextSeat:s.nextSeat,evidenceDigest:s.header.evidenceDigest,evidenceSources:s.header.snapshot.evidence.map(e=>({id:e.id,tool:e.tool,scope:e.scope,retrievedAt:e.retrievedAt})),checkpoints:s.checkpoints.map(c=>({index:c.index,completedAt:c.completedAt,checksum:c.checksum,seat:c.stage.seat,claims:c.stage.claims,materialGaps:c.stage.materialGaps})),executionAuthorized:false};
