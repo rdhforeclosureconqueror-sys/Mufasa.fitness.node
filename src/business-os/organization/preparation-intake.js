@@ -268,7 +268,7 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
   function snapshot() {
     const { records, preparations = [] } = read();
     const byWork = new Map(preparations.map(p => [p.work.id, p]));
-    return { status: records.length ? "PREPARATION_INTAKE_ONLY" : "NO_ACTIVITY_OBSERVED",
+    return { scope: "MARKETING_PREPARATION_ONLY", status: records.length ? "PREPARATION_INTAKE_ONLY" : "NO_ACTIVITY_OBSERVED",
       objectives: records.map(x => x.objective), work: records.map(x => byWork.get(x.work.id)?.work || x.work),
       events: [...records.flatMap(x => x.events), ...preparations.flatMap(p => p.events)],
       artifacts: preparations.map(p => p.artifact), assignments: preparations.map(p => p.assignment), roles: roles.list() };
