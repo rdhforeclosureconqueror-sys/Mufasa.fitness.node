@@ -16,7 +16,7 @@ const MODE="APPROVED_AGGREGATE_RESEARCH_ONLY";
 const LIMITS=["Owner-attributed approved export; provider authenticity and completeness are not independently verified by the app.","Reported rows only; missing values are unknown, not zero. Not attributable to the Push-Up Challenge.","Attention is not purchase intent, conversion, or independent demand. Product readiness remains unverified."];
 function normalize(input,at){
  if(!exact(input,["workId","approval","sourceRef","startDate","endDate","followersDate","metrics"])||!id(input.workId)||input.approval!==MODE||
- !id(input.sourceRef)||!/^metricool:[A-Za-z0-9_.:-]+$/.test(input.sourceRef)||!day(input.startDate)||!day(input.endDate)||input.startDate>input.endDate||
+ !id(input.sourceRef)||!/^metricool:[A-Za-z0-9_.:-]+$/.test(input.sourceRef)||/(sk_(?:live|test)_|sk-[a-z0-9_-]{12,}|password|secret|bearer|api[_-]?key|access[_-]?token|refresh[_-]?token)/i.test(input.sourceRef)||!day(input.startDate)||!day(input.endDate)||input.startDate>input.endDate||
  Date.parse(input.endDate)-Date.parse(input.startDate)>90*86400000||input.endDate>at.slice(0,10)||!exact(input.metrics,FIELDS))throw fail("invalid_marketing_research");
  const metrics=Object.fromEntries(FIELDS.map(k=>[k,input.metrics[k]]));
  if(Object.values(metrics).some(x=>x!==null&&(!Number.isSafeInteger(x)||x<0))||Object.values(metrics).every(x=>x===null)||
@@ -24,7 +24,7 @@ function normalize(input,at){
  return {workId:input.workId,approval:MODE,sourceRef:input.sourceRef,startDate:input.startDate,endDate:input.endDate,followersDate:input.followersDate,metrics};
 }
 function derive(intent,receipt){
- const statement=FIELDS.map(k=>k+": "+(intent.metrics[k]===null?"UNKNOWN":intent.metrics[k])).join("; ");
+ const statement=intent.startDate+" through "+intent.endDate+"; "+FIELDS.map(k=>k+": "+(intent.metrics[k]===null?"UNKNOWN":intent.metrics[k])).join("; ");
  const observations=importHumanApprovedResearch([{source:"METRICOOL_TIKTOK_AGGREGATE",collector:receipt.actorRef,collectionTime:receipt.at,basis:"APPROVED_NATIVE_EXPORT",evidenceReference:intent.sourceRef,approvalReference:receipt.id,statement,signalType:"ATTENTION",limitations:[...LIMITS]}],{organizationId:receipt.organizationId,now:()=>receipt.at});
  const assessment=assessOpportunity({observations,productReadiness:"UNKNOWN",unknowns:["Challenge-specific demand and conversion","Current product readiness"],limitations:[...LIMITS]});
  return {observations,assessment,analystAdvanceAuthorized:false,externalExecutionAuthorized:false};
