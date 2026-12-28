@@ -247,8 +247,8 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.locator('#scoutOwnerPanel').waitFor();
    await mission.locator('[data-view="command"]').click();
    await mission.waitForFunction(()=>document.querySelector('#humanAction').textContent==='Synthetic browser preparation only');
-   assert.match(await mission.locator('#where').textContent,/1 nonterminal mission/);
-   assert.doesNotMatch(await mission.locator('#next').textContent,/CREATE CONTROLLED TEST|No next autonomous action/);
+   assert.match(await mission.locator('#where').textContent(),/1 nonterminal mission/);
+   assert.doesNotMatch(await mission.locator('#next').textContent(),/CREATE CONTROLLED TEST|No next autonomous action/);
    await mission.locator('[data-view="operations"]').click();
    assert.equal(await mission.locator('#controlledAction').textContent(),'CREATE CONTROLLED TEST');
    await mission.locator('[data-view="missions"]').click();
