@@ -59,3 +59,13 @@ test('successful library arrival after Go remains unavailable until the next exp
  feed(f,[65,65,165,165,65,65]);assert.match(f.count.textContent,/unavailable/);
  f.api.reset();f.start(2,5000);feed(f,[65,65,165,165,65,65],5000);assert.equal(f.count.textContent,'Estimated repetitions: 1');
 });
+
+test('reset preserves unavailable or loading status until the counter library is ready',async()=>{
+ const failed=fixture({loaded:false}),failure=failed.change(true);
+ failed.head.children[0].onerror();await failure;failed.api.reset();
+ assert.match(failed.status.textContent,/^Counter unavailable/);
+ assert.match(failed.count.textContent,/unavailable/);
+ const loading=fixture({loaded:false}),pending=loading.change(true);loading.api.reset();
+ assert.match(loading.status.textContent,/^Loading private counter/);
+ loading.head.children[0].onerror();await pending;
+});

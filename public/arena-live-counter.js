@@ -95,7 +95,8 @@
       reset(){
         if(disposed)return;
         attempt=null;host=null;failed=false;lastQualifiedAt=null;count.textContent='Estimated repetitions: unavailable';
-        status.textContent=enabled.checked?'Ready for a new owner test.':'Experimental count disabled.';
+        status.textContent=!enabled.checked?'Experimental count disabled.':library?'Ready for a new owner test.':
+          load?'Loading private counter…':'Counter unavailable. Recording is still available; re-enable to retry.';
       },
       dispose(){disposed=true;serial++;attempt=null;host=null;controls();section.remove();}
     });

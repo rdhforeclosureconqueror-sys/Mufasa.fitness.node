@@ -2046,6 +2046,20 @@
       "createdAt": "2026-12-26T04:08:02.435Z",
       "source": "readiness:update",
       "taskId": "mkt-a01d6-scout-command-center"
+    },
+    {
+      "id": "launch-development-mkt-a02a-approved-research",
+      "board": "launch",
+      "canonical": false,
+      "title": "MKT-A02A assignment-scoped approved research intake",
+      "category": "DEVELOPMENT",
+      "description": "Owner-approved aggregate research intake with durable canonical work provenance, immutable receipts, restart/readback and no external execution or Analyst advancement. Owner production acceptance pending.",
+      "priority": "NORMAL",
+      "dependsOn": [],
+      "humanRequired": true,
+      "createdAt": "2026-12-28T17:10:18.064Z",
+      "source": "readiness:update",
+      "taskId": "MKT-A02A"
     }
   ]
 }
