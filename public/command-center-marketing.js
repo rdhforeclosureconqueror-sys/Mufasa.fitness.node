@@ -7,6 +7,52 @@
   const $=id=>doc.getElementById(id),panel=$("scoutOwnerPanel"),intakePanel=$("marketingAssignmentPanel");
   let scope=null,summary=null,scout=null,selected="",busy=false,refreshing=false,epoch=0,loadEpoch=0,scopeKey=null,pending=null,storageOK=true;
   const status=(id,value)=>{$(id).textContent=value};
+  const researchPanel=$("marketingResearchPanel");let researchKey=null,researchBusy=false;
+  function syncResearch(){
+   if(!researchPanel)return;
+   const item=currentItem(),available=ownerMatches()&&summary?.marketingResearchAvailable===true&&summary?.scoutPreparationAvailable===true&&Boolean(item);
+   const key=available?JSON.stringify([scope.organizationId,scope.ownerRef,item.workId]):null;
+   if(key!==researchKey){researchKey=key;$("marketingResearchInput").value="";$("marketingResearchConsent").checked=false;$("marketingResearchResults").replaceChildren();status("marketingResearchStatus","");}
+   researchPanel.hidden=!available;
+   const ready=available&&fresh()&&!researchBusy;
+   $("marketingResearchInput").disabled=!ready;$("marketingResearchConsent").disabled=!ready;
+   $("marketingResearchImport").disabled=!ready||!$("marketingResearchConsent").checked;
+   $("marketingResearchRefresh").disabled=!ready;
+  }
+  function renderResearch(data){
+   const results=$("marketingResearchResults");results.replaceChildren();
+   for(const record of data.records){
+    const {receipt,intent,result}=record;
+    line(results,intent.startDate+" – "+intent.endDate+" · "+intent.sourceRef,"strong");
+    line(results,Object.entries(intent.metrics).map(([k,v])=>k+": "+(v===null?"UNKNOWN":v)).join(" · "));
+    line(results,"Scout evidence triage: "+result.assessment.disposition.replaceAll("_"," "));
+    line(results,"Owner-approved source · No Analyst advancement or external execution.");
+    line(results,"Receipt: "+receipt.id);
+   }
+   if(!data.records.length)line(results,"No saved research for this assignment.");
+  }
+  async function research(importing){
+   if(!researchPanel||researchBusy||!fresh()||!researchKey||!currentItem()||summary?.marketingResearchAvailable!==true)return;
+   const expected=scope,at=epoch,key=researchKey,workId=selected;
+   let body;
+   if(importing){
+    if(!$("marketingResearchConsent").checked)return;
+    try{const parsed=JSON.parse($("marketingResearchInput").value);if(!parsed||Array.isArray(parsed)||typeof parsed!=="object"||Object.keys(parsed).some(k=>!["sourceRef","startDate","endDate","followersDate","metrics"].includes(k)))throw Error();body={...parsed,workId,approval:"APPROVED_AGGREGATE_RESEARCH_ONLY"}}
+    catch{status("marketingResearchStatus","Enter the aggregate export JSON using the displayed format.");return}
+   }
+   researchBusy=true;syncResearch();status("marketingResearchStatus",importing?"Importing approved observations…":"Reading persisted observations…");
+   const valid=()=>stillCurrent(expected,at)&&researchKey===key&&selected===workId&&summary?.marketingResearchAvailable===true;
+   try{
+    if(importing){const result=await request(ROOT+"/research",{method:"POST",body:JSON.stringify(body)});if(!valid())return;if(result.receipt?.executionAuthorized!==false||result.intent?.workId!==workId)throw Error("Receipt mismatch")}
+    const data=await request(ROOT+"/research/"+encodeURIComponent(workId));
+    if(!valid())return;
+    if(data.workId!==workId||data.executionAuthorized!==false||!Array.isArray(data.records))throw Error("Readback mismatch");
+    renderResearch(data);if(importing){$("marketingResearchConsent").checked=false;$("marketingResearchInput").value=""}
+    status("marketingResearchStatus","Saved evidence observed · "+data.records.length+" record(s).");
+   }catch(error){if(valid()){ $("marketingResearchResults").replaceChildren();status("marketingResearchStatus","Research not confirmed. Read saved evidence or retry the same export. "+error.message)}}
+   finally{researchBusy=false;syncResearch()}
+  }
+
   function ownerMatches(s=scope){const a=auth();return Boolean(s&&a?.isAuthenticated===true&&a.user?.id===s.ownerRef&&a.token)}
   function keyFor(s){return "mufasa.marketing.pending.v1:"+encodeURIComponent(s.organizationId)+":"+encodeURIComponent(s.ownerRef)}
   function restore(s){
@@ -41,6 +87,7 @@
    $("scoutRevoke").disabled=!ready||!item?.canRevoke;
    $("scoutRefresh").disabled=busy||refreshing||panel.hidden;
    status("scoutReadStatus",refreshing?"Refreshing · displayed findings are last observed; actions disabled.":scout?"Observed "+new Date(scout.observedAt).toLocaleString():"No current authority readback.");
+   syncResearch();
   }
   function line(parent,text,tag="p"){const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el}
   function show(){
@@ -145,6 +192,7 @@
     sync();
    }
   }
+  if(researchPanel){$("marketingResearchConsent").onchange=syncResearch;$("marketingResearchImport").onclick=()=>research(true);$("marketingResearchRefresh").onclick=()=>research(false)}
   $("marketingAssignmentForm").onsubmit=submit;
   $("scoutWorkSelect").onchange=()=>{selected=$("scoutWorkSelect").value;$("scoutApproveConsent").checked=false;show()};
   $("scoutApproveConsent").onchange=sync;
