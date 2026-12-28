@@ -256,6 +256,16 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.waitForFunction(()=>document.querySelectorAll('#scoutWorkSelect option').length===2&&!document.querySelector('#scoutWorkSelect').disabled);
    const workId=await mission.locator('#scoutWorkSelect option').nth(1).getAttribute('value');
    await mission.locator('#scoutWorkSelect').selectOption(workId);
+   await mission.locator('#marketingResearchPanel').waitFor();
+   const aggregate={sourceRef:"metricool:browser-fixture",startDate:"2026-01-01",endDate:"2026-01-02",followersDate:null,metrics:{reportedVideos:1,views:28,likes:2,comments:0,shares:null,followers:null}};
+   assert.equal(await mission.locator('#marketingResearchImport').isDisabled(),true);
+   await mission.locator('#marketingResearchInput').fill(JSON.stringify(aggregate));
+   await mission.locator('#marketingResearchConsent').check();
+   await mission.locator('#marketingResearchImport').click();
+   await mission.waitForFunction(()=>document.querySelector('#marketingResearchStatus').textContent.includes('Saved evidence observed'));
+   assert.match(await mission.locator('#marketingResearchResults').textContent(),/views: 28/);
+   assert.match(await mission.locator('#marketingResearchResults').textContent(),/shares: UNKNOWN/);
+   assert.match(await mission.locator('#scoutWorkDetails').textContent(),/NOT_AUTHORIZED/);
    assert.equal(await mission.locator('#scoutAuthorize').isDisabled(),true);
    assert.equal(await mission.locator('#scoutPrepare').isDisabled(),true);
    await mission.locator('#scoutApproveConsent').check();
@@ -273,6 +283,9 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.locator('[data-view="missions"]').click();
    await mission.waitForFunction(()=>document.querySelectorAll('#scoutWorkSelect option').length===2&&!document.querySelector('#scoutWorkSelect').disabled);
    await mission.locator('#scoutWorkSelect').selectOption(workId);
+   await mission.locator('#marketingResearchRefresh').click();
+   await mission.waitForFunction(()=>document.querySelector('#marketingResearchStatus').textContent.includes('Saved evidence observed'));
+   assert.match(await mission.locator('#marketingResearchResults').textContent(),/views: 28/);
    assert.match(await mission.locator('#scoutFindings').textContent(),/No verified market observations supplied/);
    assert.equal(await mission.locator('#scoutPrepare').isDisabled(),true);
    await mission.locator('#scoutRevoke').click();
@@ -306,6 +319,8 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.locator('#scoutWorkSelect').selectOption(workId);
    await mission.evaluate(token=>AuthStateRuntime.setCanonicalAuthState({token,user:{id:'different-owner',role:'super_admin',roles:['super_admin']}},{reason:'isolated-account-switch'}),member.token);
    await mission.waitForFunction(()=>document.querySelector('#scoutOwnerPanel').hidden);
+   assert.equal(await mission.locator('#marketingResearchPanel').isVisible(),false);
+   assert.equal(await mission.locator('#marketingResearchResults').textContent(),'');
    assert.equal(await mission.locator('#scoutAuthorize').isDisabled(),true);
   }finally{await mission.close();}
  });
