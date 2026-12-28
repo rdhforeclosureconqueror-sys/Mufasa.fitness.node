@@ -6,8 +6,8 @@ const crypto=require("node:crypto");
 // Fixed, reviewed repository sources. No caller/model-controlled path or private runtime records.
 const MATRIX="data/launch/feature-readiness-matrix.v1.json";
 const DOCUMENTS=Object.freeze([
- {source:"docs/project-management/FM03_PUSHUP_RELEASE.md",domain:"PUSH_UP_CHALLENGE",kind:"HISTORICAL_RELEASE_AND_OWNER_REPORT",sections:["## December 17 closure checkpoint","## Authority and access","## Billing evidence and limits"],maxChars:3800},
- {source:"docs/FITNESS_F1_ACCEPTANCE.md",domain:"FITNESS",kind:"HISTORICAL_IMPLEMENTATION_AND_OWNER_REPORT",sections:["## Owner report","## Implemented scope"],maxChars:2000},
+ {source:"docs/project-management/FM03_PUSHUP_RELEASE.md",domain:"PUSH_UP_CHALLENGE",kind:"HISTORICAL_RELEASE_AND_OWNER_REPORT",sections:["## December 17 closure checkpoint","## Authority and access","## Billing evidence and limits"],maxChars:6000},
+ {source:"docs/FITNESS_F1_ACCEPTANCE.md",domain:"FITNESS",kind:"HISTORICAL_IMPLEMENTATION_AND_OWNER_REPORT",sections:["## Owner report","## Implemented scope"],maxChars:2600},
  {source:"docs/rugby/V2-CLOSURE-AUDIT.md",domain:"RUGBY_IQ",kind:"HISTORICAL_RELEASE_AND_OWNER_REPORT",sections:["## Formal closure decision — 2026-12-10"],maxChars:1600},
  {source:"docs/community-fitness-capability-inventory.md",domain:"FITNESS",kind:"HISTORICAL_CAPABILITY_INVENTORY",sections:["## Existing authorities and destinations"],maxChars:2600},
  {source:"docs/project-management/DELIVERY_REGISTER.md",domain:"DEVELOPMENT",kind:"DATED_PLANNING_REGISTER",sections:["## Grounding and Activation · December 16–23, 2026","## Ordered delivery queue"],maxChars:2600}
