@@ -49,6 +49,7 @@ function createWorldBridge(options = {}) {
   const counterPolicy=ownerPolicy(options.env||process.env);
   const canUseCounter=session=>session.roomId==='lions_den'&&session.internalPushupVideo===true&&
     session.authorizationIdentity?.providerVerified===true&&session.authorizationIdentity?.provider!=='pilot_bypass'&&
+    session.authorizationIdentity?.identityClass!=='pilot_bypass'&&
     counterPolicy.allows(session.userId);
 
   function avatarError(res, error) {
@@ -93,7 +94,7 @@ function createWorldBridge(options = {}) {
     launchTickets.set(ticket, {
       sessionId,
       userId: auth.userId,
-      authorizationIdentity: {userId:auth.userId, provider:auth.provider, providerVerified:auth.providerVerified === true, providerSubject:auth.providerSubject, email:auth.email},
+      authorizationIdentity: {userId:auth.userId, provider:auth.provider, providerVerified:auth.providerVerified === true, providerSubject:auth.providerSubject, email:auth.email, identityClass:auth.identityClass},
       displayName: safeDisplayName(auth),
       sourceTokenId: auth.jti || null,
       sourceTokenExpiresAt: auth.expiresAt || null,

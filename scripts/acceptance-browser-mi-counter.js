@@ -8,6 +8,7 @@ const root=path.resolve(__dirname,'..');
 async function main(){
  const bridge=createWorldBridge({rootDir:root,secureCookie:false,env:{ENABLE_MOTION_LAB:'true',ENABLE_MOVEMENT_INTELLIGENCE:'true',MOVEMENT_INTELLIGENCE_OWNER_USER_ID:'owner'}});
  const owner=bridge.exchangeTicket(bridge.createTicket({userId:'owner',providerVerified:true,provider:'verified'},'lions_den',true).ticket);
+ const member=bridge.exchangeTicket(bridge.createTicket({userId:'member',providerVerified:true,provider:'verified'},'lions_den',true).ticket);
  const app=express();bridge.register(app);
  const html=fs.readFileSync(path.join(root,'public/arena-push-up.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  app.get('/fixture',(_req,res)=>res.type('html').send(html));
@@ -19,7 +20,7 @@ async function main(){
   browser=await chromium.launch({headless:true,...(process.env.MI_CHROMIUM_PATH?{executablePath:process.env.MI_CHROMIUM_PATH}:{})});
   async function scenario({authorized=true,libraryFailure=false}={}){
    const context=await browser.newContext({viewport:{width:390,height:844}}),requests=[];
-   if(authorized)await context.addCookies([{name:bridge.constants.ARENA_COOKIE,value:owner.credential,url:base+'/api/game'}]);
+   await context.addCookies([{name:bridge.constants.ARENA_COOKIE,value:(authorized?owner:member).credential,url:base+'/api/game'}]);
    const page=await context.newPage();
    await page.route('**/*',route=>{
     const url=new URL(route.request().url());
@@ -74,7 +75,7 @@ async function main(){
    if(authorized){
     await page.evaluate(()=>document.querySelector('[aria-label="Owner experimental repetition counter"] input').click());
     for(let i=0;i<100;i++){
-     if(await page.evaluate(()=>document.querySelector('[aria-label="Owner experimental repetition counter"] [role="status"]').textContent.includes(libraryFailure?'unavailable':'Ready.')))break;
+     if(await page.evaluate(expected=>document.querySelector('[aria-label="Owner experimental repetition counter"] [role="status"]').textContent.includes(expected),libraryFailure?'unavailable':'Ready.'))break;
      await new Promise(r=>setTimeout(r,20));
     }
     assert.match(await ownerPanel.textContent(),libraryFailure?/Counter unavailable/:/Ready\./);
@@ -101,7 +102,7 @@ async function main(){
    assert.equal(requests.some(r=>r.method==='POST'),false);await context.close();
   }
   await scenario();await scenario({authorized:false});await scenario({libraryFailure:true});
-  console.log('PASS 3 Chromium scenarios: owner count/retake/cancel, unsigned ordinary recording, optional library failure; no automatic count claim or submission. Simulated camera/model/encoding only.');
+  console.log('PASS 3 Chromium scenarios: owner count/retake/cancel, ordinary member recording, optional library failure; no automatic count claim or submission. Simulated camera/model/encoding only.');
  }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

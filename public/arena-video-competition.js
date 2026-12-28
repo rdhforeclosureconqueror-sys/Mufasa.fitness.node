@@ -360,7 +360,7 @@
     count.addEventListener('input', render);
     consent.addEventListener('change', render);
     submit.addEventListener('click', sendAttempt);
-    button.addEventListener('click', () => {if(brandJob||sending)return false; counterCall('reset'); submittedOriginal=null; clearBrandDownload(); return recorder.start();});
+    button.addEventListener('click', () => {if(brandJob||sending||recorder.state!=='idle')return false; counterCall('reset'); submittedOriginal=null; clearBrandDownload(); return recorder.start();});
     retake.addEventListener('click', () => {
       if (brandJob || sending || attempted) return;
       clearPlayback();

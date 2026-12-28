@@ -31,6 +31,7 @@ test('unsigned, other-owner, unverified, bypass, wrong-room and non-recording se
   f.session({userId:'other',providerVerified:true,provider:'verified'}),
   f.session({userId:'owner',providerVerified:false,provider:'verified'}),
   f.session({userId:'owner',providerVerified:true,provider:'pilot_bypass'}),
+  f.session({userId:'owner',providerVerified:true,provider:'verified',identityClass:'pilot_bypass'}),
   f.session(undefined,'community'),f.session(undefined,'lions_den',false)
  ];
  for(const entry of invalid){
@@ -47,4 +48,20 @@ test('expired owner session and disabled/missing policy cannot expose a counter'
   const other=await fixture(t,config),entry=other.session();
   assert.equal(entry.payload.experimentalPushupCounter,undefined);assert.equal((await other.request(entry.cookie)).status,404);
  }
+});
+
+test('production app wiring supplies the same configured policy to the arena counter gate',async t=>{
+ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'mi-counter-app-'));
+ const app=require('../world-bridge-server').createWorldBridgeApp({dataDir:dir,env:{...process.env,...env,NODE_ENV:'test'},worldBridgeSecureCookie:false});
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
+ t.after(()=>{server.closeAllConnections();server.close();fs.rmSync(dir,{recursive:true,force:true});});
+ const bridge=app.locals.pocketPTWorldBridge;
+ const entry=bridge.exchangeTicket(bridge.createTicket({userId:'owner',providerVerified:true,provider:'verified'},'lions_den',true).ticket);
+ const headers={cookie:bridge.constants.ARENA_COOKIE+'='+entry.credential};
+ const base='http://127.0.0.1:'+server.address().port;
+ const bootstrap=await fetch(base+'/api/game/bootstrap',{headers});assert.equal(bootstrap.status,200);
+ assert.equal((await bootstrap.json()).data.experimentalPushupCounter,true);
+ const bundle=await fetch(base+'/api/game/mi-counter.js',{headers});assert.equal(bundle.status,200);assert.equal(bundle.headers.get('cache-control'),'private, no-store');
+ assert.equal((await fetch(base+'/api/game/mi-counter.js')).status,404);
 });

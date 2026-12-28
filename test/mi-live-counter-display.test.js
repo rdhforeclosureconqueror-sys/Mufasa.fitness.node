@@ -52,3 +52,10 @@ test('library loading failure and loading across Go never start counting in the 
  const other=fixture({loaded:false}),loading=other.change(true);other.api.dispose();other.head.children[0].onerror();await loading;
  assert.equal(other.section.removed,true);
 });
+
+test('successful library arrival after Go remains unavailable until the next explicitly started attempt',async()=>{
+ const f=fixture({loaded:false}),ready=fixture(),pending=f.change(true);f.start();
+ f.root.PocketPTMILiveCounter=ready.root.PocketPTMILiveCounter;f.head.children[0].onload();await pending;
+ feed(f,[65,65,165,165,65,65]);assert.match(f.count.textContent,/unavailable/);
+ f.api.reset();f.start(2,5000);feed(f,[65,65,165,165,65,65],5000);assert.equal(f.count.textContent,'Estimated repetitions: 1');
+});
