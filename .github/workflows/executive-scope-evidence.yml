@@ -1,0 +1,46 @@
+name: Executive scope canonical evidence
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/executive-scope-evidence.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  evidence:
+    if: github.event.pull_request.number == 1809 && github.event.pull_request.head.ref == 'fix/executive-command-scope' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/executive-command-scope
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record qualified executive scope correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+          READINESS_OPS_FILE: ${{ runner.temp }}/executive-scope-evidence-ops.json
+        run: |
+          set -euo pipefail
+          TESTED=336e68fce15c45e97671b8c18c381d93a623a461
+          BASE=af7439c0dd1db89352e98130a7e82d35bb856a1e
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "$BASE"
+          git diff --exit-code "$TESTED" HEAD -- . ':!.github/workflows/executive-scope-evidence.yml'
+          RUNS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$TESTED&per_page=100" --jq '.workflow_runs')"
+          test "$(jq length <<<"$RUNS")" = 17
+          test "$(jq '[.[] | select(.status=="completed" and .conclusion=="success")] | length' <<<"$RUNS")" = 17
+          CARD=launch-development-command-center-command-intelligence
+          TASK=command-center-command-intelligence
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action start
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action select
+          npm run readiness:update -- --board launch --card "$CARD" --task "$TASK" --action evidence --files 'public/command-center.css,public/command-center.html,public/command-center.js,scripts/acceptance-browser-admin-workspace.js,server.js,src/business-os/command/executive-scope.js,src/business-os/command/service.js,src/business-os/organization/preparation-intake.js,test/ai-business-os-executive-scope.test.js' --pr 1809 --commit "$TESTED" --result PASS --note 'Preflight 52211721169 PASS. Corrected test assertions and exact source 17/17 workflows PASS. Marketing 52237029275: 692 pass, 0 fail, 4 PG skips, six executive scope tests. Admin browser 52237029269: 15/15, real isolated marketing intake changes executive headline while controlled Test A stays in Operations. Read-only scoped projection, limited source coverage, no new authority or assignment. Production and owner acceptance pending.'
+          npm run readiness:validate -- --base "$BASE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/readiness/development-cards.json data/readiness/development-evidence.json
+          git commit -m 'chore(readiness): record executive scope qualification'
+          git push origin HEAD:fix/executive-command-scope
