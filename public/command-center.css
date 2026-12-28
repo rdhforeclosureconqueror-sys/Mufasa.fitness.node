@@ -100,3 +100,5 @@ html,body{max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%;text-size
  .council-panel{padding:.55rem}
  .council-panel .council-assessment p{font-size:.92rem;line-height:1.5}
 }
+
+.scope-note{font-size:.85rem;color:var(--muted);line-height:1.5}.scope-link,#controlledValidationPanel a{display:inline-flex;align-items:center;min-height:44px;padding:.45rem .7rem;background:#111a14;border:1px solid var(--line);color:var(--gold);font:inherit;text-decoration:none;cursor:pointer}.attention h1{overflow-wrap:anywhere}.attention .scope-note{max-width:65ch}#controlledFailure{color:var(--gold)}
