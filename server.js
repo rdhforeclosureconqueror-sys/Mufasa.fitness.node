@@ -600,6 +600,11 @@ function createApp(options = {}) {
     ? createPreparationIntake({ filePath: path.join(OPS_DIR, "marketing-preparation-intake.json"),
         organizationId: preparationOrganizationId, scoutKernel: scoutAuthority || undefined })
     : null;
+  const assignmentResearch = preparationIntake
+    ? require("./src/business-os/organization/assignment-research").createAssignmentResearch({
+        filePath:path.join(OPS_DIR,"marketing-assignment-research.json"),organizationId:preparationOrganizationId,
+        readSource:preparationIntake.getIntakeSource
+      }) : null;
   if (preparationIntake && options.organizationReader) throw new Error("marketing_intake_reader_conflict");
   const commandCenterService = createCommandCenterService({
     controlledLiveService,
@@ -2836,6 +2841,23 @@ function createApp(options = {}) {
         }
       });
   }
+  if (assignmentResearch) {
+    const researchPath="/api/admin/business-os/command/research";
+    const researchHandler=operation=>(req,res,next)=>{
+      if(req.authz.role!=="super_admin"||!/^Bearer [^\s]+$/i.test(req.get("authorization")||""))
+        return next(new ApiError("FORBIDDEN","Super-admin bearer authorization required",403));
+      res.set("Cache-Control","private, no-store");
+      try{
+        const result=operation(req,{actorRef:req.auth.userId,actorOrganizationId:preparationOrganizationId});
+        return ok(res,req.requestId,result,req.method==="POST"&&!result.replayed?201:200);
+      }catch(error){
+        if([400,403,409,503].includes(error.status))return next(new ApiError(error.code.toUpperCase(),"Marketing research request rejected",error.status));
+        return next(error);
+      }
+    };
+    app.get(researchPath+"/:workId",...liveAdmin,preparationScope,researchHandler((req,identity)=>assignmentResearch.list(req.params.workId,identity)));
+    app.post(researchPath,...liveAdmin,preparationScope,createRateLimiter({windowMs:60000,max:10}),researchHandler((req,identity)=>assignmentResearch.submit(req.body,identity)));
+  }
   if (scoutAuthority) {
     const scoutOwnerRoute = (operation) => (req,res,next) => {
       if (req.authz.role !== "super_admin" || !/^Bearer [^\s]+$/i.test(req.get("authorization") || ""))
@@ -2874,7 +2896,7 @@ function createApp(options = {}) {
   }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
-  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin")});});
+  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin"), marketingResearchAvailable: Boolean(assignmentResearch && req.authz.role === "super_admin")});});
   app.get("/api/admin/business-os/command/diagnostics", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.diagnostics()));
   const {councilRoute,routeCouncilChat}=require("./src/business-os/command/council-routing");
   const councilIdentity=req=>({userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||preparationOrganizationId});
