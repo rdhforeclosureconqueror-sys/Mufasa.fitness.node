@@ -52,6 +52,8 @@ async function main(){
     HTMLMediaElement.prototype.load=function(){if(this.src)window.setTimeout(()=>this.dispatchEvent(new Event('loadedmetadata')),0);};
     document.getElementById('status').hidden=true;document.getElementById('arenaCameraStage').hidden=false;
     window.miFixture={now:()=>now,async advance(ms){
+     // Flush preparation continuations before advancing the shared virtual clock.
+     for(let i=0;i<5;i++)await Promise.resolve();
      const until=now+ms;
      for(let guard=0;guard<100000;guard++){
       const next=[...tasks].filter(([,v])=>v.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];
@@ -81,6 +83,7 @@ async function main(){
     assert.match(await ownerPanel.textContent(),libraryFailure?/Counter unavailable/:/Ready\./);
    }
    await page.evaluate(async()=>{document.getElementById('arenaStartVideo').click();await miFixture.advance(8000);});
+   assert.equal(await page.locator('#arenaVideoStatus').textContent(),'Go! 60 seconds remaining');
    if(authorized)assert.equal(await ownerPanel.locator('select').isDisabled(),true);
    await page.evaluate(async()=>{
     for(const angle of [65,65,165,165,65,65]){
