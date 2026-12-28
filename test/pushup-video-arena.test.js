@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const scripts = ['pushup-video-competition.js', 'arena-video-competition.js'].map(name =>
   fs.readFileSync(require.resolve('../public/' + name), 'utf8'));
 
-function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl, readFails = false, exportImpl = async () => new Blob(['branded'], {type:'video/mp4'}), nativeShare, canShare = true} = {}) {
+function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl, readFails = false, exportImpl = async () => new Blob(['branded'], {type:'video/mp4'}), nativeShare, canShare = true, counterEnabled=false, counter} = {}) {
   let now = 0, serial = 0, live = true, frames = 0, audioStopped = 0, videoStopped = 0;
   const recorders = [], words = [], revoked = [], visibleLinks = [];
   const tasks = new Map(), nodes = new Map();
@@ -89,9 +89,10 @@ function fixture({speech = true, brokenOverlay = false, duration = 60, fetchImpl
     window.SpeechSynthesisUtterance = class {constructor(text) {this.text = text;}};
     window.speechSynthesis = {speak: word => words.push(word), cancel() {}};
   }
+  if(counter)window.PocketPTArenaLiveCounter={create:()=>counter};
   for (const script of scripts) vm.runInNewContext(script, {window});
   const module = window.PocketPTArenaVideoCompetition.mount({
-    video, overlay:{clientWidth:320, clientHeight:240, getContext: () => ctx}, canStart: () => live, sessionId:'arena-session-test'
+    video, overlay:{clientWidth:320, clientHeight:240, getContext: () => ctx}, canStart: () => live, sessionId:'arena-session-test', counterEnabled
   });
   module.render(true);
   return {module, advance, flush, words, get, recorders, visibleLinks, revoked, video, tasks, now: () => now,
@@ -130,6 +131,27 @@ test('arena instructions finish once, then GO starts a full silent attempt and l
   assert.deepEqual(f.revoked, ['blob:attempt']);
   assert.equal(start.hidden, false);
   assert.equal(f.get('arenaVideoPlayback').hidden, true);
+});
+
+test('optional owner feedback shares exact recorder Go/deadline and raw pose timing without setting claimed count',async()=>{
+ const clocks=[],poses=[];let resets=0;
+ const f=fixture({speech:false,counterEnabled:true,counter:{reset(){resets++;},onState(){},onClock:e=>clocks.push(e),observePose:(...args)=>poses.push(args),dispose(){}}});
+ f.get('arenaStartVideo').click();await f.advance(8000);
+ assert.equal(clocks[0].phase,'start');assert.equal(clocks[0].now,8000);assert.equal(clocks[0].deadline,68000);
+ const raw={video:{width:640,height:480},pose:{score:.95},keypoints:[]},timing={observedAt:8100,receivedAt:8120};
+ f.module.observePose(raw,timing);assert.equal(poses[0][0],raw);assert.equal(poses[0][1],timing);
+ assert.equal(f.get('arenaStartVideo').click(),false);assert.equal(resets,1,'repeated Start cannot discard active counter evidence');
+ assert.equal(f.get('arenaClaimedCount').value,undefined);
+ await f.advance(60000);assert.equal(clocks.at(-1).phase,'finish');assert.equal(clocks.at(-1).now,68000);
+ assert.match(f.get('arenaVideoStatus').textContent,/Recording complete/);
+});
+
+test('throwing optional owner counter is disposed while recording and video review still complete',async()=>{
+ let disposed=0;
+ const f=fixture({speech:false,counterEnabled:true,counter:{reset(){},onState(){},onClock(){throw Error('optional counter failed');},dispose(){disposed++;}}});
+ f.get('arenaStartVideo').click();await f.advance(68000);
+ assert.equal(disposed,1);assert.match(f.get('arenaVideoStatus').textContent,/Recording complete/);
+ assert.equal(f.get('arenaRetakeVideo').hidden,false);
 });
 
 test('without speech and pose, preparation, visible countdown and video still work', async () => {

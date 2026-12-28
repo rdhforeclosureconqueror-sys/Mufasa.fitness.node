@@ -83,10 +83,17 @@
     });
   }
 
-  function mount({video, overlay, canStart, sessionId}) {
+  function mount({video, overlay, canStart, sessionId, counterEnabled=false}) {
     const api = root.PushUpVideoCompetition;
     const $ = id => root.document.getElementById(id);
     const controls = $('arenaVideoControls'), button = $('arenaStartVideo'), status = $('arenaVideoStatus');
+    let counter=null;
+    if(counterEnabled===true&&root.PocketPTArenaLiveCounter){
+      try{counter=root.PocketPTArenaLiveCounter.create({root,container:controls,video});}catch(_){/* Optional feedback cannot prevent recording. */}
+    }
+    function counterCall(method,...args){
+      try{counter?.[method](...args);}catch(_){try{counter?.dispose();}catch(_){}counter=null;}
+    }
     const playback = $('arenaVideoPlayback'), retake = $('arenaRetakeVideo');
     const review = new api.CompetitionReview();
     const confirm = $('arenaConfirmVideo'), form = $('arenaSubmission'), count = $('arenaClaimedCount'), consent = $('arenaVideoConsent'), submit = $('arenaSubmitVideo');
@@ -252,7 +259,8 @@
       drawPreview();
     }
 
-    function observePose(packet) {
+    function observePose(packet,timing) {
+      counterCall('observePose',packet,timing);
       const {width, height} = packet?.video || {};
       if (!width || !height || width !== video.videoWidth || height !== video.videoHeight) return;
       if (sourceWidth !== width || sourceHeight !== height) clearPose();
@@ -317,9 +325,11 @@
       video, enabled:canStart, canStart, prepare, monitorCamera:true,
       drawPose: (canvas, ctx, rect) => paint(ctx, canvas.width, rect, false),
       onState(state) {
+        counterCall('onState',state);
         status.textContent = {recording:'Go! 60 seconds remaining', stopping:'Preparing playback…'}[state] || '';
         render();
       },
+      onClock:event=>counterCall('onClock',event),
       onRemaining(seconds) {
         if (seconds < 60) status.textContent = seconds + ' seconds remaining';
       },
@@ -350,10 +360,11 @@
     count.addEventListener('input', render);
     consent.addEventListener('change', render);
     submit.addEventListener('click', sendAttempt);
-    button.addEventListener('click', () => {if(brandJob||sending)return false; submittedOriginal=null; clearBrandDownload(); return recorder.start();});
+    button.addEventListener('click', () => {if(brandJob||sending||recorder.state!=='idle')return false; counterCall('reset'); submittedOriginal=null; clearBrandDownload(); return recorder.start();});
     retake.addEventListener('click', () => {
       if (brandJob || sending || attempted) return;
       clearPlayback();
+      counterCall('reset');
       status.textContent = '';
       render();
       button.focus();
@@ -365,7 +376,7 @@
       suspend() {recorder.cancel(); clearPose(); playback.pause(); brandPreview?.pause(); render();},
       get hasAttempt() {return Boolean(review.blob || submittedOriginal || brandedBlob || brandJob);},
       get busy() {return recorder.state !== 'idle' || sending || Boolean(brandJob);},
-      stop() {submittedOriginal=null; brandJob?.abort(); clearBrandDownload(); brandUpload.value=''; brandStatus.textContent=''; recorder.cancel(); clearPlayback(); resetSubmission(); clearPose(); status.textContent = ''; render();}
+      stop() {submittedOriginal=null; brandJob?.abort(); clearBrandDownload(); brandUpload.value=''; brandStatus.textContent=''; recorder.cancel(); counterCall('reset'); clearPlayback(); resetSubmission(); clearPose(); status.textContent = ''; render();}
     };
   }
 

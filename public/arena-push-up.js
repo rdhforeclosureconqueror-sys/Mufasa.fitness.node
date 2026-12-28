@@ -339,7 +339,7 @@
     if (checked.failure === 'CHALLENGE_CONTEXT') { showError('CHALLENGE_CONTEXT', 'INVALID_PAYLOAD'); return; }
     mark('CHALLENGE_CONTEXT', 'PASS', 'CONTEXT_VALID');
     if (!communityLounge && !rugbyDen && !underwaterPreview && arenaSearchParams.get('entry') === 'release' && bootstrap.internalPushupVideo === true) {
-      phone?.enableVideoCompetition(bootstrap.session.id);
+      phone?.enableVideoCompetition(bootstrap.session.id, bootstrap.experimentalPushupCounter===true);
     }
     if (checked.failure === 'SESSION_LIFETIME') { showError('SESSION_LIFETIME', checked.expired ? 'SESSION_EXPIRED' : 'INVALID_PAYLOAD'); return; }
     expiresAt = checked.expiresAt;

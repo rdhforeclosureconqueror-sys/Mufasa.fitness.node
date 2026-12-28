@@ -121,7 +121,7 @@
       async function startTracking() {
         op.phase = 'BODY_DETECTOR'; onStatus('BODY_DETECTOR', 'RUNNING', 'DETECTOR_STARTING');
         if (!root.__ensurePoseRuntime) root.RuntimeState.initHeadRuntime();
-        await root.__loadExternalScript(independentTracking ? '/pose-runtime.js?v=20261214-pu08f2' : '/pose-runtime.js', {async: false, defer: false}); check();
+        await root.__loadExternalScript(independentTracking ? '/pose-runtime.js?v=20261228-mi-act02' : '/pose-runtime.js', {async: false, defer: false}); check();
         if (!independentTracking) {
           await root.__loadExternalScript('/exercise-metadata.js', {async: false, defer: false}); check();
         }
@@ -130,11 +130,11 @@
         if (independentTracking) {
           op.capture = root.PoseRuntime.startPoseLoop({
             detector, video, isRunning: live, visualOnly: true, frameGeneration: () => op.poseGeneration,
-            onPoseFrame: ({pose, sourceWidth, sourceHeight}) => {
+            onPoseFrame: ({pose, sourceWidth, sourceHeight, observedAt, receivedAt}) => {
               if (!live()) return;
-              onPose(null, null, {keypoints: pose?.keypoints, video: {
+              onPose(null, null, {pose, keypoints: pose?.keypoints, video: {
                 width: sourceWidth || video.videoWidth, height: sourceHeight || video.videoHeight
-              }});
+              }}, {observedAt,receivedAt});
             }
           });
           onStatus('BODY_DETECTOR', 'PASS', 'DETECTOR_READY');
