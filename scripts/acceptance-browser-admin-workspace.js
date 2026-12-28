@@ -143,7 +143,7 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
 
    const sessionId=await command.locator('#councilSessions').inputValue();
    const path='/api/admin/business-os/command/council',headers={authorization:'Bearer '+admin.token,'content-type':'application/json'};
-   const saved=await fetch(base+path+'/'+sessionId,{headers});assert.equal(saved.status,200);const savedData=(await saved.json()).data;assert.equal(savedData.completed,2);assert.equal(savedData.executionAuthorized,false);assert.equal(savedData.evidenceSources.length,9);
+   const saved=await fetch(base+path+'/'+sessionId,{headers});assert.equal(saved.status,200);const savedData=(await saved.json()).data;assert.equal(savedData.completed,2);assert.equal(savedData.executionAuthorized,false);assert.equal(savedData.evidenceSources.length,10);assert.equal(savedData.evidenceSources[9].tool,'get_product_portfolio');assert.match(savedData.evidenceSources[9].scope,/historical acceptance/);
    assert.equal((await fetch(base+path)).status,401);
    assert.ok([401,403].includes((await fetch(base+path+'/'+sessionId,{headers:{authorization:'Bearer '+member.token}})).status));
    assert.equal((await fetch(base+path,{method:'POST',headers,body:JSON.stringify({sessionId:'bad',question:'inject',mode:'EXECUTIVE',evidence:[]})})).status,400);
