@@ -11,6 +11,7 @@ function createLiveAttempt({side}={}){
    host={generation:event.generation,startedAt:event.startedAt,deadline:event.deadline};latestClock=event.now;state='running';
   }else if(state==='running'&&event?.generation===host.generation){
    if(event.startedAt!==host.startedAt||event.deadline!==host.deadline||!Number.isFinite(event.now)||event.now<latestClock)throw Error('invalid_live_clock');
+   if(event.phase==='finish'&&event.now<host.deadline)throw Error('invalid_live_finish');
    latestClock=event.now;
    if(event.phase==='cancel'||event.phase==='finish'||event.now>=host.deadline){
     state=event.phase==='cancel'?'cancelled':'finished';counter.finish();

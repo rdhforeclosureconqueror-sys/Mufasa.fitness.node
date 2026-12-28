@@ -1,5 +1,9 @@
 # Delivery register
 
+## December 28 — Applied Movement Intelligence activation
+
+Rashad resumed MI through useful products and requested execution toward an operational Push-Up Challenge. The [reconciled activation plan](MI_APPLIED_ACTIVATION.md) orders challenge baseline, unofficial counter qualification/integration, overhead squat and knee-to-wall, with content and existing marketing operations advancing independently. Preserve FM-03 owner acceptance and official administrator scoring. Marketing draft #1811 remains its own stream; Council deliberation is not an operations dependency. Current increment MI-ACT-01 reuses `avatar-development-mi-owner-lab` to correct a reproduced premature-finish lifecycle defect before counter integration. Source, automated, merge/deploy and real-device gates remain distinct; no current production or physical acceptance is inferred from this entry.
+
 Planning snapshot: December 1, 2026; fitness reconciliation against main `729b5dc1700cf25cb9557782ca9ce68effc1cfcf`. Revalidate against current code, PRs and operational evidence before implementation. This register organizes work; it does not replace the readiness board or record authenticated human acceptance. Maintainer of this register: the contributor working the active increment. Product scope and owner testing: Rashad.
 
 ## Grounding and Activation · December 16–23, 2026
