@@ -606,7 +606,7 @@ function createApp(options = {}) {
     readinessService: launchReadinessService,
     brain: commandBrain,
     modelGateway: options.commandModelGateway || null,
-    organizationReader: preparationIntake ? preparationIntake.snapshot : options.organizationReader || (() => ({ status: "NO_ACTIVITY_OBSERVED", objectives: [], work: [], artifacts: [], events: [], roles: [] })),
+    organizationReader: preparationIntake ? preparationIntake.snapshot : options.organizationReader || (() => ({ scope: "NO_ORGANIZATION_ACTIVITY_READER", status: "NO_ACTIVITY_OBSERVED", objectives: [], work: [], artifacts: [], events: [], roles: [] })),
     academyReader: options.academyReader || (() => {
       const card = readinessCard("phase-7-brain-academy-certification");
       if (!card) return { status: "NOT_RUN", brainStatus: "UNKNOWN", memoryStatus: "UNKNOWN", runId: null };

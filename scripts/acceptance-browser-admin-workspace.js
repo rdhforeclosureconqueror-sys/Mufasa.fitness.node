@@ -58,6 +58,12 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await command.route('**/command-center.html',async route=>{const response=await route.fetch({headers:{...route.request().headers(),authorization:'Bearer '+admin.token}});assert.equal(response.status(),200);await route.fulfill({response,body:(await response.text()).replaceAll('https://mufasa-fitness-node.onrender.com',base),contentType:'text/html'});});
    await command.goto(base+'/command-center.html');
    await command.waitForFunction(()=>document.querySelector('#syncText').textContent.startsWith('OBSERVED'));
+   assert.equal(await command.locator('#humanAction').textContent(),'No active mission observed');
+   assert.match(await command.locator('#executiveCoverage').textContent(),/Marketing preparation records only/);
+   assert.doesNotMatch(await command.locator('#humanAction').textContent(),/CREATE CONTROLLED TEST/);
+   await command.locator('[data-view="operations"]').click();
+   assert.equal(await command.locator('#controlledAction').textContent(),'CREATE CONTROLLED TEST');
+   await command.locator('[data-view="command"]').click();
    await command.locator('.intel-fab').click();
    const openComposer=async()=>{if(await command.locator('#commandForm').isHidden())await command.locator('#commandComposerToggle').click();assert.equal(await command.locator('#commandComposerToggle').getAttribute('aria-expanded'),'true')};
    await openComposer();
@@ -239,6 +245,14 @@ async function step(id,fn){await fn();checks.push({id,status:'PASS_ISOLATED_BROW
    await mission.waitForFunction(()=>document.querySelector('#marketingAssignmentStatus').textContent.includes('Assignment saved'));
    await mission.waitForFunction(()=>document.querySelectorAll('#kanban [data-work]').length===1);
    await mission.locator('#scoutOwnerPanel').waitFor();
+   await mission.locator('[data-view="command"]').click();
+   await mission.waitForFunction(()=>document.querySelector('#humanAction').textContent==='Synthetic browser preparation only');
+   assert.match(await mission.locator('#where').textContent(),/1 nonterminal mission/);
+   assert.doesNotMatch(await mission.locator('#next').textContent(),/CREATE CONTROLLED TEST|No next autonomous action/);
+   await mission.locator('[data-view="operations"]').click();
+   assert.equal(await mission.locator('#controlledAction').textContent(),'CREATE CONTROLLED TEST');
+   await mission.locator('[data-view="missions"]').click();
+
    await mission.waitForFunction(()=>document.querySelectorAll('#scoutWorkSelect option').length===2&&!document.querySelector('#scoutWorkSelect').disabled);
    const workId=await mission.locator('#scoutWorkSelect option').nth(1).getAttribute('value');
    await mission.locator('#scoutWorkSelect').selectOption(workId);
