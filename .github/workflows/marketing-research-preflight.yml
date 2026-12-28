@@ -1,0 +1,44 @@
+name: Marketing assignment research preflight
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/marketing-research-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.event.pull_request.head.ref == 'feat/marketing-assignment-research-import' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Map readiness and reproduce operational boundary
+        env:
+          READINESS_OPS_FILE: ${{ runner.temp }}/marketing-research-ops.json
+        run: |
+          set -euo pipefail
+          CARD=launch-development-mkt-a02a-approved-research
+          TASK=mkt-a02a-approved-research
+          npm run readiness:update -- --board launch --action create --card "$CARD" --task "$TASK" --title 'MKT-A02A assignment-scoped approved research' --category 'AI BUSINESS OS' --description 'Owner-attributed, bounded marketing source import and durable readback for one canonical assignment; no external execution or automatic Analyst advancement.' --priority HIGH --humanRequired true
+          npm run readiness:update -- --board launch --action start --card "$CARD" --task "$TASK"
+          npm run readiness:update -- --board launch --action select --card "$CARD" --task "$TASK"
+          npm run readiness:validate
+          node --test test/marketing-bot-scout-preparation.test.js test/marketing-bot-scout-persistent.test.js test/marketing-bot-scout-analyst-handoff.test.js
+          node - <<'JS'
+          const assert=require('node:assert/strict'),fs=require('node:fs');
+          const {importHumanApprovedResearch}=require('./src/business-os/scout/adapters');
+          const {assessOpportunity}=require('./src/business-os/scout/assessment');
+          const {createPreparationIntake}=require('./src/business-os/organization/preparation-intake');
+          const path=require('node:path'),os=require('node:os');
+          const observations=importHumanApprovedResearch([{source:'fixture:owned-social-account',collector:'fixture-owner',collectionTime:'2026-12-27T00:00:00Z',basis:'APPROVED_NATIVE_EXPORT',evidenceReference:'fixture:aggregate-export',approvalReference:'fixture:owner-approval',statement:'Fixture aggregate video views: 28',signalType:'ATTENTION',limitations:['Synthetic fixture for technical test only; views do not establish purchase intent.']}],{organizationId:'org'});
+          assert.equal(observations[0].evidenceClassification,'HUMAN_APPROVED_RESEARCH');
+          assert.equal(observations[0].signalType,'ATTENTION');
+          assert.notEqual(assessOpportunity({observations,productReadiness:'OPERATIONAL',evidenceStrength:1,sourceReliability:1,productFit:1,recency:1,capabilityReadiness:1,geographicRelevance:1}).disposition,'SEND_TO_ANALYST');
+          const store=createPreparationIntake({filePath:path.join(os.tmpdir(),'preflight-not-written.json'),organizationId:'org'});
+          assert.equal(store.importResearch,undefined);
+          assert.match(fs.readFileSync('src/business-os/organization/scout-preparation.js','utf8'),/observations:\s*\[\]/);
+          console.log('Approved-research normalization exists; durable assignment import is absent. Attention is not sufficient demand. No live actions invoked.');
+          JS
