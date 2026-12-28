@@ -16295,6 +16295,41 @@
       "prNumber": 1812,
       "commitSha": "88d8c40b2b03de79a4539e52716afa524b9b4303",
       "timestamp": "2026-12-28T16:32:27.876Z"
+    },
+    {
+      "operationId": "e585edae-e8e7-4fb8-a2b9-d6a4516445b9",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a02a-approved-research",
+      "sourceType": "implementation",
+      "taskId": "MKT-A02A",
+      "files": [],
+      "automated": null,
+      "evidence": "Review resumed existing #1811; card defined via canonical CLI after isolated preflight. Local CURRENT only; no production board claim.",
+      "prNumber": null,
+      "commitSha": null,
+      "timestamp": "2026-12-28T17:12:10.649Z"
+    },
+    {
+      "operationId": "f284c55a-5fb2-45f4-a526-d31e35df118b",
+      "board": "launch",
+      "cardId": "launch-development-mkt-a02a-approved-research",
+      "sourceType": "implementation",
+      "taskId": "MKT-A02A",
+      "files": [
+        "public/command-center-marketing.js",
+        "public/command-center.html",
+        "scripts/acceptance-browser-admin-workspace.js",
+        "server.js",
+        "src/business-os/organization/assignment-research.js",
+        "test/marketing-bot-assignment-research.test.js",
+        "test/marketing-bot-owner-scout-http.test.js",
+        "docs/project-management/DELIVERY_REGISTER.md"
+      ],
+      "automated": "PASS",
+      "evidence": "CI source 4a26d53 Marketing 52340775883: 702 pass, 4 PostgreSQL skips, 0 fail; Admin 52340775628: 47 tests and 15 browser scenarios pass. Local focused suite 21/21 PASS (correcting earlier note of 23). Added UI source limitations, unknown readiness and follower date; revised-head CI pending. Local browser launch unavailable: installed Chromium launcher lacks binary; no revised browser PASS inferred. Owner production assignment/import/reload, physical-device and UX acceptance pending. No authority expansion.",
+      "prNumber": 1811,
+      "commitSha": "4a26d53f55aacaacc3f5d388a7b0571bba00e2cb",
+      "timestamp": "2026-12-28T17:12:11.102Z"
     }
   ]
 }
