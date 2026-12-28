@@ -764,7 +764,8 @@
         if (stopped || !isRunning()) return;
         if (visualOnly) {
           if (generation === frameGeneration?.() && video.videoWidth === sourceWidth && video.videoHeight === sourceHeight) {
-            onPoseFrame?.({pose: poses?.[0], sourceWidth, sourceHeight});
+            onPoseFrame?.({pose: poses?.[0], sourceWidth, sourceHeight,
+              observedAt:inferenceStartedAt, receivedAt:global.performance?.now?.() ?? Date.now()});
           }
           frameId = requestAnimationFrame(frame);
           return;

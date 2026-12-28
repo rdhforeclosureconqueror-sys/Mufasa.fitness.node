@@ -9,6 +9,13 @@ on:
       - 'public/motion/recorded-movement-analysis.js'
       - 'test/mi-live-*.test.js'
       - 'test/mi-practice-comparison.test.js'
+      - 'test/mi-pose-inference-time.test.js'
+      - 'public/arena-*.js'
+      - 'public/pose-runtime.js'
+      - 'src/motion-intelligence/universal-browser-bundle.js'
+      - 'src/world/worldBridge.js'
+      - 'world-bridge-server.js'
+      - 'scripts/acceptance-browser-mi-counter.js'
       - '.github/workflows/mi-applied-counter.yml'
 permissions:
   contents: read
@@ -31,4 +38,9 @@ jobs:
           node --test test/mi-live-*.test.js test/mi-practice-comparison.test.js
           test/mi-ghost-clock.test.js test/mi-ghost-host-lifecycle.test.js
           test/mi-rep-timeline.test.js test/pushup-video*.test.js
+          test/mi-pose-inference-time.test.js test/mi-private-assets.test.js
+          test/arena-camera.test.js test/world-bridge.test.js test/pose-tracking-proof.test.js
       - run: npm run readiness:validate -- --base origin/main
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/acceptance-browser-mi-counter.js

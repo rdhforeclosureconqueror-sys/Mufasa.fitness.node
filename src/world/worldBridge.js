@@ -4,6 +4,8 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { createAvatarBridge, AVATAR_ASSET_PATH } = require("./avatarBridge");
+const {ownerPolicy}=require('../motion-intelligence/owner-policy');
+const {buildLiveCounterBrowserBundle}=require('../motion-intelligence/universal-browser-bundle');
 
 const PROTOCOL_VERSION = 1;
 const EXPERIENCE = Object.freeze({ type: "PUSH_UP_ARENA", challengeId: "push_up" });
@@ -44,6 +46,10 @@ function createWorldBridge(options = {}) {
   const secureCookie = options.secureCookie == null ? process.env.NODE_ENV === "production" : Boolean(options.secureCookie);
   const avatarBridge = createAvatarBridge({ assets: options.avatarAssets, publicOrigins: [backendPublicUrl, frontendPublicUrl] });
   const gymMappingBridge = options.gymMappingBridge || null;
+  const counterPolicy=ownerPolicy(options.env||process.env);
+  const canUseCounter=session=>session.roomId==='lions_den'&&session.internalPushupVideo===true&&
+    session.authorizationIdentity?.providerVerified===true&&session.authorizationIdentity?.provider!=='pilot_bypass'&&
+    counterPolicy.allows(session.userId);
 
   function avatarError(res, error) {
     const expected = ["ARENA_AVATAR_UNAVAILABLE", "ARENA_AVATAR_VERSION_REQUIRED", "ARENA_AVATAR_VERSION_CHANGED"].includes(error.code);
@@ -149,6 +155,7 @@ function createWorldBridge(options = {}) {
       ...avatarBridge.describe(session.userId),
       ...mapping,
       ...(session.internalPushupVideo ? { internalPushupVideo: true } : {}),
+      ...(canUseCounter(session)?{experimentalPushupCounter:true}:{}),
       experience: { ...session.experience },
       api: { baseUrl: "/api/game" }
     };
@@ -159,6 +166,17 @@ function createWorldBridge(options = {}) {
   }
 
   function register(app) {
+    let counterBundle;
+    app.get('/api/game/mi-counter.js',(req,res)=>{
+      res.set({'Cache-Control':'private, no-store','X-Robots-Tag':'noindex'});
+      res.vary('Cookie');
+      const resolved=readSession(req);
+      if(!resolved||!canUseCounter(resolved.session))return res.sendStatus(404);
+      try{
+        counterBundle??=buildLiveCounterBrowserBundle(rootDir);
+        return res.type('application/javascript').send(counterBundle);
+      }catch(_){return res.sendStatus(503);}
+    });
     app.post("/api/game/sessions", (req, res) => {
       if (!req.auth?.userId) return res.status(401).json({ ok: false, error: { code: "UNAUTHENTICATED", message: "Authentication required" } });
       const requestedType = String(req.body?.experienceType || EXPERIENCE.type);

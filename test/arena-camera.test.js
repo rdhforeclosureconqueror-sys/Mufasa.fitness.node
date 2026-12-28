@@ -190,3 +190,17 @@ test('leaving before background detector readiness discards its late result', as
   assert.equal(f.video.srcObject, null);
   assert.equal(disposed, 1);
 });
+
+test('independent capture forwards raw model confidence and inference timing without display interpolation',async()=>{
+ let loop;
+ const f=fixture(undefined,{startPoseLoop:options=>{loop=options;return {stop(){}};}});
+ await f.camera.start('',{independentTracking:true});await flush();
+ const pose={score:.95,keypoints:[{name:'left_elbow',x:200,y:100,score:.91}]};
+ loop.onPoseFrame({pose,sourceWidth:640,sourceHeight:480,observedAt:100,receivedAt:130});
+ const delivered=f.poses.at(-1);
+ assert.equal(delivered[2].pose,pose);assert.equal(delivered[2].keypoints,pose.keypoints);
+ assert.deepEqual(delivered[3],{observedAt:100,receivedAt:130});
+ f.camera.dispose();
+ loop.onPoseFrame({pose,sourceWidth:640,sourceHeight:480,observedAt:200,receivedAt:230});
+ assert.notEqual(f.poses.at(-1)?.[3]?.observedAt,200);
+});

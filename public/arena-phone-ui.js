@@ -100,8 +100,8 @@
     }});
     const camera = root.PocketPTArenaCamera.create({root, video,
       onVisibility: visible => {if (!manualVideo) flow?.visibility(visible);}, onStatus: mark,
-      onPose(frame, confidence, posePacket) {
-        if (manualVideo) {competition?.observePose(posePacket); return;}
+      onPose(frame, confidence, posePacket, observationTiming) {
+        if (manualVideo) {competition?.observePose(posePacket, observationTiming); return;}
         drawPose(posePacket, frame, confidence);
         if (frame) {
           latestPoseFrame = frame; latestPoseConfidence = Number.isFinite(confidence) ? confidence : .4;
@@ -520,9 +520,9 @@
       else calibration.invalidate();
     });
     return {
-      enableVideoCompetition(sessionId) {
+      enableVideoCompetition(sessionId, counterEnabled=false) {
         if (competitionAuthorized || !root.PushUpVideoCompetition || !root.PocketPTArenaVideoCompetition) return;
-        competition = root.PocketPTArenaVideoCompetition.mount({video, overlay, canStart:liveVideoReady, sessionId});
+        competition = root.PocketPTArenaVideoCompetition.mount({video, overlay, canStart:liveVideoReady, sessionId, counterEnabled});
         competitionAuthorized = true;
       },
       connect() {if (!scope) {scope = root.crypto.randomUUID(); flow.connect(scope);}},
