@@ -96,8 +96,30 @@ function createTikTokCredentialVault({directory,key,clock=Date.now,transport,met
    }catch{throw fail("tiktok_reauthorization_required")}
   });
  }
+ // Disable local access durably before attempting provider revocation.
+ // Retry remains possible after a partial failure; credentials are never returned.
+ async function revokeAuthorization(identity){
+  const s=scope(identity);
+  return locked(s,async()=>{
+   const r=read(s);
+   if(!r)return {status:"NOT_CONNECTED",providerRevoked:false};
+   write(s,{...r,state:"REAUTH_REQUIRED"});
+   if(typeof transport.revoke!=="function")throw fail("tiktok_revocation_unconfirmed");
+   try{
+    for(const [tokenType,value] of [["access_token",r.accessToken],["refresh_token",r.refreshToken]]){
+     const result=await transport.revoke(metadata,contract.revokeBody({clientId:r.clientId,token:value,tokenType}));
+     // Social MCP developer guide shows an empty JSON object on success;
+     // also accept an explicit true. Never treat a false/error as success.
+     if(!result||typeof result!=="object"||Array.isArray(result)||
+       !(Object.keys(result).length===0||(Object.keys(result).length===1&&result.revoked===true)))throw Error();
+    }
+    fs.rmSync(s.file,{force:true});syncDir();
+    return {status:"NOT_CONNECTED",providerRevoked:true};
+   }catch{throw fail("tiktok_revocation_unconfirmed")}
+  });
+ }
  // Local disconnect only. Provider revocation is a separate operation.
  async function forget(identity){const s=scope(identity);return locked(s,()=>{fs.rmSync(s.file,{force:true});syncDir();return {status:"NOT_CONNECTED"}})}
- return Object.freeze({status,storeAuthorization,getAccessToken,forget});
+ return Object.freeze({status,storeAuthorization,getAccessToken,revokeAuthorization,forget});
 }
 module.exports={createTikTokCredentialVault};
