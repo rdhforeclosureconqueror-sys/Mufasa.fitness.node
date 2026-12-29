@@ -2907,7 +2907,7 @@ function createApp(options = {}) {
   if (tiktokConnection) {
     const owner=(req,res,next)=>{
       res.set("Cache-Control","private, no-store");
-      if(req.authz.role!=="super_admin"||!/^Bearer [^\\s]+$/i.test(req.get("authorization")||""))
+      if(req.authz.role!=="super_admin"||!/^Bearer [^\s]+$/i.test(req.get("authorization")||""))
         return next(new ApiError("FORBIDDEN","Super-admin bearer authorization required",403));
       return next();
     };
