@@ -68,3 +68,22 @@ test("malformed token responses, expiry and local disconnect",async t=>{
  assert.equal(f.vault.status(a).status,"REAUTH_REQUIRED");await assert.rejects(f.vault.getAccessToken(a),/tiktok_reauthorization_required/);
  assert.deepEqual(await f.vault.forget(a),{status:"NOT_CONNECTED"});assert.equal(f.restart().status(a).status,"NOT_CONNECTED");
 });
+
+test("provider revocation disables access before network use and supports retry after partial failure",async t=>{
+ const f=fixture(t);let calls=[],failRefresh=true;
+ const transport={...f.opts.transport,revoke:async(_meta,form)=>{
+  const kind=form.get("token_type_hint");calls.push([kind,form.get("token"),form.get("client_id")]);
+  assert.equal(f.restart().status(a).status,"REAUTH_REQUIRED");
+  if(kind==="refresh_token"&&failRefresh)return {revoked:false};
+  return kind==="access_token"?{}:{revoked:true};
+ }};
+ const v=createTikTokCredentialVault({...f.opts,transport});await auth(v);
+ await assert.rejects(v.revokeAuthorization(a),/tiktok_revocation_unconfirmed/);
+ assert.equal(f.restart().status(a).status,"REAUTH_REQUIRED");
+ await assert.rejects(f.restart().getAccessToken(a),/tiktok_reauthorization_required/);
+ failRefresh=false;
+ assert.deepEqual(await v.revokeAuthorization(a),{status:"NOT_CONNECTED",providerRevoked:true});
+ assert.deepEqual(calls,[["access_token","test-access-1","client-1"],["refresh_token","test-refresh-1","client-1"],["access_token","test-access-1","client-1"],["refresh_token","test-refresh-1","client-1"]]);
+ assert.equal(f.restart().status(a).status,"NOT_CONNECTED");
+ assert.deepEqual(await v.revokeAuthorization(a),{status:"NOT_CONNECTED",providerRevoked:false});
+});
