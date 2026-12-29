@@ -1,0 +1,27 @@
+"use strict";
+const {createProductResearchPlanner}=require("../scout/product-research-planner");
+// Internal orchestration only. The caller must bind canonical assignment/product
+// and a separate batch grant. The underlying service rechecks each acquisition.
+function createProductResearchRunner({plan=createProductResearchPlanner(),research,authorizeBatch}={}){
+ if(typeof research?.run!=="function"||typeof authorizeBatch!=="function")throw Error("product_research_configuration");
+ return async function run({workId,product},identity){
+  if(typeof workId!=="string"||! /^[A-Za-z0-9_.:-]{1,128}$/.test(workId))throw Error("product_research_work_invalid");
+  const p=plan(product),keywords=p.queries.map(q=>q.keyword);
+  if(!keywords.length||keywords.length>5||new Set(keywords).size!==keywords.length||keywords.some(k=>typeof k!=="string"||!k.trim()||k.length>80))throw Error("product_research_plan_invalid");
+  const grant=()=>authorizeBatch({workId,product:p.product,keywords:[...keywords]},identity)===true;
+  if(!grant())throw Error("product_research_grant_required");
+  const completed=[];
+  for(const keyword of keywords){
+   if(!grant())return {status:"PARTIAL",completed,remaining:keywords.slice(completed.length),reason:"GRANT_UNAVAILABLE",executionAuthorized:false,analystAdvanceAuthorized:false};
+   try{
+    const entry=await research.run({workId,keyword},identity);
+    if(entry?.receipt?.workId!==workId||entry.receipt.executionAuthorized!==false||entry.receipt.analystAdvanceAuthorized!==false||entry.result?.keyword!==keyword||typeof entry.receipt.id!=="string")throw Error("receipt_invalid");
+    completed.push({keyword,receiptId:entry.receipt.id});
+   }catch{
+    return {status:"PARTIAL",completed,remaining:keywords.slice(completed.length),reason:"ACQUISITION_UNCONFIRMED",executionAuthorized:false,analystAdvanceAuthorized:false};
+   }
+  }
+  return {status:"COMPLETE",completed,remaining:[],executionAuthorized:false,analystAdvanceAuthorized:false};
+ };
+}
+module.exports={createProductResearchRunner};
