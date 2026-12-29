@@ -56,7 +56,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  async function verify(i){return exclusive(i,async a=>{const token=await vault.getAccessToken(a),account=await client.verifyAccount(token,expectedHandle);
   return {status:"CONNECTED_VERIFIED_NOW",account,verifiedAt:new Date(clock()).toISOString(),executionAuthorized:false}})}
  async function run(body,i){if(!exact(body,["workId","keyword","approval"])||body.approval!==CONSENT)throw fail("tiktok_research_consent_required",403);
-  return exclusive(i,async a=>{const s=readSource(body.workId);if(!id(body.workId)||!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id))throw fail("tiktok_evidence_scope_denied",403);
+  return exclusive(i,async a=>{if(!id(body.workId))throw fail("tiktok_evidence_scope_denied",403);const s=readSource(body.workId);if(!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id))throw fail("tiktok_evidence_scope_denied",403);
    grants.set(a.actorRef,{workId:body.workId,keyword:body.keyword,intakeReceiptRef:s.receipt.id,expiresAt:clock()+60000});
    try{return await research.run({workId:body.workId,keyword:body.keyword},i)}finally{grants.delete(a.actorRef)}})}
  function list(workId,i){actor(i);return research.list(workId,i)}
