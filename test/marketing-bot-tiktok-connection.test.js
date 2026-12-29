@@ -8,15 +8,15 @@ const metadata={issuer:c.AUTHORITY,authorization_endpoint:c.AUTHORITY+"/tiktok/a
 const tool=(name,properties)=>({name,annotations:{readOnlyHint:true},inputSchema:{type:"object",properties,required:Object.keys(properties)}});
 const catalog=[tool("account_user_get",{fields:{type:"array",items:{type:"string"}}}),tool("account_user_hashtag_suggestion_get",{keyword:{type:"string"}})];
 const json=x=>new Response(JSON.stringify(x),{headers:{"content-type":"application/json"}});
-function fixture(t){
+function fixture(t,{discoveryFailure=false}={}){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"tiktok-connection-"));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
  const calls=[];let username="milelefit",reqNum=0;
  const opts={directory,key:crypto.randomBytes(32),redirectUri,organizationId:"org-a",expectedHandle:"milelefit",clock:()=>Date.parse("2026-12-29T12:00:00Z"),
   readSource:w=>w==="work-a"?{receipt:{id:"receipt-a",actorRef:"owner-a",organizationId:"org-a",executionAuthorized:false},work:{id:w,organizationId:"org-a",missionType:"DISCOVER_CANDIDATE"}}:null,
   fetchImpl:async(url,o)=>{
    calls.push({url,method:o.method});
-   if(url===c.RESOURCE_METADATA)return json({resource:c.RESOURCE,authorization_servers:[c.AUTHORITY]});
-   if(url===c.AUTH_METADATA.replace(/\/$/,""))return json(metadata);
+   if(url===c.RESOURCE_METADATA)throw Error("optional resource discovery must not be required");
+   if(url===c.AUTH_METADATA.replace(/\/$/,""))return discoveryFailure?new Response("provider-private-body",{status:503}):json(metadata);
    if(url===metadata.registration_endpoint)return json({client_id:"client-a",redirect_uris:[redirectUri],token_endpoint_auth_method:"none"});
    if(url===metadata.token_endpoint){const form=new URLSearchParams(o.body);assert.equal(form.get("client_id"),"client-a");assert.equal(form.get("redirect_uri"),redirectUri);
     return json({token_type:"Bearer",access_token:"fixture-access",refresh_token:"fixture-refresh",scope:"user.info.username",expires_in:86400,refresh_token_expires_in:31536000});}
@@ -66,4 +66,11 @@ test("restart during OAuth requires fresh owner authorization; invalid scope mak
  await assert.rejects(f.restart().complete(cb,owner),/oauth_state_invalid/);
  await assert.rejects(f.service.begin({approval:CONNECT},{...owner,actorOrganizationId:"org-b"}),/scope_denied/);
  assert.equal(f.calls.length,count);
+});
+
+test("direct documented discovery reports safe failure stage without provider body or registration",async t=>{
+ const f=fixture(t,{discoveryFailure:true});
+ await assert.rejects(f.service.begin({approval:CONNECT},owner),e=>e.code==="tiktok_discovery_http_503"&&!e.message.includes("provider-private-body"));
+ assert.equal(f.calls.length,1);assert.equal(f.calls[0].method,"GET");
+ assert.equal(f.service.status(owner).status,"NOT_CONNECTED");
 });

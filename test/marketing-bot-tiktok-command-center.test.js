@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {create}=require("../public/command-center-tiktok");
 const scope={ownerRef:"owner-a",organizationId:"org-a"};
 const root="/api/admin/business-os/command/tiktok";
-function fixture(){
+function fixture({failureMessage}={}){
  const elements=new Map(),element=()=>({hidden:false,disabled:false,checked:false,value:"",textContent:"",children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}});
  const doc={getElementById:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id)},createElement:element};
  let auth={isAuthenticated:true,user:{id:"owner-a"},token:"fixture"},navigated=null;
@@ -11,6 +11,7 @@ function fixture(){
  const ui=create({document:doc,auth:()=>auth,navigate:url=>{navigated=url},request:async(url,opts)=>{
   calls.push({url,opts});if(url===root)return {status:"AUTHORIZED_UNVERIFIED",executionAuthorized:false};
   if(url===root+"/verify")return {status:"CONNECTED_VERIFIED_NOW",executionAuthorized:false,account:{username:"milelefit",followers:282},verifiedAt:"2026-12-29T12:00:00Z"};
+  if(url===root+"/begin"&&failureMessage)throw Error(failureMessage);
   if(url===root+"/begin")return {authorizationUrl:"https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social/oauth/tiktok/authorize?state=fixture",executionAuthorized:false};
   if(url===root+"/research")return {receipt:{workId:"work-a",executionAuthorized:false}};
   if(url===root+"/research/work-a")return data;throw Error("unexpected");
@@ -49,5 +50,13 @@ test("new protected routes are represented in the source inventory contract",()=
   assert.equal(r.authentication,"required");assert.deepEqual(r.allowedRoles,["super_admin"]);
   assert.equal(r.featureFlag,"ENABLE_MARKETING_TIKTOK_SCOUT");
   assert.ok(server.includes("app."+r.method.toLowerCase()+'("'+r.path+'",...guard,'));
+ }
+});
+
+test("connection errors show only safe stage or generic status, not arbitrary provider content",async()=>{
+ for(const [failureMessage,expected] of [["Command state unavailable (503): TikTok request rejected or unconfirmed: tiktok_discovery_http_503","tiktok_discovery_http_503"],["Command state unavailable (503): token=secret-fixture","http_503"]]){
+  const f=fixture({failureMessage}),$=f.$;f.ui.update(scope,"",true);
+  $("tiktokScoutConsent").checked=true;await $("tiktokScoutConnect").onclick();
+  assert.ok($("tiktokScoutStatus").textContent.includes(expected));assert.ok(!$("tiktokScoutStatus").textContent.includes("secret-fixture"));assert.equal(f.navigated,null);
  }
 });

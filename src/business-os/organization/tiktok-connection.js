@@ -26,10 +26,19 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
   authorizeResearch:g=>{const a=grants.get(g.actorRef);return Boolean(a&&a.workId===g.workId&&a.keyword===g.keyword&&a.intakeReceiptRef===g.intakeReceiptRef&&clock()<a.expiresAt)}});
  function actor(i){if(!id(i?.actorRef)||i.actorOrganizationId!==organizationId)throw fail("tiktok_connection_scope_denied",403);return {actorRef:i.actorRef,organizationId}}
  async function exclusive(i,fn){const a=actor(i);if(busy.has(a.actorRef))throw fail("tiktok_connection_busy",409);busy.add(a.actorRef);try{return await fn(a)}finally{busy.delete(a.actorRef)}}
- async function metadata(){const r=await transport.metadata(c.RESOURCE_METADATA);const url=c.checkResourceMetadata(r);
-  const m=await transport.metadata(url.replace(/\/$/,""));c.checkAuthorizationMetadata(m);
-  // Vault renewal uses the documented pinned endpoints; do not silently diverge.
-  for(const k of Object.keys(PINNED))if(m[k]!==PINNED[k])throw fail("tiktok_metadata_changed",503);return m}
+ // TikTok documents direct authorization-server discovery; protected-resource
+ // discovery is optional for clients that already know the server.
+ // Preserve the endpoint pinning, reject drift and expose only safe error codes.
+ async function stage(name,fn){
+  try{return await fn()}catch(e){
+   const detail=typeof e?.code==="string"&&/^tiktok_[a-z0-9_]{1,80}$/.test(e.code)?e.code.slice(7):e?.message==="invalid_tiktok_social_contract"?"contract_invalid":"unconfirmed";
+   throw fail("tiktok_"+name+"_"+detail,[400,403,409,502,503].includes(e?.status)?e.status:503);
+  }
+ }
+ async function metadata(){return stage("discovery",async()=>{
+  const m=await transport.metadata(c.AUTH_METADATA.replace(/\/$/,""));c.checkAuthorizationMetadata(m);
+  for(const k of Object.keys(PINNED))if(m[k]!==PINNED[k])throw fail("tiktok_metadata_changed",503);return m;
+ })}
  async function clientId(m){
   fs.mkdirSync(directory,{recursive:true,mode:0o700});const file=path.join(directory,"registration.json");
   function read(){try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16384)throw Error();const r=JSON.parse(fs.readFileSync(file,"utf8"));if(!exact(r,["clientId","redirectUri"])||typeof r.clientId!=="string"||!r.clientId||r.clientId.length>4096||/\s/.test(r.clientId)||r.redirectUri!==redirectUri)throw Error();return r.clientId}catch(e){if(e.code==="ENOENT")return null;throw fail("tiktok_registration_invalid",503)}}
@@ -46,7 +55,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  }
  function status(i){return {...vault.status(actor(i)),executionAuthorized:false}}
  async function begin(body,i){if(!exact(body,["approval"])||body.approval!==CONNECT)throw fail("tiktok_connection_consent_required",403);
-  return exclusive(i,async a=>{const m=await metadata();const cid=await clientId(m);return {...pending.begin(a,{clientId:cid,metadata:m}),executionAuthorized:false}})}
+  return exclusive(i,async a=>{const m=await metadata();const cid=await stage("registration",()=>clientId(m));return stage("authorization_url",()=>({...pending.begin(a,{clientId:cid,metadata:m}),executionAuthorized:false}))})}
  async function complete(body,i){if(!exact(body,["state","code"]))throw fail("tiktok_callback_invalid");
   return exclusive(i,async a=>{const form=pending.consume(a,body),m=await metadata(),response=await transport.exchange(m,form);
    // Verify first. A wrong account must never replace an existing authorization.
