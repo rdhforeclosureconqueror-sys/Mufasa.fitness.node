@@ -20,6 +20,7 @@ function fixture(t){
    if(url===metadata.registration_endpoint)return json({client_id:"client-a",redirect_uris:[redirectUri],token_endpoint_auth_method:"none"});
    if(url===metadata.token_endpoint){const form=new URLSearchParams(o.body);assert.equal(form.get("client_id"),"client-a");assert.equal(form.get("redirect_uri"),redirectUri);
     return json({token_type:"Bearer",access_token:"fixture-access",refresh_token:"fixture-refresh",scope:"user.info.username",expires_in:86400,refresh_token_expires_in:31536000});}
+   if(url===metadata.revocation_endpoint){const form=new URLSearchParams(o.body);assert.equal(form.get("client_id"),"client-a");assert.ok(["access_token","refresh_token"].includes(form.get("token_type_hint")));return json({});}
    assert.equal(url,c.RESOURCE);assert.equal(o.headers.Authorization,"Bearer fixture-access");
    const req=JSON.parse(o.body);let result;
    if(req.method==="tools/list")result={tools:catalog};
@@ -47,8 +48,8 @@ test("owner completes OAuth, verifies account, acquires and persists assignment 
  assert.equal(evidence.receipt.provider,"TIKTOK_SOCIAL_MCP");assert.equal(evidence.result.suggestions[0].viewCount,null);
  assert.equal(f.restart().list("work-a",owner).records.length,1);
  await begin(restarted);assert.equal(f.calls.filter(x=>x.url===metadata.registration_endpoint).length,1);
- const disconnected=await restarted.disconnect({approval:"DISCONNECT_TIKTOK_LOCAL"},owner);
- assert.equal(disconnected.providerRevoked,false);assert.equal(restarted.status(owner).status,"NOT_CONNECTED");
+ const disconnected=await restarted.disconnect({approval:"REVOKE_TIKTOK_ACCESS"},owner);
+ assert.equal(disconnected.providerRevoked,true);assert.equal(f.calls.filter(x=>x.url===metadata.revocation_endpoint).length,2);assert.equal(restarted.status(owner).status,"NOT_CONNECTED");
  assert.equal(restarted.list("work-a",owner).records.length,1);
 });
 test("wrong account does not create or replace stored authorization",async t=>{
