@@ -80,3 +80,18 @@ test("response limits, timeout, input validation and error redaction",async()=>{
  await assert.rejects(client.verifyAccount("fake-token","@milelefit"),/expected_account_invalid/);
  assert.equal(calls.length,0);
 });
+
+test("provider rejection and response shape distinguish account and hashtag failures without exposing message",async()=>{
+ const json=x=>new Response(JSON.stringify(x),{headers:{"content-type":"application/json"}});
+ const cases=[
+  ["account_user_get",{...wrapped({},401),isError:true},"tiktok_research_tool_error_account_provider_401"],
+  ["account_user_hashtag_suggestion_get",{content:[{type:"text",text:JSON.stringify({code:40002,message:"private provider message"})}],isError:true},"tiktok_research_tool_error_hashtags_provider_40002"],
+  ["account_user_hashtag_suggestion_get",{isError:true,content:[{type:"text",text:"private provider message"}]},"tiktok_research_tool_error_hashtags_mcp_rejected"],
+  ["account_user_hashtag_suggestion_get",wrapped({unexpected:[]}),"tiktok_research_tool_error_hashtags_suggestions_shape"],
+  ["account_user_hashtag_suggestion_get",wrapped({suggestions:[{name:""}]}),"tiktok_research_tool_error_hashtags_item_shape"]
+ ];
+ for(const [name,result,code] of cases){
+  const {client}=setup({override:(p,req)=>json(req.params.name===name?{...p,result}:p)});
+  await assert.rejects(client.researchHashtags("fake-token","milelefit","pushups"),e=>e.code===code&&e.message===code);
+ }
+});

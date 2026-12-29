@@ -73,11 +73,20 @@ function createTikTokResearchClient({fetchImpl=globalThis.fetch,timeoutMs=8000,m
  }
  async function call(accessToken,catalog,name,args){
   const values=checkedArgs(catalog,name,args),r=await rpc(accessToken,"tools/call",{name,arguments:values});
-  if(r.isError===true||!Array.isArray(r.content)||r.content.length!==1||r.content[0]?.type!=="text"||
-    typeof r.content[0].text!=="string")throw fail("tiktok_research_tool_error");
-  let body;try{body=JSON.parse(r.content[0].text)}catch{throw fail("tiktok_research_tool_error")}
-  if(!object(body)||body.code!==0||!object(body.data)||typeof body.request_id!=="string"||
-    !/^[A-Za-z0-9_.:-]{1,128}$/.test(body.request_id))throw fail("tiktok_research_tool_error");
+  const stage=name==="account_user_get"?"account":"hashtags";
+  const reject=reason=>{throw fail("tiktok_research_tool_error_"+stage+"_"+reason)};
+  // Keep provider messages and raw content out of logs/UI; only a bounded
+  // numeric error code or a locally defined shape classification may escape.
+  if(!Array.isArray(r.content)||r.content.length!==1||r.content[0]?.type!=="text"||
+    typeof r.content[0].text!=="string")reject(r.isError===true?"mcp_rejected":"content_shape");
+  let body;try{body=JSON.parse(r.content[0].text)}catch{reject(r.isError===true?"mcp_rejected":"invalid_json")}
+  if(!object(body))reject("body_shape");
+  if(Number.isSafeInteger(body.code)&&body.code!==0&&Math.abs(body.code)<=999999999)
+   reject("provider_"+(body.code<0?"negative_"+Math.abs(body.code):body.code));
+  if(r.isError===true)reject("mcp_rejected");
+  if(body.code!==0)reject("code_shape");
+  if(!object(body.data))reject("data_shape");
+  if(typeof body.request_id!=="string"||!/^[A-Za-z0-9_.:-]{1,128}$/.test(body.request_id))reject("request_id_shape");
   return {requestId:body.request_id,data:body.data};
  }
  async function verify(accessToken,expectedHandle){
@@ -98,9 +107,9 @@ function createTikTokResearchClient({fetchImpl=globalThis.fetch,timeoutMs=8000,m
   if(typeof keyword!=="string"||keyword.trim()!==keyword||keyword.length<1||keyword.length>80||/[\u0000-\u001f\u007f]/.test(keyword))throw fail("tiktok_research_keyword_invalid");
   const {catalog,account}=await verify(accessToken,expectedHandle);
   const r=await call(accessToken,catalog,"account_user_hashtag_suggestion_get",{keyword});
-  if(!Array.isArray(r.data.suggestions)||r.data.suggestions.length>100)throw fail("tiktok_research_tool_error");
+  if(!Array.isArray(r.data.suggestions)||r.data.suggestions.length>100)throw fail("tiktok_research_tool_error_hashtags_suggestions_shape");
   const suggestions=r.data.suggestions.map(s=>{
-   if(!object(s)||typeof s.name!=="string"||s.name.length<1||s.name.length>100||/[\u0000-\u001f\u007f]/.test(s.name))throw fail("tiktok_research_tool_error");
+   if(!object(s)||typeof s.name!=="string"||s.name.length<1||s.name.length>100||/[\u0000-\u001f\u007f]/.test(s.name))throw fail("tiktok_research_tool_error_hashtags_item_shape");
    return {name:s.name,postCount:count(s.post_count),viewCount:count(s.view_count)};
   });
   return {account,keyword,suggestions,requestId:r.requestId,
