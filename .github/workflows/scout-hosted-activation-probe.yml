@@ -1,0 +1,29 @@
+name: SMART Scout hosted callback probe
+on:
+  push:
+    branches: [mkt-a02b-hosted-activation-probe]
+permissions:
+  contents: read
+jobs:
+  public-callback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify deployed public origins and harmless OAuth callback
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://milelefit.com
+          expected=872919587539a0915e02a72d3d190f6198f50190
+          curl -fsSL --max-time 20 "$base/__frontend-version.json" -o /tmp/frontend.json
+          node -e 'const d=require("/tmp/frontend.json");if(d.commit!==process.argv[1])throw Error("frontend commit mismatch");console.log("FRONTEND_VERSION_MATCH")' "$expected"
+          curl -fsSL --max-time 20 https://mufasa-fitness-node.onrender.com/api/deployment/identity -o /tmp/backend.json
+          node -e 'const d=require("/tmp/backend.json");if(d.data?.commit!==process.argv[1])throw Error("backend commit mismatch");console.log("BACKEND_VERSION_MATCH")' "$expected"
+          curl -fsS --max-time 20 -D /tmp/callback-headers -o /tmp/callback.html "$base/command-center.html?code=scout-callback-check&state=scout-callback-check"
+          grep -Fq 'name="referrer" content="no-referrer"' /tmp/callback.html
+          grep -Fq '<script src="/command-center-tiktok.js"></script>' /tmp/callback.html
+          grep -Fq 'id="tiktokScoutConnect"' /tmp/callback.html
+          curl -fsS --max-time 20 "$base/command-center-tiktok.js" -o /tmp/callback.js
+          grep -Fq 'global.history.replaceState' /tmp/callback.js
+          echo "CALLBACK_SHELL_AND_SCRIPT_REACHABLE"
+          echo "This is an HTTP-only synthetic probe, not live OAuth or owner acceptance."
