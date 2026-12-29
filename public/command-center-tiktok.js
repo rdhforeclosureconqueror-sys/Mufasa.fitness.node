@@ -44,7 +44,13 @@
    const s=scope,g=generation,w=workId;busy=true;syncButtons();
    const valid=()=>current(s,g),validWork=()=>valid()&&w===workId;
    try{await fn({valid,validWork,workId:w})}
-   catch{if(valid())say("Request not confirmed. Refresh status or reconnect before retrying.")}
+   catch(error){if(valid()){
+    const msg=String(error?.message||"");
+    const safe=msg.match(/TikTok request rejected or unconfirmed: (tiktok_[a-z0-9_]{1,120}|oauth_[a-z0-9_]{1,120})$/);
+    const http=msg.match(/^Command state unavailable \((\d{3}|NETWORK)\):/);
+    const detail=safe?safe[1]:msg==="Invalid authorization URL"?"authorization_url_invalid":http?"http_"+http[1]:"request_unconfirmed";
+    say("Request not confirmed · "+detail+". Refresh status or reconnect before retrying.");
+   }}
    finally{busy=false;syncButtons()}
   }
   const post=(route,body={})=>request(ROOT+route,{method:"POST",body:JSON.stringify(body),timeoutMs:65000});
