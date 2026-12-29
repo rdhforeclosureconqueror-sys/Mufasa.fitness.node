@@ -2905,7 +2905,6 @@ function createApp(options = {}) {
     app.post(scoutRoute+"/revoke", ...liveAdmin, preparationScope, createRateLimiter({windowMs:60_000,max:10}), scoutOwnerRoute(scoutAuthority.revoke));
   }
   if (tiktokConnection) {
-    const root="/api/admin/business-os/command/tiktok";
     const owner=(req,res,next)=>{
       res.set("Cache-Control","private, no-store");
       if(req.authz.role!=="super_admin"||!/^Bearer [^\\s]+$/i.test(req.get("authorization")||""))
@@ -2924,13 +2923,13 @@ function createApp(options = {}) {
     });
     const guard=[...liveAdmin,preparationScope,owner];
     const limit=createRateLimiter({windowMs:60000,max:5});
-    app.get(root,...guard,handler((_req,i)=>tiktokConnection.status(i)));
-    app.get(root+"/research/:workId",...guard,handler((req,i)=>tiktokConnection.list(req.params.workId,i)));
-    app.post(root+"/begin",...guard,limit,handler((req,i)=>tiktokConnection.begin(req.body,i)));
-    app.post(root+"/complete",...guard,limit,handler((req,i)=>tiktokConnection.complete(req.body,i)));
-    app.post(root+"/verify",...guard,limit,handler((_req,i)=>tiktokConnection.verify(i)));
-    app.post(root+"/research",...guard,limit,handler((req,i)=>tiktokConnection.run(req.body,i)));
-    app.post(root+"/disconnect",...guard,limit,handler((req,i)=>tiktokConnection.disconnect(req.body,i)));
+    app.get("/api/admin/business-os/command/tiktok",...guard,handler((_req,i)=>tiktokConnection.status(i)));
+    app.get("/api/admin/business-os/command/tiktok/research/:workId",...guard,handler((req,i)=>tiktokConnection.list(req.params.workId,i)));
+    app.post("/api/admin/business-os/command/tiktok/begin",...guard,limit,handler((req,i)=>tiktokConnection.begin(req.body,i)));
+    app.post("/api/admin/business-os/command/tiktok/complete",...guard,limit,handler((req,i)=>tiktokConnection.complete(req.body,i)));
+    app.post("/api/admin/business-os/command/tiktok/verify",...guard,limit,handler((_req,i)=>tiktokConnection.verify(i)));
+    app.post("/api/admin/business-os/command/tiktok/research",...guard,limit,handler((req,i)=>tiktokConnection.run(req.body,i)));
+    app.post("/api/admin/business-os/command/tiktok/disconnect",...guard,limit,handler((req,i)=>tiktokConnection.disconnect(req.body,i)));
   }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
