@@ -2918,6 +2918,7 @@ function createApp(options = {}) {
         // Do not expose provider bodies, token material, callbacks, or stack traces.
         const code=typeof error.code==="string"&&/^(?:tiktok_|oauth_|invalid_tiktok_)[a-z0-9_]+$/.test(error.code)?error.code:"tiktok_request_unconfirmed";
         const status=[400,403,409,502,503].includes(error.status)?error.status:503;
+        console.warn("[tiktok-scout] rejected",{route:req.route?.path||"unknown",code,status});
         throw new ApiError(code.toUpperCase(),"TikTok request rejected or unconfirmed: "+code,status);
       }
     });
