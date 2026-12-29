@@ -49,7 +49,7 @@
     const safe=msg.match(/TikTok request rejected or unconfirmed: (tiktok_[a-z0-9_]{1,120}|oauth_[a-z0-9_]{1,120})$/);
     const http=msg.match(/^Command state unavailable \((\d{3}|NETWORK)\):/);
     const detail=safe?safe[1]:msg==="Invalid authorization URL"?"authorization_url_invalid":http?"http_"+http[1]:"request_unconfirmed";
-    say("Request not confirmed · "+detail+". Refresh status or reconnect before retrying.");
+    say("Request not confirmed · "+detail+(detail.startsWith("tiktok_research_tool_error")?". Research not saved. Verify the account if needed; do not reconnect unless authorization has expired.":". Refresh status or reconnect before retrying."));
    }}
    finally{busy=false;syncButtons()}
   }
