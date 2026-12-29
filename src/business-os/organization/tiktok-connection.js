@@ -60,8 +60,8 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    grants.set(a.actorRef,{workId:body.workId,keyword:body.keyword,intakeReceiptRef:s.receipt.id,expiresAt:clock()+60000});
    try{return await research.run({workId:body.workId,keyword:body.keyword},i)}finally{grants.delete(a.actorRef)}})}
  function list(workId,i){actor(i);return research.list(workId,i)}
- async function disconnect(body,i){if(!exact(body,["approval"])||body.approval!=="DISCONNECT_TIKTOK_LOCAL")throw fail("tiktok_disconnect_consent_required",403);
-  return exclusive(i,async a=>{pending.cancel(a);await vault.forget(a);return {status:"NOT_CONNECTED",providerRevoked:false,executionAuthorized:false}})}
+ async function disconnect(body,i){if(!exact(body,["approval"])||body.approval!=="REVOKE_TIKTOK_ACCESS")throw fail("tiktok_disconnect_consent_required",403);
+  return exclusive(i,async a=>{pending.cancel(a);return {...await vault.revokeAuthorization(a),executionAuthorized:false}})}
  return Object.freeze({status,begin,complete,verify,run,list,disconnect});
 }
 module.exports={createTikTokConnection,CONSENT,CONNECT};
