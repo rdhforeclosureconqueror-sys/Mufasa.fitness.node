@@ -8,6 +8,7 @@
   let scope=null,summary=null,scout=null,selected="",busy=false,refreshing=false,epoch=0,loadEpoch=0,scopeKey=null,pending=null,storageOK=true;
   const status=(id,value)=>{$(id).textContent=value};
   const researchPanel=$("marketingResearchPanel");let researchKey=null,researchBusy=false;
+  const tiktok=global.CommandCenterTikTok?.create({request,document:doc,auth,onCallback:()=>doc.querySelector?.('[data-view="missions"]')?.click()});
   function syncResearch(){
    if(!researchPanel)return;
    const item=currentItem(),available=ownerMatches()&&summary?.marketingResearchAvailable===true&&summary?.scoutPreparationAvailable===true&&Boolean(item);
@@ -91,6 +92,7 @@
    $("scoutRefresh").disabled=busy||refreshing||panel.hidden;
    status("scoutReadStatus",refreshing?"Refreshing · displayed findings are last observed; actions disabled.":scout?"Observed "+new Date(scout.observedAt).toLocaleString():"No current authority readback.");
    syncResearch();
+   tiktok?.update(scope,currentItem()?.workId||"",allowed&&summary?.tiktokScoutAvailable===true);
   }
   function line(parent,text,tag="p"){const el=doc.createElement(tag);el.textContent=text;parent.append(el);return el}
   function show(){
