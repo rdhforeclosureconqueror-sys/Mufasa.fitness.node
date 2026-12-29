@@ -3,6 +3,10 @@
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
   // Business OS routes: mirror the explicit liveAdmin and commandRead middleware.
+  // TikTok Scout: feature-gated, super-admin bearer, canonical owner scope.
+  ...[["GET",""],["GET","/research/:workId"],["POST","/begin"],["POST","/complete"],["POST","/verify"],["POST","/research"],["POST","/disconnect"]].map(([method,suffix])=>({
+    method,path:"/api/admin/business-os/command/tiktok"+suffix,authentication:"required",allowedRoles:["super_admin"],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"authenticated-owner",featureFlag:"ENABLE_MARKETING_TIKTOK_SCOUT",publicOutput:"administrative-private",rateLimit:method==="POST"?"5/minute":null,compatibility:null,publicWrite:null
+  })),
   ...[["GET","/admin-controlled-live.html"],["GET","/api/admin/business-os/controlled-live"],["POST","/api/admin/business-os/controlled-live"],["POST","/api/admin/business-os/controlled-live/authorize"],["POST","/api/admin/business-os/controlled-live/revoke"],["POST","/api/admin/business-os/controlled-live/kill-switch"]].map(([method,path])=>({
     method,path,authentication:"required",allowedRoles:[],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"privileged",featureFlag:null,publicOutput:"administrative-private",rateLimit:null,compatibility:null,publicWrite:null
   })),

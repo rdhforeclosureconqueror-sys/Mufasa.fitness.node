@@ -75,7 +75,7 @@ test("HTTP verified owner role is consistent across canonical account and Counci
  let server;let modelCalls=0;
  t.after(async()=>{if(server){server.closeAllConnections();await new Promise(r=>server.close(r))}fs.rmSync(dir,{recursive:true,force:true});for(const [k,v] of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v}});
  const brain=createProductionCommandBrain({env:{OPENAI_API_KEY:"isolated",COMMAND_INTELLIGENCE_MODEL:"fixture",AI_BUSINESS_OS_ORGANIZATION_ID:"mufasa-fitness"},fetchImpl:async()=>{modelCalls++;throw Error("No model requests needed for authorization test")}});
- server=createApp({dataDir:dir,env:{...process.env,ENABLE_MARKETING_PREPARATION_INTAKE:"true",ENABLE_MARKETING_SCOUT_PREPARATION:"true"},commandBrain:brain,googleIdentityVerifier:async({googleIdToken})=>({sub:googleIdToken.includes("staff")?"staff-subject":"owner-subject",email:googleIdToken.includes("staff")?otherEmail:ownerEmail,emailVerified:!googleIdToken.includes("unverified"),aud:"fixture-client",iss:"https://accounts.google.com",exp:Math.floor(Date.now()/1000)+600}),logger:{info(){},warn(){},error(){}}}).listen(0,"127.0.0.1");
+ server=createApp({dataDir:dir,env:{...process.env,ENABLE_MARKETING_PREPARATION_INTAKE:"true",ENABLE_MARKETING_SCOUT_PREPARATION:"true",ENABLE_MARKETING_TIKTOK_SCOUT:"true",MARKETING_TIKTOK_VAULT_KEY:"11".repeat(32),MARKETING_TIKTOK_REDIRECT_URI:"https://example.invalid/command-center.html"},commandBrain:brain,googleIdentityVerifier:async({googleIdToken})=>({sub:googleIdToken.includes("staff")?"staff-subject":"owner-subject",email:googleIdToken.includes("staff")?otherEmail:ownerEmail,emailVerified:!googleIdToken.includes("unverified"),aud:"fixture-client",iss:"https://accounts.google.com",exp:Math.floor(Date.now()/1000)+600}),logger:{info(){},warn(){},error(){}}}).listen(0,"127.0.0.1");
  await new Promise((resolve,reject)=>{server.once("listening",resolve);server.once("error",reject)});
  async function call(route,token,body){
   const res=await fetch("http://127.0.0.1:"+server.address().port+route,{method:body?"POST":"GET",headers:{...(token?{authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
@@ -90,10 +90,17 @@ test("HTTP verified owner role is consistent across canonical account and Counci
   const summary=await call(command,token);assert.equal(summary.status,200);
   assert.equal(summary.json.data.councilSessionsAvailable,expected==="super_admin");
   assert.equal(summary.json.data.preparationIntakeAvailable,expected==="super_admin");
+  assert.equal(summary.json.data.tiktokScoutAvailable,expected==="super_admin");
+  const tt=await call(command+"/tiktok",token);
+  assert.equal(tt.status,expected==="super_admin"?200:403);
+  if(expected==="super_admin"){assert.equal(tt.json.data.status,"NOT_CONNECTED");assert.equal(tt.json.data.executionAuthorized,false)}
+  assert.equal((await call(command+"/tiktok/begin",token,{})).status,403);
+  assert.equal((await call(command+"/tiktok/research",token,{})).status,403);
   assert.equal((await call(command+"/council",token)).status,expected==="super_admin"?200:403);
  }
  assert.equal((await call(command+"/intelligence",staff,{question:"Convene the entire Council",mode:"EXECUTIVE",conversationId:"denied"})).status,403);
  assert.equal((await call(command+"/council",null)).status,401);
+ assert.equal((await call(command+"/tiktok",null)).status,401);
  const seed=await call("/api/auth/login",null,{email:ownerEmail,password:settings.PILOT_LOGIN_PASSWORD});assert.equal(seed.status,200);
  assert.equal(seed.json.user.role,"super_admin");assert.equal((await call("/api/auth/me",seed.json.token)).json.user.role,"super_admin");
  assert.equal((await call(command,seed.json.token)).json.data.councilSessionsAvailable,true);

@@ -605,6 +605,16 @@ function createApp(options = {}) {
         filePath:path.join(OPS_DIR,"marketing-assignment-research.json"),organizationId:preparationOrganizationId,
         readSource:preparationIntake.getIntakeSource
       }) : null;
+  // Explicit feature flag and deployment-managed secret; no provider calls at startup.
+  const tiktokEnabled = Boolean(scoutAuthority && preparationIntake && env.ENABLE_MARKETING_TIKTOK_SCOUT === "true");
+  const tiktokConnection = tiktokEnabled
+    ? require("./src/business-os/organization/tiktok-connection").createTikTokConnection({
+        directory:path.join(OPS_DIR,"marketing-tiktok-scout"),
+        key:/^[a-fA-F0-9]{64}$/.test(env.MARKETING_TIKTOK_VAULT_KEY || "") ? Buffer.from(env.MARKETING_TIKTOK_VAULT_KEY,"hex") : null,
+        redirectUri:env.MARKETING_TIKTOK_REDIRECT_URI,organizationId:preparationOrganizationId,
+        expectedHandle:"milelefit",readSource:preparationIntake.getIntakeSource,
+        fetchImpl:options.fetch || global.fetch
+      }) : null;
   if (preparationIntake && options.organizationReader) throw new Error("marketing_intake_reader_conflict");
   const commandCenterService = createCommandCenterService({
     controlledLiveService,
@@ -2894,9 +2904,36 @@ function createApp(options = {}) {
       scoutOwnerRoute((body,identity)=>scoutAuthority.prepare(body,identity,preparationIntake.prepareScout)));
     app.post(scoutRoute+"/revoke", ...liveAdmin, preparationScope, createRateLimiter({windowMs:60_000,max:10}), scoutOwnerRoute(scoutAuthority.revoke));
   }
+  if (tiktokConnection) {
+    const owner=(req,res,next)=>{
+      res.set("Cache-Control","private, no-store");
+      if(req.authz.role!=="super_admin"||!/^Bearer [^\s]+$/i.test(req.get("authorization")||""))
+        return next(new ApiError("FORBIDDEN","Super-admin bearer authorization required",403));
+      return next();
+    };
+    const handler=operation=>asyncHandler(async(req,res)=>{
+      const identity={actorRef:req.auth.userId,actorOrganizationId:preparationOrganizationId};
+      try{const result=await operation(req,identity);if(!res.destroyed)return ok(res,req.requestId,result)}
+      catch(error){if(res.destroyed)return;
+        // Do not expose provider bodies, token material, callbacks, or stack traces.
+        const code=typeof error.code==="string"&&/^(?:tiktok_|oauth_|invalid_tiktok_)[a-z0-9_]+$/.test(error.code)?error.code:"tiktok_request_unconfirmed";
+        const status=[400,403,409,502,503].includes(error.status)?error.status:503;
+        throw new ApiError(code.toUpperCase(),"TikTok request rejected or unconfirmed: "+code,status);
+      }
+    });
+    const guard=[...liveAdmin,preparationScope,owner];
+    const limit=createRateLimiter({windowMs:60000,max:5});
+    app.get("/api/admin/business-os/command/tiktok",...guard,handler((_req,i)=>tiktokConnection.status(i)));
+    app.get("/api/admin/business-os/command/tiktok/research/:workId",...guard,handler((req,i)=>tiktokConnection.list(req.params.workId,i)));
+    app.post("/api/admin/business-os/command/tiktok/begin",...guard,limit,handler((req,i)=>tiktokConnection.begin(req.body,i)));
+    app.post("/api/admin/business-os/command/tiktok/complete",...guard,limit,handler((req,i)=>tiktokConnection.complete(req.body,i)));
+    app.post("/api/admin/business-os/command/tiktok/verify",...guard,limit,handler((_req,i)=>tiktokConnection.verify(i)));
+    app.post("/api/admin/business-os/command/tiktok/research",...guard,limit,handler((req,i)=>tiktokConnection.run(req.body,i)));
+    app.post("/api/admin/business-os/command/tiktok/disconnect",...guard,limit,handler((req,i)=>tiktokConnection.disconnect(req.body,i)));
+  }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
-  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin"), marketingResearchAvailable: Boolean(assignmentResearch && req.authz.role === "super_admin")});});
+  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin"), marketingResearchAvailable: Boolean(assignmentResearch && req.authz.role === "super_admin"), tiktokScoutAvailable: Boolean(tiktokConnection && req.authz.role === "super_admin")});});
   app.get("/api/admin/business-os/command/diagnostics", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.diagnostics()));
   const {councilRoute,routeCouncilChat}=require("./src/business-os/command/council-routing");
   const councilIdentity=req=>({userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||preparationOrganizationId});

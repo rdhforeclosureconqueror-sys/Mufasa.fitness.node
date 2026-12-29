@@ -1,0 +1,108 @@
+"use strict";
+(function(global){
+ const ROOT="/api/admin/business-os/command/tiktok";
+ // The OAuth return is captured before the other page scripts load. Do not
+ // persist the code, include it in API URLs, or send it to other origins.
+ let returned=null;
+ if(global.location&&global.history){
+  const url=new URL(global.location.href);
+  if(url.searchParams.has("code")||url.searchParams.has("state")||url.searchParams.has("error")){
+   const codes=url.searchParams.getAll("code"),states=url.searchParams.getAll("state");
+   if(codes.length===1&&states.length===1&&!url.searchParams.has("error")&&codes[0].length>0&&codes[0].length<=4096&&/^[A-Za-z0-9_-]{43}$/.test(states[0]))
+    returned={code:codes[0],state:states[0]};
+   for(const k of ["code","state","error","error_description"])url.searchParams.delete(k);
+   global.history.replaceState(null,"",url.pathname+url.search+url.hash);
+  }
+ }
+ function create({request,document:doc=global.document,auth=()=>global.AuthStateRuntime?.getCanonicalAuthState?.(),navigate=url=>global.location.assign(url),onCallback=()=>{}}={}){
+  const $=id=>doc.getElementById(id),panel=$("tiktokScoutPanel");
+  if(!panel)return null;
+  let scope=null,workId="",busy=false,generation=0,connection=null,verified=null,available=false,callbackOffered=false;
+  const say=value=>{$("tiktokScoutStatus").textContent=value};
+  const line=(el,value)=>{const p=doc.createElement("p");p.textContent=value;el.append(p)};
+  function ownerMatches(s=scope){const a=auth();return Boolean(s&&a?.isAuthenticated===true&&a.user?.id===s.ownerRef&&a.token)}
+  function current(s,g){return available&&generation===g&&ownerMatches(s)&&scope?.ownerRef===s.ownerRef&&scope?.organizationId===s.organizationId}
+  function syncButtons(){
+   const enabled=available&&ownerMatches()&&!busy;
+   panel.hidden=!available||!ownerMatches();
+   $("tiktokScoutConsent").disabled=!enabled;
+   $("tiktokScoutConnect").disabled=!enabled||!$("tiktokScoutConsent").checked;
+   $("tiktokScoutVerify").disabled=!enabled||!connection||connection.status==="NOT_CONNECTED"||connection.status==="REAUTH_REQUIRED";
+   $("tiktokScoutRefresh").disabled=!enabled;
+   $("tiktokScoutDisconnect").disabled=!enabled||!connection||connection.status==="NOT_CONNECTED";
+   $("tiktokScoutComplete").hidden=!callbackOffered;
+   $("tiktokScoutComplete").disabled=!enabled||!callbackOffered;
+   $("tiktokScoutKeyword").disabled=!enabled||!workId;
+   $("tiktokScoutResearchConsent").disabled=!enabled||!workId;
+   $("tiktokScoutRun").disabled=!enabled||!workId||!verified||!$("tiktokScoutResearchConsent").checked;
+   $("tiktokScoutRead").disabled=!enabled||!workId;
+  }
+  function clear(){generation++;scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
+   $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
+  async function operation(fn){
+   if(busy||!available||!ownerMatches())return;
+   const s=scope,g=generation,w=workId;busy=true;syncButtons();
+   const valid=()=>current(s,g),validWork=()=>valid()&&w===workId;
+   try{await fn({valid,validWork,workId:w})}
+   catch{if(valid())say("Request not confirmed. Refresh status or reconnect before retrying.")}
+   finally{busy=false;syncButtons()}
+  }
+  const post=(route,body={})=>request(ROOT+route,{method:"POST",body:JSON.stringify(body),timeoutMs:65000});
+  function showStatus(r){if(r?.executionAuthorized!==false||!["NOT_CONNECTED","AUTHORIZED_UNVERIFIED","REAUTH_REQUIRED"].includes(r.status))throw Error("Invalid status");
+   connection=r;verified=null;say(r.status.replaceAll("_"," ")+" · Verify account to confirm live access.")}
+  function showVerified(r){if(r?.status!=="CONNECTED_VERIFIED_NOW"||r.executionAuthorized!==false||r.account?.username?.toLowerCase()!=="milelefit"||!Number.isFinite(Date.parse(r.verifiedAt)))throw Error("Unverified account");
+   verified=r;connection={status:"AUTHORIZED_UNVERIFIED"};say("CONNECTED · @"+r.account.username+" · Followers: "+(r.account.followers??"UNKNOWN")+" · Verified "+new Date(r.verifiedAt).toLocaleString())}
+  function refresh(){return operation(async({valid})=>{const r=await request(ROOT);if(valid())showStatus(r)})}
+  function render(data,w){if(data?.executionAuthorized!==false||data.workId!==w||!Array.isArray(data.records))throw Error("Invalid evidence");
+   const el=$("tiktokScoutResults");el.replaceChildren();
+   if(!data.records.length)line(el,"No saved TikTok research for this assignment.");
+   for(const e of data.records){
+    if(e.receipt?.workId!==w||e.receipt.provider!=="TIKTOK_SOCIAL_MCP"||e.receipt.executionAuthorized!==false||!Array.isArray(e.result?.suggestions))throw Error("Invalid receipt");
+    line(el,e.receipt.collectedAt+" · TikTok Social MCP · "+e.result.keyword);
+    line(el,"Followers: "+(e.result.account.followers??"UNKNOWN"));
+    for(const s of e.result.suggestions)line(el,"#"+s.name+" · Posts: "+(s.postCount??"UNKNOWN")+" · Views: "+(s.viewCount??"UNKNOWN"));
+    for(const l of e.receipt.limitations||[])line(el,l);
+    line(el,"Receipt: "+e.receipt.id);
+   }
+  }
+  $("tiktokScoutConsent").onchange=syncButtons;
+  $("tiktokScoutResearchConsent").onchange=syncButtons;
+  $("tiktokScoutConnect").onclick=()=>operation(async({valid})=>{
+   if(!$("tiktokScoutConsent").checked)return;
+   const r=await post("/begin",{approval:"CONNECT_TIKTOK_READ_ONLY"});if(!valid())return;
+   const u=new URL(r.authorizationUrl);
+   if(r.executionAuthorized!==false||u.origin!=="https://business-api.tiktok.com"||!/^\/open_mcp\/tt-ads-mcp-organic-social\/oauth\/tiktok\/authorize\/?$/.test(u.pathname)||u.username||u.password)throw Error("Invalid authorization URL");
+   $("tiktokScoutConsent").checked=false;navigate(u.href);
+  });
+  $("tiktokScoutComplete").onclick=()=>operation(async({valid})=>{
+   if(!returned||!callbackOffered)return;
+   const payload=returned;returned=null;callbackOffered=false;
+   const r=await post("/complete",payload);if(valid())showVerified(r);
+  });
+  $("tiktokScoutVerify").onclick=()=>operation(async({valid})=>{verified=null;const r=await post("/verify");if(valid())showVerified(r)});
+  $("tiktokScoutRefresh").onclick=refresh;
+  $("tiktokScoutDisconnect").onclick=()=>operation(async({valid})=>{
+   if(!global.confirm("Disconnect Scout and revoke its TikTok authorization?"))return;
+   verified=null;const r=await post("/disconnect",{approval:"REVOKE_TIKTOK_ACCESS"});if(valid()&&r.status==="NOT_CONNECTED"){verified=null;connection=r;say(r.providerRevoked?"Disconnected · TikTok authorization revoked.":"No stored authorization to revoke.")}
+  });
+  $("tiktokScoutRead").onclick=()=>operation(async({validWork,workId:w})=>{if(!w)return;const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(validWork())render(data,w)});
+  $("tiktokScoutRun").onclick=()=>operation(async({validWork,workId:w})=>{
+   if(!w||!verified||!$("tiktokScoutResearchConsent").checked)return;
+   const keyword=$("tiktokScoutKeyword").value.trim();if(!keyword||keyword.length>80)return;
+   $("tiktokScoutResearchConsent").checked=false;
+   const r=await post("/research",{workId:w,keyword,approval:"APPROVE_TIKTOK_READ_ONLY_RESEARCH"});
+   if(!validWork())return;if(r.receipt?.workId!==w||r.receipt.executionAuthorized!==false)throw Error("Invalid receipt");
+   const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(validWork())render(data,w);
+  });
+  function update(next,w,enabled){
+   if(!enabled||!ownerMatches(next)){if(available)clear();return}
+   const changed=!scope||scope.ownerRef!==next.ownerRef||scope.organizationId!==next.organizationId;
+   if(changed){clear();scope=next;available=true;callbackOffered=Boolean(returned);if(callbackOffered){say("TikTok returned authorization. Confirm with this signed-in owner.");onCallback()}else say("Read connection status before research.")}
+   if(workId!==w){workId=w||"";$("tiktokScoutResults").replaceChildren();$("tiktokScoutResearchConsent").checked=false;}
+   syncButtons();
+  }
+  return {update,invalidate:clear};
+ }
+ global.CommandCenterTikTok=Object.freeze({create});
+ if(typeof module!=="undefined")module.exports={create};
+})(typeof window!=="undefined"?window:globalThis);

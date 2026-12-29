@@ -1,0 +1,67 @@
+"use strict";
+// Composes the provider boundary with canonical assignment evidence. Server-only.
+// The callback is completed by the authenticated owner via POST, not an
+// unauthenticated GET that exchanges a code or returns credentials.
+const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+const c=require("../scout/tiktok-social-contract");
+const {createPendingOAuth}=require("../scout/tiktok-social-pending-oauth");
+const {createOAuthTransport}=require("../scout/tiktok-social-oauth-transport");
+const {createTikTokCredentialVault}=require("../scout/tiktok-social-credential-vault");
+const {createTikTokResearchClient}=require("../scout/tiktok-social-research-client");
+const {createTikTokAssignmentResearch}=require("./tiktok-assignment-research");
+const fail=(code,status=400)=>Object.assign(Error(code),{code,status});
+const id=x=>typeof x==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(x);
+const exact=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const CONSENT="APPROVE_TIKTOK_READ_ONLY_RESEARCH";
+const CONNECT="CONNECT_TIKTOK_READ_ONLY";
+const PINNED={issuer:c.AUTHORITY,authorization_endpoint:c.AUTHORITY+"/tiktok/authorize",registration_endpoint:c.AUTHORITY+"/tiktok/register",token_endpoint:c.AUTHORITY+"/tiktok/token",revocation_endpoint:c.AUTHORITY+"/tiktok/revoke"};
+function createTikTokConnection({directory,key,redirectUri,organizationId,expectedHandle,readSource,fetchImpl=globalThis.fetch,clock=Date.now}={}){
+ if(!path.isAbsolute(directory||"")||!id(organizationId)||typeof readSource!=="function")throw fail("tiktok_connection_configuration",500);
+ const transport=createOAuthTransport({fetchImpl});
+ const pending=createPendingOAuth({redirectUri,clock});
+ const vault=createTikTokCredentialVault({directory:path.join(directory,"credentials"),key,clock,transport,metadata:PINNED});
+ const client=createTikTokResearchClient({fetchImpl});
+ const grants=new Map(),busy=new Set();
+ const research=createTikTokAssignmentResearch({filePath:path.join(directory,"evidence.json"),organizationId,expectedHandle,readSource,vault,client,clock:()=>new Date(clock()),
+  authorizeResearch:g=>{const a=grants.get(g.actorRef);return Boolean(a&&a.workId===g.workId&&a.keyword===g.keyword&&a.intakeReceiptRef===g.intakeReceiptRef&&clock()<a.expiresAt)}});
+ function actor(i){if(!id(i?.actorRef)||i.actorOrganizationId!==organizationId)throw fail("tiktok_connection_scope_denied",403);return {actorRef:i.actorRef,organizationId}}
+ async function exclusive(i,fn){const a=actor(i);if(busy.has(a.actorRef))throw fail("tiktok_connection_busy",409);busy.add(a.actorRef);try{return await fn(a)}finally{busy.delete(a.actorRef)}}
+ async function metadata(){const r=await transport.metadata(c.RESOURCE_METADATA);const url=c.checkResourceMetadata(r);
+  const m=await transport.metadata(url.replace(/\/$/,""));c.checkAuthorizationMetadata(m);
+  // Vault renewal uses the documented pinned endpoints; do not silently diverge.
+  for(const k of Object.keys(PINNED))if(m[k]!==PINNED[k])throw fail("tiktok_metadata_changed",503);return m}
+ async function clientId(m){
+  fs.mkdirSync(directory,{recursive:true,mode:0o700});const file=path.join(directory,"registration.json");
+  function read(){try{const st=fs.lstatSync(file);if(!st.isFile()||st.size>16384)throw Error();const r=JSON.parse(fs.readFileSync(file,"utf8"));if(!exact(r,["clientId","redirectUri"])||typeof r.clientId!=="string"||!r.clientId||r.clientId.length>4096||/\s/.test(r.clientId)||r.redirectUri!==redirectUri)throw Error();return r.clientId}catch(e){if(e.code==="ENOENT")return null;throw fail("tiktok_registration_invalid",503)}}
+  const existing=read();if(existing)return existing;
+  let lock;try{lock=fs.openSync(file+".lock","wx",0o600)}catch{throw fail("tiktok_registration_busy",503)}
+  try{const prior=read();if(prior)return prior;
+   const r=await transport.register(m,redirectUri);
+   if(typeof r.client_id!=="string"||!r.client_id||r.client_id.length>4096||/\s/.test(r.client_id)||
+    !Array.isArray(r.redirect_uris)||r.redirect_uris.length!==1||r.redirect_uris[0]!==redirectUri||r.token_endpoint_auth_method!=="none")
+    throw fail("tiktok_registration_invalid",502);
+   const tmp=file+"."+crypto.randomUUID()+".tmp";try{const fd=fs.openSync(tmp,"wx",0o600);try{fs.writeFileSync(fd,JSON.stringify({clientId:r.client_id,redirectUri}));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(tmp,file);const d=fs.openSync(directory,"r");try{fs.fsyncSync(d)}finally{fs.closeSync(d)}}finally{fs.rmSync(tmp,{force:true})}
+   return r.client_id;
+  }finally{fs.closeSync(lock);fs.unlinkSync(file+".lock")}
+ }
+ function status(i){return {...vault.status(actor(i)),executionAuthorized:false}}
+ async function begin(body,i){if(!exact(body,["approval"])||body.approval!==CONNECT)throw fail("tiktok_connection_consent_required",403);
+  return exclusive(i,async a=>{const m=await metadata();const cid=await clientId(m);return {...pending.begin(a,{clientId:cid,metadata:m}),executionAuthorized:false}})}
+ async function complete(body,i){if(!exact(body,["state","code"]))throw fail("tiktok_callback_invalid");
+  return exclusive(i,async a=>{const form=pending.consume(a,body),m=await metadata(),response=await transport.exchange(m,form);
+   // Verify first. A wrong account must never replace an existing authorization.
+   const account=await client.verifyAccount(response.access_token,expectedHandle);
+   await vault.storeAuthorization(a,{clientId:form.get("client_id"),response});
+   return {status:"CONNECTED_VERIFIED_NOW",account,verifiedAt:new Date(clock()).toISOString(),executionAuthorized:false}})}
+ async function verify(i){return exclusive(i,async a=>{const token=await vault.getAccessToken(a),account=await client.verifyAccount(token,expectedHandle);
+  return {status:"CONNECTED_VERIFIED_NOW",account,verifiedAt:new Date(clock()).toISOString(),executionAuthorized:false}})}
+ async function run(body,i){if(!exact(body,["workId","keyword","approval"])||body.approval!==CONSENT)throw fail("tiktok_research_consent_required",403);
+  return exclusive(i,async a=>{if(!id(body.workId))throw fail("tiktok_evidence_scope_denied",403);const s=readSource(body.workId);if(!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id))throw fail("tiktok_evidence_scope_denied",403);
+   grants.set(a.actorRef,{workId:body.workId,keyword:body.keyword,intakeReceiptRef:s.receipt.id,expiresAt:clock()+60000});
+   try{return await research.run({workId:body.workId,keyword:body.keyword},i)}finally{grants.delete(a.actorRef)}})}
+ function list(workId,i){actor(i);return research.list(workId,i)}
+ async function disconnect(body,i){if(!exact(body,["approval"])||body.approval!=="REVOKE_TIKTOK_ACCESS")throw fail("tiktok_disconnect_consent_required",403);
+  return exclusive(i,async a=>{pending.cancel(a);return {...await vault.revokeAuthorization(a),executionAuthorized:false}})}
+ return Object.freeze({status,begin,complete,verify,run,list,disconnect});
+}
+module.exports={createTikTokConnection,CONSENT,CONNECT};
