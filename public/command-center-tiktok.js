@@ -82,8 +82,8 @@
   $("tiktokScoutVerify").onclick=()=>operation(async({valid})=>{verified=null;const r=await post("/verify");if(valid())showVerified(r)});
   $("tiktokScoutRefresh").onclick=refresh;
   $("tiktokScoutDisconnect").onclick=()=>operation(async({valid})=>{
-   if(!global.confirm("Disconnect local Scout access? TikTok authorization may still exist; revoke it in TikTok settings."))return;
-   const r=await post("/disconnect",{approval:"DISCONNECT_TIKTOK_LOCAL"});if(valid()&&r.status==="NOT_CONNECTED"){verified=null;connection=r;say("Local access disconnected. Provider authorization not revoked.")}
+   if(!global.confirm("Disconnect Scout and revoke its TikTok authorization?"))return;
+   verified=null;const r=await post("/disconnect",{approval:"REVOKE_TIKTOK_ACCESS"});if(valid()&&r.status==="NOT_CONNECTED"){verified=null;connection=r;say(r.providerRevoked?"Disconnected · TikTok authorization revoked.":"No stored authorization to revoke.")}
   });
   $("tiktokScoutRead").onclick=()=>operation(async({validWork,workId:w})=>{if(!w)return;const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(validWork())render(data,w)});
   $("tiktokScoutRun").onclick=()=>operation(async({validWork,workId:w})=>{
