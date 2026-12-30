@@ -17,8 +17,9 @@ function createProductResearchRunner({plan=createProductResearchPlanner(),resear
     const entry=await research.run({workId,keyword},identity);
     if(entry?.receipt?.workId!==workId||entry.receipt.executionAuthorized!==false||entry.receipt.analystAdvanceAuthorized!==false||entry.result?.keyword!==keyword||typeof entry.receipt.id!=="string")throw Error("receipt_invalid");
     completed.push({keyword,receiptId:entry.receipt.id});
-   }catch{
-    return {status:"PARTIAL",completed,remaining:keywords.slice(completed.length),reason:"ACQUISITION_UNCONFIRMED",executionAuthorized:false,analystAdvanceAuthorized:false};
+   }catch(e){
+    const code=typeof e?.code==="string"&&/^tiktok_[a-z0-9_]{1,120}$/.test(e.code)?e.code:e?.message==="receipt_invalid"?"receipt_invalid":"acquisition_unknown";
+    return {status:"PARTIAL",completed,remaining:keywords.slice(completed.length),reason:"ACQUISITION_UNCONFIRMED",failureCode:code,failureStage:/^FF0[12345678]_[A-Z]+$/.test(e?.failureStage||"")?e.failureStage:"UNCLASSIFIED",executionAuthorized:false,analystAdvanceAuthorized:false};
    }
   }
   return {status:"COMPLETE",completed,remaining:[],executionAuthorized:false,analystAdvanceAuthorized:false};

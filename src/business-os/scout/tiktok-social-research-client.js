@@ -105,7 +105,8 @@ function createTikTokResearchClient({fetchImpl=globalThis.fetch,timeoutMs=8000,m
  async function verifyAccount(accessToken,expectedHandle){return (await verify(accessToken,expectedHandle)).account}
  async function researchHashtags(accessToken,expectedHandle,keyword){
   if(typeof keyword!=="string"||keyword.trim()!==keyword||keyword.length<1||keyword.length>80||/[\u0000-\u001f\u007f]/.test(keyword))throw fail("tiktok_research_keyword_invalid");
-  const {catalog,account}=await verify(accessToken,expectedHandle);
+  let verified;try{verified=await verify(accessToken,expectedHandle)}catch(e){if(e&&typeof e==="object")e.failureStage="FF04_ACCOUNT";throw e}
+  const {catalog,account}=verified;
   const r=await call(accessToken,catalog,"account_user_hashtag_suggestion_get",{keyword});
   if(!Array.isArray(r.data.suggestions)||r.data.suggestions.length>100)throw fail("tiktok_research_tool_error_hashtags_suggestions_shape");
   const suggestions=r.data.suggestions.map(s=>{
