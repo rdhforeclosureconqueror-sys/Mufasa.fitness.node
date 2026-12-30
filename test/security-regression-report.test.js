@@ -10,3 +10,9 @@ test("regression report retains failing test locations and completion status", (
 test("interrupted runs are not reported as successful", () => {
   assert.equal(summarizeRegression("process terminated").complete, false);
 });
+test("TAP reports preserve failure details and final counts", () => {
+  const report = summarizeRegression("not ok 1 - rejects invalid input\n  ---\n  location: '/runner/test/example.test.js:4:1'\n  ...\n# tests 3\n# pass 2\n# fail 1\n# skipped 0\n");
+  assert.deepEqual(report.failures, [{ location: "test/example.test.js:4:1", name: "rejects invalid input" }]);
+  assert.equal(report.complete, true);
+  assert.equal(report.counts.fail, 1);
+});

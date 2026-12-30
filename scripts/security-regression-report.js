@@ -14,10 +14,25 @@ function summarizeRegression(log) {
         location = "";
       }
     }
+  } else {
+    let failure = null;
+    for (const line of plain.split(/\r?\n/)) {
+      const match = line.match(/^not ok \d+ - (.+)$/);
+      if (match) {
+        failure = { location: "unknown", name: match[1] };
+        failures.push(failure);
+      } else if (failure) {
+        const location = line.match(/^\s+location: ['"]?(.+?)['"]?\s*$/);
+        if (location) {
+          failure.location = location[1].replace(/^.*\/test\//, "test/");
+          failure = null;
+        }
+      }
+    }
   }
   const counts = {};
   for (const key of ["tests", "pass", "fail", "skipped"]) {
-    const matches = [...plain.matchAll(new RegExp(`^ℹ ${key} (\\d+)`, "gm"))];
+    const matches = [...plain.matchAll(new RegExp(`^(?:ℹ|#) ${key} (\\d+)`, "gm"))];
     if (matches.length) counts[key] = Number(matches.at(-1)[1]);
   }
   return { counts, failures, complete: Object.hasOwn(counts, "tests") && Object.hasOwn(counts, "fail") };
