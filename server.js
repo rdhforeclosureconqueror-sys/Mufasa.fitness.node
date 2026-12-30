@@ -615,6 +615,17 @@ function createApp(options = {}) {
         expectedHandle:"milelefit",readSource:preparationIntake.getIntakeSource,
         fetchImpl:options.fetch || global.fetch
       }) : null;
+  const googleConnection = scoutAuthority && preparationIntake && env.ENABLE_MARKETING_GOOGLE_SCOUT === "true"
+    ? require("./src/business-os/organization/google-assignment-research").createGoogleAssignmentResearch({
+        filePath:path.join(OPS_DIR,"marketing-google-scout","evidence.json"),organizationId:preparationOrganizationId,
+        readSource:preparationIntake.getIntakeSource,
+        client:require("./src/business-os/scout/google-report-client").createGoogleReportClient({
+          organizationId:preparationOrganizationId,propertyId:env.GOOGLE_GA4_PROPERTY_ID,
+          siteUrl:env.GOOGLE_SEARCH_CONSOLE_SITE_URL,tiktokSiteUrl:env.GOOGLE_SEARCH_CONSOLE_TIKTOK_SITE_URL,
+          auth:require("./src/business-os/scout/google-auth").createGoogleScoutAuth({credentialsFile:env.GOOGLE_SCOUT_CREDENTIALS_FILE}),
+          fetchImpl:options.fetch || global.fetch
+        })
+      }) : null;
   if (preparationIntake && options.organizationReader) throw new Error("marketing_intake_reader_conflict");
   const commandCenterService = createCommandCenterService({
     controlledLiveService,
@@ -2932,9 +2943,30 @@ function createApp(options = {}) {
     app.post("/api/admin/business-os/command/tiktok/research",...guard,limit,handler((req,i)=>tiktokConnection.run(req.body,i)));
     app.post("/api/admin/business-os/command/tiktok/disconnect",...guard,limit,handler((req,i)=>tiktokConnection.disconnect(req.body,i)));
   }
+  if (googleConnection) {
+    const owner=(req,res,next)=>{
+      res.set("Cache-Control","private, no-store");
+      if(req.authz.role!=="super_admin"||!/^Bearer [^\s]+$/i.test(req.get("authorization")||""))
+        return next(new ApiError("FORBIDDEN","Super-admin bearer authorization required",403));
+      return next();
+    };
+    const handler=operation=>asyncHandler(async(req,res)=>{
+      const identity={actorRef:req.auth.userId,actorOrganizationId:preparationOrganizationId};
+      try {const result=await operation(req,identity);if(!res.destroyed)return ok(res,req.requestId,result)}
+      catch(error){if(res.destroyed)return;
+        const code=typeof error.code==="string"&&/^google_[a-z0-9_]{1,80}$/.test(error.code)?error.code:"google_request_unconfirmed";
+        const status=[400,403,409,502,503].includes(error.status)?error.status:503;
+        throw new ApiError(code.toUpperCase(),"Google request rejected or unconfirmed: "+code,status);
+      }
+    });
+    const guard=[...liveAdmin,preparationScope,owner];
+    app.get("/api/admin/business-os/command/google",...guard,handler((_req,i)=>googleConnection.status(i)));
+    app.get("/api/admin/business-os/command/google/research/:workId",...guard,handler((req,i)=>googleConnection.list(req.params.workId,i)));
+    app.post("/api/admin/business-os/command/google/research",...guard,createRateLimiter({windowMs:60000,max:5}),handler((req,i)=>googleConnection.run(req.body,i)));
+  }
   app.get("/command-center", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
   app.get("/command-center.html", ...commandRead, (_req,res)=>res.sendFile(path.join(PUBLIC_DIR,"command-center.html")));
-  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin"), marketingResearchAvailable: Boolean(assignmentResearch && req.authz.role === "super_admin"), tiktokScoutAvailable: Boolean(tiktokConnection && req.authz.role === "super_admin")});});
+  app.get("/api/admin/business-os/command", ...commandRead, (req,res)=>{res.set("Cache-Control","private, no-store");return ok(res,req.requestId,{...commandCenterService.summary(),councilSessionsAvailable: Boolean(councilCommand && councilOwnerAllowed(req)), preparationIntakeAvailable: Boolean(preparationIntake && req.authz.role === "super_admin"), marketingOwnerScope: preparationIntake && req.authz.role === "super_admin" ? {ownerRef:req.auth.userId,organizationId:preparationOrganizationId} : null, scoutPreparationAvailable: Boolean(scoutAuthority && req.authz.role === "super_admin"), marketingResearchAvailable: Boolean(assignmentResearch && req.authz.role === "super_admin"), tiktokScoutAvailable: Boolean(tiktokConnection && req.authz.role === "super_admin"), googleScoutAvailable: Boolean(googleConnection && req.authz.role === "super_admin")});});
   app.get("/api/admin/business-os/command/diagnostics", ...commandRead, (req,res)=>ok(res,req.requestId,commandCenterService.diagnostics()));
   const {councilRoute,routeCouncilChat}=require("./src/business-os/command/council-routing");
   const councilIdentity=req=>({userId:req.auth.userId,role:req.authz.role,organizationId:req.auth.organizationId||preparationOrganizationId});

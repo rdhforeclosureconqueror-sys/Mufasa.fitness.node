@@ -38,3 +38,12 @@ test("audit retains missing, stale, duplicate and incomplete controls",()=>{
   const result=auditInventory(["GET /ok","GET /missing"],[ok,ok,{method:"POST",path:"/stale",authentication:"public"},{method:"POST",path:"/mi",authentication:"owner-motion-lab-session",ownership:"owner",featureFlag:"ENABLE_MOVEMENT_INTELLIGENCE",publicOutput:"private"}]);
   assert.deepEqual(result,{missing:["GET /missing"],stale:["POST /mi","POST /stale"],duplicates:["GET /ok"],incomplete:["POST /mi","POST /stale"]});
 });
+
+test("Council constant-prefix routes are inventoried without hiding expression drift",()=>{
+ const {councilRoutes}=require("../scripts/route-authorization-inventory");
+ const source='const councilPath="/api/admin/business-os/command/council"; app.get(councilPath,guard,handler); app.post(councilPath+"/:sessionId/advance",guard,handler);';
+ assert.deepEqual(councilRoutes(source),["GET /api/admin/business-os/command/council","POST /api/admin/business-os/command/council/:sessionId/advance"]);
+ assert.throws(()=>councilRoutes(source.replace('const councilPath="/api/admin/business-os/command/council";','')),/Council path constant/);
+ assert.throws(()=>councilRoutes(source.replace('+"/:sessionId/advance"','+dynamicSuffix')),/unrecognized Council/);
+ assert.deepEqual(councilRoutes('app.get("/other",handler);'),[]);
+});

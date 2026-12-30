@@ -3,6 +3,9 @@
 // Machine-readable Phase 12A authorization and output policy inventory.
 module.exports = Object.freeze([
   // Business OS routes: mirror the explicit liveAdmin and commandRead middleware.
+  ...[["GET",""],["GET","/research/:workId"],["POST","/research"]].map(([method,suffix])=>({
+    method,path:"/api/admin/business-os/command/google"+suffix,authentication:"required",allowedRoles:["super_admin"],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"authenticated-owner",featureFlag:"ENABLE_MARKETING_GOOGLE_SCOUT",publicOutput:"administrative-private",rateLimit:method==="POST"?"5/minute":null,compatibility:null,publicWrite:null
+  })),
   // TikTok Scout: feature-gated, super-admin bearer, canonical owner scope.
   ...[["GET",""],["GET","/research/:workId"],["POST","/begin"],["POST","/complete"],["POST","/verify"],["POST","/research"],["POST","/disconnect"]].map(([method,suffix])=>({
     method,path:"/api/admin/business-os/command/tiktok"+suffix,authentication:"required",allowedRoles:["super_admin"],requiredPermissions:["ops.manage_enforcement"],membership:"not-required",ownership:"authenticated-owner",featureFlag:"ENABLE_MARKETING_TIKTOK_SCOUT",publicOutput:"administrative-private",rateLimit:method==="POST"?"5/minute":null,compatibility:null,publicWrite:null
