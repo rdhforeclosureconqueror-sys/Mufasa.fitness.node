@@ -38,7 +38,7 @@
    $("tiktokScoutResearchConsent").disabled=!enabled||!workId;
    $("tiktokScoutRun").disabled=!enabled||!workId||!verified||!$("tiktokScoutResearchConsent").checked;
    $("tiktokScoutRead").disabled=!enabled||!workId;
-   if(batchPanel){$("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked;}
+   if(batchPanel){const hint=$("tiktokBatchHint");if(hint)hint.textContent=!workId?"Select a marketing assignment above.":busy?"TikTok request in progress.":!enabled?"Owner authorization unavailable.":!batch?"Preview the selected assignment to generate research queries.":!verified?"Verify account live, then preview again.":"Review and approve this exact plan."; $("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked;}
   }
   function clear(){generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
    $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
