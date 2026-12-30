@@ -13,6 +13,8 @@ function fixture({failureMessage}={}){
   if(url===root+"/verify")return {status:"CONNECTED_VERIFIED_NOW",executionAuthorized:false,account:{username:"milelefit",followers:282},verifiedAt:"2026-12-29T12:00:00Z"};
   if(url===root+"/begin"&&failureMessage)throw Error(failureMessage);
   if(url===root+"/begin")return {authorizationUrl:"https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social/oauth/tiktok/authorize?state=fixture",executionAuthorized:false};
+  if(url===root+"/batch/work-a")return {workId:"work-a",product:"fitness",keywords:["push ups"],executionAuthorized:false};
+  if(url===root+"/batch")return {status:"COMPLETE",completed:[{keyword:"push ups",receiptId:"receipt-a"}],executionAuthorized:false,analystAdvanceAuthorized:false};
   if(url===root+"/research")return {receipt:{workId:"work-a",executionAuthorized:false}};
   if(url===root+"/research/work-a")return data;throw Error("unexpected");
  }});
@@ -44,7 +46,7 @@ test("connection starts only with explicit consent and a pinned authorization de
 test("new protected routes are represented in the source inventory contract",()=>{
  const contract=require("../config/route-authorization-contract");
  const routes=contract.filter(x=>x.path===root||x.path.startsWith(root+"/"));
- assert.equal(routes.length,7);
+ assert.equal(routes.length,9);
  const server=fs.readFileSync(path.join(__dirname,"../server.js"),"utf8");
  for(const r of routes){
   assert.equal(r.authentication,"required");assert.deepEqual(r.allowedRoles,["super_admin"]);
@@ -59,4 +61,18 @@ test("connection errors show only safe stage or generic status, not arbitrary pr
   $("tiktokScoutConsent").checked=true;await $("tiktokScoutConnect").onclick();
   assert.ok($("tiktokScoutStatus").textContent.includes(expected));assert.ok(!$("tiktokScoutStatus").textContent.includes("secret-fixture"));assert.equal(f.navigated,null);
  }
+});
+
+test("GRM-02C.3 batch interface previews, requires consent, confirms persisted receipts and clears stale plans",async()=>{
+ const f=fixture(),$=f.$;f.ui.update(scope,"work-a",true);
+ await $("tiktokScoutRefresh").onclick();await $("tiktokScoutVerify").onclick();
+ await $("tiktokBatchRun").onclick();assert.equal(f.calls.filter(x=>x.url===root+"/batch").length,0);
+ await $("tiktokBatchPreview").onclick();assert.equal($("tiktokBatchRun").disabled,true);
+ $("tiktokBatchConsent").checked=true;$("tiktokBatchConsent").onchange();assert.equal($("tiktokBatchRun").disabled,false);
+ f.ui.update(scope,"work-b",true);f.ui.update(scope,"work-a",true);assert.equal($("tiktokBatchRun").disabled,true);
+ await $("tiktokBatchPreview").onclick();$("tiktokBatchConsent").checked=true;$("tiktokBatchConsent").onchange();
+ await $("tiktokBatchRun").onclick();
+ assert.deepEqual(JSON.parse(f.calls.find(x=>x.url===root+"/batch").opts.body),{workId:"work-a",keywords:["push ups"],approval:"APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH"});
+ assert.match($("tiktokScoutStatus").textContent,/COMPLETE.*1 of 1.*Saved evidence verified/);
+ assert.equal($("tiktokBatchRun").disabled,true);
 });
