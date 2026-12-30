@@ -66,11 +66,12 @@
     const raw=storage.getItem(scopeKey);
     if(raw){
      const v=JSON.parse(raw);
-     if(v.productRef!=="push_up"||typeof v.objective!=="string"||!v.objective.trim()||v.objective.length>300||typeof v.idempotencyKey!=="string"||!(/^[A-Za-z0-9_.:-]{1,128}$/).test(v.idempotencyKey)||Object.keys(v).length!==3)throw Error("invalid retry data");
+     if(!["push_up","nutrition","rugby","fitness"].includes(v.productRef)||typeof v.objective!=="string"||!v.objective.trim()||v.objective.length>300||typeof v.idempotencyKey!=="string"||!(/^[A-Za-z0-9_.:-]{1,128}$/).test(v.idempotencyKey)||Object.keys(v).length!==3)throw Error("invalid retry data");
      pending=v;
     }
    }catch{storageOK=false;status("marketingAssignmentStatus","Retry storage unavailable. Assignment submission is disabled to prevent duplicate work.")}
    $("marketingObjective").value=pending?.objective||"";
+   if($("marketingProduct"))$("marketingProduct").value=pending?.productRef||"push_up";
    $("marketingObjective").readOnly=Boolean(pending);
   }
   function clearScope(){scope=null;scopeKey=null;summary=null;scout=null;selected="";pending=null;refreshing=false;epoch++;loadEpoch++;$("marketingObjective").value="";$("scoutApproveConsent").checked=false;status("marketingAssignmentStatus","");status("scoutOwnerStatus","");}
@@ -81,6 +82,7 @@
    intakePanel.hidden=!allowed;
    $("marketingSubmit").disabled=!allowed||busy||refreshing||!storageOK;
    $("marketingObjective").readOnly=busy||refreshing||Boolean(pending);
+   if($("marketingProduct"))$("marketingProduct").disabled=!allowed||busy||refreshing||Boolean(pending);
    panel.hidden=!(allowed&&summary?.scoutPreparationAvailable===true);
    const item=currentItem(),ready=fresh();
    $("scoutWorkSelect").disabled=!ready;
@@ -165,7 +167,7 @@
    if(!objective||objective.length>300)return;
    if(pending&&pending.objective!==objective){status("marketingAssignmentStatus","Retry the original objective first.");return}
    try{
-    if(!pending){pending={productRef:"push_up",objective,idempotencyKey:uuid()};storage.setItem(scopeKey,JSON.stringify(pending))}
+    if(!pending){pending={productRef:$("marketingProduct")?.value||"push_up",objective,idempotencyKey:uuid()};storage.setItem(scopeKey,JSON.stringify(pending))}
    }catch{storageOK=false;sync();status("marketingAssignmentStatus","Retry storage unavailable; no request sent.");return}
    busy=true;loadEpoch++;sync();status("marketingAssignmentStatus","Submitting preparation assignment…");
    try{
