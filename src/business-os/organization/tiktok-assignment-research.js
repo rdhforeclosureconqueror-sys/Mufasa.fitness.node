@@ -76,26 +76,29 @@ function createTikTokAssignmentResearch({filePath,organizationId,expectedHandle,
    throw fail("tiktok_research_grant_required",403);
  }
  async function run(input,i){
+  let stage="FF01_SCOPE";
+  try{
   if(!exact(input,["workId","keyword"])||!text(input.keyword,80))throw fail("tiktok_evidence_request_invalid");
-  const s=scope(i,input.workId),keyword=input.keyword;checkGrant(s,keyword);
-  fs.mkdirSync(path.dirname(filePath),{recursive:true,mode:0o700});
+  const s=scope(i,input.workId),keyword=input.keyword;stage="FF02_GRANT";checkGrant(s,keyword);
+  stage="FF08_STORAGE";fs.mkdirSync(path.dirname(filePath),{recursive:true,mode:0o700});
   // The entire acquisition is single-writer per organization. A concurrent run
   // fails before network use, avoiding duplicate acquisitions and burst traffic.
   let lock;try{lock=fs.openSync(filePath+".lock","wx",0o600)}catch{throw fail("tiktok_evidence_busy",503)}
   try{
    const records=read();if(records.length>=MAX)throw fail("tiktok_evidence_capacity",409);
-   const token=await vault.getAccessToken({organizationId,actorRef:s.actorRef});
-   if(!equal(scope(i,input.workId),s))throw fail("tiktok_evidence_scope_denied",403);checkGrant(s,keyword);
-   const response=await client.researchHashtags(token,account,keyword);
-   if(!equal(scope(i,input.workId),s))throw fail("tiktok_evidence_scope_denied",403);checkGrant(s,keyword);
-   const result=normalizeResult(response,account,keyword),collectedAt=clock().toISOString();
+   stage="FF03_TOKEN";const token=await vault.getAccessToken({organizationId,actorRef:s.actorRef});
+   stage="FF02_GRANT";if(!equal(scope(i,input.workId),s))throw fail("tiktok_evidence_scope_denied",403);checkGrant(s,keyword);
+   stage="FF05_PROVIDER";const response=await client.researchHashtags(token,account,keyword);
+   stage="FF02_GRANT";if(!equal(scope(i,input.workId),s))throw fail("tiktok_evidence_scope_denied",403);checkGrant(s,keyword);
+   stage="FF06_NORMALIZE";const result=normalizeResult(response,account,keyword),collectedAt=clock().toISOString();
    if(!iso(collectedAt))throw fail("tiktok_evidence_clock",500);
-   const rid=receiptId(s,result),prior=records.find(e=>e.receipt.id===rid);
+   stage="FF07_RECEIPT";const rid=receiptId(s,result),prior=records.find(e=>e.receipt.id===rid);
    if(prior){if(!equal(prior.result,result))throw fail("tiktok_evidence_request_conflict",409);return {replayed:true,...prior}}
    const receipt={id:rid,kind:"TIKTOK_PROVIDER_RESEARCH",...s,collectedAt,provider:"TIKTOK_SOCIAL_MCP",tool:"account_user_hashtag_suggestion_get",
     executionAuthorized:false,analystAdvanceAuthorized:false,limitations:[...LIMITS]};
-   const entry={receipt,result,checksum:digest({receipt,result})};save([...records,entry]);return {replayed:false,...entry};
-  }finally{fs.closeSync(lock);fs.unlinkSync(filePath+".lock")}
+   const entry={receipt,result,checksum:digest({receipt,result})};stage="FF08_STORAGE";save([...records,entry]);return {replayed:false,...entry};
+  }catch(e){if(e&&typeof e==="object")e.failureStage=stage;throw e}finally{stage="FF08_STORAGE";fs.closeSync(lock);fs.unlinkSync(filePath+".lock")}
+  }catch(e){if(e&&typeof e==="object"&&!e.failureStage)e.failureStage=stage;throw e}
  }
  function list(workId,i){const s=scope(i,workId);return {workId,records:read().filter(e=>e.receipt.actorRef===s.actorRef&&e.receipt.workId===workId&&e.receipt.intakeReceiptRef===s.intakeReceiptRef),executionAuthorized:false}}
  return Object.freeze({run,list});
