@@ -97,7 +97,7 @@ function createTikTokAssignmentResearch({filePath,organizationId,expectedHandle,
    const receipt={id:rid,kind:"TIKTOK_PROVIDER_RESEARCH",...s,collectedAt,provider:"TIKTOK_SOCIAL_MCP",tool:"account_user_hashtag_suggestion_get",
     executionAuthorized:false,analystAdvanceAuthorized:false,limitations:[...LIMITS]};
    const entry={receipt,result,checksum:digest({receipt,result})};stage="FF08_STORAGE";save([...records,entry]);return {replayed:false,...entry};
-  }catch(e){if(e&&typeof e==="object")e.failureStage=stage;throw e}finally{stage="FF08_STORAGE";fs.closeSync(lock);fs.unlinkSync(filePath+".lock")}
+  }catch(e){if(e&&typeof e==="object"&&!e.failureStage)e.failureStage=stage;throw e}finally{stage="FF08_STORAGE";fs.closeSync(lock);fs.unlinkSync(filePath+".lock")}
   }catch(e){if(e&&typeof e==="object"&&!e.failureStage)e.failureStage=stage;throw e}
  }
  function list(workId,i){const s=scope(i,workId);return {workId,records:read().filter(e=>e.receipt.actorRef===s.actorRef&&e.receipt.workId===workId&&e.receipt.intakeReceiptRef===s.intakeReceiptRef),executionAuthorized:false}}
