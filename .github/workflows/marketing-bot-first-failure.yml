@@ -7,6 +7,10 @@ on:
       - 'test/marketing-bot-*.test.js'
       - 'test/ai-business-os-*.test.js'
       - 'src/business-os/**'
+      - 'public/command-center*.js'
+      - 'public/command-center.html'
+      - 'config/route-authorization-contract.js'
+      - 'server.js'
       - '.github/workflows/marketing-bot-first-failure.yml'
   workflow_dispatch:
 permissions:
