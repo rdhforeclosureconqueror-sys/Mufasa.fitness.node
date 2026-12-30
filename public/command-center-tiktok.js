@@ -123,7 +123,9 @@
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
     render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.result.keyword===x.keyword)))throw Error("Batch readback mismatch");
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
-    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed.");
+    const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED"].includes(r.reason)?r.reason:"";
+    const code=typeof r.failureCode==="string"&&/^(tiktok_[a-z0-9_]{1,120}|receipt_invalid|acquisition_unknown)$/.test(r.failureCode)?r.failureCode:"";
+    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords[r.completed.length]?" · Unconfirmed query: "+keywords[r.completed.length]:""));
    },true);
   }
   function update(next,w,enabled){
