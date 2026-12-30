@@ -1,6 +1,10 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
+// This deliberately exercises a live service. Never run as part of npm test.
+if (process.env.AUTHORIZE_RUGBY_LIVE_SMOKE !== 'yes') {
+ throw new Error('Live smoke requires explicit AUTHORIZE_RUGBY_LIVE_SMOKE=yes authorization.');
+}
 // Retry only a read-only readiness probe on transient gateway responses.
 async function waitForBackend(base){
  for(let attempt=0;attempt<7;attempt++){
