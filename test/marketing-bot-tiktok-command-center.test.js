@@ -76,3 +76,11 @@ test("GRM-02C.3 batch interface previews, requires consent, confirms persisted r
  assert.match($("tiktokScoutStatus").textContent,/COMPLETE.*1 of 1.*Saved evidence verified/);
  assert.equal($("tiktokBatchRun").disabled,true);
 });
+
+test("GRM-02C.5 status readback preserves last live verification for the same owner",async()=>{
+ const f=fixture(),$=f.$;f.ui.update(scope,"work-a",true);
+ await $("tiktokScoutRefresh").onclick();await $("tiktokScoutVerify").onclick();
+ await $("tiktokScoutRefresh").onclick();assert.match($("tiktokScoutStatus").textContent,/CONNECTED.*Last verified/);
+ await $("tiktokBatchPreview").onclick();$("tiktokBatchConsent").checked=true;$("tiktokBatchConsent").onchange();assert.equal($("tiktokBatchRun").disabled,false);
+ f.logout();f.ui.update(scope,"work-a",true);assert.equal($("tiktokBatchRun").disabled,true);
+});
