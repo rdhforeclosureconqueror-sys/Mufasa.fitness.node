@@ -19,7 +19,7 @@ function createProductResearchRunner({plan=createProductResearchPlanner(),resear
     completed.push({keyword,receiptId:entry.receipt.id});
    }catch(e){
     const code=typeof e?.code==="string"&&/^tiktok_[a-z0-9_]{1,120}$/.test(e.code)?e.code:e?.message==="receipt_invalid"?"receipt_invalid":"acquisition_unknown";
-    return {status:"PARTIAL",completed,remaining:keywords.slice(completed.length),reason:"ACQUISITION_UNCONFIRMED",failureCode:code,failureStage:/^FF0[1235678]_[A-Z]+$/.test(e?.failureStage||"")?e.failureStage:"UNCLASSIFIED",executionAuthorized:false,analystAdvanceAuthorized:false};
+    return {status:"PARTIAL",completed,remaining:keywords.slice(completed.length),reason:"ACQUISITION_UNCONFIRMED",failureCode:code,failureStage:/^FF0[12345678]_[A-Z]+$/.test(e?.failureStage||"")?e.failureStage:"UNCLASSIFIED",executionAuthorized:false,analystAdvanceAuthorized:false};
    }
   }
   return {status:"COMPLETE",completed,remaining:[],executionAuthorized:false,analystAdvanceAuthorized:false};
