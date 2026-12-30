@@ -165,7 +165,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
    const authorityState=!entry?"NOT_AUTHORIZED":entry.revocation?"REVOKED":
     Date.parse(entry.grant.expiresAt)<=Date.parse(observedAt)?"EXPIRED":"AUTHORIZED";
    const assessment=artifact?.assessment?.assessment;
-   return {workId:item.workId,objective:item.objective,state:item.state,
+   return {workId:item.workId,objective:item.objective,state:item.state,productRef:["push_up","nutrition","rugby","fitness"].includes(item.productRef)?item.productRef:null,
     authorityState,expiresAt:entry?.grant.expiresAt||null,approvalRef:entry?.approval.id||null,
     grantRef:entry?.grant.id||null,revokedAt:entry?.revocation?.at||null,
     findings:artifact?{artifactRef:artifact.id,disposition:assessment.disposition,

@@ -19,7 +19,8 @@
   if(!panel)return null;
   let scope=null,workId="",busy=false,generation=0,connection=null,verified=null,available=false,callbackOffered=false,batch=null,workGeneration=0;
   const batchPanel=$("tiktokBatchPanel");
-  function resetBatch(){batch=null;if(batchPanel){$("tiktokBatchPlan").replaceChildren();$("tiktokBatchConsent").checked=false}}
+  const batchSay=value=>{const el=$("tiktokBatchStatus");if(el)el.textContent=value};
+  function resetBatch(){batchSay("");batch=null;if(batchPanel){$("tiktokBatchPlan").replaceChildren();$("tiktokBatchConsent").checked=false}}
   const say=value=>{$("tiktokScoutStatus").textContent=value};
   const line=(el,value)=>{const p=doc.createElement("p");p.textContent=value;el.append(p)};
   function ownerMatches(s=scope){const a=auth();return Boolean(s&&a?.isAuthenticated===true&&a.user?.id===s.ownerRef&&a.token)}
@@ -42,7 +43,7 @@
   }
   function clear(){generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
    $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
-  async function operation(fn){
+  async function operation(fn,batchOperation=false){
    if(busy||!available||!ownerMatches())return;
    const s=scope,g=generation,w=workId,wg=workGeneration;busy=true;syncButtons();
    const valid=()=>current(s,g),validWork=()=>valid()&&w===workId&&wg===workGeneration;
@@ -53,6 +54,7 @@
     const http=msg.match(/^Command state unavailable \((\d{3}|NETWORK)\):/);
     const detail=safe?safe[1]:msg==="Invalid authorization URL"?"authorization_url_invalid":http?"http_"+http[1]:"request_unconfirmed";
     if(detail==="http_403"){verified=null;resetBatch();}
+    if(batchOperation&&validWork())batchSay("Automatic research not confirmed · "+detail);
     say("Request not confirmed · "+detail+(detail.startsWith("tiktok_research_tool_error")?". Research not saved. Verify the account if needed; do not reconnect unless authorization has expired.":". Read saved evidence and verify the owner session before retrying. Reconnect only if authorization has expired."));
    }}
    finally{busy=false;syncButtons()}
@@ -107,21 +109,22 @@
   if(batchPanel){
    $("tiktokBatchConsent").onchange=syncButtons;
    $("tiktokBatchPreview").onclick=()=>operation(async({validWork,workId:w})=>{
-    resetBatch();if(!w)return;
+    resetBatch();if(!w)return;batchSay("Generating research plan…");
     const p=await request(ROOT+"/batch/"+encodeURIComponent(w));if(!validWork())return;
     if(p.workId!==w||p.executionAuthorized!==false||!["nutrition","rugby","fitness"].includes(p.product)||!Array.isArray(p.keywords)||!p.keywords.length||p.keywords.length>5||p.keywords.some(k=>typeof k!=="string"||!k.trim()||k.length>80))throw Error("Invalid plan");
-    batch=p;line($("tiktokBatchPlan"),"Product: "+p.product);for(const k of p.keywords)line($("tiktokBatchPlan"),k);
-   });
+    batch=p;line($("tiktokBatchPlan"),"Product: "+p.product);for(const k of p.keywords)line($("tiktokBatchPlan"),k);batchSay("Plan ready · "+p.keywords.length+" queries. Review before approving.");
+   },true);
    $("tiktokBatchRun").onclick=()=>operation(async({validWork,workId:w})=>{
     if(!batch||batch.workId!==w||!verified||!$("tiktokBatchConsent").checked)return;
-    const keywords=[...batch.keywords];resetBatch();say("Running approved research plan…");
+    const keywords=[...batch.keywords];resetBatch();say("Running approved research plan…");batchSay("Running approved research plan…");
     const r=await post("/batch",{workId:w,keywords,approval:"APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH"});
     if(!validWork())return;
     if(!["COMPLETE","PARTIAL"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
     render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.result.keyword===x.keyword)))throw Error("Batch readback mismatch");
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
-   });
+    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed.");
+   },true);
   }
   function update(next,w,enabled){
    if(!enabled||!ownerMatches(next)){if(available)clear();return}

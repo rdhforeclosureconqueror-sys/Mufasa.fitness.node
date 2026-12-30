@@ -113,6 +113,7 @@
    const item=currentItem();
    if(item){
     line(details,"Authority: "+item.authorityState+" · Work: "+item.state,"strong");
+    line(details,"Product: "+({push_up:"60-Second Push-Up Challenge",nutrition:"Nutrition Lab",rugby:"Rugby HQ",fitness:"Milele Fit Fitness"}[item.productRef]||"UNKNOWN"));
     if(item.expiresAt)line(details,"Expires: "+new Date(item.expiresAt).toLocaleString());
     if(item.revokedAt)line(details,"Revoked: "+new Date(item.revokedAt).toLocaleString());
     if(item.findings){
