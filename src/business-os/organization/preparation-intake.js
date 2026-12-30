@@ -15,7 +15,7 @@ const problem = (code, status = 400) => Object.assign(new Error(code), { code, s
 function normalize(input) {
   if (!input || typeof input !== "object" || Array.isArray(input) ||
       Object.keys(input).some(k => !["productRef", "objective", "idempotencyKey"].includes(k)) ||
-      input.productRef !== "push_up" || !boundedId(input.idempotencyKey) ||
+      !["push_up", "nutrition", "rugby", "fitness"].includes(input.productRef) || !boundedId(input.idempotencyKey) ||
       typeof input.objective !== "string" || !input.objective.trim() ||
       input.objective.length > 300 || /[\u0000-\u001f\u007f]/.test(input.objective))
     throw problem("invalid_preparation_assignment");
@@ -252,7 +252,7 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
     const state = read();
     const original = state.records.find(r => r.work.id === workId);
     if (!original) return null;
-    return { receipt: original.receipt, work: original.work,
+    return { receipt: original.receipt, work: original.work, productRef: original.intent.productRef,
       prepared: (state.preparations || []).some(p => p.work.id === workId) };
   }
   function listOwnerIntakes(actorRef) {
@@ -261,7 +261,7 @@ function createPreparationIntake({ filePath, organizationId, scoutKernel, clock 
     const byWork = new Map(preparations.map(p => [p.work.id, p]));
     return records.filter(r => r.receipt.actorRef === actorRef).map(r => {
       const prepared = byWork.get(r.work.id);
-      return { workId: r.work.id, receiptRef: r.receipt.id, objective: r.objective.objective,
+      return { workId: r.work.id, receiptRef: r.receipt.id, productRef: r.intent.productRef, objective: r.objective.objective,
         state: prepared?.work.state || r.work.state, artifact: prepared?.artifact || null };
     });
   }
