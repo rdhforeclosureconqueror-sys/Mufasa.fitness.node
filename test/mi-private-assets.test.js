@@ -7,7 +7,12 @@ const path = require("node:path");
 const { MI_PRIVATE_MOTION_FILES, isPrivateMotionAssetPath, excludePrivateMotionAssets } = require("../src/config/miPrivateAssets");
 
 test("all MI-only modules and normalized static aliases are recognized", () => {
-  assert.equal(MI_PRIVATE_MOTION_FILES.length, 3);
+  assert.deepEqual([...MI_PRIVATE_MOTION_FILES].sort(), [
+    "recorded-movement-analysis.js",
+    "movement-analysis-report.js",
+    "motion-lab-movement-import.js",
+    "universal-motion-targets.js"
+  ].sort());
   for (const name of MI_PRIVATE_MOTION_FILES) {
     for (const alias of ["/motion/" + name, "/motion//" + name,
       "/motion/sub/../" + name, "/motion%2F" + name,

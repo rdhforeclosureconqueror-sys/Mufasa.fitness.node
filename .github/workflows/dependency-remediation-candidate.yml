@@ -31,12 +31,24 @@ jobs:
         run: |
           set -o pipefail
           timeout --signal=TERM --kill-after=15s 8m npm test -- --test-timeout=60000 2>&1 | tee "$RUNNER_TEMP/full-regression.log"
+      - name: Summarize application regression failures
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/full-regression.log" ]; then
+            node scripts/security-regression-report.js "$RUNNER_TEMP/full-regression.log" > "$RUNNER_TEMP/full-regression-report.json"
+            echo '### Full application regression' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/full-regression-report.json" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Preserve regression logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: security-regression-logs
-          path: ${{ runner.temp }}/full-regression.log
+          path: |
+            ${{ runner.temp }}/full-regression.log
+            ${{ runner.temp }}/full-regression-report.json
       - name: Record security readiness evidence
         if: success() && github.head_ref == 'fix/fm-security-dependencies'
         env:

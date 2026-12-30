@@ -92,7 +92,7 @@ jobs:
         run: node --test test/rugby-post-combine-coach-preview.test.js test/rugby-post-combine-across-jobs.test.js test/rugby-post-combine-development-rating.test.js test/rugby-post-combine-field-drills.test.js test/rugby-post-combine-template-review.test.js test/rugby-priority-program-draft.test.js test/rugby-priority-program-preview.test.js test/rugby-priority-exercise-review.test.js test/rugby-catalog-exercise-selection.test.js test/rugby-exercise-relevance.test.js test/rugby-position-evidence-context.test.js test/rugby-ranked-program-preview.test.js test/rugby-exercise-variation-review.test.js test/rugby-prescription-workload-review.test.js test/rugby-schedule-frequency.test.js
       - name: Run shared program and exercise intelligence regressions
         run: node --test test/program-engine.test.js test/program-generation.test.js test/program-ai-coach-context.test.js test/exercise-intelligence.test.js
-      - name: Smoke test live Rugby HQ assets
-        run: node --test test/rugby-live-public-smoke.test.js
+      - name: Verify Rugby private route authentication locally
+        run: node --test test/rugby-route-auth-coverage.test.js
       - name: Verify assessment-to-exercise trace and eligibility restrictions
         run: node --test test/rugby-assessment-exercise-intelligence.test.js test/rugby-development-priorities.test.js test/rugby-development-ui.test.js test/rugby-position-evidence-context.test.js test/rugby-competency-summary.test.cjs docs/rugby/master-intelligence-v1/prototypes/exercise-eligibility.test.cjs

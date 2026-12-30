@@ -31,6 +31,20 @@ function movementRoutes(source) {
   }
   return routes;
 }
+// The Council installer uses a constant prefix instead of literal route paths.
+// Parse only this reviewed prefix and fail closed on unsupported expressions.
+function councilRoutes(source) {
+  const declarations=[...source.matchAll(/\bconst councilPath\s*=\s*["']([^"']+)["']/g)];
+  const registrations=[...source.matchAll(/\bapp\.(get|post|put|patch|delete)\s*\(\s*councilPath\b/g)];
+  if(!declarations.length&&!registrations.length)return [];
+  requireEvidence(declarations.length===1,"Council path constant");
+  return registrations.map(match=>{
+    const rest=source.slice(match.index+match[0].length);
+    const arg=rest.match(/^\s*(?:\+\s*["']([^"']+)["']\s*)?,/);
+    requireEvidence(arg,"unrecognized Council route expression");
+    return `${match[1].toUpperCase()} ${declarations[0][1]}${arg[1]||""}`;
+  });
+}
 function collectInventory(root) {
   const read = file => fs.readFileSync(path.join(root,file),"utf8");
   const server = read("server.js"), world = read("world-bridge-server.js");
@@ -39,7 +53,7 @@ function collectInventory(root) {
     [server, /\binstallCommunityCardRoutes\s*\(\s*\{/, "src/routes/communityCardRoutes.js"],
     [world, /\binstallRugbyProfileRoutes\s*\(\s*\{/, "src/routes/rugbyProfileRoutes.js"]
   ];
-  const routes = literalRoutes(server);
+  const routes = [...literalRoutes(server),...councilRoutes(server)];
   for (const [host, install, file] of modules) {
     requireEvidence(install.test(host), `installer ${file}`);
     routes.push(...literalRoutes(read(file)));
@@ -65,4 +79,4 @@ function auditInventory(runtime, contract) {
   return {missing: unique(runtime.filter(key => !contractSet.has(key))),
     stale: unique(declared.filter(key => !runtimeSet.has(key))), duplicates: unique(duplicates), incomplete: unique(incomplete)};
 }
-module.exports = {collectInventory, auditInventory, movementRoutes};
+module.exports = {collectInventory, auditInventory, movementRoutes, councilRoutes};

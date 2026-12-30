@@ -25,7 +25,19 @@ function googleConfigurationFromEnv(env=process.env){
 function googleRequest({fetchImpl=globalThis.fetch,accessToken,url,body}){
  if(typeof fetchImpl!=="function")throw new Error("fetch_implementation_required");
  const token=requireText(accessToken,"google_access_token");
- return fetchImpl(url,{method:"POST",headers:{authorization:`Bearer ${token}`,"content-type":"application/json"},body:JSON.stringify(body)});
+ return fetchImpl(url,{method:"POST",headers:{authorization:`Bearer ${token}`,"content-type":"application/json"},body:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(15000)});
+}
+
+async function readGoogleJson(response){
+ // Bound bytes before parsing real Fetch responses. The json fallback supports
+ // existing in-process fixture readers; the runtime always supplies a stream.
+ if(!response.body?.getReader)return response.json();
+ const reader=response.body.getReader(),chunks=[];let size=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;
+  if(size>1024*1024){await reader.cancel();throw new Error("google_response_too_large")}
+  chunks.push(Buffer.from(value));
+ }return JSON.parse(Buffer.concat(chunks).toString("utf8"));}
+ finally{reader.releaseLock()}
 }
 
 function createGoogleSearchConsoleSource({organizationId,fetchImpl=globalThis.fetch,accessToken,siteUrl,authorizationVerified=false,resourceVerified=false,clock=()=>new Date()}={}){
@@ -34,7 +46,7 @@ function createGoogleSearchConsoleSource({organizationId,fetchImpl=globalThis.fe
   const site=requireText(siteUrl,"search_console_site_url");
   const response=await googleRequest({fetchImpl,accessToken,url:`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`,body:{startDate,endDate,dimensions,rowLimit,startRow}});
   if(!response.ok)throw new Error(`search_console_http_${response.status}`);
-  const payload=await response.json(),observedAt=clock().toISOString(),recordRef=`gsc:${hash(payload)}`;
+  const payload=await readGoogleJson(response),observedAt=clock().toISOString(),recordRef=`gsc:${hash(payload)}`;
   return {status:"READ",records:payload.rows||[],evidenceRefs:[recordRef],providerMetadata:{observedAt,rowCount:(payload.rows||[]).length,responseAggregationType:payload.responseAggregationType||null}};
  };
  const adapter=createSearchConsoleAdapter({configuration:{authorizationVerified,resourceVerified},reader});
@@ -47,8 +59,8 @@ function createGoogleAnalyticsSource({organizationId,fetchImpl=globalThis.fetch,
   const property=requireText(propertyId,"ga4_property_id").replace(/^properties\//,"");
   const response=await googleRequest({fetchImpl,accessToken,url:`https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(property)}:runReport`,body:{dateRanges,dimensions,metrics,limit,offset}});
   if(!response.ok)throw new Error(`ga4_http_${response.status}`);
-  const payload=await response.json(),observedAt=clock().toISOString(),recordRef=`ga4:${hash(payload)}`;
-  return {status:"READ",records:payload.rows||[],evidenceRefs:[recordRef],providerMetadata:{observedAt,rowCount:Number(payload.rowCount||0),metadata:payload.metadata||null}};
+  const payload=await readGoogleJson(response),observedAt=clock().toISOString(),recordRef=`ga4:${hash(payload)}`;
+  return {status:"READ",records:payload.rows||[],evidenceRefs:[recordRef],providerMetadata:{observedAt,rowCount:Number(payload.rowCount||0),metadata:payload.metadata||null,dimensionHeaders:payload.dimensionHeaders||[],metricHeaders:payload.metricHeaders||[]}};
  };
  const adapter=createGA4Adapter({configuration:{authorizationVerified,resourceVerified},reader});
  return Object.freeze({...adapter,read:async request=>markVerifiedProviderRead(await adapter.read(request))});
