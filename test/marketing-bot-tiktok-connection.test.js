@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),os=require("node:os"),path=require("node:path"),crypto=require("node:crypto");
 const c=require("../src/business-os/scout/tiktok-social-contract");
-const {createTikTokConnection,CONSENT,CONNECT}=require("../src/business-os/organization/tiktok-connection");
+const {createTikTokConnection,CONSENT,CONNECT,BATCH_CONSENT}=require("../src/business-os/organization/tiktok-connection");
 const owner={actorRef:"owner-a",actorOrganizationId:"org-a"},other={actorRef:"owner-b",actorOrganizationId:"org-a"};
 const redirectUri="https://example.com/command-center.html";
 const metadata={issuer:c.AUTHORITY,authorization_endpoint:c.AUTHORITY+"/tiktok/authorize",registration_endpoint:c.AUTHORITY+"/tiktok/register",token_endpoint:c.AUTHORITY+"/tiktok/token",revocation_endpoint:c.AUTHORITY+"/tiktok/revoke"};
@@ -12,7 +12,7 @@ function fixture(t,{discoveryFailure=false}={}){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"tiktok-connection-"));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
  const calls=[];let username="milelefit",reqNum=0;
  const opts={directory,key:crypto.randomBytes(32),redirectUri,organizationId:"org-a",expectedHandle:"milelefit",clock:()=>Date.parse("2026-12-29T12:00:00Z"),
-  readSource:w=>w==="work-a"?{receipt:{id:"receipt-a",actorRef:"owner-a",organizationId:"org-a",executionAuthorized:false},work:{id:w,organizationId:"org-a",missionType:"DISCOVER_CANDIDATE"}}:null,
+  readSource:w=>w==="work-a"?{productRef:"nutrition",receipt:{id:"receipt-a",actorRef:"owner-a",organizationId:"org-a",executionAuthorized:false},work:{id:w,organizationId:"org-a",missionType:"DISCOVER_CANDIDATE"}}:null,
   fetchImpl:async(url,o)=>{
    calls.push({url,method:o.method});
    if(url===c.RESOURCE_METADATA)throw Error("optional resource discovery must not be required");
@@ -73,4 +73,17 @@ test("direct documented discovery reports safe failure stage without provider bo
  await assert.rejects(f.service.begin({approval:CONNECT},owner),e=>e.code==="tiktok_discovery_http_503"&&!e.message.includes("provider-private-body"));
  assert.equal(f.calls.length,1);assert.equal(f.calls[0].method,"GET");
  assert.equal(f.service.status(owner).status,"NOT_CONNECTED");
+});
+
+test("GRM-02C.2 canonical batch preview and exact consent preserve five receipts",async t=>{
+ const f=fixture(t),s=f.service;
+ const p=s.previewBatch("work-a",owner);assert.equal(p.product,"nutrition");assert.equal(p.keywords.length,5);assert.equal(f.calls.length,0);
+ assert.throws(()=>s.previewBatch("work-a",other),/scope_denied/);
+ await assert.rejects(s.runBatch({workId:"work-a",keywords:p.keywords,approval:CONSENT},owner),/consent_required/);
+ await assert.rejects(s.runBatch({workId:"work-a",keywords:["unapproved"],approval:BATCH_CONSENT},owner),/plan_changed/);
+ assert.equal(f.calls.length,0);
+ await s.complete(await begin(s),owner);
+ const r=await s.runBatch({workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT},owner);
+ assert.equal(r.status,"COMPLETE");assert.equal(r.completed.length,5);
+ assert.deepEqual(f.restart().list("work-a",owner).records.map(x=>x.result.keyword),p.keywords);
 });

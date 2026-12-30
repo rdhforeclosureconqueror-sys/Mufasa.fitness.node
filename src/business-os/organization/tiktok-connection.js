@@ -12,6 +12,9 @@ const {createTikTokAssignmentResearch}=require("./tiktok-assignment-research");
 const fail=(code,status=400)=>Object.assign(Error(code),{code,status});
 const id=x=>typeof x==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(x);
 const exact=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
+const {createProductResearchPlanner}=require("../scout/product-research-planner");
+const {createProductResearchRunner}=require("./product-research-runner");
+const BATCH_CONSENT="APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH";
 const CONSENT="APPROVE_TIKTOK_READ_ONLY_RESEARCH";
 const CONNECT="CONNECT_TIKTOK_READ_ONLY";
 const PINNED={issuer:c.AUTHORITY,authorization_endpoint:c.AUTHORITY+"/tiktok/authorize",registration_endpoint:c.AUTHORITY+"/tiktok/register",token_endpoint:c.AUTHORITY+"/tiktok/token",revocation_endpoint:c.AUTHORITY+"/tiktok/revoke"};
@@ -23,7 +26,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  const client=createTikTokResearchClient({fetchImpl});
  const grants=new Map(),busy=new Set();
  const research=createTikTokAssignmentResearch({filePath:path.join(directory,"evidence.json"),organizationId,expectedHandle,readSource,vault,client,clock:()=>new Date(clock()),
-  authorizeResearch:g=>{const a=grants.get(g.actorRef);return Boolean(a&&a.workId===g.workId&&a.keyword===g.keyword&&a.intakeReceiptRef===g.intakeReceiptRef&&clock()<a.expiresAt)}});
+  authorizeResearch:g=>{const a=grants.get(g.actorRef);return Boolean(a&&a.workId===g.workId&&(a.keyword===g.keyword||a.keywords?.includes(g.keyword))&&a.intakeReceiptRef===g.intakeReceiptRef&&clock()<a.expiresAt)}});
  function actor(i){if(!id(i?.actorRef)||i.actorOrganizationId!==organizationId)throw fail("tiktok_connection_scope_denied",403);return {actorRef:i.actorRef,organizationId}}
  async function exclusive(i,fn){const a=actor(i);if(busy.has(a.actorRef))throw fail("tiktok_connection_busy",409);busy.add(a.actorRef);try{return await fn(a)}finally{busy.delete(a.actorRef)}}
  // TikTok documents direct authorization-server discovery; protected-resource
@@ -68,9 +71,35 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
   return exclusive(i,async a=>{if(!id(body.workId))throw fail("tiktok_evidence_scope_denied",403);const s=readSource(body.workId);if(!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id))throw fail("tiktok_evidence_scope_denied",403);
    grants.set(a.actorRef,{workId:body.workId,keyword:body.keyword,intakeReceiptRef:s.receipt.id,expiresAt:clock()+60000});
    try{return await research.run({workId:body.workId,keyword:body.keyword},i)}finally{grants.delete(a.actorRef)}})}
+ const plan=createProductResearchPlanner();
+ function batchSource(workId,i){
+  const a=actor(i),s=readSource(workId);
+  if(!id(workId)||!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id)||s.receipt.executionAuthorized!==false||s.work?.id!==workId||s.work.missionType!=="DISCOVER_CANDIDATE")throw fail("tiktok_evidence_scope_denied",403);
+  const product={nutrition:"nutrition",rugby:"rugby",fitness:"fitness"}[s.productRef];
+  if(!product)throw fail("tiktok_batch_product_unsupported",400);
+  return {product,intakeReceiptRef:s.receipt.id};
+ }
+ function previewBatch(workId,i){
+  const s=batchSource(workId,i),p=plan(s.product);
+  return {workId,product:p.product,keywords:p.queries.map(q=>q.keyword),executionAuthorized:false};
+ }
+ async function runBatch(body,i){
+  if(!exact(body,["workId","approval","keywords"])||body.approval!==BATCH_CONSENT)throw fail("tiktok_batch_consent_required",403);
+  return exclusive(i,async a=>{
+   const s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
+   if(!Array.isArray(body.keywords)||JSON.stringify(body.keywords)!==JSON.stringify(p.keywords))throw fail("tiktok_batch_plan_changed",409);
+   const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
+   grants.set(a.actorRef,grant);
+   const runner=createProductResearchRunner({plan,research,authorizeBatch:g=>{
+    const current=batchSource(g.workId,i);
+    return grants.get(a.actorRef)===grant&&clock()<grant.expiresAt&&g.workId===grant.workId&&g.product===s.product&&current.product===s.product&&current.intakeReceiptRef===s.intakeReceiptRef&&JSON.stringify(g.keywords)===JSON.stringify(grant.keywords);
+   }});
+   try{return await runner({workId:body.workId,product:s.product},i)}finally{grants.delete(a.actorRef)}
+  });
+ }
  function list(workId,i){actor(i);return research.list(workId,i)}
  async function disconnect(body,i){if(!exact(body,["approval"])||body.approval!=="REVOKE_TIKTOK_ACCESS")throw fail("tiktok_disconnect_consent_required",403);
   return exclusive(i,async a=>{pending.cancel(a);return {...await vault.revokeAuthorization(a),executionAuthorized:false}})}
- return Object.freeze({status,begin,complete,verify,run,list,disconnect});
+ return Object.freeze({status,begin,complete,verify,run,previewBatch,runBatch,list,disconnect});
 }
-module.exports={createTikTokConnection,CONSENT,CONNECT};
+module.exports={createTikTokConnection,CONSENT,CONNECT,BATCH_CONSENT};
