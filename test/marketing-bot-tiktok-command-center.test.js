@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {create}=require("../public/command-center-tiktok");
 const scope={ownerRef:"owner-a",organizationId:"org-a"};
 const root="/api/admin/business-os/command/tiktok";
-function fixture({failureMessage}={}){
+function fixture({failureMessage,previewFailure}={}){
  const elements=new Map(),element=()=>({hidden:false,disabled:false,checked:false,value:"",textContent:"",children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}});
  const doc={getElementById:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id)},createElement:element};
  let auth={isAuthenticated:true,user:{id:"owner-a"},token:"fixture"},navigated=null;
@@ -13,6 +13,7 @@ function fixture({failureMessage}={}){
   if(url===root+"/verify")return {status:"CONNECTED_VERIFIED_NOW",executionAuthorized:false,account:{username:"milelefit",followers:282},verifiedAt:"2026-12-29T12:00:00Z"};
   if(url===root+"/begin"&&failureMessage)throw Error(failureMessage);
   if(url===root+"/begin")return {authorizationUrl:"https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social/oauth/tiktok/authorize?state=fixture",executionAuthorized:false};
+  if(url===root+"/batch/work-a"&&previewFailure)throw Error(previewFailure);
   if(url===root+"/batch/work-a")return {workId:"work-a",product:"fitness",keywords:["push ups"],executionAuthorized:false};
   if(url===root+"/batch")return {status:"COMPLETE",completed:[{keyword:"push ups",receiptId:"receipt-a"}],executionAuthorized:false,analystAdvanceAuthorized:false};
   if(url===root+"/research")return {receipt:{workId:"work-a",executionAuthorized:false}};
@@ -83,4 +84,14 @@ test("GRM-02C.5 status readback preserves last live verification for the same ow
  await $("tiktokScoutRefresh").onclick();assert.match($("tiktokScoutStatus").textContent,/CONNECTED.*Last verified/);
  await $("tiktokBatchPreview").onclick();$("tiktokBatchConsent").checked=true;$("tiktokBatchConsent").onchange();assert.equal($("tiktokBatchRun").disabled,false);
  f.logout();f.ui.update(scope,"work-a",true);assert.equal($("tiktokBatchRun").disabled,true);
+});
+
+test("GRM-02C.6 preview errors appear locally and never enable consent",async()=>{
+ const f=fixture({previewFailure:"Command state unavailable (400): TikTok request rejected or unconfirmed: tiktok_batch_product_unsupported"}),$=f.$;
+ f.ui.update(scope,"work-a",true);await $("tiktokBatchPreview").onclick();
+ assert.match($("tiktokBatchStatus").textContent,/tiktok_batch_product_unsupported/);assert.equal($("tiktokBatchConsent").disabled,true);assert.equal($("tiktokBatchRun").disabled,true);
+});
+test("GRM-02C.6 successful preview displays plan readiness",async()=>{
+ const f=fixture(),$=f.$;f.ui.update(scope,"work-a",true);await $("tiktokBatchPreview").onclick();
+ assert.match($("tiktokBatchStatus").textContent,/Plan ready · 1 queries/);assert.equal($("tiktokBatchConsent").disabled,false);assert.equal($("tiktokBatchRun").disabled,true);
 });
