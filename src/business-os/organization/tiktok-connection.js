@@ -73,9 +73,9 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    try{return await research.run({workId:body.workId,keyword:body.keyword},i)}finally{grants.delete(a.actorRef)}})}
  const plan=createProductResearchPlanner();
  function batchSource(workId,i){
-  const a=actor(i),s=readSource(workId);
-  if(!id(workId)||!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id)||s.receipt.executionAuthorized!==false||s.work?.id!==workId||s.work.missionType!=="DISCOVER_CANDIDATE")throw fail("tiktok_evidence_scope_denied",403);
-  const product={nutrition:"nutrition",rugby:"rugby",fitness:"fitness"}[s.productRef];
+  const a=actor(i);if(!id(workId))throw fail("tiktok_evidence_scope_denied",403);const s=readSource(workId);
+  if(!s||s.receipt?.actorRef!==a.actorRef||s.receipt.organizationId!==organizationId||!id(s.receipt.id)||s.receipt.executionAuthorized!==false||s.work?.id!==workId||s.work.missionType!=="DISCOVER_CANDIDATE")throw fail("tiktok_evidence_scope_denied",403);
+  const product=["nutrition","rugby","fitness"].includes(s.productRef)?s.productRef:null;
   if(!product)throw fail("tiktok_batch_product_unsupported",400);
   return {product,intakeReceiptRef:s.receipt.id};
  }
@@ -88,6 +88,10 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
   return exclusive(i,async a=>{
    const s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
    if(!Array.isArray(body.keywords)||JSON.stringify(body.keywords)!==JSON.stringify(p.keywords))throw fail("tiktok_batch_plan_changed",409);
+   // One batch per canonical intake, including uncertain outcomes. A fresh assignment is required for a new batch.
+   const batchDir=path.join(directory,"batch-attempts");fs.mkdirSync(batchDir,{recursive:true,mode:0o700});
+   const attempt=path.join(batchDir,crypto.createHash("sha256").update(JSON.stringify([organizationId,a.actorRef,body.workId,s.intakeReceiptRef])).digest("hex"));
+   try{const fd=fs.openSync(attempt,"wx",0o600);try{fs.writeFileSync(fd,JSON.stringify({startedAt:new Date(clock()).toISOString()}));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}const d=fs.openSync(batchDir,"r");try{fs.fsyncSync(d)}finally{fs.closeSync(d)}}catch(e){throw fail(e.code==="EEXIST"?"tiktok_batch_already_attempted":"tiktok_batch_attempt_unconfirmed",e.code==="EEXIST"?409:503)}
    const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
    grants.set(a.actorRef,grant);
    const runner=createProductResearchRunner({plan,research,authorizeBatch:g=>{
