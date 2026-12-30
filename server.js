@@ -2929,6 +2929,8 @@ function createApp(options = {}) {
     app.post("/api/admin/business-os/command/tiktok/begin",...guard,limit,handler((req,i)=>tiktokConnection.begin(req.body,i)));
     app.post("/api/admin/business-os/command/tiktok/complete",...guard,limit,handler((req,i)=>tiktokConnection.complete(req.body,i)));
     app.post("/api/admin/business-os/command/tiktok/verify",...guard,limit,handler((_req,i)=>tiktokConnection.verify(i)));
+    app.get("/api/admin/business-os/command/tiktok/batch/:workId",...guard,handler((req,i)=>tiktokConnection.previewBatch(req.params.workId,i)));
+    app.post("/api/admin/business-os/command/tiktok/batch",...guard,limit,handler((req,i)=>tiktokConnection.runBatch(req.body,i)));
     app.post("/api/admin/business-os/command/tiktok/research",...guard,limit,handler((req,i)=>tiktokConnection.run(req.body,i)));
     app.post("/api/admin/business-os/command/tiktok/disconnect",...guard,limit,handler((req,i)=>tiktokConnection.disconnect(req.body,i)));
   }
