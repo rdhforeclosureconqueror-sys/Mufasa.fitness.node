@@ -17,7 +17,9 @@
  function create({request,document:doc=global.document,auth=()=>global.AuthStateRuntime?.getCanonicalAuthState?.(),navigate=url=>global.location.assign(url),onCallback=()=>{}}={}){
   const $=id=>doc.getElementById(id),panel=$("tiktokScoutPanel");
   if(!panel)return null;
-  let scope=null,workId="",busy=false,generation=0,connection=null,verified=null,available=false,callbackOffered=false;
+  let scope=null,workId="",busy=false,generation=0,connection=null,verified=null,available=false,callbackOffered=false,batch=null,workGeneration=0;
+  const batchPanel=$("tiktokBatchPanel");
+  function resetBatch(){batch=null;if(batchPanel){$("tiktokBatchPlan").replaceChildren();$("tiktokBatchConsent").checked=false}}
   const say=value=>{$("tiktokScoutStatus").textContent=value};
   const line=(el,value)=>{const p=doc.createElement("p");p.textContent=value;el.append(p)};
   function ownerMatches(s=scope){const a=auth();return Boolean(s&&a?.isAuthenticated===true&&a.user?.id===s.ownerRef&&a.token)}
@@ -36,13 +38,14 @@
    $("tiktokScoutResearchConsent").disabled=!enabled||!workId;
    $("tiktokScoutRun").disabled=!enabled||!workId||!verified||!$("tiktokScoutResearchConsent").checked;
    $("tiktokScoutRead").disabled=!enabled||!workId;
+   if(batchPanel){$("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked;}
   }
-  function clear(){generation++;scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
+  function clear(){generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
    $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
   async function operation(fn){
    if(busy||!available||!ownerMatches())return;
-   const s=scope,g=generation,w=workId;busy=true;syncButtons();
-   const valid=()=>current(s,g),validWork=()=>valid()&&w===workId;
+   const s=scope,g=generation,w=workId,wg=workGeneration;busy=true;syncButtons();
+   const valid=()=>current(s,g),validWork=()=>valid()&&w===workId&&wg===workGeneration;
    try{await fn({valid,validWork,workId:w})}
    catch(error){if(valid()){
     const msg=String(error?.message||"");
@@ -100,11 +103,30 @@
    if(!validWork())return;if(r.receipt?.workId!==w||r.receipt.executionAuthorized!==false)throw Error("Invalid receipt");
    const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(validWork())render(data,w);
   });
+  if(batchPanel){
+   $("tiktokBatchConsent").onchange=syncButtons;
+   $("tiktokBatchPreview").onclick=()=>operation(async({validWork,workId:w})=>{
+    resetBatch();if(!w)return;
+    const p=await request(ROOT+"/batch/"+encodeURIComponent(w));if(!validWork())return;
+    if(p.workId!==w||p.executionAuthorized!==false||!["nutrition","rugby","fitness"].includes(p.product)||!Array.isArray(p.keywords)||!p.keywords.length||p.keywords.length>5||p.keywords.some(k=>typeof k!=="string"||!k.trim()||k.length>80))throw Error("Invalid plan");
+    batch=p;line($("tiktokBatchPlan"),"Product: "+p.product);for(const k of p.keywords)line($("tiktokBatchPlan"),k);
+   });
+   $("tiktokBatchRun").onclick=()=>operation(async({validWork,workId:w})=>{
+    if(!batch||batch.workId!==w||!verified||!$("tiktokBatchConsent").checked)return;
+    const keywords=[...batch.keywords];resetBatch();say("Running approved research plan…");
+    const r=await post("/batch",{workId:w,keywords,approval:"APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH"});
+    if(!validWork())return;
+    if(!["COMPLETE","PARTIAL"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
+    const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
+    render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.result.keyword===x.keyword)))throw Error("Batch readback mismatch");
+    say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
+   });
+  }
   function update(next,w,enabled){
    if(!enabled||!ownerMatches(next)){if(available)clear();return}
    const changed=!scope||scope.ownerRef!==next.ownerRef||scope.organizationId!==next.organizationId;
    if(changed){clear();scope=next;available=true;callbackOffered=Boolean(returned);if(callbackOffered){say("TikTok returned authorization. Confirm with this signed-in owner.");onCallback()}else say("Read connection status before research.")}
-   if(workId!==w){workId=w||"";$("tiktokScoutResults").replaceChildren();$("tiktokScoutResearchConsent").checked=false;}
+   if(workId!==w){workGeneration++;resetBatch();workId=w||"";$("tiktokScoutResults").replaceChildren();$("tiktokScoutResearchConsent").checked=false;}
    syncButtons();
   }
   return {update,invalidate:clear};
