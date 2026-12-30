@@ -38,7 +38,7 @@
    $("tiktokScoutResearchConsent").disabled=!enabled||!workId;
    $("tiktokScoutRun").disabled=!enabled||!workId||!verified||!$("tiktokScoutResearchConsent").checked;
    $("tiktokScoutRead").disabled=!enabled||!workId;
-   if(batchPanel){$("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked;}
+   if(batchPanel){const hint=$("tiktokBatchHint");if(hint)hint.textContent=!workId?"Select a marketing assignment above.":busy?"TikTok request in progress.":!enabled?"Owner authorization unavailable.":!batch?"Preview the selected assignment to generate research queries.":!verified?"Verify account live, then preview again.":"Review and approve this exact plan."; $("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked;}
   }
   function clear(){generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
    $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
@@ -52,13 +52,14 @@
     const safe=msg.match(/TikTok request rejected or unconfirmed: (tiktok_[a-z0-9_]{1,120}|oauth_[a-z0-9_]{1,120})$/);
     const http=msg.match(/^Command state unavailable \((\d{3}|NETWORK)\):/);
     const detail=safe?safe[1]:msg==="Invalid authorization URL"?"authorization_url_invalid":http?"http_"+http[1]:"request_unconfirmed";
-    say("Request not confirmed · "+detail+(detail.startsWith("tiktok_research_tool_error")?". Research not saved. Verify the account if needed; do not reconnect unless authorization has expired.":". Refresh status or reconnect before retrying."));
+    if(detail==="http_403"){verified=null;resetBatch();}
+    say("Request not confirmed · "+detail+(detail.startsWith("tiktok_research_tool_error")?". Research not saved. Verify the account if needed; do not reconnect unless authorization has expired.":". Read saved evidence and verify the owner session before retrying. Reconnect only if authorization has expired."));
    }}
    finally{busy=false;syncButtons()}
   }
   const post=(route,body={})=>request(ROOT+route,{method:"POST",body:JSON.stringify(body),timeoutMs:65000});
   function showStatus(r){if(r?.executionAuthorized!==false||!["NOT_CONNECTED","AUTHORIZED_UNVERIFIED","REAUTH_REQUIRED"].includes(r.status))throw Error("Invalid status");
-   connection=r;verified=null;say(r.status.replaceAll("_"," ")+" · Verify account to confirm live access.")}
+   connection=r;if(r.status!=="AUTHORIZED_UNVERIFIED"){verified=null;resetBatch();}if(verified&&r.status==="AUTHORIZED_UNVERIFIED"){say("CONNECTED · @"+verified.account.username+" · Followers: "+(verified.account.followers??"UNKNOWN")+" · Last verified "+new Date(verified.verifiedAt).toLocaleString());}else say(r.status.replaceAll("_"," ")+" · Verify account to confirm live access.")}
   function showVerified(r){if(r?.status!=="CONNECTED_VERIFIED_NOW"||r.executionAuthorized!==false||r.account?.username?.toLowerCase()!=="milelefit"||!Number.isFinite(Date.parse(r.verifiedAt)))throw Error("Unverified account");
    verified=r;connection={status:"AUTHORIZED_UNVERIFIED"};say("CONNECTED · @"+r.account.username+" · Followers: "+(r.account.followers??"UNKNOWN")+" · Verified "+new Date(r.verifiedAt).toLocaleString())}
   function refresh(){return operation(async({valid})=>{const r=await request(ROOT);if(valid())showStatus(r)})}
@@ -88,11 +89,11 @@
    const payload=returned;returned=null;callbackOffered=false;
    const r=await post("/complete",payload);if(valid())showVerified(r);
   });
-  $("tiktokScoutVerify").onclick=()=>operation(async({valid})=>{verified=null;const r=await post("/verify");if(valid())showVerified(r)});
+  $("tiktokScoutVerify").onclick=()=>operation(async({valid})=>{verified=null;resetBatch();const r=await post("/verify");if(valid())showVerified(r)});
   $("tiktokScoutRefresh").onclick=refresh;
   $("tiktokScoutDisconnect").onclick=()=>operation(async({valid})=>{
    if(!global.confirm("Disconnect Scout and revoke its TikTok authorization?"))return;
-   verified=null;const r=await post("/disconnect",{approval:"REVOKE_TIKTOK_ACCESS"});if(valid()&&r.status==="NOT_CONNECTED"){verified=null;connection=r;say(r.providerRevoked?"Disconnected · TikTok authorization revoked.":"No stored authorization to revoke.")}
+   verified=null;resetBatch();const r=await post("/disconnect",{approval:"REVOKE_TIKTOK_ACCESS"});if(valid()&&r.status==="NOT_CONNECTED"){verified=null;connection=r;say(r.providerRevoked?"Disconnected · TikTok authorization revoked.":"No stored authorization to revoke.")}
   });
   $("tiktokScoutRead").onclick=()=>operation(async({validWork,workId:w})=>{if(!w)return;const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(validWork())render(data,w)});
   $("tiktokScoutRun").onclick=()=>operation(async({validWork,workId:w})=>{
