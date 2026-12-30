@@ -60,6 +60,9 @@
 
   function ownerMatches(s=scope){const a=auth();return Boolean(s&&a?.isAuthenticated===true&&a.user?.id===s.ownerRef&&a.token)}
   function keyFor(s){return "mufasa.marketing.pending.v1:"+encodeURIComponent(s.organizationId)+":"+encodeURIComponent(s.ownerRef)}
+  function selectionKey(){return scopeKey?scopeKey+":selected":null}
+  function rememberSelection(){try{if(selectionKey()){if(selected)storage?.setItem(selectionKey(),selected);else storage?.removeItem(selectionKey())}}catch{}}
+  function restoreSelection(){try{const v=storage?.getItem(selectionKey());return typeof v==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(v)?v:""}catch{return ""}}
   function restore(s){
    scopeKey=keyFor(s);pending=null;storageOK=true;
    try{
@@ -104,7 +107,7 @@
    const old=selected;select.replaceChildren();
    const first=doc.createElement("option");first.value="";first.textContent="Choose an assignment";select.append(first);
    for(const item of scout?.work||[]){const opt=doc.createElement("option");opt.value=item.workId;opt.textContent=item.objective+" · "+item.authorityState;select.append(opt)}
-   if(!currentItem())selected="";
+   if(scout&&!currentItem()){selected=restoreSelection();if(!currentItem())selected="";}
    if(old!==selected)$("scoutApproveConsent").checked=false;
    select.value=selected;details.replaceChildren();findings.replaceChildren();
    const item=currentItem();
@@ -176,7 +179,7 @@
     const result=await request(ROOT+"/assignments",{method:"POST",body:JSON.stringify(pending)});
     if(!stillCurrent(expected,at))return;
     if(!result.receipt?.id||result.receipt.executionAuthorized!==false||!result.work?.id)throw Error("Assignment receipt unavailable");
-    storage.removeItem(scopeKey);pending=null;field.value="";selected=result.work.id;
+    storage.removeItem(scopeKey);pending=null;field.value="";selected=result.work.id;rememberSelection();
     status("marketingAssignmentStatus","Assignment saved · "+result.work.id+" · Preparation only");
    }catch(error){if(stillCurrent(expected,at))status("marketingAssignmentStatus","Assignment not confirmed. Retry the same objective and key after reload. "+error.message)}
    finally{busy=false;if(stillCurrent(expected,at))await reconcile(expected,at);sync()}
@@ -203,11 +206,11 @@
   }
   if(researchPanel){$("marketingResearchConsent").onchange=syncResearch;$("marketingResearchImport").onclick=()=>research(true);$("marketingResearchRefresh").onclick=()=>research(false)}
   $("marketingAssignmentForm").onsubmit=submit;
-  $("scoutWorkSelect").onchange=()=>{selected=$("scoutWorkSelect").value;$("scoutApproveConsent").checked=false;show()};
+  $("scoutWorkSelect").onchange=()=>{selected=$("scoutWorkSelect").value;rememberSelection();$("scoutApproveConsent").checked=false;show()};
   $("scoutApproveConsent").onchange=sync;
   $("scoutAuthorize").onclick=()=>act("authorize");$("scoutPrepare").onclick=()=>act("prepare");$("scoutRevoke").onclick=()=>act("revoke");
   $("scoutRefresh").onclick=()=>refreshScout();
-  function selectWork(id){if(scout?.work.some(x=>x.workId===id)){selected=id;$("scoutApproveConsent").checked=false;show()}}
+  function selectWork(id){if(scout?.work.some(x=>x.workId===id)){selected=id;rememberSelection();$("scoutApproveConsent").checked=false;show()}}
   return {update,invalidate,selectWork,sync};
  }
  global.CommandCenterMarketing=Object.freeze({create});
