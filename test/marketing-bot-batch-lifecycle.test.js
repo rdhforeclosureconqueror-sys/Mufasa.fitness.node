@@ -33,3 +33,8 @@ test("later saved evidence survives failure of first missing query",async()=>{
  const r=await run({workId:"work",product:"nutrition"},{});
  assert.equal(r.status,"PARTIAL");assert.deepEqual(calls,[keys[0]]);assert.deepEqual(r.completed,[{keyword:keys[2],receiptId:"receipt-"+keys[2]}]);assert.deepEqual(r.remaining,keys.slice(0,2));
 });
+
+test("runtime probe excludes competing lock and leaves no probe artifacts",t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"batch-probe-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ assert.equal(createBatchExecutionState(dir).preflight(),true);assert.deepEqual(fs.readdirSync(dir),[]);
+});
