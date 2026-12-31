@@ -122,3 +122,28 @@ test("ambiguous provider outcome survives restart and blocks immediate reacquisi
  f.advance(900000);f.loseResponse(false);
  assert.equal((await f.restart().runBatch(body,owner)).status,"COMPLETE");
 });
+
+test("legacy uncertain plan preserves cooldown and reconciles receipts on approved migration",async t=>{
+ const f=fixture(t),s=f.service;
+ await s.complete(await begin(s),owner);
+ const diet=await s.run({workId:"work-a",keyword:"Diet",approval:CONSENT},owner);
+ const holistic=await s.run({workId:"work-a",keyword:"holisticnutrition",approval:CONSENT},owner);
+ const legacy=["holistic nutrition","whole foods","diet","calorie tracking","sports nutrition"];
+ const hash=crypto.createHash("sha256").update(JSON.stringify(["nutrition",legacy])).digest("hex");
+ const state=require("../src/business-os/organization/batch-execution-state").createBatchExecutionState(path.join(f.directory,"batch-state"));
+ const scope=["org-a","owner-a","work-a","receipt-a"];
+ state.save(scope,{planHash:hash,status:"UNCERTAIN",completed:[],attempts:1,windowStartedAt:Date.parse("2026-12-29T12:00:00Z"),updatedAt:"2026-12-29T12:00:00.000Z"});
+ const restarted=f.restart(),p=restarted.previewBatch("work-a",owner),body={workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT};
+ const calls=f.calls.length;
+ assert.equal(restarted.batchStatus("work-a",owner).completed.length,2);
+ await assert.rejects(restarted.runBatch({...body,keywords:legacy},owner),/plan_changed/);
+ assert.equal((await restarted.runBatch(body,owner)).status,"UNCERTAIN");
+ assert.equal(f.calls.length,calls);
+ f.advance(900000);
+ const result=await f.restart().runBatch(body,owner);
+ assert.equal(result.status,"COMPLETE");assert.equal(result.completed.length,5);
+ assert.equal(result.completed.find(e=>e.keyword==="diet").receiptId,diet.receipt.id);
+ assert.equal(result.completed.find(e=>e.keyword==="holisticnutrition").receiptId,holistic.receipt.id);
+ assert.equal(state.read(scope).legacyPlanHash,hash);
+ assert.equal(f.restart().list("work-a",owner).records.length,5);
+});
