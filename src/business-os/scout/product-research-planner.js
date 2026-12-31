@@ -16,7 +16,7 @@ function createProductResearchPlanner({readPortfolio=createProductPortfolioEvide
   const matrix=sources.find(s=>s.source===MATRIX&&s.status==="READ");
   const capabilities=(Array.isArray(matrix?.features)?matrix.features:[]).filter(f=>spec.features.includes(f.featureId)).map(f=>({featureId:f.featureId,name:f.name,recordedLaunchStatus:f.launchStatus,source:MATRIX,sha256:matrix.sha256}));
   const historicalSources=sources.filter(s=>spec.documents.includes(s.domain)&&["READ","PARTIAL"].includes(s.status)).map(s=>({source:s.source,domain:s.domain,status:s.status,sha256:s.sha256}));
-  return {product:key,capabilities,historicalSources,portfolioStatus:portfolio?.status||"UNAVAILABLE",currentReadiness:"UNKNOWN",queries:spec.topics.map(keyword=>({keyword,basis:"PRODUCT_DOMAIN_RESEARCH_HYPOTHESIS"})),trendStatus:"UNKNOWN",executionAuthorized:false,analystAdvanceAuthorized:false,limitations:["Research topics are hypotheses, not verified product capabilities.","Historical records do not establish current release readiness.","No provider acquisition or trend measurement performed."]};
+  return {product:key,capabilities,historicalSources,portfolioStatus:portfolio?.status||"UNAVAILABLE",currentReadiness:"UNKNOWN",queries:spec.topics.map(topic=>({keyword:topic.replace(/ /g,""),legacyKeyword:topic,basis:"PRODUCT_DOMAIN_RESEARCH_HYPOTHESIS"})),trendStatus:"UNKNOWN",executionAuthorized:false,analystAdvanceAuthorized:false,limitations:["Research topics are hypotheses, not verified product capabilities.","Historical records do not establish current release readiness.","No provider acquisition or trend measurement performed."]};
  };
 }
 module.exports={createProductResearchPlanner};

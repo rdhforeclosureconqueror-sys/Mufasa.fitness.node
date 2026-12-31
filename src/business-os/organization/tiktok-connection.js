@@ -85,6 +85,9 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
   const s=batchSource(workId,i),p=plan(s.product);
   return {workId,product:p.product,keywords:p.queries.map(q=>q.keyword),executionAuthorized:false};
  }
+ function legacyHash(product){return crypto.createHash("sha256").update(JSON.stringify([product,plan(product).queries.map(q=>q.legacyKeyword)])).digest("hex")}
+ function compatible(prior,hash,product){return !prior||prior.planHash===hash||prior.planHash===legacyHash(product)}
+ function matches(e,keyword){return typeof e.result?.keyword==="string"&&e.result.keyword.toLowerCase()===keyword.toLowerCase()&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false}
  async function runBatch(body,i){
   if(!exact(body,["workId","approval","keywords"])||body.approval!==BATCH_CONSENT)throw fail("tiktok_batch_consent_required",403);
   const a=actor(i),s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
@@ -93,18 +96,18 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
   const planHash=crypto.createHash("sha256").update(JSON.stringify([s.product,p.keywords])).digest("hex");
   const view=(status,completed=[],extra={})=>({status,completed,remaining:p.keywords.filter(k=>!completed.some(e=>e.keyword===k)),executionAuthorized:false,analystAdvanceAuthorized:false,...extra});
   const release=lifecycle.acquire(scope);
-  if(!release){const prior=lifecycle.read(scope);if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);return view(lifecycle.lockStatus(scope)==="RUNNING"?"RUNNING":"UNCERTAIN",prior?.completed||[])}
+  if(!release){const prior=lifecycle.read(scope);if(!compatible(prior,planHash,s.product))throw fail("tiktok_batch_plan_changed",409);return view(lifecycle.lockStatus(scope)==="RUNNING"?"RUNNING":"UNCERTAIN",prior?.planHash===planHash?prior.completed:[])}
   try{
    const prior=lifecycle.read(scope);
-   if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);
+   if(!compatible(prior,planHash,s.product))throw fail("tiktok_batch_plan_changed",409);
    const saved=research.list(body.workId,i).records;
-   const completed=p.keywords.flatMap(keyword=>{const e=saved.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
+   const completed=p.keywords.flatMap(keyword=>{const e=saved.find(e=>matches(e,keyword));return e?[{keyword,receiptId:e.receipt.id}]:[]});
    let attempts=prior?.attempts??0;
    let windowStartedAt=prior?.windowStartedAt??clock();
    if(!Number.isFinite(windowStartedAt)||windowStartedAt>clock())throw fail("tiktok_batch_state_invalid",503);
    if(clock()-windowStartedAt>=900000){attempts=0;windowStartedAt=clock()}
    if(!Number.isSafeInteger(attempts)||attempts<0)throw fail("tiktok_batch_state_invalid",503);
-   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,attempts,windowStartedAt,updatedAt:new Date(clock()).toISOString(),...extra});
+   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,legacyPlanHash:prior?.legacyPlanHash||(prior?.planHash!==planHash?prior?.planHash:undefined),status,completed:entries,attempts,windowStartedAt,updatedAt:new Date(clock()).toISOString(),...extra});
    if(completed.length===p.keywords.length){persist("COMPLETE",completed);return view("COMPLETE",completed)}
    const ambiguous=prior&&["RUNNING","UNCERTAIN"].includes(prior.status);
    if(ambiguous&&clock()-Date.parse(prior.updatedAt)<900000)return view("UNCERTAIN",completed,{reason:"ACQUISITION_UNCONFIRMED",retryAfter:new Date(Date.parse(prior.updatedAt)+900000).toISOString()});
@@ -127,9 +130,9 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
   const a=actor(i),s=batchSource(workId,i),p=previewBatch(workId,i);
   const scope=[organizationId,a.actorRef,workId,s.intakeReceiptRef],prior=lifecycle.read(scope);
   const hash=crypto.createHash("sha256").update(JSON.stringify([s.product,p.keywords])).digest("hex");
-  if(prior&&prior.planHash!==hash)throw fail("tiktok_batch_plan_changed",409);
+  if(!compatible(prior,hash,s.product))throw fail("tiktok_batch_plan_changed",409);
   const records=research.list(workId,i).records;
-  const completed=p.keywords.flatMap(keyword=>{const e=records.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
+  const completed=p.keywords.flatMap(keyword=>{const e=records.find(e=>matches(e,keyword));return e?[{keyword,receiptId:e.receipt.id}]:[]});
   return {workId,status:completed.length===p.keywords.length?"COMPLETE":prior?.status==="RUNNING"?(lifecycle.lockStatus(scope)==="RUNNING"?"RUNNING":"UNCERTAIN"):prior?.status==="UNCERTAIN"?"UNCERTAIN":prior||completed.length?"PARTIAL":"NOT_STARTED",completed,remaining:p.keywords.filter(k=>!completed.some(e=>e.keyword===k)),executionAuthorized:false,analystAdvanceAuthorized:false};
  }
  function list(workId,i){actor(i);return research.list(workId,i)}
