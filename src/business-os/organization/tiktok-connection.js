@@ -106,6 +106,8 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    if(!Number.isSafeInteger(attempts)||attempts<0)throw fail("tiktok_batch_state_invalid",503);
    const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,attempts,windowStartedAt,updatedAt:new Date(clock()).toISOString(),...extra});
    if(completed.length===p.keywords.length){persist("COMPLETE",completed);return view("COMPLETE",completed)}
+   const ambiguous=prior&&["RUNNING","UNCERTAIN"].includes(prior.status);
+   if(ambiguous&&clock()-Date.parse(prior.updatedAt)<900000)return view("UNCERTAIN",completed,{reason:"ACQUISITION_UNCONFIRMED",retryAfter:new Date(Date.parse(prior.updatedAt)+900000).toISOString()});
    if(attempts>=3)return view("PARTIAL",completed,{reason:"RETRY_BUDGET_EXHAUSTED",retryAfter:new Date(windowStartedAt+900000).toISOString()});
    return await exclusive(i,async a=>{
     attempts++;persist("RUNNING",completed);
@@ -115,7 +117,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
      const current=batchSource(g.workId,i);
      return grants.get(a.actorRef)===grant&&clock()<grant.expiresAt&&g.workId===grant.workId&&g.product===s.product&&current.product===s.product&&current.intakeReceiptRef===s.intakeReceiptRef&&JSON.stringify(g.keywords)===JSON.stringify(grant.keywords);
     }});
-    try{const result=await runner({workId:body.workId,product:s.product},i);persist(result.status,result.completed,{reason:result.reason,failureCode:result.failureCode,failureStage:result.failureStage});return result}
+    try{const result=await runner({workId:body.workId,product:s.product},i);const uncertain=result.reason==="ACQUISITION_UNCONFIRMED"&&!["FF01_SCOPE","FF03_TOKEN","FF04_ACCOUNT"].includes(result.failureStage);const outcome=uncertain?{...result,status:"UNCERTAIN"}:result;persist(outcome.status,outcome.completed,{reason:outcome.reason,failureCode:outcome.failureCode,failureStage:outcome.failureStage});return outcome}
     catch(e){persist("UNCERTAIN",completed);throw e}
     finally{grants.delete(a.actorRef)}
    });
