@@ -16,12 +16,14 @@ function createProductResearchRunner({plan=createProductResearchPlanner(),resear
   const remaining=()=>keywords.filter(k=>!completed.some(e=>e.keyword===k));
   for(const keyword of keywords){
    const prior=saved.records.find(e=>e?.receipt?.workId===workId&&e.receipt.executionAuthorized===false&&e.receipt.analystAdvanceAuthorized===false&&e.result?.keyword===keyword&&typeof e.receipt.id==="string");
-   if(prior){completed.push({keyword,receiptId:prior.receipt.id});await onProgress([...completed]);continue}
+   if(prior){completed.push({keyword,receiptId:prior.receipt.id});await onProgress([...completed])}
+  }
+  for(const keyword of remaining()){
    if(!grant())return {status:"PARTIAL",completed,remaining:remaining(),reason:"GRANT_UNAVAILABLE",executionAuthorized:false,analystAdvanceAuthorized:false};
    try{
     const entry=await research.run({workId,keyword},identity);
     if(entry?.receipt?.workId!==workId||entry.receipt.executionAuthorized!==false||entry.receipt.analystAdvanceAuthorized!==false||entry.result?.keyword!==keyword||typeof entry.receipt.id!=="string")throw Error("receipt_invalid");
-    completed.push({keyword,receiptId:entry.receipt.id});
+    completed.push({keyword,receiptId:entry.receipt.id});completed.sort((a,b)=>keywords.indexOf(a.keyword)-keywords.indexOf(b.keyword));
     await onProgress([...completed]);
    }catch(e){
     const code=typeof e?.code==="string"&&/^tiktok_[a-z0-9_]{1,120}$/.test(e.code)?e.code:e?.message==="receipt_invalid"?"receipt_invalid":"acquisition_unknown";
