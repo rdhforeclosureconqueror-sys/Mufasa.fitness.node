@@ -11,15 +11,41 @@ function createBatchExecutionState(directory){
   const file=location(scope),tmp=file+"."+crypto.randomUUID()+".tmp";
   try{const fd=fs.openSync(tmp,"wx",0o600);try{fs.writeFileSync(fd,JSON.stringify({...state,version:1}));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(tmp,file);const d=fs.openSync(directory,"r");try{fs.fsyncSync(d)}finally{fs.closeSync(d)}}finally{fs.rmSync(tmp,{force:true})}
  }
+ // Immutable generation claims prevent two recovery contenders from replacing
+ // the same abandoned lock. Only a proven dead local process permits takeover.
+ function identity(pid){
+  try{return {boot:fs.readFileSync("/proc/sys/kernel/random/boot_id","utf8").trim(),namespace:fs.readlinkSync("/proc/self/ns/pid"),pid,start:fs.readFileSync("/proc/"+pid+"/stat","utf8").split(") ").pop().split(" ")[19]}}catch{return null}
+ }
+ function dead(owner){
+  const self=identity(process.pid);
+  if(!self||!owner||owner.boot!==self.boot||owner.namespace!==self.namespace||!Number.isSafeInteger(owner.pid)||owner.pid<=0||typeof owner.start!=="string")return false;
+  const current=identity(owner.pid);
+  if(current)return current.start!==owner.start;
+  try{process.kill(owner.pid,0);return false}catch(e){return e.code==="ESRCH"}
+ }
+ function latest(scope){
+  const base=location(scope)+".claim";
+  let n=0;
+  while(fs.existsSync(base+"."+n))n++;
+  return {next:base+"."+n,last:n?base+"."+(n-1):null};
+ }
  function lockStatus(scope){
-  const lock=location(scope)+".lock";
-  try{const st=fs.statSync(lock);return Date.now()-st.mtimeMs>120000?"UNCERTAIN":"RUNNING"}catch(e){if(e.code==="ENOENT")return "FREE";throw e}
+  if(fs.existsSync(location(scope)+".lock"))return "UNCERTAIN";
+  const {last}=latest(scope);if(!last||fs.existsSync(last+".released"))return "FREE";
+  const owner=JSON.parse(fs.readFileSync(last,"utf8"));
+  return dead(owner)||Date.now()-fs.statSync(last).mtimeMs>120000?"UNCERTAIN":"RUNNING";
  }
  function acquire(scope){
   fs.mkdirSync(directory,{recursive:true,mode:0o700});
-  const lock=location(scope)+".lock";let fd;
-  try{fd=fs.openSync(lock,"wx",0o600)}catch(e){if(e.code==="EEXIST")return null;throw e}
-  let released=false;return ()=>{if(released)return;released=true;fs.closeSync(fd);fs.unlinkSync(lock)};
+  if(fs.existsSync(location(scope)+".lock"))return null;
+  const {next,last}=latest(scope);
+  if(last&&!fs.existsSync(last+".released")&&!dead(JSON.parse(fs.readFileSync(last,"utf8"))))return null;
+  const tmp=next+"."+crypto.randomUUID()+".tmp";
+  try{
+   fs.writeFileSync(tmp,JSON.stringify(identity(process.pid)),{flag:"wx",mode:0o600});
+   try{fs.linkSync(tmp,next)}catch(e){if(e.code==="EEXIST")return null;throw e}
+  }finally{fs.rmSync(tmp,{force:true})}
+  let released=false;return ()=>{if(released)return;fs.writeFileSync(next+".released","",{flag:"wx",mode:0o600});released=true};
  }
  return Object.freeze({read,save,acquire,lockStatus});
 }
