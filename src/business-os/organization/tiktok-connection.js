@@ -100,10 +100,13 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    const saved=research.list(body.workId,i).records;
    const completed=p.keywords.flatMap(keyword=>{const e=saved.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
    let attempts=prior?.attempts??0;
+   let windowStartedAt=prior?.windowStartedAt??clock();
+   if(!Number.isFinite(windowStartedAt)||windowStartedAt>clock())throw fail("tiktok_batch_state_invalid",503);
+   if(clock()-windowStartedAt>=900000){attempts=0;windowStartedAt=clock()}
    if(!Number.isSafeInteger(attempts)||attempts<0)throw fail("tiktok_batch_state_invalid",503);
-   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,attempts,updatedAt:new Date(clock()).toISOString(),...extra});
+   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,attempts,windowStartedAt,updatedAt:new Date(clock()).toISOString(),...extra});
    if(completed.length===p.keywords.length){persist("COMPLETE",completed);return view("COMPLETE",completed)}
-   if(attempts>=3)return view("PARTIAL",completed,{reason:"RETRY_BUDGET_EXHAUSTED"});
+   if(attempts>=3)return view("PARTIAL",completed,{reason:"RETRY_BUDGET_EXHAUSTED",retryAfter:new Date(windowStartedAt+900000).toISOString()});
    return await exclusive(i,async a=>{
     attempts++;persist("RUNNING",completed);
     const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
