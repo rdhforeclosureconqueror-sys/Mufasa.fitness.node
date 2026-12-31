@@ -31,7 +31,7 @@
     batchState=r.status;
     if(r.status!=="NOT_STARTED")batchSay(r.status+" · "+r.completed.length+" of "+(r.completed.length+r.remaining.length)+" queries confirmed. "+(r.status==="RUNNING"?"Scout is working. Do not resubmit.":r.status==="COMPLETE"?"Saved results available.":r.status==="UNCERTAIN"?"Outcome uncertain. Review saved evidence.":"Saved evidence preserved; review before resuming."));
     syncButtons();
-   }catch{}finally{statusReading=false;if(current(s,g)&&w===workId&&wg===workGeneration&&batchState==="RUNNING"&&typeof global.setTimeout==="function"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,3000)}}
+   }catch{}finally{statusReading=false;if(available&&workId&&ownerMatches()&&typeof global.setTimeout==="function"){const same=current(s,g)&&w===workId&&wg===workGeneration;if(!same||batchState==="RUNNING"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,same?3000:0)}}}
   }
   function resetBatch(){batchSay("");batch=null;if(batchPanel){$("tiktokBatchPlan").replaceChildren();$("tiktokBatchConsent").checked=false}}
   const say=value=>{$("tiktokScoutStatus").textContent=value};
@@ -140,7 +140,7 @@
     const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED","RETRY_BUDGET_EXHAUSTED"].includes(r.reason)?r.reason:"";
     const stage=typeof r.failureStage==="string"&&/^FF0[12345678]_[A-Z]+$/.test(r.failureStage)?r.failureStage:"";
     const code=typeof r.failureCode==="string"&&/^(tiktok_[a-z0-9_]{1,120}|receipt_invalid|acquisition_unknown)$/.test(r.failureCode)?r.failureCode:"";
-    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(reason==="RETRY_BUDGET_EXHAUSTED"&&Number.isFinite(Date.parse(r.retryAfter))?" · Retry after "+new Date(r.retryAfter).toLocaleString():"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords.find(k=>!r.completed.some(e=>e.keyword===k))?" · Unconfirmed query: "+keywords[r.completed.length]:""));
+    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(reason==="RETRY_BUDGET_EXHAUSTED"&&Number.isFinite(Date.parse(r.retryAfter))?" · Retry after "+new Date(r.retryAfter).toLocaleString():"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords.find(k=>!r.completed.some(e=>e.keyword===k))?" · Unconfirmed query: "+keywords.find(k=>!r.completed.some(e=>e.keyword===k)):""));
    },true);
   }
   function update(next,w,enabled){
