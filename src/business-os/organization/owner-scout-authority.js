@@ -176,7 +176,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
      classification:artifact.assessment.classification,unknowns:assessment.factors.unknowns.basis,
      limitations:assessment.limitations,evidenceRefs:artifact.sourceEvidenceRefs,
      externalExecutionAuthorized:false,analystAdvanceAuthorized:false}:null,
-    canAuthorize:((!entry&&!artifact)||authorityState==="EXPIRED")&&item.state==="ELIGIBLE",
+    canAuthorize:(!entry&&!artifact&&item.state==="ELIGIBLE")||(authorityState==="EXPIRED"&&(item.state==="ELIGIBLE"||(item.state==="ASSIGNED"&&Boolean(artifact)))),
     canPrepare:authorityState==="AUTHORIZED"&&!artifact&&item.state==="ELIGIBLE",
     canRevoke:Boolean(entry&&!entry.revocation)};
   })};
