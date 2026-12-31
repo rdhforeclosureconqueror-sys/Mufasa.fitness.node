@@ -25,3 +25,11 @@ test("terminated local writer can be recovered without deleting prior claims",{s
  const state=createBatchExecutionState(dir);assert.equal(state.lockStatus(["org","work"]),"UNCERTAIN");
  const release=state.acquire(["org","work"]);assert.equal(typeof release,"function");assert.equal(state.acquire(["org","work"]),null);release();
 });
+
+test("later saved evidence survives failure of first missing query",async()=>{
+ const keys=["diet","whole foods","sports nutrition"],calls=[];
+ const entry=k=>({receipt:{id:"receipt-"+k,workId:"work",executionAuthorized:false,analystAdvanceAuthorized:false},result:{keyword:k}});
+ const run=createProductResearchRunner({plan:()=>({product:"nutrition",queries:keys.map(keyword=>({keyword}))}),authorizeBatch:()=>true,research:{list:()=>({records:[entry(keys[2])]}),run:async({keyword})=>{calls.push(keyword);throw Error("fixture failure")}}});
+ const r=await run({workId:"work",product:"nutrition"},{});
+ assert.equal(r.status,"PARTIAL");assert.deepEqual(calls,[keys[0]]);assert.deepEqual(r.completed,[{keyword:keys[2],receiptId:"receipt-"+keys[2]}]);assert.deepEqual(r.remaining,keys.slice(0,2));
+});
