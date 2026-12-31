@@ -10,8 +10,8 @@ const catalog=[tool("account_user_get",{fields:{type:"array",items:{type:"string
 const json=x=>new Response(JSON.stringify(x),{headers:{"content-type":"application/json"}});
 function fixture(t,{discoveryFailure=false}={}){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"tiktok-connection-"));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
- const calls=[];let username="milelefit",reqNum=0;
- const opts={directory,key:crypto.randomBytes(32),redirectUri,organizationId:"org-a",expectedHandle:"milelefit",clock:()=>Date.parse("2026-12-29T12:00:00Z"),
+ const calls=[];let username="milelefit",reqNum=0,now=Date.parse("2026-12-29T12:00:00Z");
+ const opts={directory,key:crypto.randomBytes(32),redirectUri,organizationId:"org-a",expectedHandle:"milelefit",clock:()=>now,
   readSource:w=>w==="work-a"?{productRef:"nutrition",receipt:{id:"receipt-a",actorRef:"owner-a",organizationId:"org-a",executionAuthorized:false},work:{id:w,organizationId:"org-a",missionType:"DISCOVER_CANDIDATE"}}:null,
   fetchImpl:async(url,o)=>{
    calls.push({url,method:o.method});
@@ -28,7 +28,7 @@ function fixture(t,{discoveryFailure=false}={}){
     result={content:[{type:"text",text:JSON.stringify({code:0,request_id:"request-"+(++reqNum),data})}]}}
    return json({jsonrpc:"2.0",id:req.id,result});
   }};
- return {directory,calls,service:createTikTokConnection(opts),restart:()=>createTikTokConnection(opts),setHandle:h=>{username=h}};
+ return {directory,calls,service:createTikTokConnection(opts),restart:()=>createTikTokConnection(opts),setHandle:h=>{username=h},advance:ms=>{now+=ms}};
 }
 const begin=async(s,i=owner)=>{const r=await s.begin({approval:CONNECT},i);return {state:new URL(r.authorizationUrl).searchParams.get("state"),code:"fixture-code"}};
 test("owner completes OAuth, verifies account, acquires and persists assignment evidence",async t=>{
@@ -94,4 +94,18 @@ test("GRM-02C.2 canonical batch preview and exact consent preserve five receipts
  }
 
  assert.equal(f.calls.length,calls);
+});
+
+test("retry cooldown survives restart and permits fresh consent after window",async t=>{
+ const f=fixture(t),s=f.service;
+ await s.complete(await begin(s),owner);
+ const p=s.previewBatch("work-a",owner),body={workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT};
+ f.setHandle("wrongaccount");
+ for(let i=0;i<3;i++)assert.equal((await s.runBatch(body,owner)).status,"PARTIAL");
+ const calls=f.calls.length;
+ const blocked=await f.restart().runBatch(body,owner);
+ assert.equal(blocked.reason,"RETRY_BUDGET_EXHAUSTED");assert.equal(f.calls.length,calls);
+ f.advance(900000);f.setHandle("milelefit");
+ const result=await f.restart().runBatch(body,owner);
+ assert.equal(result.status,"COMPLETE");assert.equal(result.completed.length,5);
 });
