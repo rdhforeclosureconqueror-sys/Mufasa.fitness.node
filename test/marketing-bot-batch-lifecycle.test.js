@@ -15,3 +15,13 @@ for(const count of [0,1,2])test("batch reconciles "+count+" saved queries withou
  const run=createProductResearchRunner({plan:()=>({product:"nutrition",queries:keys.map(keyword=>({keyword}))}),authorizeBatch:()=>true,research:{list:()=>({records:keys.slice(0,count).map(entry)}),run:async({keyword})=>{calls.push(keyword);return entry(keyword)}},onProgress:entries=>progress.push(entries.length)});
  const r=await run({workId:"work",product:"nutrition"},{});assert.equal(r.status,"COMPLETE");assert.deepEqual(calls,keys.slice(count));assert.deepEqual(progress,[1,2]);assert.equal(r.executionAuthorized,false);
 });
+
+test("terminated local writer can be recovered without deleting prior claims",{skip:process.platform!=="linux"},async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"batch-crash-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const {spawnSync}=require("node:child_process");
+ const modulePath=require.resolve("../src/business-os/organization/batch-execution-state");
+ const child=spawnSync(process.execPath,["-e","const s=require(process.argv[1]).createBatchExecutionState(process.argv[2]);if(!s.acquire(['org','work']))process.exit(2);process.kill(process.pid,'SIGKILL')",modulePath,dir]);
+ assert.equal(child.signal,"SIGKILL");
+ const state=createBatchExecutionState(dir);assert.equal(state.lockStatus(["org","work"]),"UNCERTAIN");
+ const release=state.acquire(["org","work"]);assert.equal(typeof release,"function");assert.equal(state.acquire(["org","work"]),null);release();
+});
