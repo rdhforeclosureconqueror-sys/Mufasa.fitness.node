@@ -31,21 +31,23 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
  function validate(state){
   try{
    if(!state||state.version!==1||state.organizationId!==organizationId||!Array.isArray(state.records))throw Error();
-   const work=new Set(),keys=new Set(),ids=new Set();
+   const work=new Map(),keys=new Set(),ids=new Set();
    for(const entry of state.records){
     const {checksum,...value}=entry,{approval,grant,revocation}=value;
     if(checksum!==digest(value)||!approval||approval.kind!=="OWNER_SCOUT_APPROVAL"||
        approval.organizationId!==organizationId||approval.mode!==MODE||approval.ownerRef===subject||
        ![approval.id,approval.workId,approval.intakeReceiptRef,approval.ownerRef,approval.idempotencyKey,grant?.id].every(bounded)||
        !iso(approval.at)||approval.id===approval.intakeReceiptRef||grant.id===approval.intakeReceiptRef||
-       !equal(grant,expectedGrant(approval,grant.id))||work.has(approval.workId)||keys.has(approval.idempotencyKey)||
+       !equal(grant,expectedGrant(approval,grant.id))||keys.has(approval.idempotencyKey)||
        ids.has(approval.id)||ids.has(grant.id)||approval.id===grant.id)throw Error();
     if(revocation!==null){
      if(!revocation||revocation.kind!=="OWNER_SCOUT_REVOCATION"||revocation.ownerRef!==approval.ownerRef||
         revocation.grantId!==grant.id||!iso(revocation.at)||revocation.at<approval.at||
         !equal(revocation.grant,C.AuthorityGrant({...grant,status:"REVOKED",revokedAt:revocation.at,version:2})))throw Error();
     }
-    work.add(approval.workId);keys.add(approval.idempotencyKey);ids.add(approval.id);ids.add(grant.id);
+    const previous=work.get(approval.workId);
+    if(previous&&(previous.approval.ownerRef!==approval.ownerRef||previous.approval.intakeReceiptRef!==approval.intakeReceiptRef||previous.revocation||approval.at<previous.grant.expiresAt))throw Error();
+    work.set(approval.workId,entry);keys.add(approval.idempotencyKey);ids.add(approval.id);ids.add(grant.id);
    }
   }catch{throw fail("scout_authority_repository_corrupt",503)}
   return state;
@@ -103,13 +105,15 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
   if(intent.approval!==MODE)throw fail("scout_explicit_approval_required");
   return locked(()=>{
    const state=read(),original=source(intent.workId,ownerRef);
-   const prior=state.records.find(r=>r.approval.workId===intent.workId||r.approval.idempotencyKey===intent.idempotencyKey);
+   const prior=state.records.find(r=>r.approval.idempotencyKey===intent.idempotencyKey);
    if(prior){
     if(prior.approval.workId!==intent.workId||prior.approval.idempotencyKey!==intent.idempotencyKey||
        prior.approval.ownerRef!==ownerRef||prior.approval.intakeReceiptRef!==original.receipt.id)throw fail("scout_owner_approval_conflict",409);
     return approvedResult(prior,true);
    }
-   if(original.prepared)throw fail("scout_already_prepared",409);
+   const latest=state.records.filter(r=>r.approval.workId===intent.workId).at(-1);
+   if(latest&&(latest.approval.ownerRef!==ownerRef||latest.approval.intakeReceiptRef!==original.receipt.id||latest.revocation||Date.parse(latest.grant.expiresAt)>clock().getTime()))throw fail("scout_owner_approval_conflict",409);
+   if(original.prepared&&!latest)throw fail("scout_already_prepared",409);
    const approval={id:"scout-approval:"+crypto.randomUUID(),kind:"OWNER_SCOUT_APPROVAL",organizationId,
     ownerRef,workId:intent.workId,intakeReceiptRef:original.receipt.id,idempotencyKey:intent.idempotencyKey,mode:MODE,at:clock().toISOString()};
    const grant=expectedGrant(approval,"scout-grant:"+crypto.randomUUID());
@@ -124,7 +128,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
   return locked(()=>{
    // Revoking an existing grant must not depend on the intake file remaining readable.
    const state=read();
-   const index=state.records.findIndex(r=>r.approval.workId===intent.workId),prior=state.records[index];
+   const index=state.records.map(r=>r.approval.workId).lastIndexOf(intent.workId),prior=state.records[index];
    if(!prior||prior.approval.ownerRef!==ownerRef)throw fail("scout_owner_approval_required",403);
    if(prior.revocation)return approvedResult(prior,true);
    const k=kernelFor(prior.grant);k.revokeGrant(prior.grant.id,ownerRef);
@@ -140,7 +144,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
   if(typeof invoke!=="function")throw fail("scout_preparation_unavailable",503);
   return locked(()=>{
    const state=read(),original=source(intent.workId,ownerRef);
-   const entry=state.records.find(r=>r.approval.workId===intent.workId);
+   const entry=state.records.filter(r=>r.approval.workId===intent.workId).at(-1);
    if(!entry||entry.approval.ownerRef!==ownerRef||entry.approval.intakeReceiptRef!==original.receipt.id)throw fail("scout_owner_approval_required",403);
    if(entry.revocation||Date.parse(entry.grant.expiresAt)<=clock().getTime())throw fail("scout_owner_approval_inactive",403);
    if(active)throw fail("scout_authority_repository_busy",503);
@@ -172,7 +176,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
      classification:artifact.assessment.classification,unknowns:assessment.factors.unknowns.basis,
      limitations:assessment.limitations,evidenceRefs:artifact.sourceEvidenceRefs,
      externalExecutionAuthorized:false,analystAdvanceAuthorized:false}:null,
-    canAuthorize:!entry&&!artifact&&item.state==="ELIGIBLE",
+    canAuthorize:((!entry&&!artifact)||authorityState==="EXPIRED")&&item.state==="ELIGIBLE",
     canPrepare:authorityState==="AUTHORIZED"&&!artifact&&item.state==="ELIGIBLE",
     canRevoke:Boolean(entry&&!entry.revocation)};
   })};
