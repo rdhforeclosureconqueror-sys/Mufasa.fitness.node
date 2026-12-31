@@ -140,7 +140,7 @@
     const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED","RETRY_BUDGET_EXHAUSTED"].includes(r.reason)?r.reason:"";
     const stage=typeof r.failureStage==="string"&&/^FF0[12345678]_[A-Z]+$/.test(r.failureStage)?r.failureStage:"";
     const code=typeof r.failureCode==="string"&&/^(tiktok_[a-z0-9_]{1,120}|receipt_invalid|acquisition_unknown)$/.test(r.failureCode)?r.failureCode:"";
-    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords.find(k=>!r.completed.some(e=>e.keyword===k))?" · Unconfirmed query: "+keywords[r.completed.length]:""));
+    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(reason==="RETRY_BUDGET_EXHAUSTED"&&Number.isFinite(Date.parse(r.retryAfter))?" · Retry after "+new Date(r.retryAfter).toLocaleString():"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords.find(k=>!r.completed.some(e=>e.keyword===k))?" · Unconfirmed query: "+keywords[r.completed.length]:""));
    },true);
   }
   function update(next,w,enabled){
