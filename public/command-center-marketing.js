@@ -194,8 +194,9 @@
     if(!stillCurrent(expected,at)||summary?.scoutPreparationAvailable!==true||result.ownerRef!==expected.ownerRef||result.organizationId!==expected.organizationId)throw Error("Owner scope changed");
     const latest=result.work?.find(x=>x.workId===workId);
     if(!(op==="authorize"?latest?.canAuthorize:op==="prepare"?latest?.canPrepare:latest?.canRevoke))throw Error("Authority changed; review refreshed status before retrying");
+    if(op==="authorize"&&latest.approvalRef!==item.approvalRef)throw Error("Authority generation changed; approve refreshed status");
     // Work-specific stable keys survive reload without storing authority in the browser.
-    const body=op==="authorize"?{workId,idempotencyKey:"scout-approval:"+(latest.approvalRef||workId),approval:MODE}:op==="prepare"?{workId,idempotencyKey:"scout-prepare:"+workId}:{workId};
+    const body=op==="authorize"?{workId,idempotencyKey:latest.approvalRef?"scout-renewal:"+latest.approvalRef:"scout-approval:"+workId,approval:MODE}:op==="prepare"?{workId,idempotencyKey:"scout-prepare:"+workId}:{workId};
     await request(SCOUT+"/"+op,{method:"POST",body:JSON.stringify(body)});
     if(stillCurrent(expected,at))status("scoutOwnerStatus","Request returned. Confirming persisted status…");
    }catch(error){if(stillCurrent(expected,at))status("scoutOwnerStatus","Request not confirmed. Review persisted status before retrying. "+error.message)}
