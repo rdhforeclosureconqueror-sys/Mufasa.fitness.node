@@ -14,6 +14,7 @@ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(x);
 const exact=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const {createProductResearchPlanner}=require("../scout/product-research-planner");
 const {createProductResearchRunner}=require("./product-research-runner");
+const {createBatchExecutionState}=require("./batch-execution-state");
 const BATCH_CONSENT="APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH";
 const CONSENT="APPROVE_TIKTOK_READ_ONLY_RESEARCH";
 const CONNECT="CONNECT_TIKTOK_READ_ONLY";
@@ -24,6 +25,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  const pending=createPendingOAuth({redirectUri,clock});
  const vault=createTikTokCredentialVault({directory:path.join(directory,"credentials"),key,clock,transport,metadata:PINNED});
  const client=createTikTokResearchClient({fetchImpl});
+ const lifecycle=createBatchExecutionState(path.join(directory,"batch-state"));
  const grants=new Map(),busy=new Set();
  const research=createTikTokAssignmentResearch({filePath:path.join(directory,"evidence.json"),organizationId,expectedHandle,readSource,vault,client,clock:()=>new Date(clock()),
   authorizeResearch:g=>{const a=grants.get(g.actorRef);return Boolean(a&&a.workId===g.workId&&(a.keyword===g.keyword||a.keywords?.includes(g.keyword))&&a.intakeReceiptRef===g.intakeReceiptRef&&clock()<a.expiresAt)}});
@@ -85,21 +87,33 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  }
  async function runBatch(body,i){
   if(!exact(body,["workId","approval","keywords"])||body.approval!==BATCH_CONSENT)throw fail("tiktok_batch_consent_required",403);
-  return exclusive(i,async a=>{
-   const s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
-   if(!Array.isArray(body.keywords)||JSON.stringify(body.keywords)!==JSON.stringify(p.keywords))throw fail("tiktok_batch_plan_changed",409);
-   // One batch per canonical intake, including uncertain outcomes. A fresh assignment is required for a new batch.
-   const batchDir=path.join(directory,"batch-attempts");fs.mkdirSync(batchDir,{recursive:true,mode:0o700});
-   const attempt=path.join(batchDir,crypto.createHash("sha256").update(JSON.stringify([organizationId,a.actorRef,body.workId,s.intakeReceiptRef])).digest("hex"));
-   try{const fd=fs.openSync(attempt,"wx",0o600);try{fs.writeFileSync(fd,JSON.stringify({startedAt:new Date(clock()).toISOString()}));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}const d=fs.openSync(batchDir,"r");try{fs.fsyncSync(d)}finally{fs.closeSync(d)}}catch(e){throw fail(e.code==="EEXIST"?"tiktok_batch_already_attempted":"tiktok_batch_attempt_unconfirmed",e.code==="EEXIST"?409:503)}
-   const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
-   grants.set(a.actorRef,grant);
-   const runner=createProductResearchRunner({plan,research,authorizeBatch:g=>{
-    const current=batchSource(g.workId,i);
-    return grants.get(a.actorRef)===grant&&clock()<grant.expiresAt&&g.workId===grant.workId&&g.product===s.product&&current.product===s.product&&current.intakeReceiptRef===s.intakeReceiptRef&&JSON.stringify(g.keywords)===JSON.stringify(grant.keywords);
-   }});
-   try{return await runner({workId:body.workId,product:s.product},i)}finally{grants.delete(a.actorRef)}
-  });
+  const a=actor(i),s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
+  if(!Array.isArray(body.keywords)||JSON.stringify(body.keywords)!==JSON.stringify(p.keywords))throw fail("tiktok_batch_plan_changed",409);
+  const scope=[organizationId,a.actorRef,body.workId,s.intakeReceiptRef];
+  const planHash=crypto.createHash("sha256").update(JSON.stringify([s.product,p.keywords])).digest("hex");
+  const view=(status,completed=[],extra={})=>({status,completed,remaining:p.keywords.filter(k=>!completed.some(e=>e.keyword===k)),executionAuthorized:false,analystAdvanceAuthorized:false,...extra});
+  const release=lifecycle.acquire(scope);
+  if(!release){const prior=lifecycle.read(scope);if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);return view("RUNNING",prior?.completed||[])}
+  try{
+   const prior=lifecycle.read(scope);
+   if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);
+   const saved=research.list(body.workId,i).records;
+   const completed=p.keywords.flatMap(keyword=>{const e=saved.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
+   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,updatedAt:new Date(clock()).toISOString(),...extra});
+   if(completed.length===p.keywords.length){persist("COMPLETE",completed);return view("COMPLETE",completed)}
+   return await exclusive(i,async a=>{
+    persist("RUNNING",completed);
+    const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
+    grants.set(a.actorRef,grant);
+    const runner=createProductResearchRunner({plan,research,onProgress:entries=>persist("RUNNING",entries),authorizeBatch:g=>{
+     const current=batchSource(g.workId,i);
+     return grants.get(a.actorRef)===grant&&clock()<grant.expiresAt&&g.workId===grant.workId&&g.product===s.product&&current.product===s.product&&current.intakeReceiptRef===s.intakeReceiptRef&&JSON.stringify(g.keywords)===JSON.stringify(grant.keywords);
+    }});
+    try{const result=await runner({workId:body.workId,product:s.product},i);persist(result.status,result.completed,{reason:result.reason,failureCode:result.failureCode,failureStage:result.failureStage});return result}
+    catch(e){persist("UNCERTAIN",completed);throw e}
+    finally{grants.delete(a.actorRef)}
+   });
+  }finally{release()}
  }
  function list(workId,i){actor(i);return research.list(workId,i)}
  async function disconnect(body,i){if(!exact(body,["approval"])||body.approval!=="REVOKE_TIKTOK_ACCESS")throw fail("tiktok_disconnect_consent_required",403);
