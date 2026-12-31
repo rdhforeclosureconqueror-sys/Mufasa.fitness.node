@@ -31,6 +31,22 @@ function createBatchExecutionState(directory){
   if(!release)return "RUNNING";
   release();return read(scope)?.status==="RUNNING"?"UNCERTAIN":"FREE";
  }
- return Object.freeze({read,save,acquire,lockStatus});
+ function preflight(){
+  fs.mkdirSync(directory,{recursive:true,mode:0o700});
+  const probe=fs.mkdtempSync(path.join(directory,".probe-"));
+  let release;
+  try{
+   const state=createBatchExecutionState(probe),scope=["runtime-probe"];
+   release=state.acquire(scope);
+   if(!release)throw fail("tiktok_batch_lock_unavailable");
+   const competing=state.acquire(scope);
+   if(competing){competing();throw fail("tiktok_batch_lock_unavailable")}
+   release();release=null;
+   const recovered=state.acquire(scope);
+   if(!recovered)throw fail("tiktok_batch_lock_unavailable");
+   recovered();return true;
+  }finally{if(release)release();fs.rmSync(probe,{recursive:true,force:true})}
+ }
+ return Object.freeze({read,save,acquire,lockStatus,preflight});
 }
 module.exports={createBatchExecutionState};
