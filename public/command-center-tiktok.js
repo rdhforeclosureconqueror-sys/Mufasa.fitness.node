@@ -20,6 +20,19 @@
   let scope=null,workId="",busy=false,generation=0,connection=null,verified=null,available=false,callbackOffered=false,batch=null,workGeneration=0;
   const batchPanel=$("tiktokBatchPanel");
   const batchSay=value=>{const el=$("tiktokBatchStatus");if(el)el.textContent=value};
+  let statusTimer=null,statusReading=false,batchState=null;
+  function stopStatus(){if(statusTimer!==null){global.clearTimeout(statusTimer);statusTimer=null}}
+  async function readBatchStatus(){
+   if(statusReading||!batchPanel||!workId||!available||!ownerMatches())return;
+   const s=scope,g=generation,w=workId,wg=workGeneration;statusReading=true;
+   try{const r=await request(ROOT+"/batch-status/"+encodeURIComponent(w));
+    if(!current(s,g)||w!==workId||wg!==workGeneration)return;
+    if(r.workId!==w||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!["NOT_STARTED","RUNNING","PARTIAL","COMPLETE","UNCERTAIN"].includes(r.status)||!Array.isArray(r.completed)||!Array.isArray(r.remaining))return;
+    batchState=r.status;
+    if(r.status!=="NOT_STARTED")batchSay(r.status+" · "+r.completed.length+" of "+(r.completed.length+r.remaining.length)+" queries confirmed. "+(r.status==="RUNNING"?"Scout is working. Do not resubmit.":r.status==="COMPLETE"?"Saved results available.":r.status==="UNCERTAIN"?"Outcome uncertain. Review saved evidence.":"Saved evidence preserved; review before resuming."));
+    syncButtons();
+   }catch{}finally{statusReading=false;if(current(s,g)&&w===workId&&wg===workGeneration&&batchState==="RUNNING"&&typeof global.setTimeout==="function"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,3000)}}
+  }
   function resetBatch(){batchSay("");batch=null;if(batchPanel){$("tiktokBatchPlan").replaceChildren();$("tiktokBatchConsent").checked=false}}
   const say=value=>{$("tiktokScoutStatus").textContent=value};
   const line=(el,value)=>{const p=doc.createElement("p");p.textContent=value;el.append(p)};
@@ -39,9 +52,9 @@
    $("tiktokScoutResearchConsent").disabled=!enabled||!workId;
    $("tiktokScoutRun").disabled=!enabled||!workId||!verified||!$("tiktokScoutResearchConsent").checked;
    $("tiktokScoutRead").disabled=!enabled||!workId;
-   if(batchPanel){const hint=$("tiktokBatchHint");if(hint)hint.textContent=!workId?"Select a marketing assignment above.":busy?"TikTok request in progress.":!enabled?"Owner authorization unavailable.":!batch?"Preview the selected assignment to generate research queries.":!verified?"Verify account live, then preview again.":"Review and approve this exact plan."; $("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked;}
+   if(batchPanel){const hint=$("tiktokBatchHint");if(hint)hint.textContent=!workId?"Select a marketing assignment above.":busy?"TikTok request in progress.":!enabled?"Owner authorization unavailable.":!batch?"Preview the selected assignment to generate research queries.":!verified?"Verify account live, then preview again.":"Review and approve this exact plan."; $("tiktokBatchPreview").disabled=!enabled||!workId;$("tiktokBatchConsent").disabled=!enabled||!batch;$("tiktokBatchRun").disabled=!enabled||!verified||!batch||!$("tiktokBatchConsent").checked||batchState==="RUNNING";}
   }
-  function clear(){generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
+  function clear(){stopStatus();batchState=null;generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
    $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
   async function operation(fn,batchOperation=false){
    if(busy||!available||!ownerMatches())return;
@@ -116,10 +129,11 @@
    },true);
    $("tiktokBatchRun").onclick=()=>operation(async({validWork,workId:w})=>{
     if(!batch||batch.workId!==w||!verified||!$("tiktokBatchConsent").checked)return;
-    const keywords=[...batch.keywords];resetBatch();say("Running approved research plan…");batchSay("Running approved research plan…");
+    const keywords=[...batch.keywords];resetBatch();batchState="RUNNING";if(typeof global.setTimeout==="function"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,1000)}say("Running approved research plan…");batchSay("Running approved research plan…");
     const r=await post("/batch",{workId:w,keywords,approval:"APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH"});
     if(!validWork())return;
-    if(!["COMPLETE","PARTIAL"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
+    if(!["COMPLETE","PARTIAL","RUNNING"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
+    batchState=r.status;if(r.status==="RUNNING"){await readBatchStatus();return}stopStatus();
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
     render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.result.keyword===x.keyword)))throw Error("Batch readback mismatch");
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
@@ -133,7 +147,7 @@
    if(!enabled||!ownerMatches(next)){if(available)clear();return}
    const changed=!scope||scope.ownerRef!==next.ownerRef||scope.organizationId!==next.organizationId;
    if(changed){clear();scope=next;available=true;callbackOffered=Boolean(returned);if(callbackOffered){say("TikTok returned authorization. Confirm with this signed-in owner.");onCallback()}else say("Read connection status before research.")}
-   if(workId!==w){workGeneration++;resetBatch();workId=w||"";$("tiktokScoutResults").replaceChildren();$("tiktokScoutResearchConsent").checked=false;}
+   if(workId!==w){stopStatus();batchState=null;workGeneration++;resetBatch();workId=w||"";$("tiktokScoutResults").replaceChildren();$("tiktokScoutResearchConsent").checked=false;if(workId&&typeof global.setTimeout==="function")statusTimer=global.setTimeout(readBatchStatus,0);}
    syncButtons();
   }
   return {update,invalidate:clear};
