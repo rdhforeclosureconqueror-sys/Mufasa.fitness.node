@@ -15,7 +15,7 @@ function createProductResearchRunner({plan=createProductResearchPlanner(),resear
   if(!Array.isArray(saved.records))throw Error("receipt_invalid");
   const remaining=()=>keywords.filter(k=>!completed.some(e=>e.keyword===k));
   for(const keyword of keywords){
-   const prior=saved.records.find(e=>e?.receipt?.workId===workId&&e.receipt.executionAuthorized===false&&e.receipt.analystAdvanceAuthorized===false&&e.result?.keyword===keyword&&typeof e.receipt.id==="string");
+   const prior=saved.records.find(e=>e?.receipt?.workId===workId&&e.receipt.executionAuthorized===false&&e.receipt.analystAdvanceAuthorized===false&&typeof e.result?.keyword==="string"&&e.result.keyword.toLowerCase()===keyword.toLowerCase()&&typeof e.receipt.id==="string");
    if(prior){completed.push({keyword,receiptId:prior.receipt.id});await onProgress([...completed])}
   }
   for(const keyword of remaining()){
