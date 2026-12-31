@@ -10,7 +10,7 @@ const catalog=[tool("account_user_get",{fields:{type:"array",items:{type:"string
 const json=x=>new Response(JSON.stringify(x),{headers:{"content-type":"application/json"}});
 function fixture(t,{discoveryFailure=false}={}){
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),"tiktok-connection-"));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
- const calls=[];let username="milelefit",reqNum=0,now=Date.parse("2026-12-29T12:00:00Z");
+ const calls=[];let username="milelefit",reqNum=0,loseResponse=false,now=Date.parse("2026-12-29T12:00:00Z");
  const opts={directory,key:crypto.randomBytes(32),redirectUri,organizationId:"org-a",expectedHandle:"milelefit",clock:()=>now,
   readSource:w=>w==="work-a"?{productRef:"nutrition",receipt:{id:"receipt-a",actorRef:"owner-a",organizationId:"org-a",executionAuthorized:false},work:{id:w,organizationId:"org-a",missionType:"DISCOVER_CANDIDATE"}}:null,
   fetchImpl:async(url,o)=>{
@@ -22,13 +22,13 @@ function fixture(t,{discoveryFailure=false}={}){
     return json({token_type:"Bearer",access_token:"fixture-access",refresh_token:"fixture-refresh",scope:"user.info.username",expires_in:86400,refresh_token_expires_in:31536000});}
    if(url===metadata.revocation_endpoint){const form=new URLSearchParams(o.body);assert.equal(form.get("client_id"),"client-a");assert.ok(["access_token","refresh_token"].includes(form.get("token_type_hint")));return json({});}
    assert.equal(url,c.RESOURCE);assert.equal(o.headers.Authorization,"Bearer fixture-access");
-   const req=JSON.parse(o.body);let result;
+   const req=JSON.parse(o.body);if(loseResponse&&req.params?.name==="account_user_hashtag_suggestion_get")throw Error("simulated lost response");let result;
    if(req.method==="tools/list")result={tools:catalog};
    else{const data=req.params.name==="account_user_get"?{username,followers_count:282}:{suggestions:[{name:"pushupchallenge",post_count:0}]};
     result={content:[{type:"text",text:JSON.stringify({code:0,request_id:"request-"+(++reqNum),data})}]}}
    return json({jsonrpc:"2.0",id:req.id,result});
   }};
- return {directory,calls,service:createTikTokConnection(opts),restart:()=>createTikTokConnection(opts),setHandle:h=>{username=h},advance:ms=>{now+=ms}};
+ return {directory,calls,service:createTikTokConnection(opts),restart:()=>createTikTokConnection(opts),setHandle:h=>{username=h},advance:ms=>{now+=ms},loseResponse:v=>{loseResponse=v}};
 }
 const begin=async(s,i=owner)=>{const r=await s.begin({approval:CONNECT},i);return {state:new URL(r.authorizationUrl).searchParams.get("state"),code:"fixture-code"}};
 test("owner completes OAuth, verifies account, acquires and persists assignment evidence",async t=>{
@@ -108,4 +108,17 @@ test("retry cooldown survives restart and permits fresh consent after window",as
  f.advance(900000);f.setHandle("milelefit");
  const result=await f.restart().runBatch(body,owner);
  assert.equal(result.status,"COMPLETE");assert.equal(result.completed.length,5);
+});
+
+test("ambiguous provider outcome survives restart and blocks immediate reacquisition",async t=>{
+ const f=fixture(t),s=f.service;
+ await s.complete(await begin(s),owner);
+ const p=s.previewBatch("work-a",owner),body={workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT};
+ f.loseResponse(true);
+ const first=await s.runBatch(body,owner);assert.equal(first.status,"UNCERTAIN");
+ const calls=f.calls.length;
+ assert.equal(f.restart().batchStatus("work-a",owner).status,"UNCERTAIN");
+ assert.equal((await f.restart().runBatch(body,owner)).status,"UNCERTAIN");assert.equal(f.calls.length,calls);
+ f.advance(900000);f.loseResponse(false);
+ assert.equal((await f.restart().runBatch(body,owner)).status,"COMPLETE");
 });
