@@ -147,7 +147,7 @@ test("expired prepared assignment renews explicitly and preserves history across
  f.advance(24*60*60*1000);
  const second=f.open(),items=second.intake.listOwnerIntakes(owner.actorRef);
  assert.equal(second.authority.describeOwnerWork(items,owner).work[0].canAuthorize,true);
- const intent={...f.approval,idempotencyKey:"renewal-one"};
+ const intent={...f.approval,idempotencyKey:"scout-renewal:"+second.authority.describeOwnerWork(items,owner).work[0].approvalRef};
  const renewed=second.authority.approve(intent,owner);
  assert.notEqual(renewed.grant.id,first.grant.id);
  assert.equal(Date.parse(renewed.grant.expiresAt)-Date.parse(first.grant.expiresAt),86400000);
@@ -158,5 +158,15 @@ test("expired prepared assignment renews explicitly and preserves history across
  assert.deepEqual(f.open().intake.snapshot().artifacts,[prepared.artifact]);
  const status=second.authority.describeOwnerWork(items,owner).work[0];
  assert.equal(status.authorityState,"AUTHORIZED");assert.equal(status.canPrepare,false);
- assert.equal(f.open().authority.revoke({workId:f.original.work.id},owner).grant.id,renewed.grant.id);
+ f.advance(86400000);
+ assert.throws(()=>f.open().authority.approve({...intent,idempotencyKey:"stale-unused-key"},owner),/scout_owner_approval_conflict/);
+ assert.equal(f.open().authority.approve(intent,owner).grant.id,renewed.grant.id);
+ const thirdIntent={...intent,idempotencyKey:"scout-renewal:"+status.approvalRef};
+ const third=f.open().authority.approve(thirdIntent,owner);
+ assert.notEqual(third.grant.id,renewed.grant.id);
+ assert.equal(f.open().authority.revoke({workId:f.original.work.id},owner).grant.id,third.grant.id);
+ f.advance(86400000);
+ const latest=f.open().authority.describeOwnerWork(items,owner).work[0];
+ assert.throws(()=>f.open().authority.approve({...intent,idempotencyKey:"scout-renewal:"+latest.approvalRef},owner),/scout_owner_approval_conflict/);
+ assert.equal(JSON.parse(fs.readFileSync(f.filePath,"utf8")).records.length,3);
 });
