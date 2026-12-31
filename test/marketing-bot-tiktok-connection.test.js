@@ -87,7 +87,11 @@ test("GRM-02C.2 canonical batch preview and exact consent preserve five receipts
  assert.equal(r.status,"COMPLETE");assert.equal(r.completed.length,5);
  assert.deepEqual(f.restart().list("work-a",owner).records.map(x=>x.result.keyword),p.keywords);
  const calls=f.calls.length;
- await assert.rejects(s.runBatch({workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT},owner),/batch_already_attempted/);
- await assert.rejects(f.restart().runBatch({workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT},owner),/batch_already_attempted/);
+ for(const service of [s,f.restart()]){
+  const replay=await service.runBatch({workId:"work-a",keywords:p.keywords,approval:BATCH_CONSENT},owner);
+  assert.equal(replay.status,"COMPLETE");assert.deepEqual(replay.completed,r.completed);assert.equal(replay.executionAuthorized,false);
+  assert.equal(service.batchStatus("work-a",owner).status,"COMPLETE");
+ }
+
  assert.equal(f.calls.length,calls);
 });
