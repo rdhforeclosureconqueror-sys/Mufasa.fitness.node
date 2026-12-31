@@ -99,10 +99,13 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);
    const saved=research.list(body.workId,i).records;
    const completed=p.keywords.flatMap(keyword=>{const e=saved.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
-   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,updatedAt:new Date(clock()).toISOString(),...extra});
+   let attempts=prior?.attempts??0;
+   if(!Number.isSafeInteger(attempts)||attempts<0)throw fail("tiktok_batch_state_invalid",503);
+   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,attempts,updatedAt:new Date(clock()).toISOString(),...extra});
    if(completed.length===p.keywords.length){persist("COMPLETE",completed);return view("COMPLETE",completed)}
+   if(attempts>=3)return view("PARTIAL",completed,{reason:"RETRY_BUDGET_EXHAUSTED"});
    return await exclusive(i,async a=>{
-    persist("RUNNING",completed);
+    attempts++;persist("RUNNING",completed);
     const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
     grants.set(a.actorRef,grant);
     const runner=createProductResearchRunner({plan,research,onProgress:entries=>persist("RUNNING",entries),authorizeBatch:g=>{
