@@ -58,7 +58,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    return r.client_id;
   }finally{fs.closeSync(lock);fs.unlinkSync(file+".lock")}
  }
- function status(i){return {...vault.status(actor(i)),executionAuthorized:false}}
+ function status(i){const a=actor(i);let lockRuntime="UNAVAILABLE";try{if(lifecycle.preflight())lockRuntime="VERIFIED"}catch{}return {...vault.status(a),lockRuntime,executionAuthorized:false}}
  async function begin(body,i){if(!exact(body,["approval"])||body.approval!==CONNECT)throw fail("tiktok_connection_consent_required",403);
   return exclusive(i,async a=>{const m=await metadata();const cid=await stage("registration",()=>clientId(m));return stage("authorization_url",()=>({...pending.begin(a,{clientId:cid,metadata:m}),executionAuthorized:false}))})}
  async function complete(body,i){if(!exact(body,["state","code"]))throw fail("tiktok_callback_invalid");
