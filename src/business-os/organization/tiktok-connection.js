@@ -14,6 +14,7 @@ const id=x=>typeof x==="string"&&/^[A-Za-z0-9_.:-]{1,128}$/.test(x);
 const exact=(x,keys)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const {createProductResearchPlanner}=require("../scout/product-research-planner");
 const {createProductResearchRunner}=require("./product-research-runner");
+const {createBatchExecutionState}=require("./batch-execution-state");
 const BATCH_CONSENT="APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH";
 const CONSENT="APPROVE_TIKTOK_READ_ONLY_RESEARCH";
 const CONNECT="CONNECT_TIKTOK_READ_ONLY";
@@ -24,6 +25,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  const pending=createPendingOAuth({redirectUri,clock});
  const vault=createTikTokCredentialVault({directory:path.join(directory,"credentials"),key,clock,transport,metadata:PINNED});
  const client=createTikTokResearchClient({fetchImpl});
+ const lifecycle=createBatchExecutionState(path.join(directory,"batch-state"));
  const grants=new Map(),busy=new Set();
  const research=createTikTokAssignmentResearch({filePath:path.join(directory,"evidence.json"),organizationId,expectedHandle,readSource,vault,client,clock:()=>new Date(clock()),
   authorizeResearch:g=>{const a=grants.get(g.actorRef);return Boolean(a&&a.workId===g.workId&&(a.keyword===g.keyword||a.keywords?.includes(g.keyword))&&a.intakeReceiptRef===g.intakeReceiptRef&&clock()<a.expiresAt)}});
@@ -56,7 +58,7 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
    return r.client_id;
   }finally{fs.closeSync(lock);fs.unlinkSync(file+".lock")}
  }
- function status(i){return {...vault.status(actor(i)),executionAuthorized:false}}
+ function status(i){const a=actor(i);let lockRuntime="UNAVAILABLE";try{if(lifecycle.preflight())lockRuntime="VERIFIED"}catch{}return {...vault.status(a),lockRuntime,executionAuthorized:false}}
  async function begin(body,i){if(!exact(body,["approval"])||body.approval!==CONNECT)throw fail("tiktok_connection_consent_required",403);
   return exclusive(i,async a=>{const m=await metadata();const cid=await stage("registration",()=>clientId(m));return stage("authorization_url",()=>({...pending.begin(a,{clientId:cid,metadata:m}),executionAuthorized:false}))})}
  async function complete(body,i){if(!exact(body,["state","code"]))throw fail("tiktok_callback_invalid");
@@ -85,25 +87,54 @@ function createTikTokConnection({directory,key,redirectUri,organizationId,expect
  }
  async function runBatch(body,i){
   if(!exact(body,["workId","approval","keywords"])||body.approval!==BATCH_CONSENT)throw fail("tiktok_batch_consent_required",403);
-  return exclusive(i,async a=>{
-   const s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
-   if(!Array.isArray(body.keywords)||JSON.stringify(body.keywords)!==JSON.stringify(p.keywords))throw fail("tiktok_batch_plan_changed",409);
-   // One batch per canonical intake, including uncertain outcomes. A fresh assignment is required for a new batch.
-   const batchDir=path.join(directory,"batch-attempts");fs.mkdirSync(batchDir,{recursive:true,mode:0o700});
-   const attempt=path.join(batchDir,crypto.createHash("sha256").update(JSON.stringify([organizationId,a.actorRef,body.workId,s.intakeReceiptRef])).digest("hex"));
-   try{const fd=fs.openSync(attempt,"wx",0o600);try{fs.writeFileSync(fd,JSON.stringify({startedAt:new Date(clock()).toISOString()}));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}const d=fs.openSync(batchDir,"r");try{fs.fsyncSync(d)}finally{fs.closeSync(d)}}catch(e){throw fail(e.code==="EEXIST"?"tiktok_batch_already_attempted":"tiktok_batch_attempt_unconfirmed",e.code==="EEXIST"?409:503)}
-   const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
-   grants.set(a.actorRef,grant);
-   const runner=createProductResearchRunner({plan,research,authorizeBatch:g=>{
-    const current=batchSource(g.workId,i);
-    return grants.get(a.actorRef)===grant&&clock()<grant.expiresAt&&g.workId===grant.workId&&g.product===s.product&&current.product===s.product&&current.intakeReceiptRef===s.intakeReceiptRef&&JSON.stringify(g.keywords)===JSON.stringify(grant.keywords);
-   }});
-   try{return await runner({workId:body.workId,product:s.product},i)}finally{grants.delete(a.actorRef)}
-  });
+  const a=actor(i),s=batchSource(body.workId,i),p=previewBatch(body.workId,i);
+  if(!Array.isArray(body.keywords)||JSON.stringify(body.keywords)!==JSON.stringify(p.keywords))throw fail("tiktok_batch_plan_changed",409);
+  const scope=[organizationId,a.actorRef,body.workId,s.intakeReceiptRef];
+  const planHash=crypto.createHash("sha256").update(JSON.stringify([s.product,p.keywords])).digest("hex");
+  const view=(status,completed=[],extra={})=>({status,completed,remaining:p.keywords.filter(k=>!completed.some(e=>e.keyword===k)),executionAuthorized:false,analystAdvanceAuthorized:false,...extra});
+  const release=lifecycle.acquire(scope);
+  if(!release){const prior=lifecycle.read(scope);if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);return view(lifecycle.lockStatus(scope)==="RUNNING"?"RUNNING":"UNCERTAIN",prior?.completed||[])}
+  try{
+   const prior=lifecycle.read(scope);
+   if(prior&&prior.planHash!==planHash)throw fail("tiktok_batch_plan_changed",409);
+   const saved=research.list(body.workId,i).records;
+   const completed=p.keywords.flatMap(keyword=>{const e=saved.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
+   let attempts=prior?.attempts??0;
+   let windowStartedAt=prior?.windowStartedAt??clock();
+   if(!Number.isFinite(windowStartedAt)||windowStartedAt>clock())throw fail("tiktok_batch_state_invalid",503);
+   if(clock()-windowStartedAt>=900000){attempts=0;windowStartedAt=clock()}
+   if(!Number.isSafeInteger(attempts)||attempts<0)throw fail("tiktok_batch_state_invalid",503);
+   const persist=(status,entries,extra={})=>lifecycle.save(scope,{planHash,status,completed:entries,attempts,windowStartedAt,updatedAt:new Date(clock()).toISOString(),...extra});
+   if(completed.length===p.keywords.length){persist("COMPLETE",completed);return view("COMPLETE",completed)}
+   const ambiguous=prior&&["RUNNING","UNCERTAIN"].includes(prior.status);
+   if(ambiguous&&clock()-Date.parse(prior.updatedAt)<900000)return view("UNCERTAIN",completed,{reason:"ACQUISITION_UNCONFIRMED",retryAfter:new Date(Date.parse(prior.updatedAt)+900000).toISOString()});
+   if(attempts>=3)return view("PARTIAL",completed,{reason:"RETRY_BUDGET_EXHAUSTED",retryAfter:new Date(windowStartedAt+900000).toISOString()});
+   return await exclusive(i,async a=>{
+    attempts++;persist("RUNNING",completed);
+    const grant={workId:body.workId,keywords:p.keywords,intakeReceiptRef:s.intakeReceiptRef,expiresAt:clock()+60000};
+    grants.set(a.actorRef,grant);
+    const runner=createProductResearchRunner({plan,research,onProgress:entries=>persist("RUNNING",entries),authorizeBatch:g=>{
+     const current=batchSource(g.workId,i);
+     return grants.get(a.actorRef)===grant&&clock()<grant.expiresAt&&g.workId===grant.workId&&g.product===s.product&&current.product===s.product&&current.intakeReceiptRef===s.intakeReceiptRef&&JSON.stringify(g.keywords)===JSON.stringify(grant.keywords);
+    }});
+    try{const result=await runner({workId:body.workId,product:s.product},i);const uncertain=result.reason==="ACQUISITION_UNCONFIRMED"&&!["FF01_SCOPE","FF03_TOKEN","FF04_ACCOUNT"].includes(result.failureStage);const outcome=uncertain?{...result,status:"UNCERTAIN"}:result;persist(outcome.status,outcome.completed,{reason:outcome.reason,failureCode:outcome.failureCode,failureStage:outcome.failureStage});return outcome}
+    catch(e){persist("UNCERTAIN",completed);throw e}
+    finally{grants.delete(a.actorRef)}
+   });
+  }finally{release()}
+ }
+ function batchStatus(workId,i){
+  const a=actor(i),s=batchSource(workId,i),p=previewBatch(workId,i);
+  const scope=[organizationId,a.actorRef,workId,s.intakeReceiptRef],prior=lifecycle.read(scope);
+  const hash=crypto.createHash("sha256").update(JSON.stringify([s.product,p.keywords])).digest("hex");
+  if(prior&&prior.planHash!==hash)throw fail("tiktok_batch_plan_changed",409);
+  const records=research.list(workId,i).records;
+  const completed=p.keywords.flatMap(keyword=>{const e=records.find(e=>e.result?.keyword===keyword&&e.receipt?.executionAuthorized===false&&e.receipt?.analystAdvanceAuthorized===false);return e?[{keyword,receiptId:e.receipt.id}]:[]});
+  return {workId,status:completed.length===p.keywords.length?"COMPLETE":prior?.status==="RUNNING"?(lifecycle.lockStatus(scope)==="RUNNING"?"RUNNING":"UNCERTAIN"):prior?.status==="UNCERTAIN"?"UNCERTAIN":prior||completed.length?"PARTIAL":"NOT_STARTED",completed,remaining:p.keywords.filter(k=>!completed.some(e=>e.keyword===k)),executionAuthorized:false,analystAdvanceAuthorized:false};
  }
  function list(workId,i){actor(i);return research.list(workId,i)}
  async function disconnect(body,i){if(!exact(body,["approval"])||body.approval!=="REVOKE_TIKTOK_ACCESS")throw fail("tiktok_disconnect_consent_required",403);
   return exclusive(i,async a=>{pending.cancel(a);return {...await vault.revokeAuthorization(a),executionAuthorized:false}})}
- return Object.freeze({status,begin,complete,verify,run,previewBatch,runBatch,list,disconnect});
+ return Object.freeze({status,begin,complete,verify,run,previewBatch,runBatch,batchStatus,list,disconnect});
 }
 module.exports={createTikTokConnection,CONSENT,CONNECT,BATCH_CONSENT};

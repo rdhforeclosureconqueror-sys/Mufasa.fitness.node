@@ -3,6 +3,7 @@
 // browser-supplied observations are not accepted. Routes must bind authenticated
 // identity and a separately approved, current read-only provider research grant.
 const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+const {createBatchExecutionState}=require("./batch-execution-state");
 const {isDeepStrictEqual:equal}=require("node:util");
 const fail=(code,status=400)=>Object.assign(Error(code),{code,status});
 const digest=x=>crypto.createHash("sha256").update(JSON.stringify(x)).digest("hex");
@@ -32,6 +33,7 @@ function createTikTokAssignmentResearch({filePath,organizationId,expectedHandle,
   typeof vault?.getAccessToken!=="function"||typeof client?.researchHashtags!=="function"||typeof clock!=="function")
   throw fail("tiktok_evidence_configuration",500);
  const account=expectedHandle.toLowerCase();
+ const writer=createBatchExecutionState(filePath+".writer");
  function scope(i,workId){
   if(!id(i?.actorRef)||i.actorOrganizationId!==organizationId||!id(workId))throw fail("tiktok_evidence_scope_denied",403);
   const s=readSource(workId);
@@ -83,7 +85,8 @@ function createTikTokAssignmentResearch({filePath,organizationId,expectedHandle,
   stage="FF08_STORAGE";fs.mkdirSync(path.dirname(filePath),{recursive:true,mode:0o700});
   // The entire acquisition is single-writer per organization. A concurrent run
   // fails before network use, avoiding duplicate acquisitions and burst traffic.
-  let lock;try{lock=fs.openSync(filePath+".lock","wx",0o600)}catch{throw fail("tiktok_evidence_busy",503)}
+  if(fs.existsSync(filePath+".lock"))throw fail("tiktok_evidence_busy",503);
+  const release=writer.acquire([organizationId,"evidence"]);if(!release)throw fail("tiktok_evidence_busy",503);
   try{
    const records=read();if(records.length>=MAX)throw fail("tiktok_evidence_capacity",409);
    stage="FF03_TOKEN";const token=await vault.getAccessToken({organizationId,actorRef:s.actorRef});
@@ -97,7 +100,7 @@ function createTikTokAssignmentResearch({filePath,organizationId,expectedHandle,
    const receipt={id:rid,kind:"TIKTOK_PROVIDER_RESEARCH",...s,collectedAt,provider:"TIKTOK_SOCIAL_MCP",tool:"account_user_hashtag_suggestion_get",
     executionAuthorized:false,analystAdvanceAuthorized:false,limitations:[...LIMITS]};
    const entry={receipt,result,checksum:digest({receipt,result})};stage="FF08_STORAGE";save([...records,entry]);return {replayed:false,...entry};
-  }catch(e){if(e&&typeof e==="object"&&!e.failureStage)e.failureStage=stage;throw e}finally{stage="FF08_STORAGE";fs.closeSync(lock);fs.unlinkSync(filePath+".lock")}
+  }catch(e){if(e&&typeof e==="object"&&!e.failureStage)e.failureStage=stage;throw e}finally{stage="FF08_STORAGE";release()}
   }catch(e){if(e&&typeof e==="object"&&!e.failureStage)e.failureStage=stage;throw e}
  }
  function list(workId,i){const s=scope(i,workId);return {workId,records:read().filter(e=>e.receipt.actorRef===s.actorRef&&e.receipt.workId===workId&&e.receipt.intakeReceiptRef===s.intakeReceiptRef),executionAuthorized:false}}
