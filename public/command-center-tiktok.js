@@ -132,15 +132,15 @@
     const keywords=[...batch.keywords];resetBatch();batchState="RUNNING";if(typeof global.setTimeout==="function"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,1000)}say("Running approved research plan…");batchSay("Running approved research plan…");
     const r=await post("/batch",{workId:w,keywords,approval:"APPROVE_TIKTOK_PRODUCT_READ_ONLY_RESEARCH"});
     if(!validWork())return;
-    if(!["COMPLETE","PARTIAL","RUNNING"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
+    if(!["COMPLETE","PARTIAL","RUNNING","UNCERTAIN"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
     batchState=r.status;if(r.status==="RUNNING"){await readBatchStatus();return}stopStatus();
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
     render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.result.keyword===x.keyword)))throw Error("Batch readback mismatch");
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
-    const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED"].includes(r.reason)?r.reason:"";
+    const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED","RETRY_BUDGET_EXHAUSTED"].includes(r.reason)?r.reason:"";
     const stage=typeof r.failureStage==="string"&&/^FF0[12345678]_[A-Z]+$/.test(r.failureStage)?r.failureStage:"";
     const code=typeof r.failureCode==="string"&&/^(tiktok_[a-z0-9_]{1,120}|receipt_invalid|acquisition_unknown)$/.test(r.failureCode)?r.failureCode:"";
-    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords[r.completed.length]?" · Unconfirmed query: "+keywords[r.completed.length]:""));
+    batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords.find(k=>!r.completed.some(e=>e.keyword===k))?" · Unconfirmed query: "+keywords[r.completed.length]:""));
    },true);
   }
   function update(next,w,enabled){
