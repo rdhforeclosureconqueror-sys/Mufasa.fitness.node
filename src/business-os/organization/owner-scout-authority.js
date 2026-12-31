@@ -46,7 +46,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
         !equal(revocation.grant,C.AuthorityGrant({...grant,status:"REVOKED",revokedAt:revocation.at,version:2})))throw Error();
     }
     const previous=work.get(approval.workId);
-    if(previous&&(previous.approval.ownerRef!==approval.ownerRef||previous.approval.intakeReceiptRef!==approval.intakeReceiptRef||previous.revocation||approval.at<previous.grant.expiresAt))throw Error();
+    if(previous&&(approval.idempotencyKey!=="scout-renewal:"+previous.approval.id||previous.approval.ownerRef!==approval.ownerRef||previous.approval.intakeReceiptRef!==approval.intakeReceiptRef||previous.revocation||approval.at<previous.grant.expiresAt))throw Error();
     work.set(approval.workId,entry);keys.add(approval.idempotencyKey);ids.add(approval.id);ids.add(grant.id);
    }
   }catch{throw fail("scout_authority_repository_corrupt",503)}
@@ -112,7 +112,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
     return approvedResult(prior,true);
    }
    const latest=state.records.filter(r=>r.approval.workId===intent.workId).at(-1);
-   if(latest&&(latest.approval.ownerRef!==ownerRef||latest.approval.intakeReceiptRef!==original.receipt.id||latest.revocation||Date.parse(latest.grant.expiresAt)>clock().getTime()))throw fail("scout_owner_approval_conflict",409);
+   if(latest&&(intent.idempotencyKey!=="scout-renewal:"+latest.approval.id||latest.approval.ownerRef!==ownerRef||latest.approval.intakeReceiptRef!==original.receipt.id||latest.revocation||Date.parse(latest.grant.expiresAt)>clock().getTime()))throw fail("scout_owner_approval_conflict",409);
    if(original.prepared&&!latest)throw fail("scout_already_prepared",409);
    const approval={id:"scout-approval:"+crypto.randomUUID(),kind:"OWNER_SCOUT_APPROVAL",organizationId,
     ownerRef,workId:intent.workId,intakeReceiptRef:original.receipt.id,idempotencyKey:intent.idempotencyKey,mode:MODE,at:clock().toISOString()};
