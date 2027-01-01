@@ -35,17 +35,18 @@ function createSavedScoutFindings({directory,organizationId,readSource,readEvide
  function evaluate(workId,identity){
   const s=scope(workId,identity);
   // Trusted synchronous authority transaction must serialize revocation and expiry checks.
-  return withAuthority(workId,identity,grantRef=>{
-   if(!id(grantRef)||digest(scope(workId,identity))!==digest(s))throw fail("findings_authority",403);
+  return withAuthority(workId,identity,(grantRef,assertActive)=>{
+   if(typeof assertActive!=="function"||!id(grantRef)||digest(scope(workId,identity))!==digest(s))throw fail("findings_authority",403);
    const release=locks.acquire([s,"findings"]);if(!release)throw fail("findings_busy");
    try{
     const projection=projectSavedTikTok(readEvidence(workId,identity),s);
     if(!projection.receiptRefs.length)throw fail("findings_no_evidence",409);
     const records=read(s),fingerprint=digest(projection),prior=records.find(r=>r.fingerprint===fingerprint);
+    assertActive();
     if(prior)return {replayed:true,record:prior};
     if(records.length>=256)throw fail("findings_capacity",409);
     const r={id:"findings:"+digest([s,fingerprint]),version:records.length+2,previousRef:records.at(-1)?.id||null,grantRef,fingerprint,createdAt:clock().toISOString(),projection};
-    const record={...r,checksum:digest(r)};save(s,[...records,record]);return {replayed:false,record};
+    const record={...r,checksum:digest(r)};assertActive();save(s,[...records,record]);return {replayed:false,record};
    }finally{release()}
   });
  }
