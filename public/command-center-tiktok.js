@@ -135,7 +135,7 @@
     if(!["COMPLETE","PARTIAL","RUNNING","UNCERTAIN"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
     batchState=r.status;if(r.status==="RUNNING"){await readBatchStatus();return}stopStatus();
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
-    render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.result.keyword===x.keyword)))throw Error("Batch readback mismatch");
+    render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.receipt.workId===w&&e.receipt.analystAdvanceAuthorized===false&&typeof e.result.keyword==="string"&&typeof x.keyword==="string"&&e.result.keyword.toLowerCase()===x.keyword.toLowerCase())))throw Error("Batch readback mismatch");
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
     const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED","RETRY_BUDGET_EXHAUSTED"].includes(r.reason)?r.reason:"";
     const stage=typeof r.failureStage==="string"&&/^FF0[12345678]_[A-Z]+$/.test(r.failureStage)?r.failureStage:"";
