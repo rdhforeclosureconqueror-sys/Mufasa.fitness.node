@@ -63,7 +63,7 @@
   }
   function clear(){stopStatus();batchState=null;generation++;workGeneration++;resetBatch();scope=null;workId="";available=false;connection=null;verified=null;callbackOffered=false;
    $("tiktokScoutResults").replaceChildren();$("tiktokScoutConsent").checked=false;$("tiktokScoutResearchConsent").checked=false;say("");syncButtons()}
-  async function operation(fn,batchOperation=false){
+  async function operation(fn,batchOperation=false,recoverBatch=false){
    if(busy||!available||!ownerMatches())return;
    const s=scope,g=generation,w=workId,wg=workGeneration;busy=true;syncButtons();
    const valid=()=>current(s,g),validWork=()=>valid()&&w===workId&&wg===workGeneration;
@@ -76,7 +76,7 @@
     if(detail==="http_403"){verified=null;resetBatch();}
     if(batchOperation&&validWork())batchSay("Automatic research not confirmed · "+detail);
     say("Request not confirmed · "+detail+(detail.startsWith("tiktok_research_tool_error")?". Research not saved. Verify the account if needed; do not reconnect unless authorization has expired.":". Read saved evidence and verify the owner session before retrying. Reconnect only if authorization has expired."));
-    if(batchOperation&&validWork()&&batchState==="RUNNING")await readBatchStatus();
+    if(recoverBatch&&validWork())await readBatchStatus();
    }}
    finally{busy=false;syncButtons()}
   }
@@ -143,13 +143,13 @@
     if(!["COMPLETE","PARTIAL","RUNNING","UNCERTAIN"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
     batchState=r.status;if(r.status==="RUNNING"){await readBatchStatus();return}stopStatus();
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
-    render(data,w);if(!confirmed(data,w,r.completed))throw Error("Batch readback mismatch");
+    if(!confirmed(data,w,r.completed)||r.status==="COMPLETE"&&(r.completed.length!==keywords.length||!keywords.every(k=>r.completed.filter(e=>e.keyword===k).length===1)))throw Error("Batch readback mismatch");render(data,w);
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
     const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED","RETRY_BUDGET_EXHAUSTED"].includes(r.reason)?r.reason:"";
     const stage=typeof r.failureStage==="string"&&/^FF0[12345678]_[A-Z]+$/.test(r.failureStage)?r.failureStage:"";
     const code=typeof r.failureCode==="string"&&/^(tiktok_[a-z0-9_]{1,120}|receipt_invalid|acquisition_unknown)$/.test(r.failureCode)?r.failureCode:"";
     batchSay(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed."+(reason?" · "+reason:"")+(reason==="RETRY_BUDGET_EXHAUSTED"&&Number.isFinite(Date.parse(r.retryAfter))?" · Retry after "+new Date(r.retryAfter).toLocaleString():"")+(stage?" · "+stage:"")+(code?" · "+code:"")+(r.status==="PARTIAL"&&keywords.find(k=>!r.completed.some(e=>e.keyword===k))?" · Unconfirmed query: "+keywords.find(k=>!r.completed.some(e=>e.keyword===k)):""));
-   },true);
+   },true,true);
   }
   function update(next,w,enabled){
    if(!enabled||!ownerMatches(next)){if(available)clear();return}
