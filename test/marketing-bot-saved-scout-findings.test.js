@@ -15,24 +15,28 @@ function fixture(t){
  return {owner,workId,authority,open,add,advance:ms=>now+=ms};
 }
 test("findings append once per evidence snapshot and survive reopening",t=>{
- const f=fixture(t);f.add(1);const a=f.open().evaluate(f.workId,f.owner);
- assert.equal(a.record.version,2);assert.equal(f.open().evaluate(f.workId,f.owner).replayed,true);
- f.advance(1000);f.add(2);const b=f.open().evaluate(f.workId,f.owner);
+ const f=fixture(t);f.add(1);const a=f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY");
+ assert.equal(a.record.version,2);assert.equal(f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY").replayed,true);
+ f.advance(1000);f.add(2);const b=f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY");
  assert.equal(b.record.version,3);assert.equal(b.record.previousRef,a.record.id);
  assert.equal(f.open().list(f.workId,f.owner).length,2);
 });
 test("findings deny expired or revoked authority even for replay",t=>{
- const f=fixture(t);f.add(1);f.open().evaluate(f.workId,f.owner);
- f.advance(86400000);assert.throws(()=>f.open().evaluate(f.workId,f.owner),/inactive/);
+ const f=fixture(t);f.add(1);f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY");
+ f.advance(86400000);assert.throws(()=>f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"),/inactive/);
  assert.equal(f.open().list(f.workId,f.owner).length,1);
 });
 test("findings deny revoked and foreign owner requests",t=>{
  const f=fixture(t);f.add(1);f.authority.revoke({workId:f.workId},f.owner);
- assert.throws(()=>f.open().evaluate(f.workId,f.owner),/inactive/);
+ assert.throws(()=>f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"),/inactive/);
  assert.throws(()=>f.open().list(f.workId,{...f.owner,actorRef:"foreign"}),/scope/);
  assert.equal(f.open().list(f.workId,f.owner).length,0);
 });
 test("empty evidence cannot create findings",t=>{
- const f=fixture(t);assert.throws(()=>f.open().evaluate(f.workId,f.owner),/no_evidence/);
+ const f=fixture(t);assert.throws(()=>f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"),/no_evidence/);
  assert.equal(f.open().list(f.workId,f.owner).length,0);
+});
+
+test("existing preparation grant alone cannot authorize findings",t=>{
+ const f=fixture(t);f.add(1);assert.throws(()=>f.open().evaluate(f.workId,f.owner),/explicit_approval/);assert.equal(f.open().list(f.workId,f.owner).length,0);
 });
