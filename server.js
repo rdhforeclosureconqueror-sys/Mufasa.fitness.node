@@ -2935,6 +2935,26 @@ function createApp(options = {}) {
     });
     const guard=[...liveAdmin,preparationScope,owner];
     const limit=createRateLimiter({windowMs:60000,max:5});
+    const findings=require("./src/business-os/organization/saved-scout-findings").createSavedScoutFindings({
+      directory:path.join(OPS_DIR,"marketing-scout-findings"),organizationId:preparationOrganizationId,
+      readSource:workId=>preparationIntake.getIntakeSource(workId),
+      readEvidence:(workId,i)=>tiktokConnection.list(workId,i),
+      withAuthority:scoutAuthority.withFindingsAuthority
+    });
+    const findingsHandler=operation=>asyncHandler(async(req,res)=>{
+      const identity={actorRef:req.auth.userId,actorOrganizationId:preparationOrganizationId};
+      try{return ok(res,req.requestId,operation(req,identity))}
+      catch(error){
+        const code=typeof error.code==="string"&&/^(?:findings_|scout_)[a-z0-9_]+$/.test(error.code)?error.code:"findings_request_unconfirmed";
+        throw new ApiError(code.toUpperCase(),"Saved findings request rejected or unconfirmed: "+code,[400,403,404,409,503].includes(error.status)?error.status:503);
+      }
+    });
+    app.get("/api/admin/business-os/command/scout/saved-findings/:workId",...guard,findingsHandler((req,i)=>({workId:req.params.workId,records:findings.list(req.params.workId,i),executionAuthorized:false,analystAdvanceAuthorized:false})));
+    app.post("/api/admin/business-os/command/scout/saved-findings",...guard,limit,findingsHandler((req,i)=>{
+      const b=req.body;
+      if(!b||Array.isArray(b)||Object.keys(b).length!==2||!Object.hasOwn(b,"workId")||!Object.hasOwn(b,"approval")||typeof b.workId!=="string"||b.approval!=="EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY")throw Object.assign(Error("findings_invalid_request"),{code:"findings_invalid_request",status:400});
+      return findings.evaluate(b.workId,i,b.approval);
+    }));
     app.get("/api/admin/business-os/command/tiktok",...guard,handler((_req,i)=>tiktokConnection.status(i)));
     app.get("/api/admin/business-os/command/tiktok/research/:workId",...guard,handler((req,i)=>tiktokConnection.list(req.params.workId,i)));
     app.post("/api/admin/business-os/command/tiktok/begin",...guard,limit,handler((req,i)=>tiktokConnection.begin(req.body,i)));
