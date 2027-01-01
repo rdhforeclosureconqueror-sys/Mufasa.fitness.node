@@ -3,11 +3,11 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {create}=require("../public/command-center-tiktok");
 const scope={ownerRef:"owner-a",organizationId:"org-a"};
 const root="/api/admin/business-os/command/tiktok";
-function fixture({failureMessage,previewFailure}={}){
+function fixture({failureMessage,previewFailure,savedKeyword="push ups",batchFailure=false}={}){
  const elements=new Map(),element=()=>({hidden:false,disabled:false,checked:false,value:"",textContent:"",children:[],append(x){this.children.push(x)},replaceChildren(){this.children=[]}});
  const doc={getElementById:id=>{if(!elements.has(id))elements.set(id,element());return elements.get(id)},createElement:element};
  let auth={isAuthenticated:true,user:{id:"owner-a"},token:"fixture"},navigated=null;
- const calls=[],data={workId:"work-a",executionAuthorized:false,records:[{receipt:{id:"receipt-a",workId:"work-a",provider:"TIKTOK_SOCIAL_MCP",executionAuthorized:false,collectedAt:"2026-12-29T12:00:00Z",limitations:["Recommendations are not demand."]},result:{keyword:"push ups",account:{followers:282},suggestions:[{name:"pushups",postCount:0,viewCount:null}]}}]};
+ const calls=[],data={workId:"work-a",executionAuthorized:false,records:[{receipt:{id:"receipt-a",workId:"work-a",provider:"TIKTOK_SOCIAL_MCP",executionAuthorized:false,analystAdvanceAuthorized:false,collectedAt:"2026-12-29T12:00:00Z",limitations:["Recommendations are not demand."]},result:{keyword:savedKeyword,account:{followers:282},suggestions:[{name:"pushups",postCount:0,viewCount:null}]}}]};
  const ui=create({document:doc,auth:()=>auth,navigate:url=>{navigated=url},request:async(url,opts)=>{
   calls.push({url,opts});if(url===root)return {status:"AUTHORIZED_UNVERIFIED",executionAuthorized:false};
   if(url===root+"/verify")return {status:"CONNECTED_VERIFIED_NOW",executionAuthorized:false,account:{username:"milelefit",followers:282},verifiedAt:"2026-12-29T12:00:00Z"};
@@ -15,6 +15,8 @@ function fixture({failureMessage,previewFailure}={}){
   if(url===root+"/begin")return {authorizationUrl:"https://business-api.tiktok.com/open_mcp/tt-ads-mcp-organic-social/oauth/tiktok/authorize?state=fixture",executionAuthorized:false};
   if(url===root+"/batch/work-a"&&previewFailure)throw Error(previewFailure);
   if(url===root+"/batch/work-a")return {workId:"work-a",product:"fitness",keywords:["push ups"],executionAuthorized:false};
+  if(url===root+"/batch-status/work-a")return {workId:"work-a",status:batchFailure?"COMPLETE":"NOT_STARTED",completed:batchFailure?[{keyword:"push ups",receiptId:"receipt-a"}]:[],remaining:batchFailure?[]:["push ups"],executionAuthorized:false,analystAdvanceAuthorized:false};
+  if(url===root+"/batch"&&batchFailure)throw Error("response lost");
   if(url===root+"/batch")return {status:"COMPLETE",completed:[{keyword:"push ups",receiptId:"receipt-a"}],executionAuthorized:false,analystAdvanceAuthorized:false};
   if(url===root+"/research")return {receipt:{workId:"work-a",executionAuthorized:false}};
   if(url===root+"/research/work-a")return data;throw Error("unexpected");
@@ -94,4 +96,13 @@ test("GRM-02C.6 preview errors appear locally and never enable consent",async()=
 test("GRM-02C.6 successful preview displays plan readiness",async()=>{
  const f=fixture(),$=f.$;f.ui.update(scope,"work-a",true);await $("tiktokBatchPreview").onclick();
  assert.match($("tiktokBatchStatus").textContent,/Plan ready · 1 queries/);assert.equal($("tiktokBatchConsent").disabled,false);assert.equal($("tiktokBatchRun").disabled,true);
+});
+
+test("case-equivalent saved receipt confirms completed batch including lost response recovery",async()=>{
+ for(const batchFailure of [false,true]){
+ const f=fixture({savedKeyword:"Push Ups",batchFailure}),$=f.$;f.ui.update(scope,"work-a",true);
+ await $("tiktokScoutRefresh").onclick();await $("tiktokScoutVerify").onclick();await $("tiktokBatchPreview").onclick();$("tiktokBatchConsent").checked=true;await $("tiktokBatchRun").onclick();
+ assert.match($("tiktokScoutStatus").textContent,/COMPLETE.*Saved evidence verified/);
+ assert.equal(f.calls.filter(x=>x.url===root+"/batch").length,1);f.ui.invalidate();
+ }
 });
