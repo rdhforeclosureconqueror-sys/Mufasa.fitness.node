@@ -159,7 +159,9 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
    }finally{active=null}
   })
  }
- function withFindingsAuthority(workId,identity,invoke){
+ function withFindingsAuthority(workId,identity,approval,invoke){
+  // Separate explicit owner consent; the existing grant alone does not authorize evidence evaluation.
+  if(approval!=="EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY")throw fail("scout_findings_explicit_approval_required",403);
   const ownerRef=owner(identity);
   if(!bounded(workId)||typeof invoke!=="function")throw fail("invalid_scout_owner_request");
   return locked(()=>{
