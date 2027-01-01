@@ -22,16 +22,23 @@
   const batchSay=value=>{const el=$("tiktokBatchStatus");if(el)el.textContent=value};
   let statusTimer=null,statusReading=false,batchState=null;
   function stopStatus(){if(statusTimer!==null){global.clearTimeout(statusTimer);statusTimer=null}}
+  function confirmed(data,w,completed){return data?.workId===w&&data.executionAuthorized===false&&Array.isArray(data.records)&&completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.receipt.workId===w&&e.receipt.analystAdvanceAuthorized===false&&typeof e.result.keyword==="string"&&typeof x.keyword==="string"&&e.result.keyword.toLowerCase()===x.keyword.toLowerCase()&&e.receipt.executionAuthorized===false&&e.receipt.provider==="TIKTOK_SOCIAL_MCP"))}
   async function readBatchStatus(){
    if(statusReading||!batchPanel||!workId||!available||!ownerMatches())return;
    const s=scope,g=generation,w=workId,wg=workGeneration;statusReading=true;
    try{const r=await request(ROOT+"/batch-status/"+encodeURIComponent(w));
     if(!current(s,g)||w!==workId||wg!==workGeneration)return;
     if(r.workId!==w||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!["NOT_STARTED","RUNNING","PARTIAL","COMPLETE","UNCERTAIN"].includes(r.status)||!Array.isArray(r.completed)||!Array.isArray(r.remaining))return;
+    if(r.status==="COMPLETE"){
+     const data=await request(ROOT+"/research/"+encodeURIComponent(w));
+     if(!current(s,g)||w!==workId||wg!==workGeneration)return;
+     if(!r.completed.length||r.remaining.length||!confirmed(data,w,r.completed))throw Error("Batch readback mismatch");
+     render(data,w);say("COMPLETE · "+r.completed.length+" of "+r.completed.length+" queries confirmed. Saved evidence verified.");
+    }
     batchState=r.status;
     if(r.status!=="NOT_STARTED")batchSay(r.status+" · "+r.completed.length+" of "+(r.completed.length+r.remaining.length)+" queries confirmed. "+(r.status==="RUNNING"?"Scout is working. Do not resubmit.":r.status==="COMPLETE"?"Saved results available.":r.status==="UNCERTAIN"?"Outcome uncertain. Review saved evidence.":"Saved evidence preserved; review before resuming."));
     syncButtons();
-   }catch{}finally{statusReading=false;if(available&&workId&&ownerMatches()&&typeof global.setTimeout==="function"){const same=current(s,g)&&w===workId&&wg===workGeneration;if(!same||batchState==="RUNNING"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,same?3000:0)}}}
+   }catch{if(current(s,g)&&w===workId&&wg===workGeneration)batchSay("Status readback unconfirmed · Read saved evidence before retrying.");}finally{statusReading=false;if(available&&workId&&ownerMatches()&&typeof global.setTimeout==="function"){const same=current(s,g)&&w===workId&&wg===workGeneration;if(!same||batchState==="RUNNING"){stopStatus();statusTimer=global.setTimeout(readBatchStatus,same?3000:0)}}}
   }
   function resetBatch(){batchSay("");batch=null;if(batchPanel){$("tiktokBatchPlan").replaceChildren();$("tiktokBatchConsent").checked=false}}
   const say=value=>{$("tiktokScoutStatus").textContent=value};
@@ -69,6 +76,7 @@
     if(detail==="http_403"){verified=null;resetBatch();}
     if(batchOperation&&validWork())batchSay("Automatic research not confirmed · "+detail);
     say("Request not confirmed · "+detail+(detail.startsWith("tiktok_research_tool_error")?". Research not saved. Verify the account if needed; do not reconnect unless authorization has expired.":". Read saved evidence and verify the owner session before retrying. Reconnect only if authorization has expired."));
+    if(batchOperation&&validWork()&&batchState==="RUNNING")await readBatchStatus();
    }}
    finally{busy=false;syncButtons()}
   }
@@ -135,7 +143,7 @@
     if(!["COMPLETE","PARTIAL","RUNNING","UNCERTAIN"].includes(r.status)||r.executionAuthorized!==false||r.analystAdvanceAuthorized!==false||!Array.isArray(r.completed))throw Error("Invalid batch result");
     batchState=r.status;if(r.status==="RUNNING"){await readBatchStatus();return}stopStatus();
     const data=await request(ROOT+"/research/"+encodeURIComponent(w));if(!validWork())return;
-    render(data,w);if(!r.completed.every(x=>data.records.some(e=>e.receipt.id===x.receiptId&&e.receipt.workId===w&&e.receipt.analystAdvanceAuthorized===false&&typeof e.result.keyword==="string"&&typeof x.keyword==="string"&&e.result.keyword.toLowerCase()===x.keyword.toLowerCase())))throw Error("Batch readback mismatch");
+    render(data,w);if(!confirmed(data,w,r.completed))throw Error("Batch readback mismatch");
     say(r.status+" · "+r.completed.length+" of "+keywords.length+" queries confirmed. "+(r.status==="PARTIAL"?"Read saved evidence before authorizing another plan.":"Saved evidence verified."));
     const reason=r.status==="PARTIAL"&&typeof r.reason==="string"&&["GRANT_UNAVAILABLE","ACQUISITION_UNCONFIRMED","RETRY_BUDGET_EXHAUSTED"].includes(r.reason)?r.reason:"";
     const stage=typeof r.failureStage==="string"&&/^FF0[12345678]_[A-Z]+$/.test(r.failureStage)?r.failureStage:"";
