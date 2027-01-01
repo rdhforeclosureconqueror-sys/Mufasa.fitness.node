@@ -159,6 +159,17 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
    }finally{active=null}
   })
  }
+ function withFindingsAuthority(workId,identity,invoke){
+  const ownerRef=owner(identity);
+  if(!bounded(workId)||typeof invoke!=="function")throw fail("invalid_scout_owner_request");
+  return locked(()=>{
+   const original=source(workId,ownerRef),entry=read().records.filter(r=>r.approval.workId===workId).at(-1);
+   if(!original.prepared||!entry||entry.approval.ownerRef!==ownerRef||entry.approval.intakeReceiptRef!==original.receipt.id||entry.revocation||Date.parse(entry.grant.expiresAt)<=clock().getTime())throw fail("scout_owner_approval_inactive",403);
+   const result=invoke(entry.grant.id,()=>{if(Date.parse(entry.grant.expiresAt)<=clock().getTime())throw fail("scout_owner_approval_inactive",403)});
+   if(result&&typeof result.then==="function")throw fail("scout_async_invocation_forbidden",500);
+   return result;
+  });
+ }
  // Read-only, owner-scoped projection. No grant restoration or issuance.
  function describeOwnerWork(items,identity){
   const ownerRef=owner(identity),state=read(),observedAt=clock().toISOString();
@@ -192,6 +203,6 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
     return {ok:false,code:"SCOUT_OWNER_PAYLOAD_DENIED"};
   return active.kernel.authorize(request);
  }
- return Object.freeze({approve,revoke,prepare,authorize,describeOwnerWork});
+ return Object.freeze({approve,revoke,prepare,authorize,describeOwnerWork,withFindingsAuthority});
 }
 module.exports={createOwnerScoutAuthority,MODE,POLICY};
