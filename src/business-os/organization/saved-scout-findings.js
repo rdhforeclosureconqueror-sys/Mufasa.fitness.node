@@ -32,10 +32,10 @@ function createSavedScoutFindings({directory,organizationId,readSource,readEvide
   const target=file(s),tmp=target+"."+crypto.randomUUID()+".tmp";
   try{const fd=fs.openSync(tmp,"wx",0o600);try{fs.writeFileSync(fd,JSON.stringify({version:1,scope:s,records}));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(tmp,target);const dir=fs.openSync(directory,"r");try{fs.fsyncSync(dir)}finally{fs.closeSync(dir)}}finally{fs.rmSync(tmp,{force:true})}
  }
- function evaluate(workId,identity){
+ function evaluate(workId,identity,approval){
   const s=scope(workId,identity);
   // Trusted synchronous authority transaction must serialize revocation and expiry checks.
-  return withAuthority(workId,identity,(grantRef,assertActive)=>{
+  return withAuthority(workId,identity,approval,(grantRef,assertActive)=>{
    if(typeof assertActive!=="function"||!id(grantRef)||digest(scope(workId,identity))!==digest(s))throw fail("findings_authority",403);
    const release=locks.acquire([s,"findings"]);if(!release)throw fail("findings_busy");
    try{
