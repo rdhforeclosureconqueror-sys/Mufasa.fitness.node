@@ -24,7 +24,7 @@ test("saved findings requires explicit consent and confirms persisted history wi
  f.$("savedFindingsConsent").checked=true;f.$("savedFindingsConsent").onchange();
  await f.$("savedFindingsEvaluate").onclick();
  const posts=f.calls.filter(c=>c.options?.method==="POST");assert.equal(posts.length,1);
- assert.deepEqual(JSON.parse(posts[0].options.body),{workId:"a",approval:"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"});
+ assert.deepEqual(JSON.parse(posts[0].options.body),{workId:"a",approvalRef:"approval-a",approval:"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"});
  assert.match(f.$("savedFindingsStatus").textContent,/verified/);assert.equal(f.$("savedFindingsConsent").checked,false);
  assert.ok(f.calls.every(c=>!c.url.includes("/tiktok/")));
 });
