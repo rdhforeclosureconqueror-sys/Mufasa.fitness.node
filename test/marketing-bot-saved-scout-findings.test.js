@@ -40,3 +40,7 @@ test("empty evidence cannot create findings",t=>{
 test("existing preparation grant alone cannot authorize findings",t=>{
  const f=fixture(t);f.add(1);assert.throws(()=>f.open().evaluate(f.workId,f.owner),/explicit_approval/);assert.equal(f.open().list(f.workId,f.owner).length,0);
 });
+
+test("saved findings rejects mismatched approval generation under authority lock",t=>{
+ const f=fixture(t);f.add(1);assert.throws(()=>f.open().evaluate(f.workId,f.owner,"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY","stale-approval"),/authority_changed/);assert.equal(f.open().list(f.workId,f.owner).length,0);
+});
