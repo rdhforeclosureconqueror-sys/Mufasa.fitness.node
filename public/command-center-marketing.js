@@ -10,6 +10,49 @@
   const researchPanel=$("marketingResearchPanel");let researchKey=null,researchBusy=false;
   const google=global.CommandCenterGoogle?.create({request,document:doc,auth});
   const tiktok=global.CommandCenterTikTok?.create({request,document:doc,auth,onCallback:()=>doc.querySelector?.('[data-view="missions"]')?.click()});
+  const savedPanel=$("savedFindingsPanel");let savedKey=null,savedBusy=false,savedGeneration=0;
+  function syncSaved(){
+   if(!savedPanel)return;
+   const item=currentItem(),available=ownerMatches()&&summary?.tiktokScoutAvailable===true&&summary?.scoutPreparationAvailable===true&&item?.state==="ASSIGNED";
+   const key=available?JSON.stringify([scope.organizationId,scope.ownerRef,item.workId,item.approvalRef]):null;
+   if(key!==savedKey){savedKey=key;savedGeneration++;$("savedFindingsConsent").checked=false;$("savedFindingsResults").replaceChildren();status("savedFindingsStatus","");}
+   savedPanel.hidden=!available;
+   const ready=available&&fresh()&&!savedBusy,active=ready&&item.authorityState==="AUTHORIZED"&&Date.parse(item.expiresAt)>clock();
+   $("savedFindingsConsent").disabled=!active;
+   if(!active&&!savedBusy)$("savedFindingsConsent").checked=false;
+   $("savedFindingsEvaluate").disabled=!active||!$("savedFindingsConsent").checked;
+   $("savedFindingsRefresh").disabled=!ready;
+  }
+  async function savedFindings(evaluate){
+   syncSaved();
+   if(!savedPanel||!savedKey||savedBusy||!fresh()||(evaluate&&$("savedFindingsEvaluate").disabled))return;
+   const expected=scope,at=epoch,key=savedKey,generation=savedGeneration,workId=selected,approvalRef=currentItem().approvalRef;
+   const valid=()=>stillCurrent(expected,at)&&savedKey===key&&savedGeneration===generation&&selected===workId&&summary?.tiktokScoutAvailable===true;
+   savedBusy=true;syncSaved();status("savedFindingsStatus",evaluate?"Evaluating saved evidence…":"Reading findings history…");
+   try{
+    if(evaluate){
+     const latest=await request(SCOUT);
+     if(!valid())return;
+     const item=latest.work?.find(x=>x.workId===workId);
+     if(latest.ownerRef!==expected.ownerRef||latest.organizationId!==expected.organizationId||item?.approvalRef!==approvalRef||item?.authorityState!=="AUTHORIZED"||item?.state!=="ASSIGNED"||!(Date.parse(item.expiresAt)>clock()))throw Error("Authority changed; refresh and approve again.");
+     await request(SCOUT+"/saved-findings",{method:"POST",body:JSON.stringify({workId,approvalRef,approval:"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"})});
+    }
+    if(!valid())return;
+    const data=await request(SCOUT+"/saved-findings/"+encodeURIComponent(workId));
+    if(!valid())return;
+    if(data.workId!==workId||data.executionAuthorized!==false||data.analystAdvanceAuthorized!==false||!Array.isArray(data.records)||data.records.some(r=>r.projection?.workId!==workId||r.projection.executionAuthorized!==false||r.projection.analystAdvanceAuthorized!==false||!Array.isArray(r.projection.observations)||!Array.isArray(r.projection.receiptRefs)||!Array.isArray(r.projection.unknowns)))throw Error("Findings readback mismatch");
+    const results=$("savedFindingsResults");results.replaceChildren();
+    for(const r of [...data.records].reverse()){
+     const p=r.projection;line(results,"Version "+r.version+" · "+r.createdAt,"h4");
+     line(results,"Cumulative hashtag attention only · "+p.receiptRefs.length+" saved receipts");
+     for(const o of p.observations)line(results,o.name+" · Posts: "+(o.postCount??"UNKNOWN")+" · Views: "+(o.viewCount??"UNKNOWN")+" · "+o.collectedAt+" · "+o.receiptRef);
+     line(results,"Unknowns: "+p.unknowns.join("; "));
+     line(results,"Evidence: "+p.receiptRefs.join(", "));
+    }
+    status("savedFindingsStatus",data.records.length?"Saved findings verified · "+data.records.length+" version(s).":"No evaluated findings yet.");
+   }catch(error){if(valid()){ $("savedFindingsResults").replaceChildren();status("savedFindingsStatus","Findings unconfirmed. Read history before retrying. "+error.message)}}
+   finally{savedBusy=false;if(valid())$("savedFindingsConsent").checked=false;syncSaved()}
+  }
   function syncResearch(){
    if(!researchPanel)return;
    const item=currentItem(),available=ownerMatches()&&summary?.marketingResearchAvailable===true&&summary?.scoutPreparationAvailable===true&&Boolean(item);
@@ -97,7 +140,7 @@
    $("scoutRevoke").disabled=!ready||!item?.canRevoke;
    $("scoutRefresh").disabled=busy||refreshing||panel.hidden;
    status("scoutReadStatus",refreshing?"Refreshing · displayed findings are last observed; actions disabled.":scout?"Observed "+new Date(scout.observedAt).toLocaleString():"No current authority readback.");
-   syncResearch();
+   syncResearch();syncSaved();
    google?.update(scope,currentItem()?.workId||"",allowed&&summary?.googleScoutAvailable===true);
    tiktok?.update(scope,currentItem()?.workId||"",allowed&&summary?.tiktokScoutAvailable===true);
   }
@@ -206,6 +249,7 @@
     sync();
    }
   }
+  if(savedPanel){$("savedFindingsConsent").onchange=syncSaved;$("savedFindingsEvaluate").onclick=()=>savedFindings(true);$("savedFindingsRefresh").onclick=()=>savedFindings(false)}
   if(researchPanel){$("marketingResearchConsent").onchange=syncResearch;$("marketingResearchImport").onclick=()=>research(true);$("marketingResearchRefresh").onclick=()=>research(false)}
   $("marketingAssignmentForm").onsubmit=submit;
   $("scoutWorkSelect").onchange=()=>{selected=$("scoutWorkSelect").value;rememberSelection();$("scoutApproveConsent").checked=false;show()};
