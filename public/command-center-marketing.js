@@ -35,7 +35,7 @@
      if(!valid())return;
      const item=latest.work?.find(x=>x.workId===workId);
      if(latest.ownerRef!==expected.ownerRef||latest.organizationId!==expected.organizationId||item?.approvalRef!==approvalRef||item?.authorityState!=="AUTHORIZED"||item?.state!=="ASSIGNED"||!(Date.parse(item.expiresAt)>clock()))throw Error("Authority changed; refresh and approve again.");
-     await request(SCOUT+"/saved-findings",{method:"POST",body:JSON.stringify({workId,approval:"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"})});
+     await request(SCOUT+"/saved-findings",{method:"POST",body:JSON.stringify({workId,approvalRef,approval:"EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY"})});
     }
     if(!valid())return;
     const data=await request(SCOUT+"/saved-findings/"+encodeURIComponent(workId));
