@@ -2952,8 +2952,8 @@ function createApp(options = {}) {
     app.get("/api/admin/business-os/command/scout/saved-findings/:workId",...guard,findingsHandler((req,i)=>({workId:req.params.workId,records:findings.list(req.params.workId,i),executionAuthorized:false,analystAdvanceAuthorized:false})));
     app.post("/api/admin/business-os/command/scout/saved-findings",...guard,limit,findingsHandler((req,i)=>{
       const b=req.body;
-      if(!b||Array.isArray(b)||Object.keys(b).length!==2||!Object.hasOwn(b,"workId")||!Object.hasOwn(b,"approval")||typeof b.workId!=="string"||b.approval!=="EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY")throw Object.assign(Error("findings_invalid_request"),{code:"findings_invalid_request",status:400});
-      return findings.evaluate(b.workId,i,b.approval);
+      if(!b||Array.isArray(b)||Object.keys(b).length!==3||!Object.hasOwn(b,"approvalRef")||typeof b.approvalRef!=="string"||!(/^[A-Za-z0-9_.:-]{1,128}$/).test(b.approvalRef)||!Object.hasOwn(b,"workId")||!Object.hasOwn(b,"approval")||typeof b.workId!=="string"||b.approval!=="EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY")throw Object.assign(Error("findings_invalid_request"),{code:"findings_invalid_request",status:400});
+      return findings.evaluate(b.workId,i,b.approval,b.approvalRef);
     }));
     app.get("/api/admin/business-os/command/tiktok",...guard,handler((_req,i)=>tiktokConnection.status(i)));
     app.get("/api/admin/business-os/command/tiktok/research/:workId",...guard,handler((req,i)=>tiktokConnection.list(req.params.workId,i)));
