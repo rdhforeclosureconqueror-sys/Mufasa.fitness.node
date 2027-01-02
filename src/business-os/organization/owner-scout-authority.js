@@ -159,7 +159,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
    }finally{active=null}
   })
  }
- function withFindingsAuthority(workId,identity,approval,invoke){
+ function withFindingsAuthority(workId,identity,approval,invoke,expectedApprovalRef){
   // Separate explicit owner consent; the existing grant alone does not authorize evidence evaluation.
   if(approval!=="EVALUATE_SAVED_TIKTOK_EVIDENCE_ONLY")throw fail("scout_findings_explicit_approval_required",403);
   const ownerRef=owner(identity);
@@ -167,6 +167,7 @@ function createOwnerScoutAuthority({filePath,organizationId,readSource,clock=()=
   return locked(()=>{
    const original=source(workId,ownerRef),entry=read().records.filter(r=>r.approval.workId===workId).at(-1);
    if(!original.prepared||!entry||entry.approval.ownerRef!==ownerRef||entry.approval.intakeReceiptRef!==original.receipt.id||entry.revocation||Date.parse(entry.grant.expiresAt)<=clock().getTime())throw fail("scout_owner_approval_inactive",403);
+   if(expectedApprovalRef!==undefined&&entry.approval.id!==expectedApprovalRef)throw fail("scout_findings_authority_changed",409);
    const result=invoke(entry.grant.id,()=>{if(Date.parse(entry.grant.expiresAt)<=clock().getTime())throw fail("scout_owner_approval_inactive",403)});
    if(result&&typeof result.then==="function")throw fail("scout_async_invocation_forbidden",500);
    return result;
